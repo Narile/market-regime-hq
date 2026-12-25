@@ -23,7 +23,6 @@ const symbols = [
   "^TNX",
   "^VIX3M",
 ];
-const macroNames = ["PAYEMS", "USGOVT", "USEHS"];
 const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 const rounded = (x) => Number(x.toFixed(10));
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -31,6 +30,50 @@ const roc = (a, b) => (a / b - 1) * 100;
 function ensure(value, msg = "Some market inputs could not be verified.") {
   if (!value) throw Error(msg);
   return value;
+}
+const eastern = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+function et(stamp) {
+  const v = Object.fromEntries(
+    eastern.formatToParts(new Date(stamp * 1000)).map((x) => [x.type, x.value]),
+  );
+  return { day: v.year + "-" + v.month + "-" + v.day, hour: Number(v.hour) };
+}
+function cycle(day) {
+  const year = Number(day.slice(0, 4)),
+    month = Number(day.slice(5, 7));
+  return {
+    t62: Number(year % 4 === 3 && month >= 1 && month <= 6),
+    arming: year % 4 === 2 && month === 12 && Number(day.slice(-2)) >= 15,
+    t18: Number(month === 9),
+  };
+}
+function validRate(t, v, day, now) {
+  if (!Number.isFinite(t) || t > now || !Number.isFinite(v) || v <= 0)
+    return false;
+  const local = et(t);
+  return local.day === day && local.hour < 16;
+}
+async function tnxQuote(meta, day, now) {
+  if (validRate(meta.regularMarketTime, meta.regularMarketPrice, day, now))
+    return [meta.regularMarketTime, meta.regularMarketPrice];
+  const r = await fetchVendor(
+    "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=5m",
+  );
+  const intraday = (await r.json()).chart.result[0];
+  ensure(intraday.meta.symbol === "^TNX");
+  const values = intraday.indicators.quote[0].close;
+  const i = intraday.timestamp.findLastIndex((t, i) =>
+    validRate(t, values[i], day, now),
+  );
+  ensure(i >= 0, "No same-session ^TNX quote before 16:00 ET");
+  return [intraday.timestamp[i], values[i]];
 }
 function target(now) {
   const i = sessions.findLastIndex((row) => row[1] <= now);
@@ -175,7 +218,7 @@ function step(p, date, exp, momentum, bull, danger) {
     vm: danger ? "DANGER" : held ? "ACTIVE" : "IDLE",
   };
 }
-function calculate(frames, current, prior, macro, now) {
+function calculate(frames, current, prior, now) {
   const { day, i, locked } = current;
   const close = (symbol, n) =>
     dayWindow(frames[symbol], i, n).map((x) => x.close);
@@ -193,25 +236,31 @@ function calculate(frames, current, prior, macro, now) {
     funds: { HYG, LQD },
     spread_pct: adjustedSpread(HYG.adjusted_pct, LQD.adjusted_pct),
   };
+  ensure(
+    validRate(frames["^TNX"].stamp, frames["^TNX"].get(day)?.close, day, now),
+  );
   const rates = close("^TNX", 63),
     y10 = rates.at(-1),
     rates_min = Math.min(...rates),
     rates_max = Math.max(...rates);
   ensure(rates_max > rates_min);
-  const vix = close("^VIX", 900),
+  const vix = close("^VIX", 1450),
     move = dates
-      .slice(i - 899, i + 1)
+      .slice(i - 1449, i + 1)
       .map((d) => frames["^MOVE"].get(d)?.close);
   ensure(
     move.at(-1) > 0 &&
-      move.filter(Number.isFinite).length >= 504 &&
+      move.slice(0, -499).filter(Number.isFinite).length >= 756 &&
       move.every((x) => x === undefined || (Number.isFinite(x) && x > 0)),
   );
-  const year = Number(day.slice(0, 4)),
-    month = Number(day.slice(5, 7));
-  const cutoff = String(year - 10) + day.slice(4);
-  const start = dates.findIndex((d) => d > cutoff);
-  const px = dayWindow(frames["^GSPC"], i, i - start + 63);
+  dayWindow(frames["^GSPC"], i, 63);
+  const px = Array.from(frames["^GSPC"])
+    .filter(
+      ([date, x]) =>
+        date <= day && Number.isFinite(x.low) && Number.isFinite(x.high),
+    )
+    .map((x) => x[1]);
+  const series = close("SPY", 541);
   const widths = [];
   let hi = [],
     lo = [];
@@ -242,25 +291,25 @@ function calculate(frames, current, prior, macro, now) {
     vtExp,
     t02;
   for (let lag = gap - 1; lag >= 0; lag--) {
-    const last = px.length - lag,
-      spx = px.slice(last - 41, last).map((x) => x.close);
+    const last = series.length - lag,
+      spx = series.slice(last - 41, last);
     rv20 = vol(spx, 20);
     rv40 = vol(spx, 40);
     vtExp = 1000 / Math.max(rv20, rv40);
     t02 = rounded(roc(spx.at(-1), spx.at(-29)));
     ensure(Number.isFinite(vtExp) && vtExp > 0);
     const end = vix.length - lag,
-      observed = move.slice(0, end).filter(Number.isFinite).slice(-252);
-    vix_avg = mean(vix.slice(end - 252, end));
+      observed = move.slice(0, end).filter(Number.isFinite).slice(-756);
+    vix_avg = mean(vix.slice(end - 756, end));
     move_avg = mean(observed);
-    const high = vix[end - 1] > vix_avg && observed.length === 252;
+    const high = vix[end - 1] >= vix_avg + 5 && observed.length === 756;
     state = step(
       state,
       dates[i - lag],
       vtExp,
       t02,
-      high && move[end - 1] < move_avg,
-      high && move[end - 1] > move_avg,
+      high && move[end - 1] < move_avg + 15,
+      high && move[end - 1] >= move_avg + 15,
     );
   }
   const sectors_above = sectorNames.filter((sym) => {
@@ -278,9 +327,7 @@ function calculate(frames, current, prior, macro, now) {
     lqd: LQD.adjusted_pct,
     t65: rounded((100 * (y10 - rates_min)) / (rates_max - rates_min)),
     y10,
-    t18: Number(month === 9),
-    t62: Number(year % 4 === 3),
-    arming: year % 4 === 2 && month === 12 && Number(day.slice(-2)) >= 15,
+    ...cycle(day),
     vm: state.vm,
     vmDays: state.held,
     t63,
@@ -288,10 +335,8 @@ function calculate(frames, current, prior, macro, now) {
     vtExp,
     t02,
     cooldown: state.cooldown,
-    t44: macro.first.yoy_pct,
     rv20,
     rv40,
-    rvol: vol(spy, 20),
     vix: vix.at(-1),
     vix3m: close("^VIX3M", 1)[0],
     rspSpyRoc: roc(rsp.at(-1) / spy.at(-1), rsp[0] / spy.at(-64)),
@@ -318,7 +363,7 @@ function calculate(frames, current, prior, macro, now) {
     as_of: new Date(now * 1000).toISOString(),
     diagnostics: {
       credit,
-      macro,
+      tnx_at: new Date(frames["^TNX"].stamp * 1000).toISOString(),
       move: move.at(-1),
       move_avg,
       vix_avg,
@@ -331,14 +376,14 @@ function calculate(frames, current, prior, macro, now) {
     cross_check: { status: locked ? "not required" : "provisional" },
   };
 }
-async function quotes() {
+async function quotes(day, now) {
   const frames = {};
   let next = 0;
   async function run() {
     while (next < symbols.length) {
       const s = symbols[next++];
       const range =
-        { SPY: "2y", "^GSPC": "15y", "^VIX": "4y", "^MOVE": "4y" }[s] || "6mo";
+        { SPY: "4y", "^GSPC": "100y", "^VIX": "6y", "^MOVE": "6y" }[s] || "6mo";
       const r = await fetchVendor(
         "https://query1.finance.yahoo.com/v8/finance/chart/" +
           encodeURIComponent(s) +
@@ -346,72 +391,19 @@ async function quotes() {
           range +
           "&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
       );
-      frames[s] = decodePrices(await r.json(), s);
+      const payload = await r.json();
+      frames[s] = decodePrices(payload, s);
+      if (s === "^TNX") {
+        const [stamp, close] = await tnxQuote(
+          payload.chart.result[0].meta,
+          day,
+          now,
+        );
+        frames[s].set(day, { close });
+        frames[s].stamp = stamp;
+      }
     }
   }
   await Promise.all([run(), run(), run(), run()]);
   return frames;
-}
-async function fred(code, asOf) {
-  const url = asOf
-    ? "https://alfred.stlouisfed.org/graph/alfredgraph.csv?id=" +
-      code +
-      "&vintage_date=" +
-      asOf
-    : "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + code;
-  const csv = (await (await fetchVendor(url)).text()).trim().split(/\r?\n/);
-  const head = csv.shift().split(",")[1] || "";
-  if (asOf)
-    ensure(
-      head.startsWith(code + "_") &&
-        /^\d{8}$/.test(head.slice(code.length + 1)) &&
-        head.slice(code.length + 1) <= asOf.replaceAll("-", ""),
-    );
-  else ensure(head === code);
-  const data = {};
-  for (const line of csv) {
-    const [k, v] = line.split(",");
-    if (/^\d{4}-\d\d-\d\d$/.test(k) && Number(v) > 0) data[k] = Number(v);
-  }
-  ensure(Object.keys(data).length > 12);
-  return data;
-}
-function payroll(values, month) {
-  const yearAgo = String(+month.slice(0, 4) - 1) + month.slice(4);
-  const levels = Object.fromEntries(
-    macroNames.map((k, i) => [k, [values[i][yearAgo], values[i][month]]]),
-  );
-  const privateOnly = (k) =>
-    levels.PAYEMS[k] - levels.USGOVT[k] - levels.USEHS[k];
-  ensure(privateOnly(0) > 0 && privateOnly(1) > 0);
-  return { levels, yoy_pct: rounded(roc(privateOnly(1), privateOnly(0))) };
-}
-async function payrollUpdate(known, now) {
-  const series = await Promise.all(macroNames.map((s) => fred(s)));
-  const months = series.map((v) => Object.keys(v).at(-1)),
-    month = months[0];
-  ensure(
-    months.every((m) => m === month) &&
-      month >= known.month &&
-      month.slice(0, 7) < iso(now).slice(0, 7) &&
-      now - Date.parse(month) / 1000 <= 75 * 86400,
-  );
-  const revised = payroll(series, month);
-  if (month === known.month) return { ...known, revised };
-  let lo = Date.parse(month) / 86400000 + 32,
-    hi = Math.floor(now / 86400);
-  lo -= new Date(lo * 86400000).getUTCDate() - 1;
-  const vintage = (d) => fred("PAYEMS", iso(d * 86400));
-  while (lo < hi) {
-    const mid = Math.floor((lo + hi) / 2);
-    if ((await vintage(mid))[month]) hi = mid;
-    else lo = mid + 1;
-  }
-  ensure(!(await vintage(lo - 1))[month]);
-  const day = iso(lo * 86400),
-    first = payroll(
-      await Promise.all(macroNames.map((s) => fred(s, day))),
-      month,
-    );
-  return { month, vintage: day, first, revised };
 }

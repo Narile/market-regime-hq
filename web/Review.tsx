@@ -58,7 +58,7 @@ export function ScoreAudit({
     snap.locked;
   const matches =
     comparison &&
-    s.vm === "IDLE" &&
+    s.vm === "ACTIVE" &&
     d &&
     Math.abs(d.move - audit.close.move) < 0.005 &&
     Math.abs(s.vix - audit.close.vix) < 0.005;
@@ -129,7 +129,7 @@ export function ScoreAudit({
           ]}
         >
           <Text style={[ui.text, { flex: 1, fontWeight: "700" }]}>
-            {r.macro_veto ? "Before veto" : "Total"}
+            {r.score_capped ? "Before cap" : "Total"}
           </Text>
           {comparison && <Text style={ui.text}>{b.score}</Text>}
           <Text
@@ -141,42 +141,66 @@ export function ScoreAudit({
             {r.raw_score}
           </Text>
         </View>
-        {r.macro_veto && (
+        {r.score_capped && (
           <Text style={[ui.text, { color: C.red }]}>
-            Macro veto · 28-point ceiling · Final {r.score}/100
+            {r.sep_cap ? "September" : "VIX/MOVE danger"} · 34-point ceiling ·
+            Final {r.score}/100
           </Text>
         )}
       </View>
-      {matches && (
-        <>
-          <Text style={ui.label}>Why the scores differ</Text>
+      {comparison && (
+        <View style={ui.tile}>
+          <Text
+            style={[
+              ui.label,
+              {
+                color: cols.every((k) => b.points[k] === r.points[k])
+                  ? C.green
+                  : C.amber,
+              },
+            ]}
+          >
+            {cols.every((k) => b.points[k] === r.points[k])
+              ? "All five components match"
+              : "Component differences"}{" "}
+            · {r.score} vs {b.score}
+          </Text>
           <Text style={ui.text}>
-            The supplied baseline gives VIX/MOVE 20 points for an active signal
-            on day 10. The saved market data gives it 10 points for an idle
-            signal. The other four components agree.
+            {cols
+              .filter((k) => b.points[k] !== r.points[k])
+              .map((k) => names[k] + " " + r.points[k] + " vs " + b.points[k])
+              .join(" · ") ||
+              "The independent Yahoo close and reference agree on points."}
           </Text>
-          <View style={ui.tile}>
-            <Text style={[ui.label, { color: C.amber }]}>
-              Implied entry · {audit.implied_entry.day}
-            </Text>
-            <Text style={ui.text}>
-              VIX {audit.implied_entry.vix.toFixed(2)} · Average{" "}
-              {audit.implied_entry.vix_mean.toFixed(2)}
-              {"\n"}MOVE {audit.implied_entry.move.toFixed(2)} · Average{" "}
-              {audit.implied_entry.move_mean.toFixed(2)}
-            </Text>
-            <Text style={ui.small}>
-              Both were above their 252-observation averages. A bull trigger
-              requires VIX above and MOVE below. The last qualifying day was{" "}
-              {audit.most_recent_bull}, outside the 63-session window.
-            </Text>
-          </View>
-          <Text style={[ui.small, { color: C.amber }]}>
-            The original MOVE series is still needed to reconcile the supplied
-            baseline.
+          <Text style={ui.small}>
+            Range position {s.t65.toFixed(2)}% vs{" "}
+            {baseline.inputs.t65.toFixed(2)}% · VIX / MOVE {s.vm} day {s.vmDays}{" "}
+            vs {baseline.inputs.vm} day {baseline.inputs.vmDays}.
           </Text>
-        </>
+          {matches && (
+            <>
+              <Text style={ui.label}>
+                Reference entry · {audit.implied_entry.day}
+              </Text>
+              <Text style={ui.text}>
+                VIX {audit.implied_entry.vix.toFixed(2)} ≥{" "}
+                {(audit.implied_entry.vix_mean + 5).toFixed(2)} · MOVE{" "}
+                {audit.implied_entry.move.toFixed(2)} &lt;{" "}
+                {(audit.implied_entry.move_mean + 15).toFixed(2)}
+              </Text>
+              <Text style={ui.small}>
+                The 756-observation rule confirms the reference entry. The
+                replay began its hold earlier. New triggers during a hold do not
+                restart the 63-session clock.
+              </Text>
+            </>
+          )}
+        </View>
       )}
+      <Text style={ui.small}>
+        Points sum to {cols.reduce((n, k) => n + r.points[k], 0)} ·{" "}
+        {r.score_capped ? "34-point limit" : "No cap"} · Final {r.score}/100
+      </Text>
       <Text style={ui.label}>Inputs behind the score</Text>
       <Text style={ui.text}>
         {s.mode === "base"
@@ -188,8 +212,8 @@ export function ScoreAudit({
         September {r.states.T18}
       </Text>
       <Text style={ui.small}>
-        Payrolls, compression, volatility and breadth provide context and carry
-        no direct score weight.
+        Compression, rebounds, realized volatility and breadth provide context
+        and carry no direct score weight.
       </Text>
     </Sheet>
   );
@@ -234,11 +258,15 @@ export function WidgetPreview({
         ? "FEED HELD"
         : offline
           ? "OFFLINE"
-          : r?.macro_veto
-            ? "MACRO VETO"
-            : base?.locked
-              ? "BASE · CLOSE"
-              : "BASE · INTRADAY";
+          : r?.score_capped
+            ? r.sep_cap
+              ? "SEPTEMBER"
+              : "DANGER"
+            : r?.t65_stress_warning
+              ? "STRESS >80%"
+              : base?.locked
+                ? "BASE · CLOSE"
+                : "BASE · INTRADAY";
   const paused = stale || base?.fault || offline;
   return (
     <Sheet title="Home Screen widgets" close={close}>
@@ -289,7 +317,13 @@ export function WidgetPreview({
                   ui.label,
                   {
                     fontSize: 10,
-                    color: paused ? C.amber : r.macro_veto ? C.red : C.cyan,
+                    color: paused
+                      ? C.amber
+                      : r.score_capped
+                        ? C.red
+                        : r.t65_stress_warning
+                          ? C.amber
+                          : C.cyan,
                   },
                 ]}
               >
@@ -306,7 +340,7 @@ export function WidgetPreview({
               </Text>
               <Text style={[ui.text, { fontWeight: "700" }]}>
                 {r.macro_veto && paused
-                  ? "Macro veto"
+                  ? "September"
                   : r.stance.split(" — ")[0]}
               </Text>
               <Text style={ui.small}>Core {r.core_count}/2</Text>
@@ -326,9 +360,24 @@ export function WidgetPreview({
                 <Text style={ui.text}>Core {r.core_equity}%</Text>
                 <Text style={ui.text}>Macro {r.macro_equity}%</Text>
                 <Text
-                  style={[ui.small, { color: r.macro_veto ? C.red : C.green }]}
+                  style={[
+                    ui.small,
+                    {
+                      color: r.score_capped
+                        ? C.red
+                        : r.t65_stress_warning
+                          ? C.amber
+                          : C.green,
+                    },
+                  ]}
                 >
-                  {r.macro_veto ? "Macro veto" : "Gate clear"}
+                  {r.sep_cap
+                    ? "September"
+                    : r.score_capped
+                      ? "Danger"
+                      : r.t65_stress_warning
+                        ? "Rate caution"
+                        : "No cap"}
                 </Text>
               </View>
             )}

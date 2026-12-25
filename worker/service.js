@@ -2,7 +2,7 @@
 async function latest(db, locked = false) {
   const row = await db
     .prepare(
-      "SELECT snapshot FROM readings " +
+      "SELECT snapshot FROM readings43 " +
         (locked ? "WHERE locked=1 " : "") +
         "ORDER BY seq DESC LIMIT 1",
     )
@@ -10,21 +10,14 @@ async function latest(db, locked = false) {
   return row ? JSON.parse(row.snapshot) : initial;
 }
 async function update(db, now, targetDay, last, info) {
-  let macro = info?.macro ? JSON.parse(info.macro) : last.diagnostics.macro;
-  let macroDay = info?.macro_date || "";
   let reason = null;
   try {
-    if (macroDay !== iso(now)) {
-      macro = await payrollUpdate(macro, now);
-      macroDay = iso(now);
-    }
     const previous = await latest(db, true);
     if (previous.day >= targetDay.day) return;
     const snap = calculate(
-      await quotes(),
+      await quotes(targetDay.day, now),
       targetDay,
       previous.state,
-      macro,
       now,
     );
     const diffs = changes(last.inputs, snap.inputs);
@@ -39,7 +32,7 @@ async function update(db, now, targetDay, last, info) {
       : null;
     await db
       .prepare(
-        "INSERT OR IGNORE INTO readings(stamp,day,locked,snapshot,event) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM refresh WHERE id=1 AND started=?)",
+        "INSERT OR IGNORE INTO readings43(stamp,day,locked,snapshot,event) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM refresh43 WHERE id=1 AND started=?)",
       )
       .bind(
         now,
@@ -51,25 +44,28 @@ async function update(db, now, targetDay, last, info) {
       )
       .run();
   } catch (e) {
-    reason =
-      e.message === "A second vendor must confirm this close."
-        ? e.message
-        : "Waiting for complete, verified market data.";
+    reason = [
+      "A second vendor must confirm this close.",
+      "No same-session ^TNX quote before 16:00 ET",
+    ].includes(e.message)
+      ? e.message
+      : "Waiting for complete, verified market data.";
   } finally {
     await db
       .prepare(
-        "UPDATE refresh SET finished=1,reason=?,macro=?,macro_date=? WHERE id=1 AND started=?",
+        "UPDATE refresh43 SET finished=1,reason=? WHERE id=1 AND started=?",
       )
-      .bind(reason, JSON.stringify(macro), macroDay, now)
+      .bind(reason, now)
       .run();
   }
 }
 async function market(db, ctx, now, active) {
   let [last, info] = await Promise.all([
     latest(db),
-    db.prepare("SELECT * FROM refresh WHERE id=1").first(),
+    db.prepare("SELECT * FROM refresh43 WHERE id=1").first(),
   ]);
-  const current = health(last, now);
+  const inputs = { ...last.inputs, ...cycle(et(now).day) };
+  const current = health({ ...last, inputs, result: model(inputs) }, now);
   if (now < sessions[dates.indexOf(last.day)][1])
     return {
       ...current,
@@ -101,7 +97,7 @@ async function market(db, ctx, now, active) {
   if (active && need && ready) {
     const res = await db
       .prepare(
-        "INSERT INTO refresh(id,started,finished) VALUES (1,?,0) ON CONFLICT(id) DO UPDATE SET started=excluded.started,finished=0 WHERE refresh.started=? AND refresh.started<?",
+        "INSERT INTO refresh43(id,started,finished) VALUES (1,?,0) ON CONFLICT(id) DO UPDATE SET started=excluded.started,finished=0 WHERE refresh43.started=? AND refresh43.started<?",
       )
       .bind(now, info?.started ?? -1, now)
       .run();
@@ -123,36 +119,34 @@ function chartPoint(k, snap) {
     T65: s.t65,
     T18: s.t18,
     T62: s.t62,
-    T11: s.vix > d.vix_avg ? Math.sign(d.move_avg - d.move) : 0,
+    T11: s.vix >= d.vix_avg + 5 ? (d.move < d.move_avg + 15 ? 1 : -1) : 0,
     T63: s.t63,
     T02: s.t02,
     T74: s.vtExp,
-    T44: d.macro.revised.yoy_pct,
-    rvol: s.rvol,
+    rvol: s.rv20,
     curve: r.vix_ratio,
     breadth: s.sec,
   }[k];
-  return [k === "T44" ? d.macro.month : snap.day, Number(val.toFixed(5))];
+  return [snap.day, Number(val.toFixed(5))];
 }
 async function history(db, k) {
   const base = charts[k],
     points = new Map(base.recent);
   const rows = await db
     .prepare(
-      "SELECT snapshot FROM readings WHERE locked=1 ORDER BY seq DESC LIMIT 270",
+      "SELECT snapshot FROM readings43 WHERE locked=1 ORDER BY seq DESC LIMIT 270",
     )
     .all();
   for (const entry of rows.results.reverse()) {
     const [day, v] = chartPoint(k, JSON.parse(entry.snapshot));
     points.set(day, v);
   }
-  const arr = [...points].sort(([a], [b]) => a.localeCompare(b)),
-    end = arr.at(-1)[0],
-    cutoff = String(+end.slice(0, 4) - 1) + end.slice(4);
+  const arr = [...points].sort(([a], [b]) => a.localeCompare(b));
   const long = new Map(base.long.map((pair) => [pair[0].slice(0, 7), pair]));
   for (const pair of arr) long.set(pair[0].slice(0, 7), pair);
   return {
-    recent: arr.filter((row) => row[0] >= cutoff),
+    recent: arr.slice(-252),
+    ...(base.missing ? { missing: base.missing } : {}),
     long: [...long.values()].slice(-361),
   };
 }
@@ -307,7 +301,17 @@ async function route(request, env, ctx, now) {
       return send({ error: "Invalid mode" }, 422);
     const snap = await market(db, ctx, now, true),
       inputs = { ...snap.inputs, mode };
-    return send({ ...snap, inputs, result: model(inputs) });
+    // Pre-score midnight changes so an open tab can flip even during network loss.
+    const today = et(now).day,
+      nextDate = iso(Date.parse(today) / 1000 + 86400);
+    let calendar_next;
+    if (JSON.stringify(cycle(today)) !== JSON.stringify(cycle(nextDate))) {
+      const t = Date.parse(nextDate) / 1000;
+      const midnight = et(t + 14400).day === nextDate ? t + 14400 : t + 18000;
+      const next = { ...inputs, ...cycle(nextDate) };
+      calendar_next = { at: midnight, inputs: next, result: model(next) };
+    }
+    return send({ ...snap, inputs, result: model(inputs), calendar_next });
   }
   if (get && p.startsWith("/api/chart/") && Object.hasOwn(charts, p.slice(11)))
     return send(await history(db, p.slice(11)));
@@ -315,7 +319,7 @@ async function route(request, env, ctx, now) {
     const snap = await market(db, ctx, now, true);
     const recent = await db
       .prepare(
-        "SELECT seq,event FROM readings WHERE event IS NOT NULL ORDER BY seq DESC LIMIT 40",
+        "SELECT seq,event FROM readings43 WHERE event IS NOT NULL ORDER BY seq DESC LIMIT 40",
       )
       .all();
     return send({

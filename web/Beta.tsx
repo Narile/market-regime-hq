@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Text, TextInput, View, Pressable } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "./Icons";
 import { Sheet } from "./Sheets";
 import { ui, Button } from "./Dashboard";
 import { C, Snapshot, api } from "./model";
@@ -28,7 +28,7 @@ export function BetaBar({ onPress }: { onPress: () => void }) {
             { color: C.cyan, fontSize: 10, letterSpacing: 1.4 },
           ]}
         >
-          BETA 4.2 · TESTING ONLY
+          BETA v4.3 · TESTING ONLY
         </Text>
         <Text style={[ui.small, { fontSize: 12 }]}>
           Scores are under review.

@@ -17,11 +17,12 @@ const api = Function(
       .map((k) => read("worker/" + k + ".js"))
       .join("\n")
       .split("export default")[0] +
-    ";return {calculate,decodePrices,model,checked,changes,health,target,step,market,route,creditCheck,symbols}",
+    ";return {calculate,decodePrices,model,checked,changes,health,target,step,market,route,creditCheck,symbols,cycle,et,validRate}",
 )(initial, sessions, charts);
 function setup() {
   const db = new DatabaseSync(":memory:");
   db.exec(read("drizzle/0000_beta.sql"));
+  db.exec(read("drizzle/0001_rules43.sql"));
   const DB = {
     prepare(sql) {
       const q = db.prepare(sql);
@@ -68,9 +69,9 @@ test("Hosted bundle only exposes allowlisted files", async () => {
   const js = await (await fetch(html.match(/script src="([^"]+)"/)[1])).text();
   assert.match(js, /Send feedback/);
   assert.match(js, /Share beta link/);
-  assert.doesNotMatch(js, /Reports & downloads|\/files\//);
+  assert.doesNotMatch(js, /Market-Regime-HQ.zip|Reports & downloads/);
+  assert.match(await (await fetch("/files/")).text(), /5\/5 passed/);
   for (const p of [
-    "/files/",
     "/files/Market-Regime-HQ.zip",
     "/api/spec",
     "/.env",
@@ -100,7 +101,7 @@ test("All fourteen presets, both modes, match Python", () => {
   for (const row of Object.values(data("tests/presets")).flat())
     assert.deepEqual(api.model(api.checked(row.inputs)), row.result);
 });
-test("The 14 charts and alert preview work independently of the current score", async () => {
+test("The 13 charts and alert preview work independently of the current score", async () => {
   const { send } = setup();
   const get = async (p) => (await send(p)).json();
   for (const key of Object.keys(charts)) {
@@ -109,7 +110,7 @@ test("The 14 charts and alert preview work independently of the current score", 
     assert.deepEqual(r.long, charts[key].long);
   }
   const snap = await get("/api/snapshot");
-  assert.equal(snap.result.score, 70);
+  assert.equal(snap.result.score, 75);
   assert.equal(snap.stale, false);
   assert.equal(
     (await get("/api/snapshot?mode=extra_patient")).inputs.mode,
@@ -123,7 +124,7 @@ test("The 14 charts and alert preview work independently of the current score", 
     ["T65"],
   );
   assert.deepEqual(await get("/api/snapshot"), snap);
-  assert.equal(Object.keys((await get("/api/alerts")).watch).length, 9);
+  assert.equal(Object.keys((await get("/api/alerts")).watch).length, 8);
 });
 test("Feedback stored once, escaped in owner-only inbox, inaccessible to other testers", async () => {
   const { send, db } = setup();
@@ -177,10 +178,10 @@ test("Reject incomplete simulations and guard thresholds", async () => {
     assert.equal((await send("/api/simulate", invalid)).status, 422);
   assert.equal(
     api.model({ ...initial.inputs, hyg: 0.42, lqd: 1 }).states.CORE_CREDIT,
-    "PASS",
+    "TIGHTENING",
   );
   assert.equal(api.model({ ...initial.inputs, t65: 80 }).macro_veto, false);
-  assert.equal(api.model({ ...initial.inputs, t65: 80.0001 }).score, 28);
+  assert.equal(api.model({ ...initial.inputs, t65: 80.0001 }).score, 61);
 });
 test("NYSE dates, close checkpoint and session expiry respect Christmas and early close", () => {
   const ts = (s) => Date.parse(s) / 1000;
@@ -233,4 +234,53 @@ test("Locks and hold counters are preserved", () => {
   assert.equal(b.vt, "FIRED");
   assert.equal(b.held, 2);
   assert.equal(b.remaining, 62);
+});
+
+test("Cycle changes at July 1 ET and the live quote cutoff is exclusive", async () => {
+  const ts = (s) => Date.parse(s) / 1000;
+  assert.equal(api.cycle(api.et(ts("2027-07-01T03:59:59Z")).day).t62, 1);
+  assert.equal(api.cycle(api.et(ts("2027-07-01T04:00:00Z")).day).t62, 0);
+  assert.equal(
+    api.validRate(
+      ts("2027-06-30T19:59:59Z"),
+      5,
+      "2027-06-30",
+      ts("2027-06-30T20:15:00Z"),
+    ),
+    true,
+  );
+  assert.equal(
+    api.validRate(
+      ts("2027-06-30T20:00:00Z"),
+      5,
+      "2027-06-30",
+      ts("2027-06-30T20:15:00Z"),
+    ),
+    false,
+  );
+  assert.equal(
+    api.validRate(
+      ts("2027-06-29T19:59:59Z"),
+      5,
+      "2027-06-30",
+      ts("2027-06-30T20:15:00Z"),
+    ),
+    false,
+  );
+});
+test("All 25 official expectations and all chart windows", () => {
+  let count = 0;
+  for (const { inputs, checks } of data("tests/reference")) {
+    const result = api.model(api.checked(inputs));
+    for (const [key, v] of Object.entries(checks)) {
+      if (key === "crosstalk_contains")
+        assert.ok(result.crosstalk.some((x) => x.includes(v)));
+      else assert.deepEqual(result[key], v);
+      count++;
+    }
+  }
+  assert.equal(count, 25);
+  assert.equal(Object.keys(charts).length, 13);
+  for (const series of Object.values(charts))
+    assert.equal(series.recent.length, 252);
 });

@@ -81,6 +81,28 @@ function HQ() {
   const request = useRef(0),
     interaction = useRef(0),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Apply the server-scored next calendar state at ET midnight, even if offline.
+  useEffect(() => {
+    const change = live.calendar_next;
+    if (!change || archive) return;
+    const timer = setTimeout(
+      () => {
+        save((now) =>
+          now === live
+            ? {
+                ...live,
+                inputs: change.inputs,
+                result: change.result,
+                calendar_next: undefined,
+              }
+            : now,
+        );
+        void refresh(mode);
+      },
+      Math.max(0, change.at * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [live, mode]);
   const snap = preview ?? live;
   const isStale = useExpiry(live);
   const close = () => {
@@ -89,7 +111,7 @@ function HQ() {
   };
   async function cached(selected: Mode) {
     try {
-      const raw = await AsyncStorage.getItem("snapshot:" + selected);
+      const raw = await AsyncStorage.getItem("snapshot:v43:" + selected);
       if (raw) {
         const stored = JSON.parse(raw);
         if (
@@ -106,21 +128,6 @@ function HQ() {
   async function refresh(selected: Mode, manual = false) {
     const id = ++request.current;
     loading(true);
-    let resolved = false;
-    if (!archive && !loaded) {
-      void cached(selected).then((existing) => {
-        if (
-          existing &&
-          id === request.current &&
-          !existing.reference &&
-          !resolved
-        ) {
-          save(existing);
-          disconnect(true);
-          ready(true);
-        }
-      });
-    }
     try {
       const current = await api<Snapshot>("snapshot?mode=" + selected);
       if (
@@ -130,7 +137,6 @@ function HQ() {
       )
         throw Error("Incomplete market reading");
       if (id !== request.current) return;
-      resolved = true;
       save(current);
       if (current.refreshing && !archive) {
         setTimeout(() => {
@@ -154,7 +160,7 @@ function HQ() {
       disconnect(false);
       if (!archive) {
         void AsyncStorage.setItem(
-          "snapshot:" + selected,
+          "snapshot:v43:" + selected,
           JSON.stringify(current),
         ).catch(() => {});
         const other = selected === "base" ? "extra_patient" : "base";
@@ -166,7 +172,7 @@ function HQ() {
               value.day === current.day
             )
               return AsyncStorage.setItem(
-                "snapshot:" + other,
+                "snapshot:v43:" + other,
                 JSON.stringify(value),
               );
           })
@@ -174,7 +180,6 @@ function HQ() {
       }
     } catch {
       const saved = await cached(selected);
-      resolved = true;
       if (id !== request.current) return;
       disconnect(true);
       if (manual) {
@@ -182,7 +187,17 @@ function HQ() {
         clearTimeout(timer.current);
         timer.current = setTimeout(() => notify(""), 3000);
       }
-      if (saved) save(saved);
+      if (saved)
+        save(
+          saved.calendar_next && saved.calendar_next.at * 1000 <= Date.now()
+            ? {
+                ...saved,
+                inputs: saved.calendar_next.inputs,
+                result: saved.calendar_next.result,
+                calendar_next: undefined,
+              }
+            : saved,
+        );
       else if (selected === "base") save(baseline);
       else {
         choose("base");
@@ -278,7 +293,7 @@ function HQ() {
           "% | VIX/MOVE " +
           snap.inputs.vm +
           " | Macro " +
-          split(snap.result.macro_equity),
+          snap.result.macro_stance,
       );
       notify("Summary copied");
     } catch {
@@ -534,7 +549,7 @@ function HQ() {
           }}
         />
         <View style={ui.between}>
-          <Text style={ui.small}>Market Regime HQ · Beta 4.2</Text>
+          <Text style={ui.small}>Market Regime HQ · Beta v4.3</Text>
           <Text style={ui.small}>
             {preview
               ? "No effect on live signals"
@@ -593,6 +608,11 @@ function HQ() {
             )}
           </View>
           <Button
+            label="Verification reports"
+            icon="check-circle"
+            onPress={() => window.location.assign("/files/")}
+          />
+          <Button
             label="Beta feedback"
             icon="message-square"
             onPress={() => open("feedback")}
@@ -650,7 +670,14 @@ function HQ() {
           {live.diagnostics && (
             <Text style={ui.small}>
               {live.diagnostics.sources.HYG} · HYG/LQD adjusted close{"\n"}
-              ALFRED vintage {live.diagnostics.macro.vintage}
+              ^TNX · {live.diagnostics.sources["^TNX"]} · {live.day} ·{" "}
+              {new Date(live.diagnostics.tnx_at).toLocaleTimeString("en-US", {
+                timeZone: "America/New_York",
+                hour12: false,
+              })}{" "}
+              ET
+              {"\n"}
+              {live.inputs.y10.toFixed(3)}% · Same-session quote before 16:00 ET
               {"\n"}Next session close {live.execution}
             </Text>
           )}

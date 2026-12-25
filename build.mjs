@@ -11,7 +11,9 @@ const manifest = JSON.parse(read(".openai/hosting.json"));
 if (!manifest.project_id || manifest.d1 !== "DB")
   throw Error("Missing hosting configuration");
 const root = "client";
-const files = {};
+const files = {
+  "/files/": ["text/html; charset=utf-8", read("report.html"), false],
+};
 function add(path, type, binary = false) {
   const data = readFileSync(root + path);
   files[path] = [type, data.toString(binary ? "base64" : "utf8"), binary];
@@ -34,7 +36,7 @@ html = html
   .replace("initial-scale=1,", "initial-scale=1, viewport-fit=cover,")
   .replace(
     "<title>Market Regime HQ</title>",
-    `<title>Market Regime HQ · Beta</title>
+    `<title>Market Regime HQ · Beta v4.3</title>
 <meta name="description" content="Explore the market regime score, charts and scenarios. Beta for testing only.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#070B14">
@@ -56,7 +58,7 @@ files["/"] = ["text/html; charset=utf-8", html, false];
 const ver = createHash("sha256").update(html).digest("hex").slice(0, 12);
 files["/beta-sw.js"] = [
   js,
-  `const version="regime-web-${ver}",paths=${JSON.stringify(Object.keys(files))};
+  `const version="regime-web-${ver}",paths=${JSON.stringify(Object.keys(files).filter((p) => !p.startsWith("/files/")))};
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(version);await c.addAll(paths);await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("regime-web-")&&n!==version)await caches.delete(n);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{const url=new URL(e.request.url);if(e.request.method==='GET'&&url.origin===location.origin&&!url.search&&paths.includes(url.pathname))e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))})`,

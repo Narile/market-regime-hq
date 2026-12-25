@@ -2,7 +2,7 @@
   "expo": {
     "name": "Market Regime HQ",
     "slug": "market-regime-hq",
-    "version": "4.2.0",
+    "version": "4.3.0",
     "scheme": "regimehq",
     "orientation": "default",
     "userInterfaceStyle": "dark",

@@ -41,7 +41,7 @@ export function Sheet({
   return (
     <Modal
       transparent
-      animationType="slide"
+      animationType={Platform.OS === "web" ? "none" : "slide"}
       onRequestClose={close}
       statusBarTranslucent
     >
@@ -49,6 +49,16 @@ export function Sheet({
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{
           flex: 1,
+          // React Native Web's ModalPortal appends its host to document.body.
+          ...(Platform.OS === "web"
+            ? ({
+                position: "fixed",
+                inset: 0,
+                width: "100vw",
+                height: "100dvh",
+                maxHeight: "100dvh",
+              } as any)
+            : {}),
           backgroundColor: "#030710BB",
           alignItems: "center",
           justifyContent: "flex-end",
@@ -109,17 +119,17 @@ export function Details({
     CORE_TREND: "SPY",
     CORE_CREDIT: "HYG",
     T11: "^MOVE",
+    T74: "SPY",
+    T02: "SPY",
     T65: "^TNX",
     rvol: "SPY",
     curve: "^VIX",
     breadth: "RSP",
   };
   const provider =
-    id === "T44"
-      ? "ALFRED"
-      : id === "T18" || id === "T62"
-        ? "Calendar"
-        : d?.sources[vendors[id] ?? "^GSPC"];
+    id === "T18" || id === "T62"
+      ? "Calendar"
+      : d?.sources[vendors[id] ?? "^GSPC"];
   const source =
     simulated || snap.reference
       ? (simulated ? "Simulation" : "Reference") +
@@ -143,19 +153,14 @@ export function Details({
       " sessions",
     ...(d
       ? {
-          T44:
-            "ALFRED " +
-            d.macro.vintage +
-            " · revised " +
-            fmt(d.macro.revised.yoy_pct, 3),
           T65:
-            "Range " +
+            "^TNX range · " +
             d.rates_min.toFixed(3) +
             "–" +
             d.rates_max.toFixed(3) +
             "%",
           T11:
-            "VIX average " +
+            "756d VIX mean " +
             d.vix_avg.toFixed(2) +
             " · MOVE " +
             d.move.toFixed(2) +
@@ -174,21 +179,6 @@ export function Details({
       <Text style={ui.small}>
         {note}
         {extra[id] ? "\n" + extra[id] : ""}
-        {id === "T44" && d?.macro.first
-          ? "\nFirst release · " +
-            d.macro.month.slice(0, 7) +
-            " · thousands\n" +
-            Object.entries(d.macro.first.levels)
-              .map(
-                ([key, pair]) =>
-                  key +
-                  "  " +
-                  pair[0].toLocaleString() +
-                  " → " +
-                  pair[1].toLocaleString(),
-              )
-              .join("\n")
-          : ""}
         {id === "CORE_CREDIT" && d?.credit
           ? "\n" +
             d.credit.sessions +
@@ -222,19 +212,20 @@ export function Details({
       </Text>
       <History
         key={id + s.mode}
+        cycleStatus={r.states.T62}
         id={id === "CORE_TREND" && s.mode === "extra_patient" ? "EP" : id}
       />
       <Text style={ui.label}>What it means</Text>
       <Text style={ui.text}>{meaning}</Text>
       <Text style={ui.label}>Formula</Text>
       <Text style={[ui.text, { color: C.cyan }]}>{formula}</Text>
-      {meta.backtest_stats && (
+      {meta.replication_stats && (
         <>
-          <Text style={ui.label}>Historical evidence · {meta.grade}</Text>
+          <Text style={ui.label}>Replication evidence</Text>
           <Text style={ui.small}>
-            {meta.backtest_stats.effect_desc}
+            {meta.replication_stats.effect_desc}
             {"\n"}
-            {meta.backtest_stats.verdict} · q = {meta.backtest_stats.q_bh}
+            {meta.replication_stats.verdict}
           </Text>
         </>
       )}
@@ -297,6 +288,15 @@ export function Simulator({
     if (label) version((v) => v + 1);
     pick(label);
     if (!label && update.vm === "ACTIVE" && next.vmDays === 0) next.vmDays = 1;
+    if (next.t18) {
+      next.t62 = 0;
+      next.arming = false;
+    }
+    if (update.t62 !== undefined) next.arming = false;
+    if (update.rv20 !== undefined || update.rv40 !== undefined) {
+      const v = Math.max(next.rv20, next.rv40);
+      if (v > 0) next.vtExp = 1000 / v;
+    }
     set(next);
     edit(next);
   }
@@ -312,11 +312,17 @@ export function Simulator({
             </Text>
             <Badge
               text={
-                snap.result.macro_veto
-                  ? "Macro veto"
-                  : "Core " + snap.result.core_count + "/2"
+                snap.result.sep_cap
+                  ? "September caution"
+                  : snap.result.t65_stress_warning
+                    ? "STRESS >80%"
+                    : "Core " + snap.result.core_count + "/2"
               }
-              color={snap.result.color}
+              color={
+                snap.result.t65_stress_warning && !snap.result.score_capped
+                  ? C.amber
+                  : snap.result.color
+              }
             />
             <Button
               label={archive ? "Reset" : "Reset to live"}
@@ -352,6 +358,9 @@ export function Simulator({
       {!archive && (
         <>
           <Text style={ui.label}>Signal overrides</Text>
+          <Text style={ui.small}>
+            Jan–Jun only (19/19 pos since 1950) · OFF Jul 1
+          </Text>
           {choices.map(([key, labels, values], j) => (
             <View key={key} style={ui.between}>
               <Text style={ui.small}>
@@ -359,7 +368,7 @@ export function Simulator({
                   [
                     "September",
                     "VIX / MOVE",
-                    "Year 3",
+                    "Presidential Year 3 (H1 Only)",
                     "Cycle countdown",
                     "Washout",
                   ][j]
@@ -381,7 +390,11 @@ export function Simulator({
           <View style={[ui.between, { rowGap: 12 }]}>
             {(Object.keys(fields) as (keyof Inputs)[]).map((k) => (
               <Field
-                key={k + revision}
+                key={
+                  k +
+                  revision +
+                  (k === "vtExp" ? "-" + draft.rv20 + "-" + draft.rv40 : "")
+                }
                 label={fields[k]!}
                 value={draft[k] as number}
                 edit={(value) => patch({ [k]: value })}

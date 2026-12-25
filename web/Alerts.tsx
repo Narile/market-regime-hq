@@ -30,30 +30,28 @@ type Feed = {
   native: boolean;
 };
 const labels: Record<string, string> = {
-  T65: "10Y gate",
-  September: "September veto",
+  T65: "Live ^TNX stress",
+  September: "September caution",
   T11: "VIX / MOVE",
   Base: "Base trend",
   "Extra-Patient": "Extra-Patient",
   Credit: "Credit test",
   T02: "Momentum",
   T74: "Washout",
-  T44: "Payrolls",
 };
 const pretty = (s: string) =>
   (
     ({
       ACTIVE: "Bull",
       DANGER: "Systemic danger",
-      STALL_SPEED: "Stall speed",
     }) as Record<string, string>
   )[s] ?? s;
 const color = (s: string) =>
-  ["FAIL", "veto on", "DANGER", "CONTRACTION"].includes(s)
+  ["FAIL", "caution on", "DANGER", "CAUTION"].includes(s)
     ? C.red
-    : ["PASS", "veto off", "ACTIVE", "HEALTHY"].includes(s)
+    : ["PASS", "caution off", "ACTIVE", "stress off"].includes(s)
       ? C.green
-      : ["FIRED", "ARMED", "STALL_SPEED"].includes(s)
+      : ["ARMED", "stress on"].includes(s)
         ? C.amber
         : C.cyan;
 const clock = (hour: number) => String(hour).padStart(2, "0") + ":00";
@@ -239,7 +237,7 @@ export function Alerts({
     try {
       const input = preview?.inputs ?? {
         ...live.inputs,
-        ...presets.find(([label]) => label === "10Y breakout")![1],
+        ...presets.find(([label]) => label === "10Y Rate-Stress Warning")![1],
       };
       const r = await api<{ day: string; changes: Flip[] }>(
         "alert-preview",
@@ -303,9 +301,8 @@ export function Alerts({
                 ))}
               </View>
               <Text style={ui.small}>
-                Both trend modes are monitored. Credit passes at a nonnegative
-                spread. A tightening spread remains below that threshold.
-                Payroll alerts do not change the score.
+                Both trend modes are monitored. Credit passes at a strictly
+                positive spread. Zero counts as tightening.
               </Text>
             </>
           ) : (
@@ -338,7 +335,7 @@ export function Alerts({
                 <Text style={[ui.label, { color: C.cyan }]}>Alert preview</Text>
                 <Text style={ui.small}>
                   Compare{" "}
-                  {preview ? "the current simulation" : "a 10Y yield breakout"}{" "}
+                  {preview ? "the current simulation" : "a 10Y stress warning"}{" "}
                   with the latest market snapshot. This sends nothing and leaves
                   history unchanged.
                 </Text>
@@ -349,7 +346,7 @@ export function Alerts({
                       ? "Hide preview"
                       : preview
                         ? "Preview simulation"
-                        : "Preview 10Y breakout"
+                        : "Preview 10Y Rate-Stress Warning"
                   }
                   onPress={() => (example ? show(undefined) : void demo())}
                 />
@@ -372,10 +369,7 @@ export function Alerts({
                   <View style={ui.between}>
                     <Badge
                       color={e.phase === "Intraday" ? C.amber : C.cyan}
-                      text={
-                        e.phase +
-                        (e.phase === "Payroll" ? "" : " · T-" + e.countdown)
-                      }
+                      text={e.phase + (" · T-" + e.countdown)}
                     />
                     <Text style={ui.small}>
                       {new Date(e.stamp).toLocaleString()}

@@ -12,9 +12,10 @@ export type Snapshot = {
   inputs: Inputs;
   result: Result;
   locked?: boolean;
-  refreshing?: boolean;
   reference?: boolean;
   stale?: boolean;
+  refreshing?: boolean;
+  calendar_next?: { at: number; inputs: Inputs; result: Result };
   expires_at?: number;
   age_sessions?: number;
   oldest_day?: string;
@@ -36,12 +37,7 @@ export type Snapshot = {
         }
       >;
     };
-    macro: {
-      first?: { levels: Record<string, [number, number]> };
-      month: string;
-      vintage: string;
-      revised: { yoy_pct: number };
-    };
+    tnx_at: string;
     move: number;
     move_avg: number;
     vix_avg: number;
@@ -53,6 +49,7 @@ export type Snapshot = {
 };
 export const baseline: Snapshot = fixture.baseline;
 export type ChartData = {
+  missing?: string[];
   recent: [string, number][];
   long: [string, number][];
 };
@@ -101,6 +98,8 @@ export const C = {
 export const fmt = (n: number, d = 2) =>
   (n >= 0 ? "+" : "") + n.toFixed(d) + "%";
 export const split = (n: number) => n + "% Equity / " + (100 - n) + "% Cash";
+export const badgeText = (state: string) =>
+  state === "STRESS_WARNING" ? "STRESS >80%" : state;
 export const tone = (s: string) =>
   [
     "PASS",
@@ -116,14 +115,14 @@ export const tone = (s: string) =>
   ].includes(s)
     ? C.green
     : [
-          "VETO",
+          "CAUTION",
           "DANGER",
           "YIELDED",
           "FAIL",
           "BACKWARDATION",
           "STRESS",
           "WASHOUT",
-          "CONTRACTION",
+
           "BLOCKED",
         ].includes(s)
       ? C.red
@@ -142,19 +141,17 @@ export const fields: Partial<Record<keyof Inputs, string>> = {
   epPct: "EP 126d (%)",
   hyg: "HYG 63d TR (%)",
   lqd: "LQD 63d TR (%)",
-  t65: "10Y range (%)",
+  t65: "Live ^TNX range (%)",
   y10: "10Y yield (%)",
   t63: "Range percentile",
   vix: "VIX",
   vix3m: "VIX3M",
-  rvol: "SPY RV20 (%)",
-  t02: "SPX 28d (%)",
-  t44: "Payroll YoY (%)",
+  t02: "SPY 28d (%)",
   sec: "Sectors above (/9)",
   t: "Days to month-end",
   rspSpyRoc: "RSP/SPY ROC (%)",
-  rv20: "SPX RV20 (%)",
-  rv40: "SPX RV40 (%)",
+  rv20: "SPY RV20 (%)",
+  rv40: "SPY RV40 (%)",
   vtExp: "T74 exposure (%)",
   cooldown: "T02 cooldown (d)",
   vmDays: "T11 day (/63)",
@@ -164,23 +161,22 @@ export const choices: [
   string[],
   (string | number | boolean)[],
 ][] = [
-  ["t18", ["Off", "Veto"], [0, 1]],
+  ["t18", ["Off", "Caution"], [0, 1]],
   ["vm", ["Active", "Idle", "Danger"], ["ACTIVE", "IDLE", "DANGER"]],
-  ["t62", ["Off", "On"], [0, 1]],
+  ["t62", ["Off", "H1 only"], [0, 1]],
   ["arming", ["Off", "Arming"], [false, true]],
   ["vt", ["Idle", "Armed", "Fired"], ["IDLE", "ARMED", "FIRED"]],
 ];
 export const names: Record<Instrument, string> = {
   CORE_TREND: "SPY trend",
   CORE_CREDIT: "Hedged credit",
-  T65: "10Y yield range",
+  T65: "10Y Live ^TNX",
   T18: "September",
   T11: "VIX / MOVE",
-  T62: "Presidential cycle",
+  T62: "Presidential Year 3 (H1 Only)",
   T63: "Range compression",
   T74: "Vol-target washout",
   T02: "28d momentum",
-  T44: "Cyclical payrolls",
   curve: "VIX term structure",
   rvol: "SPY realized vol",
   breadth: "Sector breadth",
@@ -205,21 +201,21 @@ export function describe(k: Instrument, s: Inputs, r: Result) {
     CORE_CREDIT: [
       fmt(r.credit_spread),
       "HYG " + fmt(s.hyg) + " − 0.42 × LQD " + fmt(s.lqd),
-      "Only dividend-adjusted 63-session returns count. A nonnegative spread adds 50% equity.",
+      "Only dividend-adjusted 63-session returns count. A strictly positive spread adds 50% equity. A spread from −0.75% through zero is tightening.",
     ],
     T65: [
       s.t65.toFixed(1) + "%",
-      s.y10.toFixed(3) + "% yield · veto >80%",
-      "A breakout above 80% caps the composite at 28 and switches the macro overlay to cash.",
+      s.y10.toFixed(3) + "% yield · stress >80%",
+      "Use a same-session ^TNX quote before 16:00 ET. Watch starts at 60%. Above 80%, the overlay holds the core allocation under rate caution.",
     ],
     T18: [
       s.t18 ? "September" : "Off-window",
       "September only",
-      "The calendar veto overrides a bullish core for the macro overlay.",
+      "September caps the score at 34 and moves the macro overlay to cash.",
     ],
     T11: [
-      r.states.T11 === "VETOED"
-        ? "Neutralized"
+      r.states.T11 === "HEADWIND"
+        ? "Active · 1 pt"
         : s.vm === "ACTIVE"
           ? s.vmDays
             ? "Bull · " + s.vmDays + "/63"
@@ -227,24 +223,22 @@ export function describe(k: Instrument, s: Inputs, r: Result) {
           : s.vm === "DANGER"
             ? "Systemic"
             : "Neutral",
-      "VIX " + s.vix.toFixed(2) + " · 252d means",
-      "The historical edge depends on the rates gate. The chart shows daily triggers (+1 bull, −1 danger), before the holding window.",
+      "VIX " + s.vix.toFixed(2) + " · 756d means",
+      "The chart shows each trigger before the 63-session hold. Stress or September reduces an active signal to one point. Danger caps the score at 34.",
     ],
     T62: [
-      r.macro_veto
-        ? "Overridden"
-        : s.t62
-          ? "Year 3"
-          : s.arming
-            ? "Arms Jan 1"
-            : "Off-cycle",
-      "Year 3 · yields to veto",
-      "The presidential cycle is a structural tailwind only when the macro gate is clear.",
+      s.t62 && !s.t18
+        ? "Year 3 H1"
+        : s.arming && !s.t18
+          ? "Arms Jan 1"
+          : "Off-cycle",
+      "Jan–Jun only (19/19 pos since 1950) · OFF Jul 1",
+      "The first half of presidential Year 3 receives five additional points. The tailwind ends at 00:00 ET on July 1.",
     ],
     T63: [
       s.t63.toFixed(1) + " pct",
-      "10-year rank · carry <5%",
-      "This options carry signal contributes no directional points.",
+      "Expanding rank · carry <5%",
+      "Non-directional volatility gauge · 0 composite points. 2020s regime-flip caveat (higher realized vol across 3 recent clusters).",
     ],
     curve: [
       s.vix.toFixed(2) + " · " + r.vix_ratio.toFixed(2) + "×",
@@ -255,7 +249,7 @@ export function describe(k: Instrument, s: Inputs, r: Result) {
       "Re-risking needs a healed curve, an active qualifier and clear macro gates.",
     ],
     rvol: [
-      s.rvol.toFixed(1) + "%",
+      s.rv20.toFixed(1) + "%",
       "20d annualized · calm <22%",
       "Volatility classifies stress without changing the composite.",
     ],
@@ -266,18 +260,13 @@ export function describe(k: Instrument, s: Inputs, r: Result) {
     ],
     T74: [
       s.vtExp.toFixed(1) + "%",
-      "RV20 " + s.rv20.toFixed(1) + " · RV40 " + s.rv40.toFixed(1),
-      "A rise to 30% exposure only fires after arming at 25% or lower. The chart tracks exposure.",
+      "RV20 " + s.rv20.toFixed(1) + "% · RV40 " + s.rv40.toFixed(1) + "%",
+      "A rise to 30% exposure only fires after arming at 25% or lower. 0 composite points. Post-1950 19/19 combined (12 disjoint periods) · 1931 bear-rally caveat — confirm with Core Trend.",
     ],
     T02: [
       fmt(s.t02, 1),
       "28 sessions · fires ≥16%",
-      "The first threshold crossing starts a 63-session cooldown.",
-    ],
-    T44: [
-      fmt(s.t44),
-      "YoY · warning <1.12%",
-      "This labor signal affects crosstalk only. Live readings use the first release. Historical context uses revised FRED data.",
+      "The first threshold crossing starts a 63-session cooldown. 0 composite points. Post-1950 19/19 combined (12 disjoint periods) · 1931 bear-rally caveat — confirm with Core Trend.",
     ],
   };
   const rule = meta.rules;

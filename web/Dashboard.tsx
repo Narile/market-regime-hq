@@ -8,12 +8,13 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "./Icons";
 import Svg, { Path } from "react-native-svg";
 import {
   C,
   describe,
   tone,
+  badgeText,
   split,
   fmt,
   Instrument,
@@ -74,6 +75,7 @@ export const ui = StyleSheet.create({
     borderColor: C.line,
   },
   button: {
+    maxWidth: "100%",
     paddingHorizontal: 11,
     minHeight: 44,
     minWidth: 44,
@@ -94,10 +96,10 @@ export const ui = StyleSheet.create({
   },
   badge: {
     fontWeight: "700",
-    fontSize: 10.5,
+    fontSize: 10,
     letterSpacing: 0.45,
     borderRadius: 20,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 4,
     overflow: "hidden",
     textTransform: "uppercase",
@@ -123,6 +125,9 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
+      {...(label === "Base" || label === "Extra-Patient"
+        ? { "aria-pressed": active }
+        : {})}
       accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [
@@ -136,7 +141,9 @@ export function Button({
     >
       {icon && <Feather name={icon} size={16} color={ink} />}
       {!compact && (
-        <Text style={{ fontSize: 13, color: ink, fontWeight: "600" }}>
+        <Text
+          style={{ fontSize: 13, color: ink, fontWeight: "600", flexShrink: 1 }}
+        >
           {label}
         </Text>
       )}
@@ -146,7 +153,7 @@ export function Button({
 export function Badge({ text, color }: { text: string; color: string }) {
   return (
     <Text style={[ui.badge, { color, backgroundColor: color + "1A" }]}>
-      {text.replaceAll("_", " ")}
+      {badgeText(text).replaceAll("_", " ")}
     </Text>
   );
 }
@@ -240,8 +247,10 @@ function Gauge({ snap }: { snap: Snapshot }) {
             fontWeight: "800",
           }}
         >
-          {r.macro_veto
-            ? "MACRO VETO"
+          {r.score_capped
+            ? r.sep_cap
+              ? "SEPTEMBER"
+              : "DANGER"
             : r.score >= 85
               ? "FULL RISK-ON"
               : r.score >= 65
@@ -320,7 +329,7 @@ export default function Dashboard({
     small = width < 365;
   const ep = s.mode === "extra_patient";
   const core = [C.red, C.amber, C.green][r.core_count],
-    gate = r.macro_veto ? C.red : C.green;
+    gate = r.score_capped ? C.red : r.t65_stress_warning ? C.amber : C.green;
   const header = (
     <View style={{ gap: 10 }}>
       <View style={ui.between}>
@@ -349,7 +358,7 @@ export default function Dashboard({
       )}
       <Text style={ui.small}>
         {r.macro_veto
-          ? "The macro veto overrides bullish signals until the gate clears."
+          ? "September caps the score at 34 and moves the macro overlay to cash."
           : (ep
               ? "Extra-Patient " + s.epPct.toFixed(1) + "%"
               : "SPY vs. 200-DMA " + fmt(r.trend_diff)) +
@@ -361,20 +370,20 @@ export default function Dashboard({
     </View>
   );
   const pipe: [string, string, string, Instrument][] = [
-    [
-      "Gate",
-      r.macro_veto ? "Veto" : b.T65,
-      r.macro_veto ? C.red : tone(b.T65),
-      s.t18 ? "T18" : "T65",
-    ],
-    ["Vol", b.T11, tone(b.T11), "T11"],
     ["Core", r.core_count + "/2", core, "CORE_TREND"],
-    ["Cycle", b.T62, tone(b.T62), "T62"],
+    ["10Y Live ^TNX", badgeText(b.T65), tone(b.T65), "T65"],
+    [
+      "Year 3 H1 / Sep",
+      s.t18 ? "CAUTION" : b.T62,
+      s.t18 ? C.red : tone(b.T62),
+      s.t18 ? "T18" : "T62",
+    ],
+    ["VIX/MOVE", b.T11, tone(b.T11), "T11"],
   ];
   const posture = (
     <>
       <View style={{ gap: 8 }}>
-        <Text style={ui.label}>Defense-first sequence</Text>
+        <Text style={ui.label}>Decision pipeline</Text>
         <View style={{ flexDirection: "row", gap: 6 }}>
           {pipe.map(([name, state, color, k], i) => (
             <Pressable
@@ -388,6 +397,7 @@ export default function Dashboard({
                   paddingHorizontal: phone ? 5 : 10,
                   borderColor: color + "55",
                   gap: 5,
+                  justifyContent: "space-between",
                 },
               ]}
             >
@@ -401,7 +411,7 @@ export default function Dashboard({
                 0{i + 1} {name}
               </Text>
               <Text
-                style={{ color, fontWeight: "800", fontSize: small ? 10 : 12 }}
+                style={{ color, fontWeight: "800", fontSize: phone ? 10 : 12 }}
               >
                 {state.toUpperCase()}
               </Text>
@@ -412,7 +422,7 @@ export default function Dashboard({
       <View style={{ flexDirection: phone ? "column" : "row", gap: 8 }}>
         {[
           ["Trend + credit", split(r.core_equity), core],
-          ["Macro overlay", split(r.macro_equity), gate],
+          ["Macro overlay", r.macro_stance, gate],
           [
             "Re-risk window",
             r.dip_window,
@@ -435,8 +445,12 @@ export default function Dashboard({
                     : "Month-end in " + s.t + " sessions"
                   : label === "Macro overlay"
                     ? r.macro_veto
-                      ? "Veto in force"
-                      : "Rates and calendar clear"
+                      ? "September caution"
+                      : r.t65_stress_warning
+                        ? "STRESS >80%"
+                        : s.vm === "DANGER"
+                          ? "VIX/MOVE danger"
+                          : "Calendar clear"
                     : r.dip_window === "OPEN"
                       ? "Curve healed"
                       : r.dip_window === "BLOCKED"
@@ -464,8 +478,8 @@ export default function Dashboard({
         <Badge
           color={r.color}
           text={
-            r.macro_veto
-              ? "Veto cap ≤ 28"
+            r.score_capped
+              ? "Score cap ≤ 34"
               : r.score >= 65
                 ? "Bullish bias"
                 : r.score >= 35
@@ -482,9 +496,11 @@ export default function Dashboard({
       <Text style={[ui.label, { color: C.cyan }]}>Signal crosstalk</Text>
       {r.crosstalk.map((line) => {
         const p = line.indexOf(":"),
-          color = /Veto Active|Stress|Defensive/.test(line)
+          color = /September Calendar Caution|Systemic Danger|Defensive/.test(
+            line,
+          )
             ? C.red
-            : /Watch|Split|Neutralized|Yielded/.test(line)
+            : /Watch|Split|Headwind|Rate-Stress|Fired/.test(line)
               ? C.amber
               : /Neutral/.test(line)
                 ? C.cyan
@@ -532,7 +548,7 @@ export default function Dashboard({
             flex: 1,
             borderColor: color + "4C",
             backgroundColor: pressed ? "#1D2E44" : "#0C1526",
-            padding: phone ? 10 : 14,
+            padding: phone ? 8 : 14,
           },
         ]}
       >
@@ -550,7 +566,7 @@ export default function Dashboard({
           <Text
             style={{
               color,
-              fontSize: phone ? 18 : 20,
+              fontSize: phone ? 16 : 20,
               fontWeight: "700",
               letterSpacing: -0.4,
             }}
@@ -576,7 +592,7 @@ export default function Dashboard({
                 top: -2,
                 width: 1,
                 height: 9,
-                backgroundColor: C.red,
+                backgroundColor: C.amber,
               }}
             />
           </View>
@@ -614,7 +630,15 @@ export default function Dashboard({
         <View style={ui.between}>
           <Text style={ui.label}>02 / Macro gate & cycle</Text>
           <Badge
-            text={r.macro_veto ? "Macro veto" : "Gates clear"}
+            text={
+              r.sep_cap
+                ? "September caution"
+                : s.vm === "DANGER"
+                  ? "VIX/MOVE danger"
+                  : r.t65_stress_warning
+                    ? "STRESS >80%"
+                    : "No cap"
+            }
             color={gate}
           />
         </View>
@@ -666,8 +690,11 @@ export default function Dashboard({
         </View>
       </Panel>
       <Panel measure={(y) => section?.(3, y)}>
-        <Text style={ui.label}>04 / Volatility, breadth & conditioners</Text>
-        {grid(["curve", "rvol", "breadth", "T74", "T02", "T44"], 3)}
+        <Text style={ui.label}>04 / Volatility, breadth & rebounds</Text>
+        <View style={{ flexDirection: small ? "column" : "row", gap: 8 }}>
+          {(["curve", "rvol", "breadth"] as Instrument[]).map(tile)}
+        </View>
+        {grid(["T74", "T02"], 2)}
       </Panel>
     </>
   );

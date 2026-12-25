@@ -6,76 +6,122 @@
     }
   ],
   [
-    "Full 2/2 + Year 3",
+    "Dec 31 Full 2/2 + Year 3 H1",
     {
+      "mode": "base",
       "spy": 748.5,
+      "sma": 737.04,
+      "epPct": 82.5,
       "hyg": 1.15,
       "lqd": 1.5,
-      "t62": 1,
-      "t": 0,
-      "sec": 7,
+      "t65": 38.3,
+      "t18": 0,
       "vm": "ACTIVE",
+      "t62": 1,
+      "t63": 77.8,
+      "vt": "IDLE",
       "t02": 1.5,
-      "vmDays": 1
+      "arming": false,
+      "t": 0
     }
   ],
   [
-    "10Y breakout",
+    "10Y Rate-Stress Warning",
     {
+      "mode": "base",
+      "spy": 740.23,
+      "sma": 737.04,
+      "epPct": 82.5,
+      "hyg": 0.1,
+      "lqd": 1.53,
       "t65": 91.5,
+      "t18": 0,
+      "vm": "IDLE",
+      "t62": 0,
+      "t63": 77.8,
+      "vt": "IDLE",
+      "t02": -1.73,
       "y10": 5.28,
-      "vm": "IDLE"
+      "vmDays": 0
     }
   ],
   [
-    "Rates vs VIX/MOVE",
+    "Rates vs. VIX/MOVE Headwind",
     {
-      "t65": 88.5,
-      "y10": 5.24,
+      "mode": "base",
+      "spy": 740.23,
+      "sma": 737.04,
+      "epPct": 82.5,
+      "hyg": 0.1,
+      "lqd": 1.53,
+      "t65": 91.5,
+      "t18": 0,
       "vm": "ACTIVE",
-      "t62": 1,
+      "t62": 0,
+      "t63": 77.8,
+      "vt": "IDLE",
+      "t02": -1.73,
       "vmDays": 1
     }
   ],
   [
-    "September veto",
+    "September Calendar Caution",
     {
-      "t18": 1,
-      "t62": 1,
-      "vm": "ACTIVE",
+      "mode": "base",
+      "spy": 748.5,
+      "sma": 737.04,
+      "epPct": 82.5,
       "hyg": 1.15,
       "lqd": 1.5,
-      "t44": 1.5,
-      "t02": 2,
-      "vmDays": 1
+      "t65": 38.3,
+      "t18": 1,
+      "vm": "ACTIVE",
+      "t62": 0,
+      "t63": 77.8,
+      "vt": "IDLE",
+      "t02": 2.0,
+      "arming": false
     }
   ],
   [
     "Systemic stress",
     {
-      "spy": 718,
-      "epPct": 14.3,
-      "hyg": -2.4,
-      "lqd": 0.8,
+      "mode": "base",
+      "spy": 740.23,
+      "sma": 737.04,
+      "epPct": 82.5,
+      "hyg": 0.1,
+      "lqd": 1.53,
+      "t65": 91.5,
+      "t18": 0,
+      "vm": "DANGER",
+      "t62": 0,
+      "t63": 77.8,
+      "vt": "IDLE",
+      "t02": -1.73,
       "vix": 31.5,
       "vix3m": 28.9,
-      "rvol": 34.5,
-      "vm": "DANGER",
-      "sec": 1
+      "rv20": 34.5
     }
   ],
   [
-    "Washout + thrust",
+    "Dual T74+T02 Rebound",
     {
-      "t02": 17.4,
-      "vt": "FIRED",
-      "vtExp": 32.4,
-      "vix": 21.4,
-      "vix3m": 22.8,
-      "rvol": 29.5,
-      "cooldown": 0,
+      "mode": "base",
+      "spy": 740.23,
+      "sma": 737.04,
+      "epPct": 82.5,
+      "hyg": 0.1,
+      "lqd": 1.53,
+      "t65": 38.3,
+      "t18": 0,
       "vm": "ACTIVE",
-      "vmDays": 10
+      "t62": 0,
+      "t63": 77.8,
+      "vt": "FIRED",
+      "t02": 17.4,
+      "cooldown": 0,
+      "vtExp": 32.4
     }
   ]
 ]

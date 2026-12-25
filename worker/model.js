@@ -1,11 +1,10 @@
-// Super-Composite v4.2. Port of the handoff scorer for the hosted web beta.
+// Super-Composite v4.3. Port of the handoff scorer for the hosted web beta.
 const defaults = {
   y10: 5.02,
   arming: true,
   vmDays: 10,
   vix: 14.82,
   vix3m: 18.71,
-  rvol: 21,
   rv20: 21.1,
   rv40: 26.9,
   vtExp: 37.1,
@@ -35,10 +34,9 @@ function checked(v) {
     sec: [0, 9, 1],
     y10: [-1000, 1000],
   };
-  for (const k of ["hyg", "lqd", "t02", "t44", "rspSpyRoc"])
-    ranges[k] = [-100, 1e4];
+  for (const k of ["hyg", "lqd", "t02", "rspSpyRoc"]) ranges[k] = [-100, 1e4];
   for (const k of ["spy", "sma", "vix", "vix3m"]) ranges[k] = [0.000001, 1e9];
-  for (const k of ["rvol", "rv20", "rv40", "vtExp"]) ranges[k] = [0, 1e9];
+  for (const k of ["rv20", "rv40", "vtExp"]) ranges[k] = [0, 1e9];
   for (const [k, options] of Object.entries(fields))
     if (!options.includes(s[k])) return null;
   for (const [k, [lo, hi, int]] of Object.entries(ranges))
@@ -85,33 +83,37 @@ function model(s) {
   const ep = s.mode === "extra_patient",
     diff = percentChange(s.spy, s.sma);
   const trend = ep ? s.epPct >= 20 : s.spy >= s.sma,
-    partial = ep ? s.epPct >= 15 : diff >= -1.5;
+    partial = ep ? s.epPct >= 12 : diff >= -1.5;
   const credit = adjustedSpread(s.hyg, s.lqd),
-    count = Number(trend) + Number(credit >= 0);
+    count = Number(trend) + Number(credit > 0);
   const rates = s.t65 > 80,
     sep = !!s.t18,
-    veto = rates || sep,
-    blocked = veto && s.vm === "ACTIVE",
+    veto = sep,
+    blocked = (rates || sep) && s.vm === "ACTIVE",
     danger = s.vm === "DANGER";
   const ratio = s.vix / s.vix3m,
     healed = ratio < 0.98 && s.vix < 25,
     dip = healed && (s.vm === "ACTIVE" || s.vt === "FIRED");
   const points = {
-    spy_trend: trend ? 25 : partial ? 10 : 0,
-    credit_tr: credit >= 0 ? 25 : credit >= -1 ? 10 : 0,
-    vix_move_t11: blocked ? 4 : { ACTIVE: 20, IDLE: 10, DANGER: 0 }[s.vm],
-    rates_10y_t65: rates ? 0 : s.t65 >= 65 ? 8 : 15,
+    spy_trend: trend ? 35 : partial ? 15 : 0,
+    credit_tr: credit > 0 ? 35 : credit >= -0.75 ? 15 : 0,
+    vix_move_t11: blocked ? 1 : { ACTIVE: 5, IDLE: 2, DANGER: 0 }[s.vm],
+    rates_10y_t65: rates ? 0 : s.t65 >= 60 ? 5 : 10,
     cycle_cal_t62_t18: sep ? 0 : s.t62 ? 15 : 10,
   };
   const raw = Object.values(points).reduce((a, b) => a + b),
-    score = veto ? Math.min(28, raw) : raw;
+    score = veto || danger ? Math.min(34, raw) : raw;
   const stance = veto
-    ? "Defensive — Macro Veto Active"
-    : [
-        "Defensive — Trend & Credit 0/2",
-        "Constructive — Near Full Risk-On",
-        "Full Risk-On — All Engines Aligned",
-      ][count];
+    ? "Defensive — September Calendar Caution"
+    : danger
+      ? "Defensive — VIX/MOVE Danger"
+      : rates && count === 1
+        ? "Transitional — 1/2 Core + Rate Headwind"
+        : [
+            "Defensive — Trend & Credit 0/2",
+            "Constructive — Near Full Risk-On",
+            "Full Risk-On — All Engines Aligned",
+          ][count];
   const t02 =
     s.t02 >= 16
       ? s.cooldown
@@ -120,65 +122,49 @@ function model(s) {
       : s.t02 >= 10
         ? "BUILDING"
         : "IDLE";
-  const t44 =
-    s.t44 >= 1.12 ? "HEALTHY" : s.t44 >= 0 ? "STALL_SPEED" : "CONTRACTION";
   const states = {
     CORE_TREND: trend ? "PASS" : "FAIL",
-    CORE_CREDIT: credit >= 0 ? "PASS" : credit >= -1 ? "TIGHTENING" : "FAIL",
-    T65: rates ? "VETO" : s.t65 >= 65 ? "WATCH" : "CLEAR",
-    T18: sep ? "VETO" : "OFF",
-    T11: blocked ? "VETOED" : s.vm,
-    T62: veto ? "YIELDED" : s.t62 ? "ON" : s.arming ? "ARMING" : "OFF",
+    CORE_CREDIT: credit > 0 ? "PASS" : credit >= -0.75 ? "TIGHTENING" : "FAIL",
+    T65: rates ? "STRESS_WARNING" : s.t65 >= 60 ? "WATCH" : "CLEAR",
+    T18: sep ? "CAUTION" : "OFF",
+    T11: blocked ? "HEADWIND" : s.vm,
+    T62: sep ? "OFF" : s.t62 ? "ON" : s.arming ? "ARMING H1" : "OFF",
     T63: s.t63 < 5 ? "CARRY" : "NORMAL VOL",
     T74: s.vt,
     T02: t02,
-    T44: t44,
     curve: ratio >= 1 ? "BACKWARDATION" : "CONTANGO",
-    rvol: s.rvol >= 28 ? "STRESS" : s.rvol >= 22 ? "ELEVATED" : "NORMAL",
+    rvol: s.rv20 >= 28 ? "STRESS" : s.rv20 >= 22 ? "ELEVATED" : "NORMAL",
     breadth: s.sec >= 6 ? "STRONG" : s.sec >= 2 ? "RECOVERING" : "WASHOUT",
   };
   const lines = [],
     y = s.t65.toFixed(1);
-  if (veto) {
-    const why = rates
-      ? "10Y yield breakout (" + y + (sep ? "%) & September" : "% > 80%)")
-      : "September calendar window";
+  if (sep)
     lines.push(
-      "Macro Veto Active: " +
-        why +
-        " caps composite score at ≤28 and shifts stance to Cash.",
+      "September Calendar Caution: The score is capped at 34. The macro overlay moves to cash.",
     );
-    if (blocked)
-      lines.push(
-        rates
-          ? "VIX/MOVE Neutralized: Divergence is active, but surging rates cut its historical edge from +32.1%/yr to +0.4%/yr."
-          : "VIX/MOVE Neutralized: September blocks the active divergence.",
-      );
-    if (s.t62 || !blocked)
-      lines.push(
-        "Cycle Yielded: Structural Year 3 tailwind steps aside while the macro veto is lit.",
-      );
-  } else {
-    lines.push(
-      s.t65 < 65
-        ? "Macro Gate Open: Calm 10Y yields (" +
-            y +
-            "%) & off-window calendar clear the path for equities."
-        : "Macro Gate Open: 10Y yields are on watch (" + y + "%).",
-    );
-    if (s.vm === "ACTIVE")
-      lines.push(
-        "VIX/MOVE Unlocked: Equity air-pocket signal active with calm rates (+32.1%/yr historical regime).",
-      );
-    else if (!danger)
-      lines.push(
-        "Cross-Asset Vol Neutral: VIX/MOVE idle; market leans on Trend, Credit & Cycle.",
-      );
-  }
+  lines.push(
+    rates
+      ? "10Y Rate-Stress Warning: ^TNX is at " +
+          y +
+          "% of its range. Rates alone do not force cash."
+      : (s.t65 >= 60 ? "Rate Watch" : "Rates Clear") +
+          ": ^TNX is at " +
+          y +
+          "% of its 63-session range.",
+  );
   if (danger)
     lines.push(
-      "Systemic Stress: Both equity and bond volatility elevated — avoid buying dips.",
+      "Systemic Danger: VIX and MOVE both reached their elevated thresholds. The score is capped at 34.",
     );
+  else if (s.vm === "ACTIVE")
+    lines.push(
+      blocked
+        ? "VIX/MOVE Headwind: The active signal contributes one point under rate stress or in September."
+        : "VIX/MOVE Active: The 63-session divergence signal contributes five points.",
+    );
+  else lines.push("Cross-Asset Vol Neutral: No active VIX/MOVE divergence.");
+  if (s.t62 && !sep)
+    lines.push("Year 3 H1: The cycle tailwind ends at midnight ET on July 1.");
   const label = ep
       ? "Extra-Patient (" + s.epPct.toFixed(1) + "%)"
       : "SPY (" + signed(diff) + "%)",
@@ -201,24 +187,16 @@ function model(s) {
     );
   else
     lines.push(
-      "Trend & Credit Defensive (0/2): Primary trend and credit both favor Cash until month-end confirms.",
+      "Trend & Credit Defensive (0/2): Primary trend and credit both favor cash.",
     );
   if (t02 === "FIRED" || s.vt === "FIRED")
     lines.push(
       (t02 === "FIRED"
         ? s.vt === "FIRED"
           ? "T02 Thrust & T74 Washout Both Fired"
-          : "T02 Thrust Fired (" + signed(s.t02, 1) + "% in 28d)"
+          : "T02 Thrust Fired"
         : "T74 Vol-Target Washout Fired") +
-        ": 100% 30Y 12m confirmation — high-conviction post-drawdown green light.",
-    );
-  if (s.t44 < 1.12)
-    lines.push(
-      "T44 Stall-Speed Watch: Labor cushion thin (" +
-        signed(s.t44) +
-        (count < 2 || veto
-          ? "% YoY < +1.12%) — respect Trend/Credit exits immediately if core breaks."
-          : "% YoY, 2.8x rec risk), but Trend & Credit 2/2 stay Risk-On — conditioner only."),
+        ": Confirm with Core Trend. Rebounds can occur during bear markets.",
     );
   const n = (s.epPct * 126) / 100;
   return {
@@ -229,13 +207,27 @@ function model(s) {
     states,
     stance,
     core_count: count,
-    macro_veto: veto,
+    macro_veto: sep,
+    sep_cap: sep,
+    t65_stress_warning: rates,
+    score_capped: sep || danger,
+    breakdown: {
+      trend: points.spy_trend,
+      credit: points.credit_tr,
+      cycle_cal: points.cycle_cal_t62_t18,
+      rates_10y: points.rates_10y_t65,
+      vix_move: points.vix_move_t11,
+    },
+    macro_stance: sep
+      ? "0% Equity / 100% Cash"
+      : rates
+        ? "Core Hold · Rate Caution"
+        : "100% Equity / 0% Cash",
     t62_overridden: veto && !!s.t62,
-    t44_stall_speed: t44 === "STALL_SPEED",
     t74_status: s.vt,
     t02_status: t02,
     core_equity: count * 50,
-    macro_equity: veto ? 0 : 100,
+    macro_equity: sep ? 0 : rates ? count * 50 : 100,
     credit_spread: credit,
     trend_diff: diff,
     ep_days: n % 2 === 0.5 ? Math.floor(n) : Math.round(n),
@@ -248,15 +240,14 @@ function model(s) {
 function watch(s) {
   const r = model(s).states;
   return {
-    T65: s.t65 > 80 ? "veto on" : "veto off",
-    September: s.t18 ? "veto on" : "veto off",
+    T65: s.t65 > 80 ? "stress on" : "stress off",
+    September: s.t18 ? "caution on" : "caution off",
     T11: s.vm,
     Base: s.spy >= s.sma ? "PASS" : "FAIL",
     "Extra-Patient": s.epPct >= 20 ? "PASS" : "FAIL",
     Credit: r.CORE_CREDIT === "PASS" ? "PASS" : "FAIL",
     T74: s.vt,
     T02: r.T02,
-    T44: r.T44,
   };
 }
 function changes(previous, s) {
@@ -264,9 +255,9 @@ function changes(previous, s) {
     b = watch(s),
     r = model(s);
   const reading = {
-    T65: "10Y range " + s.t65.toFixed(2) + "%",
+    T65: "Live ^TNX range " + s.t65.toFixed(2) + "%",
     September: "Calendar gate",
-    T11: "VIX / MOVE" + (r.macro_veto ? " · macro veto in force" : ""),
+    T11: "VIX / MOVE" + (r.macro_veto ? " · September caution" : ""),
     Base: "SPY vs 200-DMA " + signed(r.trend_diff) + "%",
     "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
     Credit:
@@ -276,7 +267,6 @@ function changes(previous, s) {
       r.states.CORE_CREDIT,
     T74: "Target exposure " + s.vtExp.toFixed(2) + "%",
     T02: "28-session return " + signed(s.t02) + "%",
-    T44: "Payroll growth " + signed(s.t44, 3) + "%",
   };
   return Object.keys(a)
     .filter(

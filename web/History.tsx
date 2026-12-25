@@ -18,32 +18,35 @@ const ranges = ["1Y", "5Y", "10Y", "Max"] as const;
 type Range = (typeof ranges)[number];
 const guides: Record<Key, [string, number[], string]> = {
   CORE_TREND: ["SPY vs. 200-day average", [0], "Pass at 0% or above"],
-  EP: ["Sessions at or above the 200-day average", [20], "Pass at 20% or above"],
+  EP: [
+    "Sessions at or above the 200-day average",
+    [20],
+    "Pass at 20% or above",
+  ],
   CORE_CREDIT: [
     "63-session spread",
-    [-1, 0],
-    "Pass at ≥0% · Tightening from −1% up to 0%",
+    [-0.75, 0],
+    "Pass above 0% · Tightening from −0.75% through 0%",
   ],
-  T65: ["10Y yield in its 63-session range", [80], "Veto above 80%"],
-  T18: ["September window", [], "September activates the veto"],
+  T65: [
+    "Live ^TNX · 63-session range",
+    [60, 80],
+    "Watch at 60–80% · Stress above 80%",
+  ],
+  T18: ["September window", [], "September caps the score at 34"],
   T11: [
     "Daily VIX / MOVE trigger",
     [],
     "Daily trigger before the 63-session hold",
   ],
-  T62: ["Presidential year 3", [], "Year 3 before the macro gate"],
+  T62: ["Presidential Year 3 (H1 Only)", [], "Jan–Jun only · OFF Jul 1"],
   T63: ["Range percentile", [5], "Carry below the 5th percentile"],
   T74: [
     "Volatility-target exposure",
     [25, 30],
     "Arm at ≤25% · Fire at ≥30% once armed",
   ],
-  T02: ["28-session SPX return", [16], "Thrust at ≥16% outside the cooldown"],
-  T44: [
-    "Revised payroll growth",
-    [0, 1.12],
-    "Stall below 1.12% · Contraction below 0%",
-  ],
+  T02: ["28-session SPY return", [16], "Thrust at ≥16% outside the cooldown"],
   curve: ["VIX / VIX3M", [0.98, 1], "Backwardation at 1.00× or above"],
   rvol: [
     "Annualized realized volatility",
@@ -59,9 +62,9 @@ const guides: Record<Key, [string, number[], string]> = {
 export function reading(id: Key, n: number) {
   switch (id) {
     case "T18":
-      return n ? "Veto" : "Off";
+      return n ? "Caution" : "Off";
     case "T62":
-      return n ? "Year 3" : "Off-cycle";
+      return n ? "Year 3 H1" : "Off-cycle";
     case "T11":
       return n > 0 ? "Bull" : n < 0 ? "Danger" : "Neutral";
     case "breadth":
@@ -73,14 +76,13 @@ export function reading(id: Key, n: number) {
     case "CORE_TREND":
     case "CORE_CREDIT":
     case "T02":
-    case "T44":
       return fmt(n, id === "CORE_CREDIT" ? 4 : 2);
     default:
       return n.toFixed(2) + "%";
   }
 }
 export function sample(chart: ChartData, range: Range) {
-  if (range === "1Y") return chart.recent;
+  if (range === "1Y") return chart.recent.slice(-252);
   if (range === "Max") return chart.long;
   const end = chart.long.at(-1)?.[0];
   if (!end) return [];
@@ -95,14 +97,20 @@ function valid(c: ChartData) {
       a.every(([day, v]) => typeof day === "string" && Number.isFinite(v)),
   );
 }
-export function History({ id }: { id: Key }) {
+export function History({
+  id,
+  cycleStatus,
+}: {
+  id: Key;
+  cycleStatus?: string;
+}) {
   const [chart, set] = useState<ChartData>(),
     [loading, load] = useState(true),
     [saved, cache] = useState(false),
     [retry, attempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    const key = "chart:v42:" + id;
+    const key = "chart:v43:" + id;
     load(true);
     (async () => {
       try {
@@ -146,14 +154,18 @@ export function History({ id }: { id: Key }) {
         )}
       </View>
     );
-  return <Plot id={id} chart={chart} cached={saved} />;
+  return (
+    <Plot id={id} cycleStatus={cycleStatus} chart={chart} cached={saved} />
+  );
 }
 
 export function Plot({
   id,
   chart,
   cached,
+  cycleStatus,
 }: {
+  cycleStatus?: string;
   id: Key;
   chart: ChartData;
   cached: boolean;
@@ -196,9 +208,17 @@ export function Plot({
       ),
     );
   const [day, value] = points[i];
+  const currentReading = chart.missing?.includes(day)
+    ? "No MOVE reading"
+    : id === "T62" &&
+        value === 0 &&
+        +day.slice(0, 4) % 4 === 2 &&
+        day.slice(5) >= "12-15"
+      ? "ARMING H1"
+      : reading(id, value);
   const adjust = (dir: number) => select(Math.min(last, Math.max(0, i + dir)));
-  const monthly = range !== "1Y" || id === "T44";
-  const showDate = (date: string) => (id === "T44" ? date.slice(0, 7) : date);
+  const monthly = range !== "1Y";
+  const showDate = (date: string) => date;
   return (
     <View style={[ui.tile, { gap: 10 }]}>
       <View style={ui.between}>
@@ -252,7 +272,7 @@ export function Plot({
           accessibilityLiveRegion="polite"
         >
           <Text style={[ui.title, { color: C.cyan, fontSize: 19 }]}>
-            {reading(id, value)}
+            {currentReading}
           </Text>
           <Text style={ui.small}>{showDate(day)}</Text>
         </View>
@@ -270,7 +290,7 @@ export function Plot({
           min: 0,
           max: last,
           now: i,
-          text: showDate(day) + " " + reading(id, value),
+          text: showDate(day) + " " + currentReading,
         }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
         onAccessibilityAction={(e) =>
@@ -349,7 +369,11 @@ export function Plot({
         <Text style={ui.small}>{showDate(points[last][0])}</Text>
       </View>
       <Text style={[ui.small, { color: rules.length ? C.amber : C.sub }]}>
+        {id === "T62" && cycleStatus ? cycleStatus + " · " : ""}
         {legend}
+        {id === "T11" && range === "1Y" && chart.missing?.length
+          ? " · Bond holidays have no new MOVE trigger."
+          : ""}
       </Text>
       {!discrete && (
         <View style={ui.between}>

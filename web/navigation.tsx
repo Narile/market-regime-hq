@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Pressable, Text } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Feather } from "./Icons";
 import { C } from "./model";
 import { archive } from "./offline";
 
