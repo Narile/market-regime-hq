@@ -1,0 +1,81 @@
+[
+  [
+    "Dec 24 baseline",
+    {
+      "reference": true
+    }
+  ],
+  [
+    "Full 2/2 + Year 3",
+    {
+      "spy": 748.5,
+      "hyg": 1.15,
+      "lqd": 1.5,
+      "t62": 1,
+      "t": 0,
+      "sec": 7,
+      "vm": "ACTIVE",
+      "t02": 1.5,
+      "vmDays": 1
+    }
+  ],
+  [
+    "10Y breakout",
+    {
+      "t65": 91.5,
+      "y10": 5.28,
+      "vm": "IDLE"
+    }
+  ],
+  [
+    "Rates vs VIX/MOVE",
+    {
+      "t65": 88.5,
+      "y10": 5.24,
+      "vm": "ACTIVE",
+      "t62": 1,
+      "vmDays": 1
+    }
+  ],
+  [
+    "September veto",
+    {
+      "t18": 1,
+      "t62": 1,
+      "vm": "ACTIVE",
+      "hyg": 1.15,
+      "lqd": 1.5,
+      "t44": 1.5,
+      "t02": 2,
+      "vmDays": 1
+    }
+  ],
+  [
+    "Systemic stress",
+    {
+      "spy": 718,
+      "epPct": 14.3,
+      "hyg": -2.4,
+      "lqd": 0.8,
+      "vix": 31.5,
+      "vix3m": 28.9,
+      "rvol": 34.5,
+      "vm": "DANGER",
+      "sec": 1
+    }
+  ],
+  [
+    "Washout + thrust",
+    {
+      "t02": 17.4,
+      "vt": "FIRED",
+      "vtExp": 32.4,
+      "vix": 21.4,
+      "vix3m": 22.8,
+      "rvol": 29.5,
+      "cooldown": 0,
+      "vm": "ACTIVE",
+      "vmDays": 10
+    }
+  ]
+]

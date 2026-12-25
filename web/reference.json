@@ -1,0 +1,356 @@
+{
+  "baseline": {
+    "day": "2026-12-24",
+    "reference": true,
+    "inputs": {
+      "mode": "base",
+      "spy": 740.23,
+      "sma": 737.04,
+      "epPct": 82.5,
+      "hyg": 0.1,
+      "lqd": 1.53,
+      "t65": 38.3,
+      "t18": 0,
+      "vm": "ACTIVE",
+      "t62": 0,
+      "t63": 77.8,
+      "vt": "IDLE",
+      "t02": -1.73,
+      "t44": 0.3,
+      "y10": 5.02,
+      "arming": true,
+      "vmDays": 10,
+      "vix": 14.82,
+      "vix3m": 18.71,
+      "rvol": 21.0,
+      "rv20": 21.1,
+      "rv40": 26.9,
+      "vtExp": 37.1,
+      "cooldown": 0,
+      "sec": 3,
+      "rspSpyRoc": 7.53,
+      "t": 4
+    },
+    "result": {
+      "score": 80,
+      "raw_score": 80,
+      "points": {
+        "spy_trend": 25,
+        "credit_tr": 10,
+        "vix_move_t11": 20,
+        "rates_10y_t65": 15,
+        "cycle_cal_t62_t18": 10
+      },
+      "color": "#10B981",
+      "states": {
+        "CORE_TREND": "PASS",
+        "CORE_CREDIT": "TIGHTENING",
+        "T65": "CLEAR",
+        "T18": "OFF",
+        "T11": "ACTIVE",
+        "T62": "ARMING",
+        "T63": "NORMAL VOL",
+        "T74": "IDLE",
+        "T02": "IDLE",
+        "T44": "STALL_SPEED",
+        "curve": "CONTANGO",
+        "rvol": "NORMAL",
+        "breadth": "RECOVERING"
+      },
+      "stance": "Constructive — Near Full Risk-On",
+      "core_count": 1,
+      "macro_veto": false,
+      "t62_overridden": false,
+      "t44_stall_speed": true,
+      "t74_status": "IDLE",
+      "t02_status": "IDLE",
+      "core_equity": 50,
+      "macro_equity": 100,
+      "credit_spread": -0.5426,
+      "trend_diff": 0.43281233040269185,
+      "ep_days": 104,
+      "vix_ratio": 0.792089791555318,
+      "healed": true,
+      "dip_window": "OPEN",
+      "crosstalk": [
+        "Macro Gate Open: Calm 10Y yields (38.3%) & off-window calendar clear the path for equities.",
+        "VIX/MOVE Unlocked: Equity air-pocket signal active with calm rates (+32.1%/yr historical regime).",
+        "Trend & Credit Split (1/2): Credit (-0.54%) is the last holdout ahead of T-4 month-end close.",
+        "T44 Stall-Speed Watch: Labor cushion thin (+0.30% YoY < +1.12%) — respect Trend/Credit exits immediately if core breaks."
+      ]
+    }
+  },
+  "signals": [
+    {
+      "id": "CORE_TREND",
+      "layer": "3. Primary Trend & Credit Engine",
+      "name": "S&P 500 Primary Trend (Base Month-End & Extra-Patient Biweekly)",
+      "role": "Primary Core Allocation Engine (50% Equity weight)",
+      "modes": {
+        "base": {
+          "formula": "SPY_close >= SMA(SPY_close, 200)",
+          "cadence": "Month-end close (T-0) confirmation",
+          "pass_threshold": ">= 0.00%"
+        },
+        "extra_patient": {
+          "formula": "Count(SPY_close >= SMA(SPY_close, 200) over trailing 126 trading days) / 126 >= 0.20",
+          "cadence": "Biweekly (2 equal halves: T-0 month-end & T-10 mid-month)",
+          "pass_threshold": ">= 20.0% (>= 26 of 126 sessions)"
+        }
+      },
+      "live_baseline_2026_12_24": {
+        "spy_price": 740.23,
+        "spy_sma200": 737.04,
+        "base_diff_pct": 0.43,
+        "ep_pct_126d": 82.5,
+        "ep_days_above": 104,
+        "status": "PASS"
+      }
+    },
+    {
+      "id": "CORE_CREDIT",
+      "layer": "3. Primary Trend & Credit Engine",
+      "name": "Duration-Hedged Credit Spread (HYG vs. 0.42x LQD Total Return)",
+      "role": "Primary Core Allocation Engine (50% Equity weight)",
+      "formula": "HYG_63d_TotalReturn - 0.42 * LQD_63d_TotalReturn >= 0.0%",
+      "states": {
+        "PASS": ">= 0.0%",
+        "TIGHTENING": "-1.0% to <0.0%",
+        "FAIL": "< -1.0%"
+      },
+      "live_baseline_2026_12_24": {
+        "hyg_63d_tr_pct": 0.1,
+        "lqd_63d_tr_pct": 1.53,
+        "spread_pct": -0.54,
+        "status": "TIGHTENING"
+      }
+    },
+    {
+      "id": "T65",
+      "rank": 1,
+      "grade": "A+",
+      "layer": "2. Macro Gate & Structural Cycle",
+      "name": "10-year yield position in its 63-day range",
+      "role": "Hard Macro Defense Veto (Gate 01)",
+      "formula": "(DGS10_t - min(DGS10_{t-62..t})) / (max(DGS10_{t-62..t}) - min(DGS10_{t-62..t})) * 100",
+      "states": {
+        "CLEAR": "< 65.0%",
+        "WATCH": "65.0% to 80.0%",
+        "VETO": "> 80.0%"
+      },
+      "backtest_stats": {
+        "full_history_n": 464,
+        "effect_desc": "Next-day SPX ann: pos>0.80 -4.8%/yr vs other +14.0%/yr (-18.8%/yr); 2022+ diff -40.3%/yr; 15.0 sw/yr",
+        "p_two_sided": 1.9682466393563353e-05,
+        "q_bh": 0.0003,
+        "verdict": "SUPPORTED"
+      },
+      "live_baseline_2026_12_24": {
+        "range_pct": 38.3,
+        "y10_yield_pct": 5.02,
+        "status": "CLEAR"
+      }
+    },
+    {
+      "id": "T11",
+      "rank": 2,
+      "grade": "A",
+      "layer": "2. Macro Gate & Structural Cycle",
+      "name": "VIX and MOVE against their averages",
+      "role": "Cross-Asset Volatility Divergence Air-Pocket Signal (Gate 02)",
+      "formula": "BULL when VIX > 252d_avg(VIX) AND MOVE < 252d_avg(MOVE) (63d holding window); DANGER when BOTH > 252d_avg; neutralized if T65 Veto active (+32.1%/yr calm rates vs +0.4%/yr rate veto)",
+      "backtest_stats": {
+        "full_history_n": 49,
+        "effect_desc": "VIX>avg & MOVE<avg: 252d SPX +7.11% vs uncond (n=49 eps, 740d); best 16-cell (>5/-15..0): +14.49% (p=0.001)",
+        "p_two_sided": 0.004,
+        "q_bh": 0.02,
+        "verdict": "SUPPORTED"
+      },
+      "live_baseline_2026_12_24": {
+        "state": "ACTIVE",
+        "day_in_window": 10,
+        "window_len": 63
+      }
+    },
+    {
+      "id": "T18",
+      "rank": 3,
+      "grade": "A",
+      "layer": "2. Macro Gate & Structural Cycle",
+      "name": "September",
+      "role": "Hard Calendar Seasonality Veto (Gate 01)",
+      "formula": "VETO ON when calendar month == September (month == 9); OFF otherwise",
+      "backtest_stats": {
+        "full_history_n": 77,
+        "effect_desc": "Sep avg -0.62% (44% pos) vs other mos +0.87% (-1.50%)",
+        "p_two_sided": 0.004774633482429915,
+        "q_bh": 0.0205,
+        "verdict": "SUPPORTED"
+      },
+      "live_baseline_2026_12_24": {
+        "active": 0,
+        "status": "OFF-WINDOW"
+      }
+    },
+    {
+      "id": "T62",
+      "rank": 4,
+      "grade": "A",
+      "layer": "2. Macro Gate & Structural Cycle",
+      "name": "Third year of the presidential term",
+      "role": "Structural Tailwind Prior (Gate 04; yields to Macro Veto)",
+      "formula": "ON when (calendar_year % 4) == 3 (e.g., 2027); ARMING in late Dec of Year 2; overridden when Macro Veto active",
+      "backtest_stats": {
+        "full_history_n": 19,
+        "effect_desc": "Yr-3 SPX +17.18% (89% pos) vs other yrs +6.80% (+10.38%)",
+        "p_two_sided": 0.0034615737907952725,
+        "q_bh": 0.02,
+        "verdict": "SUPPORTED"
+      },
+      "live_baseline_2026_12_24": {
+        "active": 0,
+        "status": "ARMING (Jan 1, 2027)"
+      }
+    },
+    {
+      "id": "T63",
+      "rank": 5,
+      "grade": "A-",
+      "layer": "2. Macro Gate & Structural Cycle (Options Strip)",
+      "name": "Percentile of the 63-day range",
+      "role": "Options & Short-Vol Carry Classifier (Non-Directional)",
+      "formula": "Trailing 10-year percentile rank of S&P 500 63-day high/low range; CARRY MODE ACTIVE when < 5th percentile",
+      "backtest_stats": {
+        "full_history_n": 55,
+        "effect_desc": "<5th pct range: 63d |SPX ret| 3.95% vs 5.92% uncond (-1.97%)",
+        "p_two_sided": 0.0006662225183211193,
+        "q_bh": 0.006,
+        "verdict": "SUPPORTED"
+      },
+      "live_baseline_2026_12_24": {
+        "percentile": 77.8,
+        "status": "NORMAL VOL"
+      }
+    },
+    {
+      "id": "T02",
+      "rank": 6,
+      "grade": "B+",
+      "layer": "4. Volatility, Breadth & Macro Conditioners",
+      "name": "16% gain in 28 trading days",
+      "role": "Post-Drawdown Velocity Thrust Confirmation (Complements T74; fires earlier & catches non-crash pivots)",
+      "formula": "First day SPX_close / SPX_close_{t-28} - 1 >= +16.0%; 63-trading-day cooldown",
+      "states": {
+        "FIRED": ">= +16.0%",
+        "BUILDING": "+10.0% to <+16.0%",
+        "IDLE": "< +10.0%"
+      },
+      "backtest_stats": {
+        "full_history_n": 10,
+        "effect_desc": "252d SPX +25.89% vs +9.42% uncond (+16.47%); 10/10 pos",
+        "p_two_sided": 0.000798922632125162,
+        "q_bh": 0.006,
+        "verdict": "SUPPORTED (SMALL N)",
+        "y30_completed_252d": "6/6 positive (100%), +29.52% avg vs +9.01% uncond (+20.51% excess, p=0.0044)"
+      },
+      "live_baseline_2026_12_24": {
+        "ret_28d_pct": -1.73,
+        "status": "IDLE",
+        "last_fired": "2026-05-08"
+      }
+    },
+    {
+      "id": "T74",
+      "rank": 8,
+      "grade": "B+",
+      "layer": "4. Volatility, Breadth & Macro Conditioners",
+      "name": "Volatility-target exposure, cross down then up",
+      "role": "Post-Crash Volatility Washout Confirmation (Complements T02; catches deep high-vol bottoms)",
+      "formula": "rv20 = std(logret,20)*sqrt(252); rv40 = std(logret,40)*sqrt(252); exp = 10% / max(rv20, rv40). ARM when exp <= 25%; FIRE first close exp >= 30%, then disarm.",
+      "backtest_stats": {
+        "full_history_n": 8,
+        "effect_desc": "252d SPX +22.06% vs +9.42% uncond (+12.64%); 100% pos",
+        "p_two_sided": 0.003528865669937434,
+        "q_bh": 0.0265,
+        "verdict": "SUPPORTED (SMALL N)",
+        "y30_completed_252d": "7/7 positive (100%), +23.84% avg vs +9.01% uncond (+14.84% excess, p=0.0015)"
+      },
+      "live_baseline_2026_12_24": {
+        "state": "IDLE",
+        "exposure_pct": 37.1,
+        "rv20_pct": 21.1,
+        "rv40_pct": 26.9,
+        "last_fired": "2025-06-03"
+      }
+    },
+    {
+      "id": "T44",
+      "rank": 9,
+      "grade": "B+",
+      "layer": "4. Volatility, Breadth & Macro Conditioners",
+      "name": "Payroll growth excluding three sectors",
+      "role": "Monthly Macro Recession Conditioner (Context multiplier ONLY — never a standalone equity sell trigger)",
+      "formula": "core_payrolls = PAYEMS - USGOVT - USEHS; yoy = core_payrolls / core_payrolls_{t-12m} - 1; WARNING when yoy < +1.12%",
+      "states": {
+        "HEALTHY": ">= +1.12%",
+        "STALL_SPEED": "0.0% to <+1.12%",
+        "CONTRACTION": "< 0.0%"
+      },
+      "backtest_stats": {
+        "full_history_n": 14,
+        "effect_desc": "Recession w/in 12m: 6/14 (42.9%) vs 15.3% base (+27.6 pp); false alarms=8",
+        "p_two_sided": 0.012663965032958814,
+        "q_bh": 0.0389,
+        "verdict": "SUPPORTED (SMALL N)",
+        "y30_recession_w12m": "3/4 (75.0%) vs 10.4% base (+64.6 pp, p=0.0041); 1 false alarm (Sep 2023)"
+      },
+      "live_baseline_2026_11_01": {
+        "yoy_pct": 0.3,
+        "status": "STALL_SPEED",
+        "consecutive_months_below": 39
+      }
+    },
+    {
+      "id": "TELEMETRY_VOL_BREADTH",
+      "layer": "4. Volatility, Breadth & Macro Conditioners",
+      "name": "VIX Term Structure, 20d Realized Vol & 9-Sector Breadth",
+      "role": "Market Healing & Internal Participation Telemetry",
+      "rules": {
+        "vix_curve_healed": "VIX / VIX3M < 0.98 AND VIX < 25",
+        "vix_backwardation": "VIX / VIX3M >= 1.00",
+        "spy_rvol20": "NORMAL <22%, ELEVATED 22-28%, STRESS >=28%",
+        "sector_breadth": "Count of 9 SPDR sectors (XLB,XLE,XLF,XLI,XLK,XLP,XLU,XLV,XLY) > 50-DMA"
+      },
+      "live_baseline_2026_12_24": {
+        "vix": 14.82,
+        "vix3m": 18.71,
+        "vix_ratio": 0.79,
+        "rvol20_pct": 21.0,
+        "sectors_above_50dma": 3,
+        "rsp_spy_63d_roc_pct": 7.53
+      }
+    }
+  ],
+  "weights": {
+    "spy_trend": {
+      "max_points": 25,
+      "logic": "25 if Trend PASS; else 10 if within -1.5% (Base) or >=15% (Extra-Patient); else 0"
+    },
+    "credit_tr": {
+      "max_points": 25,
+      "logic": "25 if Credit Spread >= 0%; else 10 if Credit Spread >= -1.0% (Tightening); else 0"
+    },
+    "vix_move_t11": {
+      "max_points": 20,
+      "logic": "20 if ACTIVE & rates calm; 10 if IDLE; 4 if ACTIVE but blocked by Macro Veto; 0 if SYSTEMIC DANGER"
+    },
+    "rates_10y_t65": {
+      "max_points": 15,
+      "logic": "15 if <65% of 63d range; 8 if 65-80% (Watch); 0 if >80% (Veto)"
+    },
+    "cycle_cal_t62_t18": {
+      "max_points": 15,
+      "logic": "0 if September Veto ON; else 15 if Presidential Year 3 ON; else 10"
+    }
+  }
+}

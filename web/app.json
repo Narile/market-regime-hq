@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Market Regime HQ",
+    "slug": "market-regime-hq",
+    "version": "4.2.0",
+    "scheme": "regimehq",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.marketregime.hq",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Unlock your Market Regime dashboard."
+      }
+    },
+    "android": {
+      "package": "com.marketregime.hq",
+      "adaptiveIcon": {
+        "backgroundColor": "#070B14"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "allowBackup": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-local-authentication",
+      "expo-notifications",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Unlock your Market Regime dashboard."
+        }
+      ]
+    ],
+    "icon": "./public/hq-1024.png"
+  }
+}

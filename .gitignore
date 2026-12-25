@@ -1,0 +1,13 @@
+dist/
+node_modules/
+.expo/
+*.env
+.env*
+.tmp/
+client/assets/*
+!client/assets/**/
+client/assets/**/*.ttf
+!client/assets/**/Feather.*.ttf
+!client/assets/**/hq-180.*.png
+client/hq-1024.png
+client/metadata.json

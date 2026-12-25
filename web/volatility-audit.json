@@ -1,0 +1,27 @@
+{
+  "source": "Yahoo Finance · NYSE sessions",
+  "reference": {
+    "state": "ACTIVE",
+    "day_in_window": 10,
+    "window_len": 63
+  },
+  "implied_entry": {
+    "day": "2026-12-11",
+    "vix": 23.25,
+    "vix_mean": 18.512,
+    "move": 87.59,
+    "move_mean": 78.242,
+    "trigger": "DANGER"
+  },
+  "close": {
+    "day": "2026-12-24",
+    "vix": 14.82,
+    "vix_mean": 18.6523,
+    "move": 82.73,
+    "move_mean": 78.9678,
+    "trigger": "IDLE"
+  },
+  "most_recent_bull": "2026-07-20",
+  "sessions_since_bull": 111,
+  "bull_triggers_last_63": 0
+}
