@@ -36,8 +36,8 @@ html = html
   .replace("initial-scale=1,", "initial-scale=1, viewport-fit=cover,")
   .replace(
     "<title>Market Regime HQ</title>",
-    `<title>Market Regime HQ · Beta v4.3</title>
-<meta name="description" content="Explore the market regime score, charts and scenarios. Beta for testing only.">
+    `<title>Market Regime HQ · v4.3</title>
+<meta name="description" content="Explore the market regime score, charts and scenarios. Daily regimes and locked market readings.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#070B14">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -48,7 +48,12 @@ html = html
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="/hq-180.png">
 <link rel="icon" type="image/png" href="/hq-192.png">
-<style>html,body,#root{background:#070B14;overscroll-behavior-y:contain;color-scheme:dark;-webkit-text-size-adjust:100%}@supports(height:100dvh){body,#root{height:100dvh}}:focus-visible{outline:2px solid #38bdf8;outline-offset:3px}</style>`,
+<style>html,body,#root{background:#070B14;overscroll-behavior-y:contain;color-scheme:dark;-webkit-text-size-adjust:100%}@supports(height:100dvh){body,#root{height:100dvh}}:focus-visible{outline:2px solid #38bdf8;outline-offset:3px}[data-testid="hq-sheet"],[data-testid="hq-sheet"] *{scrollbar-width:thin;scrollbar-color:#334155 transparent}
+[data-testid="hq-sheet"] ::-webkit-scrollbar{width:6px;height:6px}
+[data-testid="hq-sheet"] ::-webkit-scrollbar-track{background:transparent}
+[data-testid="hq-sheet"] ::-webkit-scrollbar-thumb{background:#334155;border-radius:8px}
+button.hq-compression:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
+button.hq-compression:hover{background-color:#20344b!important}</style>`,
   )
   .replace(
     "</body>",
@@ -75,7 +80,7 @@ const code =
   ",sessions=" +
   read("seed/sessions.json") +
   ";\n" +
-  ["model", "market", "service"]
+  ["model", "market", "providers", "operations", "service"]
     .map((x) => read("worker/" + x + ".js"))
     .join("\n");
 mkdirSync("dist/server", { recursive: true });

@@ -72,7 +72,8 @@ test("dashboard loads and simulator edits are isolated", async () => {
     ),
   );
   await screen.findAllByText("Transitional — 1/2 Core + Rate Headwind");
-  fireEvent.press(screen.getAllByText("Reset to live")[0]);
+  expect(screen.getAllByText("Reset to live")).toHaveLength(1);
+  fireEvent.press(screen.getByText("Reset to live"));
   expect(screen.queryByText("What-if simulator")).toBeNull();
   expect(baseline.inputs.t65).toEqual(38.3);
 });
@@ -96,7 +97,7 @@ test("Feedback from the dashboard includes only the selected fields, clears safe
     json: async () => ({ ok: true }),
   });
   fireEvent.press(screen.getByText("Send feedback"));
-  await screen.findByText("Thanks for testing");
+  await screen.findByText("Thanks for your feedback");
   const last = (global.fetch as jest.Mock).mock.calls.at(-1);
   expect(last[0]).toMatch(/api\/feedback$/);
   expect(JSON.parse(last[1].body)).toEqual({
@@ -109,11 +110,11 @@ test("Feedback from the dashboard includes only the selected fields, clears safe
     message: "Check the baseline",
   });
   fireEvent.press(screen.getByText("Back to dashboard"));
-  expect(screen.queryByText("Thanks for testing")).toBeNull();
+  expect(screen.queryByText("Thanks for your feedback")).toBeNull();
 });
 test("Settings share the public site without exposing project files", async () => {
   render(<App />);
   fireEvent.press(await screen.findByLabelText("Settings"));
-  expect(screen.getByText("Share beta link")).toBeTruthy();
+  expect(screen.getByText("Share app link")).toBeTruthy();
   expect(screen.queryByText("Reports & downloads")).toBeNull();
 });

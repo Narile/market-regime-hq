@@ -60,25 +60,10 @@ function validRate(t, v, day, now) {
   const local = et(t);
   return local.day === day && local.hour < 16;
 }
-async function tnxQuote(meta, day, now) {
-  if (validRate(meta.regularMarketTime, meta.regularMarketPrice, day, now))
-    return [meta.regularMarketTime, meta.regularMarketPrice];
-  const r = await fetchVendor(
-    "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=5m",
-  );
-  const intraday = (await r.json()).chart.result[0];
-  ensure(intraday.meta.symbol === "^TNX");
-  const values = intraday.indicators.quote[0].close;
-  const i = intraday.timestamp.findLastIndex((t, i) =>
-    validRate(t, values[i], day, now),
-  );
-  ensure(i >= 0, "No same-session ^TNX quote before 16:00 ET");
-  return [intraday.timestamp[i], values[i]];
-}
 function target(now) {
   const i = sessions.findLastIndex((row) => row[1] <= now);
   ensure(i >= 0 && i + 3 < sessions.length, "Exchange calendar unavailable.");
-  // The v4.2 daily lock remains 16:15 New York even on early closes.
+  // The daily lock is 16:15 New York even on early closes.
   return {
     i,
     day: dates[i],
@@ -100,52 +85,6 @@ function health(snap, now) {
     oldest_day: snap.day,
     alerts_paused: !!snap.fault || stale,
   };
-}
-async function fetchVendor(url) {
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "Market-Regime-HQ/4.2 (market data verification)",
-    },
-    signal: AbortSignal.timeout(7200),
-  });
-  ensure(res.ok, "A data provider is unavailable.");
-  return res;
-}
-function decodePrices(payload, symbol) {
-  const r = payload.chart.result[0];
-  ensure(r.meta.symbol === symbol);
-  const div = {},
-    bond = symbol === "HYG" || symbol === "LQD";
-  if (bond) {
-    ensure(
-      !Object.keys(r.events?.splits || {}).length &&
-        r.indicators.adjclose?.[0]?.adjclose,
-      "Dividend-adjusted prices unavailable.",
-    );
-    for (const d of Object.values(r.events?.dividends || {})) {
-      ensure(Number.isFinite(d.amount) && d.amount >= 0);
-      const day = iso(d.date);
-      div[day] = (div[day] || 0) + d.amount;
-    }
-  }
-  const q = r.indicators.quote[0],
-    rows = new Map();
-  let prev = "";
-  for (const [i, t] of r.timestamp.entries()) {
-    const day = iso(t);
-    ensure(day > prev);
-    prev = day;
-    if (!Number.isFinite(q.close[i])) continue;
-    rows.set(day, {
-      close: q.close[i],
-      high: q.high?.[i],
-      low: q.low?.[i],
-      adj: r.indicators.adjclose?.[0]?.adjclose?.[i],
-      div: div[day] || 0,
-    });
-  }
-  ensure(Object.keys(div).every((d) => rows.has(d)));
-  return rows;
 }
 function dayWindow(rows, i, n) {
   const days = dates.slice(i + 1 - n, i + 1);
@@ -180,7 +119,7 @@ function creditCheck(rows, i) {
   }
   ensure(Object.keys(distributions).length, "Dividend history incomplete.");
   return {
-    source: "Yahoo Finance",
+    source: rows.source,
     distributions,
     start_adj: data[0].adj,
     end_adj: data.at(-1).adj,
@@ -345,14 +284,7 @@ function calculate(frames, current, prior, now) {
   });
   ensure(inputs);
   const result = model(inputs);
-  if (
-    locked &&
-    (t === 0 || t === 10) &&
-    Math.min(Math.abs(result.credit_spread), Math.abs(result.trend_diff)) <=
-      0.15
-  )
-    throw Error("A second vendor must confirm this close.");
-  const sources = Object.fromEntries(symbols.map((s) => [s, "Yahoo Finance"]));
+  const sources = Object.fromEntries(symbols.map((s) => [s, frames[s].source]));
   return {
     day,
     locked,
@@ -373,37 +305,12 @@ function calculate(frames, current, prior, now) {
       sectors_above,
       sources,
     },
-    cross_check: { status: locked ? "not required" : "provisional" },
+    cross_check: {
+      status: model({ ...inputs, mode: "extra_patient" }).near_tie
+        ? "manual verification"
+        : locked
+          ? "not required"
+          : "provisional",
+    },
   };
-}
-async function quotes(day, now) {
-  const frames = {};
-  let next = 0;
-  async function run() {
-    while (next < symbols.length) {
-      const s = symbols[next++];
-      const range =
-        { SPY: "4y", "^GSPC": "100y", "^VIX": "6y", "^MOVE": "6y" }[s] || "6mo";
-      const r = await fetchVendor(
-        "https://query1.finance.yahoo.com/v8/finance/chart/" +
-          encodeURIComponent(s) +
-          "?range=" +
-          range +
-          "&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
-      );
-      const payload = await r.json();
-      frames[s] = decodePrices(payload, s);
-      if (s === "^TNX") {
-        const [stamp, close] = await tnxQuote(
-          payload.chart.result[0].meta,
-          day,
-          now,
-        );
-        frames[s].set(day, { close });
-        frames[s].stamp = stamp;
-      }
-    }
-  }
-  await Promise.all([run(), run(), run(), run()]);
-  return frames;
 }

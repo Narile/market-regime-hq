@@ -30,6 +30,7 @@
       "t": 4
     },
     "result": {
+      "near_tie": false,
       "score": 75,
       "sep_cap": false,
       "t65_stress_warning": false,
@@ -190,7 +191,7 @@
       "layer": "2. Macro Gate & Structural Cycle",
       "name": "VIX / MOVE Divergence (Air-Pocket Telemetry)",
       "role": "Light Secondary Vol-Divergence Context (5/100 Composite pts)",
-      "formula": "ACTIVE when VIX >= 756d_avg(VIX)+5 AND MOVE < 756d_avg(MOVE)+15 (63d window); DANGER when VIX >= +5 AND MOVE >= +15; dampened to 1/5 pts if T65 > 80% or T18 == 1",
+      "formula": "ACTIVE when VIX >= 756d_avg(VIX)+5 AND MOVE < 756d_avg(MOVE)+15 (63d window); DANGER when VIX >= +5 AND MOVE >= +15; dampened to 2/5 pts if T65 > 80% or T18 == 1",
       "replication_stats": {
         "disjoint_years": 8,
         "effect_desc": "Raw V4M3 cell +25.66% vs +10.30% base (94.7% pos, p=0.00298; 2019+ +37.39%, 100% pos, p=0.00025), but only 8 disjoint 1-year windows (q=0.159 under 32-test cell penalty). Weight reduced from 20 to 5 pts.",
@@ -299,7 +300,7 @@
     },
     "vix_move_t11": {
       "max_points": 5,
-      "logic": "5 if ACTIVE & rates calm & outside Sep; 2 if IDLE; 1 if ACTIVE under Rate-Stress or Sep headwind; 0 if SYSTEMIC DANGER"
+      "logic": "5 if ACTIVE outside stress and September, 2 if IDLE or ACTIVE under stress or September, 0 if DANGER"
     }
   }
 }

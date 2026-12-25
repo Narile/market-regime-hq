@@ -215,7 +215,7 @@ export function describe(k: Instrument, s: Inputs, r: Result) {
     ],
     T11: [
       r.states.T11 === "HEADWIND"
-        ? "Active · 1 pt"
+        ? "Active · 2 pts"
         : s.vm === "ACTIVE"
           ? s.vmDays
             ? "Bull · " + s.vmDays + "/63"
@@ -224,7 +224,7 @@ export function describe(k: Instrument, s: Inputs, r: Result) {
             ? "Systemic"
             : "Neutral",
       "VIX " + s.vix.toFixed(2) + " · 756d means",
-      "The chart shows each trigger before the 63-session hold. Stress or September reduces an active signal to one point. Danger caps the score at 34.",
+      "The chart shows each trigger before the 63-session hold. Stress or September reduces an active signal to two points. Danger caps the score at 34.",
     ],
     T62: [
       s.t62 && !s.t18

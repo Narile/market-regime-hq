@@ -4,48 +4,27 @@ async function latest(db, locked = false) {
     .prepare(
       "SELECT snapshot FROM readings43 " +
         (locked ? "WHERE locked=1 " : "") +
-        "ORDER BY seq DESC LIMIT 1",
+        "ORDER BY day DESC,seq DESC LIMIT 1",
     )
     .first();
   return row ? JSON.parse(row.snapshot) : initial;
 }
-async function update(db, now, targetDay, last, info) {
+async function update(db, now, targetDay, last, env) {
   let reason = null;
   try {
     const previous = await latest(db, true);
     if (previous.day >= targetDay.day) return;
     const snap = calculate(
-      await quotes(targetDay.day, now),
+      await quotes(targetDay.day, now, providerFor(env)),
       targetDay,
       previous.state,
       now,
     );
-    const diffs = changes(last.inputs, snap.inputs);
-    const event = diffs.length
-      ? JSON.stringify({
-          stamp: snap.as_of,
-          day: snap.day,
-          phase: snap.locked ? "Close" : "Intraday",
-          countdown: snap.inputs.t,
-          changes: diffs,
-        })
-      : null;
-    await db
-      .prepare(
-        "INSERT OR IGNORE INTO readings43(stamp,day,locked,snapshot,event) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM refresh43 WHERE id=1 AND started=?)",
-      )
-      .bind(
-        now,
-        snap.day,
-        Number(snap.locked),
-        JSON.stringify(snap),
-        event,
-        now,
-      )
-      .run();
+    await saveReading(db, now, snap, last, previous);
+    await deliver(env, now);
   } catch (e) {
     reason = [
-      "A second vendor must confirm this close.",
+      "Missing valid market data.",
       "No same-session ^TNX quote before 16:00 ET",
     ].includes(e.message)
       ? e.message
@@ -59,7 +38,7 @@ async function update(db, now, targetDay, last, info) {
       .run();
   }
 }
-async function market(db, ctx, now, active) {
+async function market(db, ctx, now, active, env = { DB: db }) {
   let [last, info] = await Promise.all([
     latest(db),
     db.prepare("SELECT * FROM refresh43 WHERE id=1").first(),
@@ -85,14 +64,16 @@ async function market(db, ctx, now, active) {
   }
   const locked = want.day === last.day && last.locked;
   const need = !locked && (want.day > last.day || !last.locked);
-  const delay = info?.finished ? 900 : 45;
+  const open = sessions[want.i][1],
+    pre = open + 21600,
+    eod = open + 24300;
+  const delay = info?.finished ? (info.reason ? 120 : 900) : 45;
   const ready =
     !info ||
     now - info.started >= delay ||
-    (!last.locked &&
-      want.locked &&
-      info.finished &&
-      info.started < sessions[want.i][1] + 24300);
+    (info.finished &&
+      ((want.locked && info.started < eod) ||
+        (now >= pre && info.started < pre)));
   let refreshing = need && !!info && !info.finished && now - info.started < 45;
   if (active && need && ready) {
     const res = await db
@@ -102,7 +83,7 @@ async function market(db, ctx, now, active) {
       .bind(now, info?.started ?? -1, now)
       .run();
     if (res.meta.changes > 0) {
-      ctx.waitUntil(update(db, now, want, last, info));
+      ctx.waitUntil(update(db, now, want, last, env));
       refreshing = true;
     }
   }
@@ -134,7 +115,7 @@ async function history(db, k) {
     points = new Map(base.recent);
   const rows = await db
     .prepare(
-      "SELECT snapshot FROM readings43 WHERE locked=1 ORDER BY seq DESC LIMIT 270",
+      "SELECT snapshot FROM readings43 WHERE locked=1 ORDER BY day DESC LIMIT 270",
     )
     .all();
   for (const entry of rows.results.reverse()) {
@@ -177,7 +158,7 @@ async function inbox(request, env, url) {
   const email = request.headers.get("oai-authenticated-user-email");
   if (!email)
     return new Response(
-      '<!DOCTYPE html><html lang="en"><title>Beta inbox</title><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.6 system-ui;color:#f1f5fb;background:#070b14;max-width:560px;margin:10vh auto;padding:20px"><h1>Beta inbox</h1><p>Only the site owner can read tester feedback.</p><a style="color:#38bdf8" target="_top" href="/signin-with-chatgpt?return_to=%2Ffeedback">Sign in with ChatGPT</a><p>If you land on the dashboard, reopen this inbox link.</p></body></html>',
+      '<!DOCTYPE html><html lang="en"><title>Feedback inbox</title><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.6 system-ui;color:#f1f5fb;background:#070b14;max-width:560px;margin:10vh auto;padding:20px"><h1>Feedback inbox</h1><p>Only the site owner can read feedback.</p><a style="color:#38bdf8" target="_top" href="/signin-with-chatgpt?return_to=%2Ffeedback">Sign in with ChatGPT</a><p>If you land on the dashboard, reopen this inbox link.</p></body></html>',
       {
         status: 403,
         headers: { ...safeHeaders, "Content-Type": "text/html; charset=utf-8" },
@@ -197,7 +178,7 @@ async function inbox(request, env, url) {
     .all();
   const more = results.length > 50;
   return htmlPage(
-    '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beta inbox · Regime HQ</title><style>body{max-width:690px;background:#070b14;color:#f1f5fb;font:16px/1.55 system-ui;margin:40px auto;padding:0 18px}article{background:#101929;border:1px solid #233047;border-radius:18px;padding:18px;margin:12px 0;overflow-wrap:anywhere}a,b{color:#38bdf8}small{color:#a3b2ca}p{white-space:pre-wrap}</style><a href="/">Market Regime HQ</a><h1>Beta inbox</h1><small>Visible only to the site owner</small>' +
+    '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Feedback inbox · Regime HQ</title><style>body{max-width:690px;background:#070b14;color:#f1f5fb;font:16px/1.55 system-ui;margin:40px auto;padding:0 18px}article{background:#101929;border:1px solid #233047;border-radius:18px;padding:18px;margin:12px 0;overflow-wrap:anywhere}a,b{color:#38bdf8}small{color:#a3b2ca}p{white-space:pre-wrap}</style><a href="/">Market Regime HQ</a><h1>Feedback inbox</h1><small>Visible only to the site owner</small>' +
       (results.length
         ? results
             .slice(0, 50)
@@ -294,12 +275,21 @@ async function route(request, env, ctx, now) {
       },
     );
   }
+  if (request.method === "GET" && p === "/api/ledger.csv") return ledgerCSV(db);
+  if (request.method === "GET" && p === "/api/operations")
+    return send(await marketStatus(env, now));
+  if (request.method === "GET" && p === "/api/feed-status")
+    return send(await checkSource(env, now));
+  if (get && ["/api/snapshot", "/api/alerts"].includes(p)) {
+    await checkCalendar(db, now);
+    if (channels(env).length) ctx.waitUntil(deliver(env, now));
+  }
   if (get && p === "/feedback") return inbox(request, env, url);
   if (get && p === "/api/snapshot") {
     const mode = url.searchParams.get("mode") || "base";
     if (!["base", "extra_patient"].includes(mode))
       return send({ error: "Invalid mode" }, 422);
-    const snap = await market(db, ctx, now, true),
+    const snap = await market(db, ctx, now, true, env),
       inputs = { ...snap.inputs, mode };
     // Pre-score midnight changes so an open tab can flip even during network loss.
     const today = et(now).day,
@@ -316,10 +306,10 @@ async function route(request, env, ctx, now) {
   if (get && p.startsWith("/api/chart/") && Object.hasOwn(charts, p.slice(11)))
     return send(await history(db, p.slice(11)));
   if (get && p === "/api/alerts") {
-    const snap = await market(db, ctx, now, true);
+    const snap = await market(db, ctx, now, true, env);
     const recent = await db
       .prepare(
-        "SELECT seq,event FROM readings43 WHERE event IS NOT NULL ORDER BY seq DESC LIMIT 40",
+        "SELECT id AS seq,body AS event FROM notices43 UNION ALL SELECT -seq AS seq,event FROM readings43 WHERE event IS NOT NULL ORDER BY seq DESC LIMIT 40",
       )
       .all();
     return send({
@@ -327,6 +317,7 @@ async function route(request, env, ctx, now) {
         id: r.seq,
         ...JSON.parse(r.event),
       })),
+      channels: channels(env),
       watch: watch(snap.inputs),
       day: snap.day,
       paused: !!(snap.stale || snap.fault),

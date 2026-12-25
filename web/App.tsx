@@ -1,6 +1,7 @@
-import { BetaBar, Feedback } from "./Beta";
+import { LiveBar, Feedback } from "./Feedback";
 import React, { useState, useEffect, useRef } from "react";
 import {
+  Linking,
   AppState,
   Image,
   ActivityIndicator,
@@ -20,6 +21,7 @@ import * as Haptics from "expo-haptics";
 
 import {
   C,
+  apiRoot,
   api,
   baseline,
   Inputs,
@@ -111,7 +113,7 @@ function HQ() {
   };
   async function cached(selected: Mode) {
     try {
-      const raw = await AsyncStorage.getItem("snapshot:v43:" + selected);
+      const raw = await AsyncStorage.getItem("snapshot:prod43:" + selected);
       if (raw) {
         const stored = JSON.parse(raw);
         if (
@@ -160,7 +162,7 @@ function HQ() {
       disconnect(false);
       if (!archive) {
         void AsyncStorage.setItem(
-          "snapshot:v43:" + selected,
+          "snapshot:prod43:" + selected,
           JSON.stringify(current),
         ).catch(() => {});
         const other = selected === "base" ? "extra_patient" : "base";
@@ -172,7 +174,7 @@ function HQ() {
               value.day === current.day
             )
               return AsyncStorage.setItem(
-                "snapshot:v43:" + other,
+                "snapshot:prod43:" + other,
                 JSON.stringify(value),
               );
           })
@@ -504,7 +506,7 @@ function HQ() {
             />
           </View>
         </View>
-        <BetaBar onPress={() => open("feedback")} />
+        <LiveBar onPress={() => open("feedback")} />
         {!!pullText && (
           <Text style={[ui.small, { color: C.cyan, textAlign: "center" }]}>
             {pullText}
@@ -526,7 +528,7 @@ function HQ() {
         {!!message && !panel && (
           <Text style={[ui.small, { color: C.cyan }]}>{message}</Text>
         )}
-        {(draft || preview) && (
+        {panel !== "simulator" && (draft || preview) && (
           <View style={ui.between}>
             <Badge text="What-if simulator" color={C.amber} />
             <Button
@@ -549,7 +551,7 @@ function HQ() {
           }}
         />
         <View style={ui.between}>
-          <Text style={ui.small}>Market Regime HQ · Beta v4.3</Text>
+          <Text style={ui.small}>Market Regime HQ · v4.3</Text>
           <Text style={ui.small}>
             {preview
               ? "No effect on live signals"
@@ -613,24 +615,24 @@ function HQ() {
             onPress={() => window.location.assign("/files/")}
           />
           <Button
-            label="Beta feedback"
+            label="Send feedback"
             icon="message-square"
             onPress={() => open("feedback")}
           />
           <Button
-            label="Share beta link"
+            label="Share app link"
             icon="share"
             onPress={async () => {
               try {
                 const url = window.location.origin + "/";
                 if (navigator.share)
                   await navigator.share({
-                    title: "Market Regime HQ · Beta",
+                    title: "Market Regime HQ · v4.3",
                     url,
                   });
                 else {
                   await Clipboard.setStringAsync(url);
-                  notify("Beta link copied");
+                  notify("App link copied");
                 }
               } catch (e) {
                 if ((e as Error).name !== "AbortError")
@@ -648,11 +650,32 @@ function HQ() {
             icon="pie-chart"
             onPress={() => open("score")}
           />
+          {!archive && (
+            <View style={{ gap: 6 }}>
+              <Button
+                label="Download Regime Ledger (CSV)"
+                icon="download"
+                onPress={() => {
+                  const href = apiRoot + "/api/ledger.csv";
+                  if (Platform.OS === "web") window.location.assign(href);
+                  else
+                    void Linking.openURL(href).catch(() =>
+                      notify(
+                        "Unable to open the ledger. Check the service address.",
+                      ),
+                    );
+                }}
+              />
+              <Text style={ui.small}>
+                Locked Base readings · 16:15 ET on NYSE sessions. The file
+                includes the 126-session Extra-Patient percentage.
+              </Text>
+            </View>
+          )}
           <Text style={ui.label}>Feed status</Text>
           <Text style={ui.small}>
-            The dashboard checks for updates while open. A delayed source can
-            hold the previous reading. Scores are experimental and should not
-            guide trades.
+            The server locks verified closes at 16:15 ET. Delayed or incomplete
+            feeds keep the last verified reading.
           </Text>
           <Text style={ui.text}>{status || source + " · " + live.day}</Text>
           {!!live.expires_at && !archive && (
@@ -692,8 +715,8 @@ function HQ() {
                   Turn on Open as Web App if offered, then tap Add.
                 </Text>
                 <Text style={ui.small}>
-                  This public beta uses delayed market readings. The
-                  calculations are under review. Use it for testing only.
+                  Confirm time-sensitive quotes with your brokerage before
+                  acting.
                 </Text>
               </View>
             )

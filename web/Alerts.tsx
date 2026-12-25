@@ -28,9 +28,11 @@ type Feed = {
   day: string;
   webKey: string | null;
   native: boolean;
+  channels?: string[];
 };
 const labels: Record<string, string> = {
   T65: "Live ^TNX stress",
+  T62: "Presidential Year 3 H1",
   September: "September caution",
   T11: "VIX / MOVE",
   Base: "Base trend",
@@ -288,9 +290,25 @@ export function Alerts({
           )}
           {tab === "Signals" ? (
             <>
-              <Text style={ui.small}>
-                The web beta records changes in the app. Push delivery is off.
-              </Text>
+              <Text style={ui.label}>Server checks</Text>
+              <View style={[ui.tile, { gap: 6 }]}>
+                <Text style={ui.text}>15:30 ET · Confirmation watch</Text>
+                <Text style={ui.small}>
+                  Month-end for Base and T-10 or month-end for Extra-Patient. A
+                  flip or a margin within ±0.50% triggers an alert.
+                </Text>
+                <Text style={ui.text}>State changes · Both modes</Text>
+                <Text style={ui.small}>
+                  Rate stress, September, Year 3 H1, VIX / MOVE, washout and
+                  momentum. Calendar changes use New York time.
+                </Text>
+                <Text style={[ui.small, { color: C.cyan }]}>
+                  Delivery · In-app
+                  {feed.channels?.length
+                    ? " · " + feed.channels.join(" · ")
+                    : " · No external destination configured"}
+                </Text>
+              </View>
               <Text style={ui.label}>Monitored signals</Text>
               <View style={ui.tile}>
                 {Object.entries(feed.watch).map(([k, v]) => (
@@ -369,7 +387,10 @@ export function Alerts({
                   <View style={ui.between}>
                     <Badge
                       color={e.phase === "Intraday" ? C.amber : C.cyan}
-                      text={e.phase + (" · T-" + e.countdown)}
+                      text={
+                        e.phase +
+                        (e.phase === "Calendar" ? "" : " · T-" + e.countdown)
+                      }
                     />
                     <Text style={ui.small}>
                       {new Date(e.stamp).toLocaleString()}

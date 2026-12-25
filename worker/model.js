@@ -1,4 +1,4 @@
-// Super-Composite v4.3. Port of the handoff scorer for the hosted web beta.
+// Super-Composite v4.3. Port of the handoff scorer for the production web app.
 const defaults = {
   y10: 5.02,
   arming: true,
@@ -97,7 +97,7 @@ function model(s) {
   const points = {
     spy_trend: trend ? 35 : partial ? 15 : 0,
     credit_tr: credit > 0 ? 35 : credit >= -0.75 ? 15 : 0,
-    vix_move_t11: blocked ? 1 : { ACTIVE: 5, IDLE: 2, DANGER: 0 }[s.vm],
+    vix_move_t11: blocked ? 2 : { ACTIVE: 5, IDLE: 2, DANGER: 0 }[s.vm],
     rates_10y_t65: rates ? 0 : s.t65 >= 60 ? 5 : 10,
     cycle_cal_t62_t18: sep ? 0 : s.t62 ? 15 : 10,
   };
@@ -159,7 +159,7 @@ function model(s) {
   else if (s.vm === "ACTIVE")
     lines.push(
       blocked
-        ? "VIX/MOVE Headwind: The active signal contributes one point under rate stress or in September."
+        ? "VIX/MOVE Headwind: The active signal contributes two points under rate stress or in September."
         : "VIX/MOVE Active: The 63-session divergence signal contributes five points.",
     );
   else lines.push("Cross-Asset Vol Neutral: No active VIX/MOVE divergence.");
@@ -200,6 +200,9 @@ function model(s) {
     );
   const n = (s.epPct * 126) / 100;
   return {
+    near_tie:
+      ([0, 1].includes(s.t) || (ep && [10, 11].includes(s.t))) &&
+      Math.min(Math.abs(diff), Math.abs(credit)) <= 0.15,
     score,
     raw_score: raw,
     points,
@@ -241,6 +244,7 @@ function watch(s) {
   const r = model(s).states;
   return {
     T65: s.t65 > 80 ? "stress on" : "stress off",
+    T62: s.t62 ? "ON" : "OFF",
     September: s.t18 ? "caution on" : "caution off",
     T11: s.vm,
     Base: s.spy >= s.sma ? "PASS" : "FAIL",
@@ -257,6 +261,7 @@ function changes(previous, s) {
   const reading = {
     T65: "Live ^TNX range " + s.t65.toFixed(2) + "%",
     September: "Calendar gate",
+    T62: "Presidential Year 3 · January through June",
     T11: "VIX / MOVE" + (r.macro_veto ? " · September caution" : ""),
     Base: "SPY vs 200-DMA " + signed(r.trend_diff) + "%",
     "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
@@ -272,7 +277,9 @@ function changes(previous, s) {
     .filter(
       (k) =>
         a[k] !== b[k] &&
-        (k !== "T02" || b[k] === "FIRED") &&
+        (k !== "T02" ||
+          b[k] === "FIRED" ||
+          (b[k] === "BUILDING" && !s.cooldown && a[k] === "IDLE")) &&
         (!["T74", "T11"].includes(k) || b[k] !== "IDLE"),
     )
     .map((signal) => ({

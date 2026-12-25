@@ -6,6 +6,7 @@ import {
   Pressable,
   Modal,
   ScrollView,
+  useWindowDimensions,
   KeyboardAvoidingView,
   Platform,
 } from "react-native";
@@ -38,6 +39,7 @@ export function Sheet({
   summary?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const desktop = useWindowDimensions().width >= 768;
   return (
     <Modal
       transparent
@@ -61,7 +63,7 @@ export function Sheet({
             : {}),
           backgroundColor: "#030710BB",
           alignItems: "center",
-          justifyContent: "flex-end",
+          justifyContent: desktop ? "center" : "flex-end",
         }}
       >
         <Pressable
@@ -70,7 +72,10 @@ export function Sheet({
           accessibilityLabel="Dismiss"
         />
         <View
+          testID="hq-sheet"
           style={{
+            borderBottomLeftRadius: desktop ? 24 : 0,
+            borderBottomRightRadius: desktop ? 24 : 0,
             width: "100%",
             maxWidth: 670,
             maxHeight: "91%",

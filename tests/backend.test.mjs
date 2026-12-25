@@ -13,17 +13,29 @@ const api = Function(
   "sessions",
   "charts",
   "const publicFiles={};" +
-    ["model", "market", "service"]
+    ["model", "market", "providers", "operations", "service"]
       .map((k) => read("worker/" + k + ".js"))
       .join("\n")
       .split("export default")[0] +
-    ";return {calculate,decodePrices,model,checked,changes,health,target,step,market,route,creditCheck,symbols,cycle,et,validRate}",
+    ";return {calculate,decodePrices,model,checked,changes,health,target,step,market,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus}",
 )(initial, sessions, charts);
 function setup() {
   const db = new DatabaseSync(":memory:");
   db.exec(read("drizzle/0000_beta.sql"));
   db.exec(read("drizzle/0001_rules43.sql"));
+  db.exec(read("drizzle/0002_production.sql"));
   const DB = {
+    batch(queries) {
+      db.exec("BEGIN");
+      try {
+        const out = queries.map((q) => q.run());
+        db.exec("COMMIT");
+        return out;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
     prepare(sql) {
       const q = db.prepare(sql);
       let args = [];
@@ -68,7 +80,7 @@ test("Hosted bundle only exposes allowlisted files", async () => {
   const html = await (await fetch("/")).text();
   const js = await (await fetch(html.match(/script src="([^"]+)"/)[1])).text();
   assert.match(js, /Send feedback/);
-  assert.match(js, /Share beta link/);
+  assert.match(js, /Share app link/);
   assert.doesNotMatch(js, /Market-Regime-HQ.zip|Reports & downloads/);
   assert.match(await (await fetch("/files/")).text(), /5\/5 passed/);
   for (const p of [
@@ -124,7 +136,7 @@ test("The 13 charts and alert preview work independently of the current score", 
     ["T65"],
   );
   assert.deepEqual(await get("/api/snapshot"), snap);
-  assert.equal(Object.keys((await get("/api/alerts")).watch).length, 8);
+  assert.equal(Object.keys((await get("/api/alerts")).watch).length, 9);
 });
 test("Feedback stored once, escaped in owner-only inbox, inaccessible to other testers", async () => {
   const { send, db } = setup();
@@ -181,7 +193,7 @@ test("Reject incomplete simulations and guard thresholds", async () => {
     "TIGHTENING",
   );
   assert.equal(api.model({ ...initial.inputs, t65: 80 }).macro_veto, false);
-  assert.equal(api.model({ ...initial.inputs, t65: 80.0001 }).score, 61);
+  assert.equal(api.model({ ...initial.inputs, t65: 80.0001 }).score, 62);
 });
 test("NYSE dates, close checkpoint and session expiry respect Christmas and early close", () => {
   const ts = (s) => Date.parse(s) / 1000;
@@ -283,4 +295,277 @@ test("All 25 official expectations and all chart windows", () => {
   assert.equal(Object.keys(charts).length, 13);
   for (const series of Object.values(charts))
     assert.equal(series.recent.length, 252);
+});
+
+const ts = (iso) => Date.parse(iso) / 1000;
+test("Neutral floor, confirmation windows and exact guardrail boundaries", () => {
+  const r = (patch) => api.model({ ...initial.inputs, ...patch });
+  for (const vm of ["ACTIVE", "IDLE"]) {
+    assert.equal(r({ vm, t65: 91.5 }).score, 62);
+    assert.equal(r({ vm, t18: 1 }).points.vix_move_t11, 2);
+    assert.equal(r({ vm, t18: 1 }).score, 34);
+  }
+  assert.equal(r({ vm: "DANGER", t65: 88 }).points.vix_move_t11, 0);
+  for (const mode of ["extra_patient", "base"])
+    for (const t of [0, 1, 2, 9, 10, 11, 12]) {
+      const required =
+        t <= 1 || (mode === "extra_patient" && [10, 11].includes(t));
+      for (const sign of [-1, 1]) {
+        assert.equal(
+          r({ mode, t, hyg: sign * 0.15, lqd: 0 }).near_tie,
+          required,
+        );
+        assert.equal(
+          r({ mode, t, spy: sign === 1 ? 100.15 : 99.85, sma: 100 }).near_tie,
+          required,
+        );
+        assert.equal(
+          r({ mode, t, hyg: sign * 0.15001, lqd: 0 }).near_tie,
+          false,
+        );
+      }
+    }
+});
+test("CSV exports only locked rows, blocks update, delete and replace, preserves vendor precision", async () => {
+  const { send, db, env } = setup();
+  const response = await send("/api/ledger.csv");
+  const csv = await response.text();
+  assert.match(response.headers.get("content-disposition"), /attachment/);
+  assert.equal(
+    csv.split("\r\n")[0],
+    "date,spy_close,sma200,ep_pct_126d,hyg_63d_tr,lqd_63d_tr,credit_spread,tnx_yield,t65_range_pct,t18_active,t62_h1_active,t11_state,t63_pct,t74_state,t02_28d_ret,composite_score,regime_stance",
+  );
+  assert.equal(csv.trim().split("\r\n").length, 2);
+  assert.ok(csv.includes("2026-12-24,740.22998046875"));
+  assert.match(csv, /,75,Constructive/);
+  assert.throws(
+    () => db.exec("UPDATE readings43 SET snapshot='{}' WHERE locked=1"),
+    /Immutable/,
+  );
+  assert.throws(
+    () => db.exec("DELETE FROM readings43 WHERE locked=1"),
+    /Immutable/,
+  );
+  db.exec(
+    "INSERT OR REPLACE INTO readings43(stamp,day,locked,snapshot) VALUES(1,'2026-12-24',1,'{}')",
+  );
+  db.exec(
+    "INSERT INTO readings43(stamp,day,locked,snapshot) VALUES(3,'2026-12-28',0,'{}')",
+  );
+  assert.equal(await (await api.ledgerCSV(env.DB)).text(), csv);
+  assert.equal((await send("/api/ledger.csv", {})).status, 404);
+});
+test("Scheduled 15:30 decisions compare prior close, observe both margins and respect T-10", async () => {
+  const input = { ...initial.inputs, spy: 102, sma: 100, hyg: 2, lqd: 0, t: 0 };
+  const make = (patch) => ({
+    day: "2026-12-31",
+    locked: false,
+    inputs: { ...input, ...patch },
+  });
+  const time = ts("2026-12-31T20:30Z");
+  for (const patch of [
+    { spy: 100.5 },
+    { hyg: -0.5 },
+    { spy: 99.5 },
+    { hyg: 0.5 },
+    { spy: 97 },
+    { hyg: -3 },
+  ]) {
+    const a = make(patch);
+    assert.equal(api.preClose(a, make({}), time - 1).length, 0);
+    assert.equal(
+      api.preClose(a, make({}), time).length,
+      patch.spy === 97 ? 1 : 2,
+    );
+    assert.equal(api.preClose(a, make({}), time + 1800).length, 0);
+  }
+  assert.equal(api.preClose(make({ spy: 100.5001 }), make({}), time).length, 0);
+  assert.equal(
+    api.preClose(make({ t: 1, hyg: 0.1 }), make({}), time).length,
+    0,
+  );
+  assert.deepEqual(
+    api
+      .preClose(make({ t: 10, epPct: 18 }), make({}), time)
+      .map((v) => v.signal),
+    ["Extra-Patient"],
+  );
+  const a = make({ spy: 100.1 }),
+    { env, db } = setup();
+  for (const now of [time, time + 70]) {
+    db.prepare(
+      "INSERT OR REPLACE INTO refresh43(id,started,finished) VALUES(1,?,0)",
+    ).run(now);
+    await api.saveReading(env.DB, now, a, make({}), make({}));
+  }
+  assert.equal(
+    db
+      .prepare("SELECT COUNT(*) AS n FROM notices43 WHERE token LIKE 'pre-%'")
+      .get().n,
+    1,
+  );
+});
+test("Calendar events fire without quotes, across weekends, with exactly one per change", async () => {
+  const { env, db } = setup();
+  for (const date of [
+    "2027-01-01T05:00Z",
+    "2027-07-01T04:00Z",
+    "2027-09-01T04:00Z",
+    "2027-10-01T04:00Z",
+    "2028-01-01T05:00Z",
+  ]) {
+    for (const delta of [-1, 0, 1, 120])
+      await api.checkCalendar(env.DB, ts(date) + delta);
+  }
+  assert.deepEqual(
+    db
+      .prepare("SELECT body FROM notices43 ORDER BY id")
+      .all()
+      .map((x) => JSON.parse(x.body).changes[0].after),
+    ["ON", "OFF", "caution on", "caution off"],
+  );
+  const changes = api.changes(initial.inputs, {
+    ...initial.inputs,
+    t02: 10,
+    vt: "ARMED",
+    t65: 80.01,
+    vm: "DANGER",
+  });
+  assert.deepEqual(
+    changes.map((x) => x.signal),
+    ["T65", "T11", "T74", "T02"],
+  );
+  assert.deepEqual(
+    api
+      .changes(
+        { ...initial.inputs, vm: "IDLE", t65: 81 },
+        { ...initial.inputs, t65: 80 },
+      )
+      .map((x) => x.signal),
+    ["T65", "T11"],
+  );
+});
+test("Delivery is opt-in, leased, idempotent and retries transient failures without exposing credentials", async () => {
+  const { env, db, send } = setup(),
+    now = ts("2027-07-01T04:00Z");
+  await api.checkCalendar(env.DB, now);
+  assert.deepEqual(api.channels(env), []);
+  const saved = globalThis.fetch,
+    calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push([url, init]);
+    return new Response("", { status: calls.length === 1 ? 503 : 200 });
+  };
+  try {
+    Object.assign(env, {
+      HQ_ALERT_WEBHOOK: "https://example.org/webhook",
+      RESEND_API_KEY: "local-only",
+      HQ_ALERT_FROM: "from@example.org",
+      HQ_ALERT_TO: "to@example.org",
+      HQ_PUSH_BRIDGE: "https://example.org/mobile",
+      HQ_PUSH_SECRET: "private-test",
+    });
+    await api.deliver(env, now);
+    await api.deliver(env, now + 1);
+    assert.equal(calls.length, 3);
+    await api.deliver(env, now + 60);
+    await api.deliver(env, now + 130);
+    assert.equal(calls.length, 4);
+    assert.equal(
+      calls[0][1].headers["Idempotency-Key"],
+      calls[3][1].headers["Idempotency-Key"],
+    );
+    assert.ok(JSON.parse(calls[2][1].body).apns.aps.alert);
+    assert.match(JSON.parse(calls[1][1].body).text, /T62/);
+    assert.equal(
+      db
+        .prepare("SELECT count(*) as n FROM dispatch43 WHERE state='sent'")
+        .get().n,
+      3,
+    );
+    assert.doesNotMatch(
+      await (await send("/api/alerts")).text(),
+      /example.org|local-only|private-test/,
+    );
+  } finally {
+    globalThis.fetch = saved;
+  }
+});
+test("The provider selection is explicit and declines missing keys", async () => {
+  assert.equal(api.providerFor().constructor.name, "YahooProvider");
+  assert.throws(() => api.providerFor({ MARKET_DATA_PROVIDER: "tiingo" }));
+  assert.equal(
+    api.providerFor({ MARKET_DATA_PROVIDER: "tiingo", TIINGO_TOKEN: "test" })
+      .constructor.name,
+    "TiingoProvider",
+  );
+  assert.throws(() => api.providerFor({ MARKET_DATA_PROVIDER: "typo" }));
+});
+test("Production clock refreshes at 15:30 and 16:15 regardless of previous poll, without rewriting a lock", async () => {
+  const { env, db } = setup();
+  const day = "2026-12-31",
+    i = sessions.findIndex((s) => s[0] === day),
+    t = ts("2026-12-31T20:30Z");
+  const old = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    const s = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
+    const rows = sessions.slice(i - 1499, i + 1);
+    const bond = ["HYG", "LQD"].includes(s),
+      close = rows.map((r, j) =>
+        bond
+          ? j === 1499
+            ? 99
+            : 100
+          : s === "^TNX"
+            ? 4 + j * 0.001
+            : 100 + Math.cos(j) * 0.01,
+      );
+    return Response.json({
+      chart: {
+        result: [
+          {
+            meta: {
+              symbol: s,
+              regularMarketTime: t - 9,
+              regularMarketPrice: 5,
+            },
+            timestamp: rows.map((r) => r[1]),
+            events: bond
+              ? { dividends: { a: { date: rows.at(-1)[1], amount: 1 } } }
+              : {},
+            indicators: {
+              quote: [{ close, high: close, low: close }],
+              adjclose: [{ adjclose: close.map(() => 99) }],
+            },
+          },
+        ],
+      },
+    });
+  };
+  try {
+    await api.marketStatus(env, t - 30);
+    assert.equal((await api.marketStatus(env, t)).locked, false);
+    assert.equal(
+      db
+        .prepare("SELECT COUNT(*) n FROM notices43 WHERE token LIKE 'pre-%'")
+        .get().n,
+      1,
+    );
+    assert.equal((await api.marketStatus(env, t + 2699)).ledger.rows, 1);
+    const locked = await api.marketStatus(env, t + 2700);
+    assert.equal(locked.ledger.rows, 2);
+    assert.equal(locked.ledger.last, day);
+    const before = calls;
+    await api.marketStatus(env, t + 4000);
+    assert.equal(calls, before);
+    assert.ok(
+      db
+        .prepare("SELECT composite_score FROM regime_ledger WHERE date=?")
+        .get(day).composite_score > 0,
+    );
+  } finally {
+    globalThis.fetch = old;
+  }
 });

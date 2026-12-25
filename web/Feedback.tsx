@@ -5,33 +5,39 @@ import { Sheet } from "./Sheets";
 import { ui, Button } from "./Dashboard";
 import { C, Snapshot, api } from "./model";
 
-export function BetaBar({ onPress }: { onPress: () => void }) {
+export function LiveBar({ onPress }: { onPress: () => void }) {
   return (
-    <View
-      style={[
-        ui.between,
-        {
-          borderColor: "#213955",
+    <View style={ui.between}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 7,
+          paddingHorizontal: 12,
+          paddingVertical: 7,
+          borderRadius: 20,
           borderWidth: 1,
-          backgroundColor: "#0e1b2e",
-          paddingLeft: 11,
-          paddingRight: 5,
-          borderRadius: 14,
-          flexWrap: "nowrap",
-        },
-      ]}
-    >
-      <View style={{ flex: 1, gap: 2, paddingVertical: 8 }}>
+          borderColor: "#19534a",
+          backgroundColor: "#0B2828",
+        }}
+      >
+        <View
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor: C.green,
+          }}
+        />
         <Text
-          style={[
-            ui.label,
-            { color: C.cyan, fontSize: 10, letterSpacing: 1.4 },
-          ]}
+          style={{
+            fontSize: 13,
+            fontWeight: "700",
+            color: "#6CE9BA",
+            letterSpacing: 0.6,
+          }}
         >
-          BETA v4.3 · TESTING ONLY
-        </Text>
-        <Text style={[ui.small, { fontSize: 12 }]}>
-          Scores are under review.
+          v4.3 · LIVE
         </Text>
       </View>
       <Pressable
@@ -102,11 +108,11 @@ export function Feedback({
     }
   }
   return (
-    <Sheet title="Beta feedback" close={close}>
+    <Sheet title="Feedback" close={close}>
       {status === "sent" ? (
         <View style={[ui.tile, { padding: 18, gap: 12 }]}>
           <Feather name="check-circle" color={C.green} size={28} />
-          <Text style={ui.title}>Thanks for testing</Text>
+          <Text style={ui.title}>Thanks for your feedback</Text>
           <Text style={ui.text}>
             Your feedback was saved privately for the app owner.
           </Text>

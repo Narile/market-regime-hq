@@ -5,6 +5,7 @@ import {
   Pressable,
   Animated,
   StyleSheet,
+  Platform,
   useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -643,20 +644,53 @@ export default function Dashboard({
           />
         </View>
         {grid(["T65", "T18", "T11", "T62"], width < 820 ? 2 : 4)}
-        <Pressable
-          onPress={() => open("T63")}
-          style={[
-            ui.between,
-            { backgroundColor: "#162338", padding: 11, borderRadius: 10 },
-          ]}
-        >
-          <Text style={[ui.small, { color: C.cyan, fontWeight: "600" }]}>
-            Options · 63d compression
-          </Text>
-          <Text style={ui.small}>
-            {s.t63.toFixed(1)} percentile · {b.T63} ›
-          </Text>
-        </Pressable>
+        {Platform.OS === "web" ? (
+          <button
+            type="button"
+            className="hq-compression"
+            onClick={() => open("T63")}
+            style={{
+              cursor: "pointer",
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              gap: 8,
+              alignItems: "center",
+              border: "1px solid #23334b",
+              background: "#162338",
+              borderRadius: 10,
+              minHeight: 44,
+              padding: "11px 12px",
+              font: "inherit",
+              textAlign: "left",
+              color: C.sub,
+              fontSize: 14,
+            }}
+          >
+            <span style={{ fontWeight: 600, color: C.cyan }}>
+              Options · 63d compression
+            </span>
+            <span>
+              {s.t63.toFixed(1)} percentile · {b.T63} ›
+            </span>
+          </button>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => open("T63")}
+            style={[
+              ui.between,
+              { backgroundColor: "#162338", padding: 11, borderRadius: 10 },
+            ]}
+          >
+            <Text style={[ui.small, { color: C.cyan, fontWeight: "600" }]}>
+              Options · 63d compression
+            </Text>
+            <Text style={ui.small}>
+              {s.t63.toFixed(1)} percentile · {b.T63} ›
+            </Text>
+          </Pressable>
+        )}
       </Panel>
       <Panel measure={(y) => section?.(2, y)}>
         <View style={ui.between}>
@@ -670,6 +704,28 @@ export default function Dashboard({
             />
           </View>
         </View>
+        {r.near_tie && (
+          <View
+            style={{ gap: 6, alignItems: "flex-start" }}
+            accessibilityRole="alert"
+          >
+            <Badge text="NEAR-TIE · VERIFY QUOTE" color={C.amber} />
+            <Text style={[ui.small, { color: C.amber }]}>
+              T-{s.t} ·{" "}
+              {[
+                Math.abs(r.trend_diff) <= 0.15
+                  ? "SPY vs. 200-DMA " + fmt(r.trend_diff, 3)
+                  : "",
+                Math.abs(r.credit_spread) <= 0.15
+                  ? "Hedged credit " + fmt(r.credit_spread, 3)
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              . Check your brokerage quotes before acting.
+            </Text>
+          </View>
+        )}
         {grid(["CORE_TREND", "CORE_CREDIT"], 2)}
         <Text style={ui.small}>
           {ep

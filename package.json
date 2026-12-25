@@ -1,1 +1,1 @@
-{"name":"regime-beta","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test tests/backend.test.mjs"}}
+{"name":"market-regime-hq","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test tests/backend.test.mjs"}}
