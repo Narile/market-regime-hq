@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#090f1c"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Regime HQ"><meta name="robots" content="noindex,nofollow">
-<title>Market Regime HQ · v4.7.1-sleek</title>
+<title>Market Regime HQ · {{uiVersion}}</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/hq-180.png"><link rel="icon" href="/hq-192.png">
 <style>/*APP_CSS*/</style>
 </head>
@@ -13,7 +13,8 @@
 
  <header>
   <div class="brand">
-   <h1 data-model-version="v4.6.6">Market Regime HQ</h1>
+   <img class="brand-mark" src="/hq-180.png" alt="" width="40" height="40">
+   <h1>Market Regime HQ</h1>
    <button type="button" class="pill sky" id="eodStatus" aria-live="polite" aria-haspopup="dialog" hidden></button>
   </div>
   <div id="modes" role="group" aria-label="Decision mode">
@@ -80,7 +81,7 @@
    <button type="button" id="simToggle" aria-expanded="false" aria-controls="sim" disabled>Simulator &amp; Checks<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
    <a href="/files/">Verification &amp; Files</a>
    <button type="button" id="sync">Refresh</button>
-   <span class="release">v4.7.1</span>
+   <span class="release"><span>UI {{uiVersion}}</span><span>Engine {{engineVersion}}</span></span>
   </nav>
  </footer>
   <section class="card simulator" id="sim" hidden aria-label="Simulator and checks"><div class="line"><h2>What-if simulator</h2>

@@ -259,30 +259,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     p.startsWith("/api/chart/") &&
     Object.hasOwn(charts, p.slice(11))
   ) {
-    const key = p.slice(11),
-      map = new Map(charts[key]);
-    const q = await db
-      .prepare(
-        "SELECT snapshot FROM book45 WHERE mode='base_me' ORDER BY reading_date_et DESC,row_id DESC LIMIT 300",
-      )
-      .all();
-    for (const row of q.results.reverse()) {
-      const snap = JSON.parse(row.snapshot),
-        s = snap.inputs,
-        r = snap.recorded;
-      map.set(
-        s.day,
-        {
-          CORE_TREND: r.trend_diff,
-          EP: s.epPct,
-          CORE_CREDIT: r.credit_spread,
-          T65: s.t65,
-          T11: s.move,
-        }[key],
-      );
-    }
+    const key = p.slice(11);
+    // Older installed copies still expect two columns and one year.
+    const extended = url.searchParams.get("sessions") === "1260";
     return send({
-      recent: [...map].sort(([a], [b]) => a.localeCompare(b)).slice(-252),
+      recent: await chartHistory(db, key, sectorDay(now), extended),
     });
   }
   if (

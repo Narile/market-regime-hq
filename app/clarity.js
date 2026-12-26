@@ -154,30 +154,14 @@ async function showVerification() {
       '<a class="action" href="/files/">Verification &amp; files</a>',
   );
   try {
-    const response = await fetch("/api/ledger/verify", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) throw Error();
-    const info = await response.json();
+    const info = await verifiedLedger();
     if (dialogId !== id || !$("sheet").open) return;
-    if (
-      info?.verified !== true ||
-      info.chain_valid !== true ||
-      !Number.isSafeInteger(info.rows_verified) ||
-      info.rows_verified < 1 ||
-      typeof info.head_sha256 !== "string" ||
-      !/^[a-f0-9]{64}$/.test(info.head_sha256) ||
-      info.latest?.row_sha256 !== info.head_sha256 ||
-      !indexByDay.has(info.latest.reading_date_et) ||
-      info.latest.reading_date_et > et(now()).day
-    )
-      throw Error();
     const last = info.latest;
     $("receipt").innerHTML =
       "<h3>Latest sealed ledger entry</h3>" +
       row("Reading", last.reading_date_et) +
-      row("Rows verified", info.rows_verified) +
+      row("Settlement engine", "v" + last.version) +
+      row("Rows verified", info.rows_verified + " / " + info.rows) +
       badge("SHA-256 verified", "green") +
       "<code>" +
       esc(info.head_sha256) +
@@ -207,6 +191,31 @@ function verificationFeeds() {
           String(eod.max_core_bps) + " bps",
         )
       : "") +
-    row("Calculation engine", "v" + VERSION)
+    row("Calculation engine", spec.engineVersion) +
+    row("Interface", spec.uiVersion)
   );
+}
+
+async function verifiedLedger() {
+  const response = await fetch("/api/ledger/verify", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw Error();
+  const info = await response.json();
+
+  if (
+    info?.verified !== true ||
+    info.chain_valid !== true ||
+    !Number.isSafeInteger(info.rows_verified) ||
+    info.rows_verified < 1 ||
+    info.rows_verified !== info.rows ||
+    typeof info.head_sha256 !== "string" ||
+    !/^[a-f0-9]{64}$/.test(info.head_sha256) ||
+    info.latest?.row_sha256 !== info.head_sha256 ||
+    !indexByDay.has(info.latest.reading_date_et) ||
+    info.latest.reading_date_et > et(now()).day
+  )
+    throw Error();
+  return info;
 }

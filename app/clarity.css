@@ -13,16 +13,28 @@
   font-variant-numeric: tabular-nums;
 }
 .dashboard-home header {
-  gap: 20px;
+  align-items: center;
+  gap: 16px;
   padding: 0;
   flex-wrap: nowrap;
 }
 .dashboard-home .brand {
   flex: 1;
   gap: 14px;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.brand .brand-mark {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
 }
 .brand h1 {
+  white-space: nowrap;
+  flex-shrink: 0;
   min-inline-size: min(8.4em, 100%);
   font-size: 1.6rem;
   margin: 0;
@@ -34,6 +46,7 @@
   letter-spacing: -0.025em;
 }
 #eodStatus {
+  white-space: nowrap;
   min-height: 30px;
   display: inline-flex;
   align-items: center;
@@ -214,7 +227,8 @@
   margin-left: auto;
   text-align: right;
 }
-.signal-grid {
+.signal-grid,
+#radar.signal-grid {
   gap: var(--gutter);
 }
 .signal-grid .tile {
@@ -232,6 +246,7 @@
   min-height: 26px;
 }
 .signal-grid .signal-title {
+  white-space: nowrap;
   font-size: 1rem;
   line-height: 1.35;
   font-weight: 630;
@@ -245,7 +260,7 @@
   line-height: 1.3;
   letter-spacing: 0.012em;
   text-align: center;
-  text-wrap: balance;
+  white-space: nowrap;
 }
 .signal-grid .primary-value {
   font-size: 1.625rem;
@@ -351,6 +366,10 @@
   inset: calc(100% + 6px) auto auto 0;
 }
 .release {
+  display: grid;
+  text-align: right;
+  line-height: 1.45;
+  white-space: nowrap;
   font-size: var(--micro);
   margin-inline: 7px 2px;
 }
@@ -412,7 +431,7 @@
     font-size: 0.93rem;
   }
   .dashboard-home .brand {
-    gap: 6px 12px;
+    gap: 12px;
   }
   .brand h1 {
     font-size: 1.4rem;
@@ -429,7 +448,7 @@
     min-width: 0;
   }
 }
-@media (max-width: 800px) {
+@media (max-width: 865px) {
   .dashboard-home .dock {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -456,13 +475,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .dashboard-home .brand {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-  .dashboard-home header {
-    gap: 8px;
-  }
+
   .dashboard-home #modes button {
     padding-inline: 11px;
   }
@@ -492,9 +505,7 @@
     --rhythm: 28px;
     --gutter: 12px;
   }
-  .dashboard-home .brand {
-    gap: 6px;
-  }
+
   .brand h1 {
     font-size: 1.19rem;
   }
@@ -612,17 +623,6 @@
   }
 }
 @media (max-width: 355px) {
-  .dashboard-home header {
-    flex-wrap: wrap;
-  }
-  .dashboard-home .brand {
-    flex-basis: 100%;
-    flex-flow: row wrap;
-    justify-content: space-between;
-  }
-  .dashboard-home #modes {
-    width: 100%;
-  }
   .signal-grid.core-lights,
   #sim .presets {
     grid-template-columns: minmax(0, 1fr);
@@ -686,4 +686,282 @@
   font-size: 0.82rem;
   color: var(--muted);
   margin-top: 18px;
+}
+
+/* Keep the verification target accessible even when only its dot is visible. */
+@media (min-width: 768px) and (max-width: 940px) {
+  .brand .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+  .dashboard-home #modes button {
+    padding-inline: 12px;
+  }
+  #eodStatus:not(.green) span {
+    max-width: 205px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 767px) {
+  .dashboard-home header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .dashboard-home .brand {
+    align-items: center;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+  .brand .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+  #eodStatus {
+    margin-left: auto;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    padding: 0;
+    justify-content: center;
+  }
+  #eodStatus::before {
+    height: 9px;
+    width: 9px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 13%, transparent);
+  }
+  #eodStatus span {
+    display: none;
+  }
+  .dashboard-home #modes {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .dashboard-home #modes button {
+    font-size: 0.875rem;
+    min-height: 38px;
+  }
+  .brand h1 {
+    font-size: clamp(1.14rem, 5.7vw, 1.45rem);
+  }
+}
+@media (max-width: 450px) {
+  .dock nav:last-child .release {
+    display: flex;
+    gap: 10px;
+    flex-basis: 100%;
+    justify-content: center;
+    margin-top: 5px;
+  }
+  .dock nav:last-child .release span + span::before {
+    content: "·";
+    margin-right: 10px;
+  }
+}
+/* Responsive plots keep labels at screen resolution, independently of the data paths. */
+.history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--bg-page) 68%, var(--bg-card));
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.timeframes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--bg-card);
+}
+#sheet .timeframes button {
+  transition: none;
+  border: 0;
+  border-radius: 22px;
+  font-size: 0.8125rem;
+  padding: 5px 0;
+  min-height: 34px;
+  background: transparent;
+  color: var(--muted);
+}
+#sheet .timeframes button[aria-pressed="false"]:enabled:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+#sheet .timeframes button[aria-pressed="true"] {
+  background: var(--sky);
+  color: var(--on-selected, #071c31);
+}
+#sheet .timeframes button:disabled {
+  cursor: help;
+  text-decoration: line-through;
+}
+.series {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.series + .series {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.series figcaption,
+.legend,
+.date-axis {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.series figcaption {
+  color: var(--ink);
+  font-size: 0.92rem;
+  letter-spacing: -0.01em;
+}
+.series figcaption strong::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sky);
+  margin: 0 8px 1px 0;
+}
+.series figcaption b {
+  color: var(--sky);
+}
+.legend,
+.history-caption,
+.date-axis,
+.value-axis {
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+.legend {
+  justify-content: flex-start;
+}
+.ref::before {
+  content: "";
+  display: inline-block;
+  width: 15px;
+  border-top: 2px dashed var(--accent-amber);
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.ref.r2::before {
+  border-color: var(--accent-green);
+}
+.series-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.75em;
+  column-gap: 7px;
+  row-gap: 4px;
+}
+.series-grid svg {
+  width: 100%;
+  height: clamp(130px, 21dvh, 178px);
+  fill: none;
+  overflow: visible;
+}
+.series-grid .guides {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.series-grid .trace {
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+  stroke: var(--sky);
+}
+.series-grid .t1,
+.series-grid .t2 {
+  stroke: var(--accent-amber);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.35;
+}
+.series-grid .t2 {
+  stroke: var(--accent-green);
+  stroke-dasharray: 2 3;
+}
+#plot[data-chart="T11"] .t2 {
+  stroke: var(--accent-red);
+}
+#plot[data-chart="T11"] .r2::before {
+  border-color: var(--accent-red);
+}
+.value-axis {
+  position: relative;
+  text-align: right;
+}
+.value-axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.date-axis {
+  gap: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.history-caption {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+@media (max-width: 480px) {
+  .history {
+    padding: 12px;
+    gap: 12px;
+  }
+  .series-grid {
+    column-gap: 4px;
+  }
+  #sheet .timeframes button {
+    min-height: 37px;
+  }
+}
+@media (max-width: 374px) {
+  .date-axis time:nth-child(2) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sheet[open] {
+    animation: sheet-in 155ms ease-out;
+  }
+  #historyGraph .series {
+    animation: plot-in 155ms ease-out;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes plot-in {
+  from {
+    opacity: 0.48;
+    translate: 0 2px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
 }

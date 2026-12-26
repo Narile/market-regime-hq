@@ -42,7 +42,7 @@ function sectorResult(day, series) {
     sectors,
   };
 }
-async function fetchSectors(provider, day) {
+async function fetchSectors(provider, day, historyDB = null) {
   let cursor = 0;
   const series = {};
   async function next() {
@@ -57,6 +57,13 @@ async function fetchSectors(provider, day) {
   }
   await Promise.all([next(), next(), next()]);
   const result = sectorResult(day, series);
+  if (historyDB && result.count != null) {
+    try {
+      await archiveBreadth(historyDB, day, series, result.count);
+    } catch {
+      console.warn("Sector chart cache unavailable", day);
+    }
+  }
   return {
     ...result,
     source:
@@ -87,7 +94,7 @@ async function sectorReading(env, now) {
     .bind(day, now, now - 60, prior?.started ?? -1)
     .run();
   if (!lock.meta.changes) return { day, checking: true };
-  const data = await fetchSectors(providerFor(env), day);
+  const data = await fetchSectors(providerFor(env), day, db);
   await db
     .prepare(
       "UPDATE breadth_cache SET payload=? WHERE id=1 AND day=? AND started=?",

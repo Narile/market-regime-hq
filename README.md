@@ -1,16 +1,28 @@
-# Market Regime HQ v4.7.1-sleek · Yahoo Finance and Tiingo
+# Market Regime HQ v4.7.2 · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
 
-## v4.7.1-sleek
+## v4.7.2
+
+The version fields in `seed/spec.json` have separate roles. `uiVersion` identifies the presentation. `engineVersion` identifies the frozen calculation engine. Its numeric form `version` is the existing snapshot and settlement field. The build rejects inconsistent engine identifiers. A presentation release only changes `uiVersion` and the package version. The audit compares the validated snapshot, the latest CSV version and the verified chain head, including date, vendor status and maximum spread. It never assigns today's version to a historical receipt.
+
+### Chart history
+
+The timeframe buttons select the last 126, 252, 504, 756 or 1,260 NYSE session slots. The drawer fetches `/api/chart/<key>?sessions=1260` once. The default API response preserves the old two-column, 252-session format. A missing observation breaks the line. No interpolation or extra trading days enter the window.
+
+The initial chart series ends on December 24, 2026. To reproduce the historical backfill, use the archived Yahoo daily chart responses ending on that date in a private input directory. Each file is named after the ticker, including the caret for indices, with a `.json` suffix. Use 10 years of daily responses with adjusted closes, dividends and splits for SPY, HYG, LQD, ^MOVE, ^VIX, ^TNX and the nine sector SPDRs. Run `node scripts/chart-history.mjs /path/to/responses`. The older data warms up the lookbacks. The generated display data goes to `seed/charts.json`.
+
+Before captured rate quotes, the Treasury and Context Score graphs use historical Yahoo closing yields. Reconstructed points are descriptive. Later recorded observations take precedence and the chart API reads the most recent correction per session. The independent `chart_breadth` table captures counts from the existing sector fetch and can recover up to 60 earlier sessions from those same bars. The chart path cannot create an allocation, change a signal or rewrite the ledger.
+
+### Dashboard
 
 Use the model switch in the header to compare the active allocation and the shadow benchmark. The verification pill opens the feed and ledger audit. Select any card for its full breakdown. The footer contains the theme menu, alerts, settings, summary, files and refresh controls. Expand Simulator & Checks for the scenario editor, V1–V6, dashboard checks and feedback. Collapsing the simulator preserves an active scenario and its warning. Reset to live exits the scenario.
 
-The dashboard uses reader-facing names while the calculation and ledger version stays at v4.6.6. The month-end model alone controls the 20% volatility-sensitive cohort. The low-turnover sleeve tracks a comparison. The nested projection uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
+The month-end model alone controls the 20% volatility-sensitive cohort. The low-turnover sleeve tracks a comparison. The nested projection uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
 
 Open the market data pill to inspect exact feed differences and the latest SHA-256 ledger head. Each card's details show its audit references. The Treasury signal tracks the 10-year yield in its 63-session range. The trend signal uses the 200-session average, with a 126-session pass count for the shadow benchmark.
 
-Run `npm test`, `node tests/clarity.test.mjs`, `node tests/themes.cjs` and `npm run test:ui` with the test dependencies installed. A clean checkout of the prior release is available with `git worktree add --detach ../hq-rollback v4.6.6-frozen-baseline`. Deploying the saved Sites version restores the published code while retaining the production ledger.
+Run `npm test`, `node tests/themes.cjs` and `npm run test:ui` with the test dependencies installed. A clean checkout of the prior release is available with `git worktree add --detach ../hq-rollback v4.6.6-frozen-baseline`. Deploying the saved Sites version restores the published code while retaining the production ledger.
 
 ## v4.6.6-themes
 

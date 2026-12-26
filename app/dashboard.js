@@ -92,7 +92,16 @@ function renderEod() {
   el.textContent = verified
     ? "Verified · " + shortDate(eod.day) + " Close"
     : eodLabel(eod);
-  el.title = "Inspect market data and the latest ledger receipt";
+  el.setAttribute(
+    "aria-label",
+    el.textContent + " · Inspect market data and ledger",
+  );
+  el.title = el.getAttribute("aria-label");
+  el.replaceChildren(
+    Object.assign(document.createElement("span"), {
+      textContent: el.textContent,
+    }),
+  );
   if ($("sheet").open && $("verificationFeeds")) {
     const detailsOpen = $("verificationFeeds").querySelector("details")?.open;
     $("verificationFeeds").innerHTML = verificationFeeds();
@@ -423,22 +432,7 @@ async function api(path, post) {
     const data = await resp.json();
     if (primary) return data;
     if (path.startsWith("chart/")) {
-      fields(data, ["recent"], "Chart fields");
-      check(
-        Array.isArray(data.recent) &&
-          data.recent.length <= 252 &&
-          data.recent.every(
-            (point, i) =>
-              Array.isArray(point) &&
-              point.length === 2 &&
-              indexByDay.has(point[0]) &&
-              point[0] <= et(now()).day &&
-              (!i || data.recent[i - 1][0] < point[0]) &&
-              (Number.isFinite(point[1]) ||
-                (path === "chart/T11" && point[1] === null)),
-          ),
-        "Chart series",
-      );
+      validateHistory(data, path.slice(6).split("?")[0]);
     } else if (path === "alerts" || path === "alert-preview") {
       const validChanges = (c) =>
         Array.isArray(c) &&
@@ -942,19 +936,24 @@ async function verifyHeader() {
   });
   ensure(response.ok);
   const last = ledgerTail(await response.text());
+  const seal = await verifiedLedger();
   const pill = $("eodStatus").dataset.sourceLabel;
   const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)");
   const warning = pill.startsWith("Yahoo + Tiingo · Check required");
   const single =
     pill.startsWith("1-Feed (Yahoo only)") ||
     pill.startsWith("Tiingo key not configured");
-  const version = document.querySelector(".brand h1").dataset.modelVersion;
+  // Compare the validated live engine and the sealed CSV, independent of UI releases.
   return (
     (dual || warning || single) &&
     !$("eodStatus").hidden &&
     last.reading_date_et === eod?.day &&
-    last.version === VERSION &&
-    "v" + last.version === version &&
+    !bundle.offline &&
+    !bundle.suspended &&
+    "v" + bundle.version === spec.engineVersion &&
+    "v" + last.version === spec.engineVersion &&
+    last.version === seal.latest.version &&
+    last.row_sha256 === seal.head_sha256 &&
     last.vendors === (single ? "yahoo" : "yahoo+tiingo") &&
     last.indexVendor === "yahoo" &&
     last.crossCheckStatus ===
@@ -1047,7 +1046,7 @@ $("qa").onclick = async () => {
           "started 2026-12-10 · last re-triggered 2026-12-16",
         ),
     ],
-    ["Ledger CSV · Version, vendors and status match header", matches],
+    ["Ledger CSV · Engine, SHA-256 seal, vendors and status verified", matches],
   );
   const count = checks.filter((c) => c[1]).length;
   $("qaResult").hidden = false;
@@ -1056,54 +1055,10 @@ $("qa").onclick = async () => {
     "/10 dashboard checks passed. " +
     (matches
       ? "See Verification & files for the two backend checks."
-      : "The latest settlement is unavailable or differs from the live header. Each sealed row keeps the release version from its write date. Check Verification & files for details.") +
+      : "The latest settlement is unavailable or differs from the live engine or feed. Each sealed row keeps its original version. Check Verification & files for details.") +
     "\n" +
     checks.map((c) => (c[1] ? "✓ " : "× ") + c[0]).join("   ");
 };
-const labels = {
-  CORE_TREND: "SPY vs. 200-day SMA",
-  EP: "Extra-Patient · 126 sessions",
-  CORE_CREDIT: "Hedged credit return",
-  T65: "10Y range position",
-  T11: "T11 · VIX / MOVE",
-};
-function linePlot(series, key) {
-  const values = series.map((s) => s[1]).filter(Number.isFinite);
-  if (!values.length) return para("No observations available.");
-  const lo = Math.min(...values),
-    hi = Math.max(...values);
-  let line = "",
-    start = true;
-  series.forEach(([d, n], i) => {
-    if (n == null) {
-      start = true;
-      return;
-    }
-    line +=
-      (start ? "M" : "L") +
-      (12 + (i * 576) / Math.max(1, series.length - 1)).toFixed(1) +
-      " " +
-      (163 - ((n - lo) * 145) / (hi - lo || 1)).toFixed(2);
-    start = false;
-  });
-  const suffix = key === "T11" ? "" : "%";
-  return (
-    '<svg class="chart" viewBox="0 0 600 180" role="img" aria-label="' +
-    esc(labels[key]) +
-    ' daily observations">' +
-    '<path d="M12 19H588M12 91H588M12 163H588" stroke="#273750"/><path d="' +
-    line +
-    '" fill="none" stroke="#63ceff" stroke-width="2"/></svg>' +
-    row(series[0][0], series.at(-1)[0]) +
-    row("Low / High", fmt(lo) + suffix + " / " + fmt(hi) + suffix) +
-    para(
-      series.length +
-        " NYSE dates · " +
-        (series.length - values.length) +
-        " unavailable · Observed history only.",
-    )
-  );
-}
 // Inspect the selected view without changing its inputs, mode or lock.
 let inspected = null;
 const sectionNames = [
@@ -1280,6 +1235,7 @@ function inspection(key) {
     case "score":
       return {
         title: "Score breakdown",
+        chart: ep ? "SCORE_EP" : "SCORE",
         measure:
           head(
             "Context Score",
@@ -1312,6 +1268,7 @@ function inspection(key) {
     case "calendar":
       return {
         title: "Calendar",
+        chart: "CALENDAR",
         measure:
           para(
             "The Eastern date sets the seasonal contribution to the context score.",
@@ -1418,6 +1375,7 @@ function inspection(key) {
     case "breadth":
       return {
         title: spec.c06.title,
+        chart: "C06",
         measure:
           para(
             "C06 counts sectors trading above their own 50-session averages.",
@@ -1477,9 +1435,7 @@ function inspection(key) {
 function inspectionContent(key) {
   const detail = inspection(key);
   const chart = detail.chart
-    ? '<details class="history"><summary>' +
-      esc(detail.chart === "T11" ? "MOVE" : labels[detail.chart]) +
-      ' · 1 year</summary><div id="plot" class="section">Retrieving observations…</div></details>'
+    ? '<div class="history" id="plot">Retrieving observations…</div>'
     : "";
   const disclosures =
     key === "share"
@@ -1548,9 +1504,8 @@ document.querySelectorAll("[data-inspect]").forEach((btn) => {
     inspected = key;
     if (!detail.chart) return;
     try {
-      const data = await api("chart/" + detail.chart);
-      if (dialogId === id)
-        $("plot").innerHTML = linePlot(data.recent, detail.chart);
+      const data = await api("chart/" + detail.chart + "?sessions=1260");
+      if (dialogId === id) mountHistory($("plot"), detail.chart, data.recent);
     } catch {
       if (dialogId === id)
         $("plot").textContent = "Chart unavailable. Check your connection.";
@@ -1764,7 +1719,22 @@ function boot() {
   const saved = getCache(storeKey);
   if (saved) {
     try {
-      lastValid = validateSnapshot(JSON.parse(saved), now());
+      const cached = JSON.parse(saved);
+      // 4.6.6 stamped this identical model with the presentation release.
+      // Normalize that local metadata only. Validate every field before use.
+      if (cached?.version === "4.6.6" && spec.engineVersion === "v4.6.5") {
+        check(
+          typeof cached.summary === "string" &&
+            cached.summary.includes(" · v4.6.6\n"),
+          "Cached release",
+        );
+        cached.version = VERSION;
+        cached.summary = cached.summary.replace(
+          " · v4.6.6\n",
+          " · " + spec.engineVersion + "\n",
+        );
+      }
+      lastValid = validateSnapshot(cached, now());
     } catch (e) {
       quarantine(e.invalidPayload ? e.message : "Cached snapshot");
     }

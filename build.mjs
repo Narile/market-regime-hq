@@ -14,16 +14,21 @@ if (!manifest.project_id || manifest.d1 !== "DB")
 const spec = json("seed/spec.json"),
   initial = json("seed/close.json"),
   sessions = json("seed/sessions.json");
+const { engineVersion, uiVersion } = spec;
+if (engineVersion !== "v" + spec.version || !/^v\d+\.\d+\.\d+$/.test(uiVersion))
+  throw Error("Invalid engine or UI version");
 const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
 const themeHead =
-  '<meta name="application-version" content="v4.7.1-sleek">' +
+  `<meta name="application-version" content="${uiVersion}"><meta name="engine-version" content="${engineVersion}">` +
   "<script>" +
   read("app/themes.js") +
   "</script>";
 const file = (name) => {
-  const page = read("app/" + name + ".html");
+  const page = read("app/" + name + ".html")
+    .replaceAll("{{uiVersion}}", uiVersion)
+    .replaceAll("{{engineVersion}}", engineVersion);
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
     return page.replace("/*APP_CSS*/", () => originalCss);
@@ -38,6 +43,7 @@ const worker = [
   "market",
   "providers",
   "sectors",
+  "history",
   "reconcile",
   "operations",
   "integrity",
@@ -83,6 +89,8 @@ const tests = spec.qa_parity_test_vectors.map((v) => {
   };
 });
 const clientSpec = {
+  engineVersion,
+  uiVersion,
   c06: spec.tier_3_tactical_radar_info_only.signals.c06,
   version: spec.version,
   qa_parity_test_vectors: spec.qa_parity_test_vectors.map(
@@ -97,11 +105,13 @@ const pageScript =
   ",fallback=" +
   JSON.stringify(fallback) +
   ",sessions=" +
-  JSON.stringify(sessions.filter((s) => s[0] >= "2025-01-01")) +
+  JSON.stringify(sessions.filter((s) => s[0] >= "2021-01-01")) +
   ";\n" +
   shared +
   "\n" +
   read("app/clarity.js") +
+  "\n" +
+  read("app/charts.js") +
   "\n" +
   read("app/dashboard.js") +
   "\n})();";
@@ -119,6 +129,8 @@ const files = {
     JSON.stringify(
       {
         version: spec.version,
+        engineVersion,
+        uiVersion,
         automated: {
           vectors: tests,
           checks: spec.audit_acceptance_tests.map((x) => ({
@@ -201,7 +213,9 @@ cpSync("drizzle", "dist/drizzle", { recursive: true });
 write("dist/server/index.js", code);
 console.log(
   "HQ",
-  spec.version,
+  uiVersion,
+  "· engine",
+  engineVersion,
   "· 6/6 scores, tiers and projections ·",
   Buffer.byteLength(code),
   "bytes",

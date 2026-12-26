@@ -32,6 +32,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.error(e.message.slice(0, 230));
   });
   for (const width of [390, 768, 1200, 1440]) {
+    let shortHistory = false;
     let clip = "",
       mockEod,
       mockLive,
@@ -46,15 +47,19 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         w.scrollTo = () => {};
         w.innerWidth = width;
         w.fetch = (p, o) =>
-          mockReceipt && p === "/api/ledger/verify"
-            ? Response.json(mockReceipt)
-            : mockLive && p === "/api/regime-snapshot"
-              ? Response.json(mockLive)
-              : mockSector && p === "/api/sector-breadth"
-                ? Response.json(mockSector)
-                : mockEod && p === "/api/eod-cross-check"
-                  ? Response.json(mockEod)
-                  : get(p, o?.body ? JSON.parse(o.body) : null);
+          shortHistory && p.startsWith("/api/chart/CORE_TREND")
+            ? Response.json({
+                recent: require("../seed/charts.json").CORE_TREND.slice(-200),
+              })
+            : mockReceipt && p === "/api/ledger/verify"
+              ? Response.json(mockReceipt)
+              : mockLive && p === "/api/regime-snapshot"
+                ? Response.json(mockLive)
+                : mockSector && p === "/api/sector-breadth"
+                  ? Response.json(mockSector)
+                  : mockEod && p === "/api/eod-cross-check"
+                    ? Response.json(mockEod)
+                    : get(p, o?.body ? JSON.parse(o.body) : null);
         w.AbortSignal = AbortSignal;
         w.navigator.clipboard = { writeText: async (t) => (clip = t) };
         w.Date.now = () => Date.parse("2026-12-26T19:00Z");
@@ -98,7 +103,10 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       "sync",
     ])
       assert($(id).closest("footer"));
-    assert.equal(d.querySelector(".release").textContent, "v4.7.1");
+    assert.equal(
+      d.querySelector(".release").textContent,
+      "UI v4.7.2Engine v4.6.5",
+    );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
         (b) => b.textContent.trim() === "×",
@@ -131,6 +139,29 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal($("simToggle").getAttribute("aria-expanded"), "true");
     await click("qa");
     assert.match(text("qaResult"), /^10\/10/, text("qaResult"));
+    if (width === 390) {
+      mockReceipt = await (await get("/api/ledger/verify")).json();
+      const engine = mockReceipt.latest.version;
+      mockReceipt.latest.version = "4.7.2";
+      await click("qa");
+      assert.match(text("qaResult"), /^9\/10/);
+      mockReceipt.latest.version = engine;
+      mockReceipt.head_sha256 = "0".repeat(64);
+      await click("qa");
+      assert.match(text("qaResult"), /^9\/10/);
+      mockReceipt = null;
+      await click("qa");
+      assert.match(text("qaResult"), /^10\/10/);
+      shortHistory = true;
+      await click("trend");
+      assert.equal($("plot").dataset.sessions, "126");
+      assert.equal(
+        d.querySelectorAll(".timeframes button:disabled[title]").length,
+        4,
+      );
+      await click("dismiss");
+      shortHistory = false;
+    }
     const ban =
       /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
     assert.equal(d.querySelectorAll("#radar button").length, 3);
@@ -283,7 +314,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       else await click("dismiss");
       assert(!$("sheet").open);
     }
-    assert.equal(d.title.endsWith("v4.7.1-sleek"), true);
+    assert.equal(d.title.endsWith("v4.7.2"), true);
     assert.equal(
       text("eodStatus"),
       "Tiingo key not configured — single-feed mode",
@@ -516,7 +547,22 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($("sheet").open);
       assert.match(text("dialogContext"), /Share in Force · 0%/);
       assert.doesNotMatch(text("dialogBody"), ban);
-      if ($("plot")) assert.match(text("plot"), /252 NYSE dates/);
+      if ($("plot")) {
+        assert.match(text("plot"), /252 NYSE dates/);
+        assert.equal(d.querySelectorAll(".timeframes button").length, 5);
+        for (const n of [126, 252, 504, 756, 1260]) {
+          const b = d.querySelector('[data-window="' + n + '"]');
+          assert(!b.disabled);
+          b.click();
+          assert.equal(b.getAttribute("aria-pressed"), "true");
+          assert.equal($("plot").dataset.sessions, String(n));
+          assert(d.querySelector(".trace.t0") && d.querySelector(".trace.t1"));
+          assert.equal(
+            d.querySelector(".date-axis time").dateTime,
+            require("../seed/charts.json").CORE_TREND.at(-n)[0],
+          );
+        }
+      }
       if (name === "settings")
         assert($("dialogBody").querySelector('a[href="/api/ledger.csv"]'));
       if (["audit", "move", "credit"].includes(name)) {
