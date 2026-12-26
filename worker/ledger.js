@@ -1,0 +1,427 @@
+// All user-facing modes read the same observed inputs. Only locked month ends
+// generate future decisions. No intraday or simulated read may change them.
+const fields = spec.data_hygiene_and_controls.immutable_ledger_columns;
+const baseline = spec.tier_1_share_in_force_baseline_2026_12_24;
+function startingDecisions() {
+  return Object.fromEntries(
+    modes.map((m) => [
+      m,
+      {
+        share_in_force_pct: baseline[m].share_in_force_pct,
+        decision_date_et: baseline[m].decision_date,
+        next_decision_date_et: baseline[m].next_decision_date,
+      },
+    ]),
+  );
+}
+async function decisionsAt(db, t) {
+  const q = await db
+    .prepare(
+      "SELECT mode,reading_date_et AS day,projected_share_pct AS share FROM book45 WHERE decision=1 AND reading_date_et<=? ORDER BY reading_date_et DESC,row_id DESC LIMIT 100",
+    )
+    .bind(et(t).day)
+    .all();
+  const out = startingDecisions();
+  for (const m of modes) {
+    const rows = q.results.filter(
+      (row) => row.mode === m && sessions[indexByDay.get(row.day)][2] <= t,
+    );
+    const active = rows.find((row) => fillTime(row.day) <= t);
+    if (active)
+      out[m] = {
+        share_in_force_pct: active.share,
+        decision_date_et: active.day,
+        next_decision_date_et: nextME(active.day),
+      };
+    const top = rows[0];
+    if (top && fillTime(top.day) > t)
+      out[m].pending = {
+        day: top.day,
+        share: top.share,
+        at: fillTime(top.day),
+      };
+  }
+  return out;
+}
+async function latest(db, before = "9999-12-31") {
+  const r = await db
+    .prepare(
+      "SELECT snapshot FROM book45 WHERE mode='base_me' AND reading_date_et<? ORDER BY reading_date_et DESC,row_id DESC LIMIT 1",
+    )
+    .bind(before)
+    .first();
+  return r ? JSON.parse(r.snapshot) : null;
+}
+function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
+  ensure(
+    snap.locked && snap.day === snap.inputs.day && indexByDay.has(snap.day),
+  );
+  const i = indexByDay.get(snap.day);
+  ensure(now >= sessions[i][2] + 900);
+  const r = model(snap.inputs, mode);
+  const decision = isME(snap.day);
+  if (decision && r.near_tie)
+    ensure(
+      snap.diagnostics.cross_check.status === "verified",
+      "Secondary confirmation missing",
+    );
+  const previous = monthEnds.findLast((x) => x < snap.day);
+  const share = d.decision_date_et === previous ? d.share_in_force_pct : null;
+  const args = [
+    snap.day,
+    mode,
+    share,
+    d.decision_date_et,
+    d.next_decision_date_et,
+    r.projected_share_pct,
+    r.score,
+    stamp(now),
+    VERSION,
+    JSON.stringify(snap.diagnostics.sources),
+    parent,
+    JSON.stringify({ ...snap, recorded: r }),
+    Number(decision),
+    reason,
+  ];
+  return db
+    .prepare(
+      "INSERT INTO book45(" +
+        fields.slice(1).join(",") +
+        ",snapshot,decision,reason) VALUES(" +
+        args.map(() => "?").join(",") +
+        ")",
+    )
+    .bind(...args);
+}
+async function seedClose(db, now) {
+  if (await db.prepare("SELECT row_id FROM book45 LIMIT 1").first()) return;
+  await db.batch(
+    modes.map((m) => bookRow(db, initial, m, startingDecisions()[m], now)),
+  );
+}
+async function appendCorrection(db, snap, now, reason, expectedRow) {
+  // Only fresh verified vendor replay is allowed from the authenticated operator route.
+  ensure(
+    typeof reason === "string" &&
+      reason.trim().length >= 3 &&
+      reason.length <= 220,
+  );
+  const changes = [];
+  for (const mode of modes) {
+    const row = await db
+      .prepare(
+        "SELECT * FROM book45 WHERE reading_date_et=? AND mode=? ORDER BY row_id DESC LIMIT 1",
+      )
+      .bind(snap.day, mode)
+      .first();
+    ensure(
+      row && (mode !== "base_me" || row.row_id === expectedRow),
+      "Outdated correction request",
+    );
+    changes.push(bookRow(db, snap, mode, row, now, row.row_id, reason.trim()));
+  }
+  const results = await db.batch(changes);
+  ensure(
+    results.every((r) => r.meta.changes === 1),
+    "Concurrent correction",
+  );
+}
+async function ledgerCSV(db) {
+  const extra = [
+    "spy_close",
+    "sma200",
+    "ep_pct_126d",
+    "hyg_63d_tr",
+    "lqd_63d_tr",
+    "credit_spread",
+    "tnx_yield",
+    "t65_range_pct",
+    "t18_active",
+    "t62_h1_active",
+    "t11_state",
+    "t74_state",
+    "t02_28d_ret",
+    "tnx_timestamp_utc",
+    "correction_reason",
+  ];
+  const lines = [[...fields, ...extra].join(",")];
+  const max = (await db.prepare("SELECT MAX(row_id) AS id FROM book45").first())
+    .id;
+  let after = 0;
+  while (after < max) {
+    const q = await db
+      .prepare(
+        "SELECT * FROM book45 WHERE row_id>? AND row_id<=? ORDER BY row_id LIMIT 350",
+      )
+      .bind(after, max)
+      .all();
+    ensure(q.results.length);
+    for (const row of q.results) {
+      const snap = JSON.parse(row.snapshot),
+        s = snap.inputs;
+      const r = snap.recorded || model(s, row.mode);
+      const reason = (row.reason || "").replace(/^[\s=+\-@]+/, "");
+      const values = [
+        ...fields.map((k) => row[k]),
+        s.spy,
+        s.sma,
+        s.epPct,
+        s.hyg,
+        s.lqd,
+        adjustedSpread(s.hyg, s.lqd),
+        s.y10,
+        s.t65,
+        r.t18,
+        r.t62,
+        r.move_status,
+        s.vt,
+        s.t02,
+        snap.diagnostics.tnx_at,
+        reason,
+      ];
+      lines.push(
+        values.map((v) => (v == null || v === "" ? "" : csvCell(v))).join(","),
+      );
+      after = row.row_id;
+    }
+  }
+  return new Response(lines.join("\r\n") + "\r\n", {
+    headers: {
+      ...safeHeaders,
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition":
+        'attachment; filename="Market-Regime-Ledger-v4.5.csv"',
+    },
+  });
+}
+async function saveReading(db, now, snap, last, prior) {
+  const i = indexByDay.get(snap.day),
+    countdown =
+      indexByDay.get(isME(snap.day) ? snap.day : nextME(snap.day)) - i;
+  const queries = [];
+  if (snap.locked) {
+    const confirmed = await decisionsAt(db, sessions[i][1]);
+    for (const m of modes)
+      queries.push(bookRow(db, snap, m, confirmed[m], now));
+  }
+  const diffs = changes(last.inputs, snap.inputs).filter(
+    (v) => !calendarSignals.includes(v.signal),
+  );
+  const confirm = await db
+    .prepare(
+      "SELECT snapshot FROM book45 WHERE decision=1 AND mode='base_me' AND reading_date_et<? ORDER BY reading_date_et DESC,row_id DESC LIMIT 1",
+    )
+    .bind(snap.day)
+    .first();
+  const prev = confirm ? JSON.parse(confirm.snapshot) : prior;
+  const checks = preClose(snap, prior, now, {
+    Base: prev,
+    "Extra-Patient": prev,
+  });
+  if (diffs.length)
+    queries.push(
+      noticeQuery(
+        db,
+        "state45-" + now,
+        now,
+        snap.day,
+        snap.locked ? "Close" : "Intraday",
+        countdown,
+        diffs,
+      ),
+    );
+  if (checks.length)
+    queries.push(
+      noticeQuery(
+        db,
+        "pre-" + snap.day,
+        now,
+        snap.day,
+        "Pre-close",
+        countdown,
+        checks,
+      ),
+    );
+  queries.push(
+    db
+      .prepare(
+        "UPDATE sync45 SET finished=1,problem=NULL,intraday=? WHERE id=1 AND started=?",
+      )
+      .bind(snap.locked ? null : JSON.stringify(snap), now),
+  );
+  await db.batch(queries);
+}
+async function sync(env, now, prior, info) {
+  const db = env.DB,
+    current = target(now);
+  if (prior.day >= current.day) return;
+  const i = current.i,
+    pre = sessions[i][2] - 1800,
+    eod = sessions[i][2] + 900;
+  // Reserve the confirmation and lock slots even if a client has just polled.
+  if (info) {
+    if (!info.finished && now - info.started < 60) return;
+    const due =
+      (now >= pre && info.started < pre) || (now >= eod && info.started < eod);
+    if (!due && now - info.started < (info.problem ? 120 : 900)) return;
+  }
+  const lease = await db
+    .prepare(
+      "INSERT INTO sync45(id,started,finished) VALUES (1,?,0) ON CONFLICT(id) DO UPDATE SET started=excluded.started,finished=0 WHERE started=? AND started<?",
+    )
+    .bind(now, info?.started ?? -1, now)
+    .run();
+  if (!lease.meta.changes) return;
+  try {
+    const snap = await observe(
+      env,
+      current.day,
+      now,
+      prior.inputs,
+      current.locked,
+    );
+    const last = info?.intraday ? JSON.parse(info.intraday) : prior;
+    await saveReading(db, now, snap, last, prior);
+  } catch (err) {
+    const reason =
+      /^(?:SPY|HYG|LQD|NEAR-TIE|\^(?:TNX|MOVE|VIX)|Secondary|Dividend)/.test(
+        err.message,
+      )
+        ? err.message.slice(0, 250)
+        : "Market data verification pending";
+    await db
+      .prepare(
+        "UPDATE sync45 SET finished=1,problem=? WHERE id=1 AND started=?",
+      )
+      .bind(reason, now)
+      .run();
+  }
+}
+async function readBundle(env, now, active = true) {
+  const db = env.DB;
+  await seedClose(db, now);
+  await checkCalendar(db, now);
+  let locked = await latest(db);
+  let info = await db.prepare("SELECT * FROM sync45 WHERE id=1").first();
+  if (active) {
+    await sync(env, now, locked, info);
+    locked = await latest(db);
+    info = await db.prepare("SELECT * FROM sync45 WHERE id=1").first();
+    await deliver(env, now);
+  }
+  const candidate = info?.intraday && JSON.parse(info.intraday);
+  const snap =
+    candidate &&
+    candidate.day > locked.day &&
+    candidate.day === target(now).day &&
+    !info.problem &&
+    !target(now).locked
+      ? candidate
+      : locked;
+  const issues = [...(snap.issues || [])];
+  if (info?.problem) issues.push(info.problem);
+  const decisions = await decisionsAt(db, now);
+  return {
+    ...snap,
+    issues,
+    decisions,
+    lastLocked: locked.day,
+    refreshing: !!info && !info.finished && now - info.started < 60,
+    serverTime: stamp(now),
+    version: VERSION,
+  };
+}
+function expose(b, mode, now) {
+  const v = viewOf(b, mode, now);
+  const d = v.decision,
+    h = v.health;
+  return {
+    ...b,
+    inputs: b.inputs,
+    mode,
+    reading_date_et: b.day,
+    share_in_force_pct: h.withdraw ? null : d.share_in_force_pct,
+    decision_date_et: d.decision_date_et,
+    next_decision_date_et: d.next_decision_date_et,
+    projected_share_pct: v.result.projected_share_pct,
+    score_secondary: v.result.score,
+    result: v.result,
+    summary: summary(v),
+    stale: h.stale,
+    missed_closes: h.missed,
+    expires_at: h.expires_at,
+    warnings: v.warnings,
+    alerts_paused: h.stale,
+  };
+}
+async function marketStatus(env, now) {
+  const b = await readBundle(env, now),
+    db = env.DB;
+  const s = expose(b, "base_me", now);
+  const ledger = await db
+    .prepare("SELECT COUNT(*) AS rows,MAX(reading_date_et) AS last FROM book45")
+    .first();
+  const recent = await db
+    .prepare("SELECT token FROM notices43 ORDER BY id DESC LIMIT 1")
+    .first();
+  const pending = await db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM dispatch43 JOIN notices43 ON notice=id WHERE stamp>? AND state!='sent'",
+    )
+    .bind(now - 3600)
+    .first();
+  return {
+    version: VERSION,
+    day: s.day,
+    locked: s.locked,
+    serverTime: stamp(now),
+    session: target(now).day,
+    score: s.result.score,
+    ledger,
+    refreshing: s.refreshing,
+    fault: s.issues.join(" · ") || null,
+    stale: s.stale,
+    lastAlert: recent?.token || null,
+    pending: pending.n,
+    channels: channels(env),
+  };
+}
+async function checkSource(env, now) {
+  const db = env.DB,
+    day = target(now);
+  const lease = await db
+    .prepare(
+      "INSERT INTO check45(id,started,status) VALUES(1,?,NULL) ON CONFLICT(id) DO UPDATE SET started=excluded.started,status=NULL WHERE started<=?",
+    )
+    .bind(now, now - 900)
+    .run();
+  if (!lease.meta.changes) {
+    const row = await db
+      .prepare("SELECT status FROM check45 WHERE id=1")
+      .first();
+    return row?.status ? JSON.parse(row.status) : { checking: true };
+  }
+  let status = { verified: false, day: day.day, checked: stamp(now) };
+  try {
+    const s = await observe(env, day.day, now, null, day.locked);
+    status = {
+      ...status,
+      verified: !s.issues.length,
+      issues: s.issues,
+      source: s.diagnostics.sources.HYG,
+      tnx_at: s.diagnostics.tnx_at,
+      adjusted_spread: model(s.inputs).credit_spread,
+      issuer_verified: true,
+      series: s.diagnostics.price_dates,
+    };
+  } catch (e) {
+    status.reason = /^(SPY|HYG|LQD|NEAR-TIE|\^)/.test(e.message)
+      ? e.message
+      : "Incomplete data";
+  }
+  await db
+    .prepare("UPDATE check45 SET status=? WHERE started=?")
+    .bind(JSON.stringify(status), now)
+    .run();
+  return status;
+}

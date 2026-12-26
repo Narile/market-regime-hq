@@ -1,0 +1,151 @@
+{
+  "spec_name": "Market Regime Super-Composite HQ",
+  "version": "4.5.0",
+  "release_date": "2026-12-25",
+  "baseline_snapshot_date": "2026-12-24",
+  "status": "Audit-Hardened Production Specification (Post-Validation Upgrade)",
+  "changelog_v45": [
+    "Separated locked 'Share in Force' (last confirmed decision + date + next decision date) at top of UI from live 'Projected (Not in Force)' Core reading.",
+    "Permanently removed competing Macro Overlay percentages (100%/0%), OPEN/BLOCKED/STANDBY re-risk window labels, directional score headlines, T63 range compression, CARRY MODE, and September 0% overlay/cap.",
+    "Demoted 0-100 Core-Locked Score below Share in Force with explicit 'Not a % of stock' label.",
+    "Standardized credit failure label to FAIL everywhere (eliminated TIGHTENING).",
+    "Replaced T74 exposure percentage display with raw realized volatility (max(RV20, RV40)) so it cannot be mistaken for an equity weight.",
+    "Upgraded stale-data circuit breaker to trigger on the 1st missed NYSE close (not 3rd), naming missing/mismatched series (e.g., MOVE missing) and withdrawing share text if a decision close is missing.",
+    "Added NYSE 13:00 ET early-close holiday schedule handling (watch before 13:00 ET, fill next open).",
+    "Added HYG/LQD monthly ex-dividend verification gate, immutable append-only ledger schema, pre-tax disclosure, and warning-first Copy Summary contract."
+  ],
+  "core_governance": {
+    "primary_cadence": "Month-End (ME) — last NYSE session of each month; fill at next session open",
+    "execution_modes": {
+      "base_me": {
+        "label": "Core Base (ME)",
+        "trend_rule": "SPY_close >= SPY_200d_SMA",
+        "credit_rule": "(HYG_63d_TR - 0.42 * LQD_63d_TR) > 0",
+        "allowed_shares_pct": [0, 50, 100],
+        "formula": "50 * trend_on + 50 * credit_on"
+      },
+      "extra_patient_me": {
+        "label": "Extra-Patient (ME)",
+        "trend_rule": "rolling_126d_fraction(SPY_close >= SPY_200d_SMA) >= 0.20",
+        "credit_rule": "(HYG_63d_TR - 0.42 * LQD_63d_TR) > 0",
+        "allowed_shares_pct": [0, 50, 100],
+        "formula": "50 * ep_trend_on + 50 * credit_on",
+        "validation_note": "Most robust across all 21 monthly decision days; strongest risk-adjusted return vs. equally-risky steady mix."
+      }
+    },
+    "forbidden_ui_elements": [
+      "Macro Overlay 100% Equity / 0% Cash",
+      "OPEN",
+      "BLOCKED",
+      "STANDBY",
+      "CARRY MODE",
+      "T63 Range Compression",
+      "Near Full Risk-On",
+      "Full Risk-On",
+      "Constructive",
+      "TIGHTENING",
+      "Static green LIVE badge"
+    ],
+    "tax_disclosure": "All historical backtests are pre-tax. In a US taxable account, active month-end switching historically trailed SPY by 1.2% to 2.4% per year after tax."
+  },
+  "tier_1_share_in_force_baseline_2026_12_24": {
+    "reading_date_et": "2026-12-24",
+    "base_me": {
+      "share_in_force_pct": 0,
+      "decision_date": "2026-11-30",
+      "next_decision_date": "2026-12-31",
+      "projected_share_pct": 50,
+      "projected_lights_on": 1,
+      "projected_label": "1 of 2 lights on · Projected 50% (Not in force until 2026-12-31 close)"
+    },
+    "extra_patient_me": {
+      "share_in_force_pct": 50,
+      "decision_date": "2026-11-30",
+      "next_decision_date": "2026-12-31",
+      "projected_share_pct": 50,
+      "projected_lights_on": 1,
+      "projected_label": "1 of 2 lights on · Projected 50% (Not in force until 2026-12-31 close)"
+    }
+  },
+  "tier_2_core_locked_score": {
+    "role": "Secondary contextual indicator only (not_a_stock_percentage: true, zero posture override)",
+    "tiers": {
+      "2": { "name": "GREEN", "floor": 67, "span": 33, "range": [67, 100] },
+      "1": { "name": "AMBER", "floor": 35, "span": 29, "range": [35, 64] },
+      "0": { "name": "RED",   "floor": 0,  "span": 34, "range": [0, 34] }
+    },
+    "contextual_modulators_max_30": {
+      "et_calendar": {
+        "timezone": "America/New_York",
+        "t18_september_pts": 0,
+        "t62_presidential_yr3_h1_pts": 15,
+        "neutral_pts": 10,
+        "t18_rule": "Month == 9 sets raw_ctx = 0 (score sits at tier floor; Share in Force unchanged)",
+        "t62_rule": "(Year % 4 == 3) and (Month in 1..6); auto-off 00:00 ET July 1"
+      },
+      "t65_10y_yield_63d_range": {
+        "feed_requirement": "Same-day live ^TNX prior to NYSE close (16:00 ET normal, 13:00 ET half-day); never lagged FRED H.15",
+        "lt_60_pct_pts": 15,
+        "60_to_80_pct_pts": 8,
+        "gt_80_pct_pts": 0
+      }
+    },
+    "formula": "score = tier.floor + round((raw_ctx / 30.0) * tier.span)"
+  },
+  "tier_3_tactical_radar_info_only": {
+    "authority": "Information and shadow-tracking only; never alters Tier 1 Share in Force automatically",
+    "signals": {
+      "t74_vol_washout": {
+        "display_format": "Raw realized volatility max(RV20, RV40) in % plus Standby/Armed/Fired state (never display implied exposure %)",
+        "arm_rule": "0.10 / max(RV20, RV40) <= 0.25 (i.e. max RVol >= 40%)",
+        "fire_rule": "Previously armed and 0.10 / max(RV20, RV40) >= 0.30 (i.e. max RVol <= 33.3%)",
+        "shadow_overlay_rule": "+50% equity boost for 63 sessions only when Core < 100%"
+      },
+      "gated_t65_amber": {
+        "display_format": "10Y 63d range position (%) + Standby/Triggered badge",
+        "shadow_overlay_rule": "0% cash ONLY when Core == 1/2 Amber and T65 > 80%"
+      },
+      "t11_vix_move": {
+        "display_format": "Raw VIX, VIX/VIX3M (backwardation >= 1.00), ^MOVE level and 10d ROC; missing ^MOVE must display 'MOVE MISSING', never neutral"
+      },
+      "t02_momentum_thrust": {
+        "display_format": "28d SPY return % (Observational only; excluded from execution due to 1931/2009 bear-rally trap)"
+      }
+    }
+  },
+  "data_hygiene_and_controls": {
+    "stale_feed_trigger": "1st missed NYSE trading close (raises STALE FEED banner, removes version-live wording, withdraws share action text if a decision close is missing)",
+    "series_date_alignment": "Flag banner naming any ticker whose latest date lags the snapshot reading date",
+    "early_close_handling": "Use official NYSE calendar; on 13:00 ET half-days, run pre-close watch before 13:00 ET and execute fill at next session open",
+    "credit_ex_date_gate": "Refuse Credit light calculation if current-month HYG or LQD ex-dividend distributions are missing from total-return series",
+    "second_source_crosscheck": "Cross-check secondary vendor on any decision day where SPY vs 200d SMA or Credit spread is within +/-0.15% of 0.00%",
+    "immutable_ledger_columns": [
+      "row_id",
+      "reading_date_et",
+      "mode",
+      "share_in_force_pct",
+      "decision_date_et",
+      "next_decision_date_et",
+      "projected_share_pct",
+      "score_secondary",
+      "write_timestamp_utc",
+      "release_version",
+      "data_sources",
+      "correction_of_row_id"
+    ]
+  },
+  "qa_parity_test_vectors": [
+    { "id": "V1", "name": "Dec 24 Baseline (Split Core)", "spy": 601.30, "spy_sma200": 558.40, "credit": 0.7261, "credit_sma200": 0.730064, "date": "2026-12-24", "t65_pct": 48, "expected_score": 59, "expected_tier": "AMBER", "expected_projected_pct": 50 },
+    { "id": "V2", "name": "Jan 1 Yr3 H1 Rollover (Split Core)", "spy": 601.30, "spy_sma200": 558.40, "credit": 0.7261, "credit_sma200": 0.730064, "date": "2027-01-01", "t65_pct": 48, "expected_score": 64, "expected_tier": "AMBER", "expected_projected_pct": 50 },
+    { "id": "V3", "name": "Full Risk-On Yr3 H1", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2027-01-15", "t65_pct": 45, "expected_score": 100, "expected_tier": "GREEN", "expected_projected_pct": 100 },
+    { "id": "V4", "name": "Green Core + T65 >80%", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2026-11-10", "t65_pct": 88, "expected_score": 78, "expected_tier": "GREEN", "expected_projected_pct": 100 },
+    { "id": "V5", "name": "Green Core + Sep T18 Floor", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2027-09-15", "t65_pct": 40, "expected_score": 67, "expected_tier": "GREEN", "expected_projected_pct": 100 },
+    { "id": "V6", "name": "Red Core + T74 Armed", "spy": 510.00, "spy_sma200": 560.00, "credit": 0.6900, "credit_sma200": 0.7300, "date": "2026-10-15", "t65_pct": 92, "expected_score": 11, "expected_tier": "RED", "expected_projected_pct": 0 }
+  ],
+  "audit_acceptance_tests": [
+    { "id": "A1", "name": "Share in Force Visibility", "check": "Top hero line prints Share in Force (0% Base / 50% EP on Dec 24), Decision Date (2026-11-30), and Next Decision Date (2026-12-31) above Projected reading." },
+    { "id": "A2", "name": "Zero Forbidden Terms", "check": "None of OPEN, BLOCKED, STANDBY, CARRY MODE, TIGHTENING, Near Full Risk-On, or Macro Overlay 100% Equity appear anywhere on screen or in copied summary." },
+    { "id": "A3", "name": "1st Missed Close Stale Halt", "check": "Advancing clock 1 NYSE close past reading date displays STALE FEED banner, removes live status, and prepends STALE FEED to Copy Summary." },
+    { "id": "A4", "name": "Missing MOVE Handling", "check": "Null/missing ^MOVE renders 'MOVE MISSING' badge rather than Calm/Neutral." }
+  ]
+}

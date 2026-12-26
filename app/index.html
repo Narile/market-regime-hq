@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090f1c"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Regime HQ"><meta name="robots" content="noindex,nofollow">
+<title>Market Regime Super-Composite HQ · v4.5.0</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/hq-180.png"><link rel="icon" href="/hq-192.png">
+<style>/*APP_CSS*/</style>
+</head>
+<body>
+<main class="container">
+ <header>
+  <div class="brand"><img src="/hq-180.png" width="42" height="42" alt=""><div><h1>Market Regime <span>Super-Composite HQ</span> <small>v4.5.0</small></h1><div class="sub" id="ageBadge" aria-live="polite">Checking the latest NYSE session…</div></div></div>
+  <nav class="actions" aria-label="Dashboard tools">
+   <button id="copy" class="primary"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9q0 1 2 1"/></svg>Copy Summary</button>
+   <button id="alerts"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 4 2 7H3q2-3 2-7M10 20q2 3 4 0"/></svg>Alerts</button>
+   <button id="settings"><svg viewBox="0 0 24 24"><path d="M3 6h6m6 0h6M3 17h10m6 0h2"/><circle cx="12" cy="6" r="3"/><circle cx="16" cy="17" r="3"/></svg>Settings</button>
+  </nav>
+ </header>
+ <div id="modes" role="group" aria-label="Decision mode"><button id="btnBase" aria-pressed="true">Core Base (ME)</button><button id="btnEP" aria-pressed="false">Extra-Patient (ME)</button></div>
+ <div id="warnings" role="alert" hidden></div>
+ <div id="loading" class="card" role="status">Retrieving the confirmed month-end decision…</div>
+ <section id="hero" hidden>
+  <div><div class="eyebrow sky" id="sifModeLabel"></div><h2>Share in Force</h2><div id="sifValue" class="allocation"></div>
+  <div class="dates"><div>Decided <strong id="sifDecided"></strong></div><div>Next Decision <strong id="sifNext"></strong></div></div>
+  <p class="sub" id="fill"></p></div>
+  <div class="projection"><div class="eyebrow amber">Projected · Not in force</div><strong id="projSummary"></strong><p class="sub" id="projDetail"></p></div>
+  <div class="tax">Historical backtests are pre-tax. US taxable accounts historically experienced 1.2%–2.4% annual tax drag vs. SPY from active month-end switching.</div>
+ </section>
+ <div id="dashboard" hidden>
+  <div class="cols">
+   <section class="card" aria-label="Projected lights"><div class="line"><h2>Projected Core lights</h2><span id="nearTieTag"></span></div>
+    <div class="twocol"><button class="tile" data-chart="CORE_TREND" id="trend"></button><button class="tile" data-chart="CORE_CREDIT" id="credit"></button></div>
+    <div class="sub" id="feedLine"></div>
+   </section>
+   <section class="card"><div class="line"><h2>Secondary context score</h2><span class="pill amber">Not a % of stock</span></div>
+    <button class="score" id="audit" aria-label="Score breakdown"><span><strong id="scoreVal"></strong> / 100</span><span id="tierBadge"></span><span class="more">Breakdown ↗</span></button>
+    <div class="track"><div id="scoreBar"></div></div><div id="calStatus"></div><div id="t65Status"></div>
+   </section>
+  </div>
+  <section class="card"><div class="line"><h2>Tactical radar</h2><span class="sub">Information only · No change to Share in Force</span></div>
+   <div id="radar"><button class="tile" id="vol" data-chart="T74"></button><button class="tile" id="gate" data-chart="T65"></button><button class="tile" id="move" data-chart="T11"></button><button class="tile" id="thrust" data-chart="T02"></button></div>
+  </section>
+  <section class="card simulator" id="sim"><div class="line"><h2>What-if simulator</h2><button id="edit">Edit inputs</button></div>
+   <div class="sub">Choose a preset or edit the values below. Your changes stay on this screen.</div>
+   <div class="presets" id="presets"></div>
+   <div id="editor" hidden><div id="fields"></div><div id="simError" role="alert"></div></div>
+   <div class="actions"><button id="staleTest">Test first missed close</button><button id="moveTest">Test missing MOVE</button><button class="primary" id="qa">Run 10 QA checks</button></div>
+   <div id="qaResult" role="status" hidden></div>
+  </section>
+ </div>
+ <footer><span>Market Regime Super-Composite HQ · v4.5.0</span><div class="actions"><a href="/files/">Verification &amp; files</a><button id="feedback">Feedback</button><button id="sync">Refresh</button></div></footer>
+</main>
+<dialog id="sheet" aria-labelledby="dialogTitle"><div class="dialogHeader"><div id="dialogContext"></div><div class="line"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="Close">×</button></div></div><div id="dialogBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>This dashboard requires JavaScript.</noscript>
+<script>/*APP_JS*/</script>
+</body></html>

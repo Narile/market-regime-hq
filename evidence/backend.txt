@@ -1,0 +1,21 @@
+✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (55.997142ms)
+✔ Six handoff scores, tiers and projections via actual API, no write from simulator (12.345357ms)
+✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (14.812042ms)
+✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (4.464788ms)
+✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.17844ms)
+✔ A4 null MOVE and raw volatility never change the score (0.924162ms)
+✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (7.659604ms)
+✔ No midmonth switch, both modes take effect only at the following session's opening bell (5.408448ms)
+✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (1.410052ms)
+✔ Issuer payment and adjusted price gates fail closed on either missing payment (1.999562ms)
+✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (7.151801ms)
+✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (3.63166ms)
+✔ Missing source returns the last verified close with named fault; simulations cannot clear it (9.379029ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 140.713524

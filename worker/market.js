@@ -1,90 +1,22 @@
-// NYSE opens and closes are generated from exchange_calendars, including holidays and half days.
-const dates = sessions.map((s) => s[0]);
-const sectorNames = [
-  "XLB",
-  "XLE",
-  "XLF",
-  "XLI",
-  "XLK",
-  "XLP",
-  "XLU",
-  "XLV",
-  "XLY",
-];
-const symbols = [
-  "SPY",
-  "HYG",
-  "LQD",
-  "RSP",
-  ...sectorNames,
-  "^GSPC",
-  "^VIX",
-  "^MOVE",
-  "^TNX",
-  "^VIX3M",
-];
-const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10);
-const rounded = (x) => Number(x.toFixed(10));
+const symbols = ["SPY", "HYG", "LQD", "^TNX", "^VIX", "^VIX3M", "^MOVE"];
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
-const roc = (a, b) => (a / b - 1) * 100;
-function ensure(value, msg = "Some market inputs could not be verified.") {
-  if (!value) throw Error(msg);
-  return value;
-}
-const eastern = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  hourCycle: "h23",
-});
-function et(stamp) {
-  const v = Object.fromEntries(
-    eastern.formatToParts(new Date(stamp * 1000)).map((x) => [x.type, x.value]),
-  );
-  return { day: v.year + "-" + v.month + "-" + v.day, hour: Number(v.hour) };
-}
-function cycle(day) {
-  const year = Number(day.slice(0, 4)),
-    month = Number(day.slice(5, 7));
-  return {
-    t62: Number(year % 4 === 3 && month >= 1 && month <= 6),
-    arming: year % 4 === 2 && month === 12 && Number(day.slice(-2)) >= 15,
-    t18: Number(month === 9),
-  };
-}
-function validRate(t, v, day, now) {
-  if (!Number.isFinite(t) || t > now || !Number.isFinite(v) || v <= 0)
-    return false;
-  const local = et(t);
-  return local.day === day && local.hour < 16;
-}
+const roc = (a, b) => 100 * (a / b - 1);
 function target(now) {
   const i = sessions.findLastIndex((row) => row[1] <= now);
-  ensure(i >= 0 && i + 3 < sessions.length, "Exchange calendar unavailable.");
-  // The daily lock is 16:15 New York even on early closes.
-  return {
-    i,
-    day: dates[i],
-    locked: now >= sessions[i][1] + (6 * 60 + 45) * 60,
-  };
+  ensure(i >= 0 && i + 2 < sessions.length, "Exchange calendar unavailable");
+  return { day: dates[i], i, locked: now >= sessions[i][2] + 900 };
 }
-function health(snap, now) {
-  const idx = dates.indexOf(snap.day),
-    last = sessions.findLastIndex((v) => v[2] <= now);
-  const exp = sessions[idx + 3]?.[2] || 0;
-  const invalid =
-    idx < 0 || snap.day > iso(now) || now < sessions[idx][1] || !exp;
-  const stale = invalid || exp <= now;
-  return {
-    ...snap,
-    stale,
-    age_sessions: invalid ? null : Math.max(0, last - idx),
-    expires_at: exp,
-    oldest_day: snap.day,
-    alerts_paused: !!snap.fault || stale,
-  };
+function validRate(t, v, day, now) {
+  const row = sessions[indexByDay.get(day)];
+  return (
+    !!row &&
+    Number.isFinite(t) &&
+    Number.isFinite(v) &&
+    v > 0 &&
+    t <= now &&
+    t >= row[1] &&
+    t < row[2]
+  );
 }
 function dayWindow(rows, i, n) {
   const days = dates.slice(i + 1 - n, i + 1);
@@ -138,179 +70,157 @@ function vol(arr, n) {
     100
   );
 }
-function step(p, date, exp, momentum, bull, danger) {
-  const fired = !!p.armed && exp >= 30,
-    armed = !!(p.armed || exp <= 25) && !fired,
-    cd = p.remaining || 0;
-  const thrust = momentum >= 16 && !cd && !p.above;
-  const held = p.held > 0 && p.held < 63 ? p.held + 1 : bull ? 1 : 0;
+
+function trend(rows, i) {
+  const spy = dayWindow(rows, i, 325).map((v) => v.close);
+  let pass = 0;
+  for (let k = 199; k < 325; k++)
+    if (spy[k] >= mean(spy.slice(k - 199, k + 1))) pass++;
   return {
-    date,
-    armed,
-    vt: fired ? "FIRED" : armed ? "ARMED" : "IDLE",
-    last74: fired ? date : p.last74 || null,
-    above: momentum >= 16,
-    last02: thrust ? date : p.last02 || null,
-    remaining: thrust ? 63 : Math.max(0, cd - 1),
-    cooldown: thrust ? 0 : cd || Number(momentum >= 16),
-    held,
-    vm: danger ? "DANGER" : held ? "ACTIVE" : "IDLE",
+    spy: spy.at(-1),
+    sma: mean(spy.slice(-200)),
+    epPct: (pass * 100) / 126,
   };
 }
-function calculate(frames, current, prior, now) {
-  const { day, i, locked } = current;
-  const close = (symbol, n) =>
-    dayWindow(frames[symbol], i, n).map((x) => x.close);
-  const spy = close("SPY", 325),
-    sma = mean(spy.slice(-200));
-  let ep = 0;
-  for (let k = 199; k < 325; k++)
-    ep += Number(spy[k] >= mean(spy.slice(k - 199, k + 1)));
-  const HYG = creditCheck(frames.HYG, i),
-    LQD = creditCheck(frames.LQD, i);
-  const credit = {
-    sessions: 63,
-    start: dates[i - 63],
-    end: day,
-    funds: { HYG, LQD },
-    spread_pct: adjustedSpread(HYG.adjusted_pct, LQD.adjusted_pct),
+function auditCredit(symbol, rows, i, events) {
+  const record = creditCheck(rows, i);
+  const day = dates[i],
+    month = day.slice(0, 7);
+  const ex = Object.keys(events).filter((d) => dates[i - 63] < d && d <= day);
+  // Compare each declared payment, including the second December ex-date.
+  ensure(
+    ex.length &&
+      ex.every(
+        (d) =>
+          Math.abs(record.distributions[d]?.amount - events[d]) <= 0.000501,
+      ) &&
+      Object.keys(record.distributions).every((d) => ex.includes(d)),
+    symbol + " ex-date mismatch",
+  );
+  ensure(
+    ex.some((d) => d.startsWith(month)),
+    symbol + " current-month dividend unverified",
+  );
+  return record;
+}
+function washout(prices, state) {
+  const rv20 = vol(prices, 20),
+    rv40 = vol(prices, 40),
+    rv = Math.max(rv20, rv40);
+  const fired = !!state?.armed && rv <= 100 / 3;
+  const armed = rv >= 40 || (!!state?.armed && !fired);
+  return {
+    rv20,
+    rv40,
+    armed,
+    vt: fired ? "FIRED" : armed ? "ARMED" : "QUIET",
+    shadowDays: fired ? 63 : Math.max(0, (state?.shadowDays || 0) - 1),
+  };
+}
+function calculate(frames, day, now, events, prior) {
+  const i = indexByDay.get(day);
+  const issues = [...frames.issues];
+  const critical = issues.filter((v) => !v.startsWith("^MOVE"));
+  if (critical.length) throw Error(issues.join(" · "));
+  let credit = {};
+  for (const sym of ["HYG", "LQD"]) {
+    try {
+      credit[sym] = auditCredit(sym, frames[sym], i, events[sym]);
+    } catch {
+      critical.push(sym + " dividend or adjusted close unverified");
+    }
+  }
+  if (critical.length) throw Error(critical.join(" · "));
+  const value = (s, n) => {
+    try {
+      return dayWindow(frames[s], i, n).map((v) => v.close);
+    } catch {
+      throw Error(s + " history incomplete");
+    }
   };
   ensure(
-    validRate(frames["^TNX"].stamp, frames["^TNX"].get(day)?.close, day, now),
+    validRate(frames["^TNX"].stamp, value("^TNX", 1)[0], day, now),
+    "^TNX MISSING before close",
   );
-  const rates = close("^TNX", 63),
-    y10 = rates.at(-1),
-    rates_min = Math.min(...rates),
-    rates_max = Math.max(...rates);
-  ensure(rates_max > rates_min);
-  const vix = close("^VIX", 1450),
-    move = dates
-      .slice(i - 1449, i + 1)
-      .map((d) => frames["^MOVE"].get(d)?.close);
-  ensure(
-    move.at(-1) > 0 &&
-      move.slice(0, -499).filter(Number.isFinite).length >= 756 &&
-      move.every((x) => x === undefined || (Number.isFinite(x) && x > 0)),
-  );
-  dayWindow(frames["^GSPC"], i, 63);
-  const px = Array.from(frames["^GSPC"])
-    .filter(
-      ([date, x]) =>
-        date <= day && Number.isFinite(x.low) && Number.isFinite(x.high),
-    )
-    .map((x) => x[1]);
-  const series = close("SPY", 541);
-  const widths = [];
-  let hi = [],
-    lo = [];
-  for (let j = 0; j < px.length; j++) {
-    const p = px[j];
-    ensure(p.low > 0 && Number.isFinite(p.high) && p.high >= p.low);
-    while (hi.length && px[hi.at(-1)].high <= p.high) hi.pop();
-    while (lo.length && px[lo.at(-1)].low >= p.low) lo.pop();
-    hi.push(j);
-    lo.push(j);
-    if (hi[0] <= j - 63) hi.shift();
-    if (lo[0] <= j - 63) lo.shift();
-    if (j >= 62) widths.push(px[hi[0]].high / px[lo[0]].low - 1);
-  }
-  const w = widths.at(-1);
-  const t63 =
-    (100 *
-      (widths.filter((x) => x < w).length +
-        (1 + widths.filter((x) => x === w).length) / 2)) /
-    widths.length;
-  const gap = prior ? i - dates.indexOf(prior.date) : 500;
-  ensure(gap > 0 && gap <= 500);
-  let state = prior || {},
-    move_avg,
-    vix_avg,
-    rv20,
-    rv40,
-    vtExp,
-    t02;
-  for (let lag = gap - 1; lag >= 0; lag--) {
-    const last = series.length - lag,
-      spx = series.slice(last - 41, last);
-    rv20 = vol(spx, 20);
-    rv40 = vol(spx, 40);
-    vtExp = 1000 / Math.max(rv20, rv40);
-    t02 = rounded(roc(spx.at(-1), spx.at(-29)));
-    ensure(Number.isFinite(vtExp) && vtExp > 0);
-    const end = vix.length - lag,
-      observed = move.slice(0, end).filter(Number.isFinite).slice(-756);
-    vix_avg = mean(vix.slice(end - 756, end));
-    move_avg = mean(observed);
-    const high = vix[end - 1] >= vix_avg + 5 && observed.length === 756;
-    state = step(
-      state,
-      dates[i - lag],
-      vtExp,
-      t02,
-      high && move[end - 1] < move_avg + 15,
-      high && move[end - 1] >= move_avg + 15,
-    );
-  }
-  const sectors_above = sectorNames.filter((sym) => {
-    const a = close(sym, 50);
-    return a.at(-1) > mean(a);
-  });
-  const rsp = close("RSP", 64),
-    t = dates.slice(i + 1).findIndex((d) => !d.startsWith(day.slice(0, 7)));
-  const inputs = checked({
-    mode: "base",
-    spy: spy.at(-1),
-    sma,
-    epPct: (100 * ep) / 126,
-    hyg: HYG.adjusted_pct,
-    lqd: LQD.adjusted_pct,
-    t65: rounded((100 * (y10 - rates_min)) / (rates_max - rates_min)),
+  const yields = value("^TNX", 63),
+    y10 = yields.at(-1),
+    lo = Math.min(...yields),
+    hi = Math.max(...yields);
+  ensure(hi > lo, "^TNX range unavailable");
+  const bars = value("SPY", 325),
+    prices = value("SPY", 541);
+  let state = prior;
+  const gap = prior ? i - indexByDay.get(prior.day) : 500;
+  ensure(gap >= 1 && gap <= 500, "SPY history discontinuity");
+  for (let lag = gap - 1; lag >= 0; lag--)
+    state = washout(prices.slice(-lag - 41, prices.length - lag), state);
+  const move = frames["^MOVE"]?.get(day)?.close ?? null;
+  const priorMove = frames["^MOVE"]?.get(dates[i - 10])?.close;
+  const moveRoc = move > 0 && priorMove > 0 ? roc(move, priorMove) : null;
+  if (moveRoc == null && !issues.some((x) => x.includes("MOVE")))
+    issues.push("MOVE MISSING · 10-session comparison");
+  const inputs = {
+    day,
+    ...trend(frames.SPY, i),
+    hyg: credit.HYG.adjusted_pct,
+    lqd: credit.LQD.adjusted_pct,
+    t65: Math.round(((y10 - lo) / (hi - lo)) * 1e12) / 1e10,
     y10,
-    ...cycle(day),
-    vm: state.vm,
-    vmDays: state.held,
-    t63,
-    vt: state.vt,
-    vtExp,
-    t02,
-    cooldown: state.cooldown,
-    rv20,
-    rv40,
-    vix: vix.at(-1),
-    vix3m: close("^VIX3M", 1)[0],
-    rspSpyRoc: roc(rsp.at(-1) / spy.at(-1), rsp[0] / spy.at(-64)),
-    sec: sectors_above.length,
-    t,
-  });
-  ensure(inputs);
-  const result = model(inputs);
-  const sources = Object.fromEntries(symbols.map((s) => [s, frames[s].source]));
+    ...state,
+    vix: value("^VIX", 1)[0],
+    vix3m: value("^VIX3M", 1)[0],
+    move,
+    moveRoc,
+    t02: roc(bars.at(-1), bars.at(-29)),
+  };
   return {
     day,
-    locked,
-    execution: dates[i + 1],
     inputs,
-    result,
-    state,
-    as_of: new Date(now * 1000).toISOString(),
+    issues,
+    as_of: stamp(now),
     diagnostics: {
       credit,
-      tnx_at: new Date(frames["^TNX"].stamp * 1000).toISOString(),
-      move: move.at(-1),
-      move_avg,
-      vix_avg,
-      rates_min,
-      rates_max,
-      spx: px.at(-1).close,
-      sectors_above,
-      sources,
-    },
-    cross_check: {
-      status: model({ ...inputs, mode: "extra_patient" }).near_tie
-        ? "manual verification"
-        : locked
-          ? "not required"
-          : "provisional",
+      tnx_at: stamp(frames["^TNX"].stamp),
+      rates_min: lo,
+      rates_max: hi,
+      sources: Object.fromEntries(
+        symbols.map((s) => [s, frames[s]?.source ?? "missing"]),
+      ),
+      price_dates: Object.fromEntries(
+        symbols.map((s) => [s, frames[s]?.has(day) ? day : null]),
+      ),
+      cross_check: { status: "not required" },
     },
   };
+}
+async function observe(env, day, now, prior, locked) {
+  const [frames, events] = await Promise.all([
+    quotes(day, now, providerFor(env)),
+    Promise.all(
+      ["HYG", "LQD"].map(async (s) => {
+        try {
+          return [s, await issuerDates(s)];
+        } catch {
+          throw Error(s + " issuer verification unavailable");
+        }
+      }),
+    ).then(Object.fromEntries),
+  ]);
+  const snapshot = calculate(frames, day, now, events, prior);
+  if (isME(day) && model(snapshot.inputs).near_tie) {
+    try {
+      snapshot.diagnostics.cross_check = await crossCheck(
+        day,
+        snapshot.inputs,
+        events,
+      );
+    } catch {
+      if (locked)
+        throw Error(
+          "NEAR-TIE · VERIFY QUOTE · Independent prices unavailable or conflicting",
+        );
+      snapshot.diagnostics.cross_check = { status: "pending" };
+    }
+  }
+  return { ...snapshot, locked };
 }

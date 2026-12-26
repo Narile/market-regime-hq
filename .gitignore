@@ -11,3 +11,5 @@ client/assets/**/*.ttf
 !client/assets/**/hq-180.*.png
 client/hq-1024.png
 client/metadata.json
+
+.local.sqlite*

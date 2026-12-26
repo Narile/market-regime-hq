@@ -1,136 +1,3 @@
-// All requests share one rate-limited market refresh. Only the server chooses the target day and vendors.
-async function latest(db, locked = false) {
-  const row = await db
-    .prepare(
-      "SELECT snapshot FROM readings43 " +
-        (locked ? "WHERE locked=1 " : "") +
-        "ORDER BY day DESC,seq DESC LIMIT 1",
-    )
-    .first();
-  return row ? JSON.parse(row.snapshot) : initial;
-}
-async function update(db, now, targetDay, last, env) {
-  let reason = null;
-  try {
-    const previous = await latest(db, true);
-    if (previous.day >= targetDay.day) return;
-    const snap = calculate(
-      await quotes(targetDay.day, now, providerFor(env)),
-      targetDay,
-      previous.state,
-      now,
-    );
-    await saveReading(db, now, snap, last, previous);
-    await deliver(env, now);
-  } catch (e) {
-    reason = [
-      "Missing valid market data.",
-      "No same-session ^TNX quote before 16:00 ET",
-    ].includes(e.message)
-      ? e.message
-      : "Waiting for complete, verified market data.";
-  } finally {
-    await db
-      .prepare(
-        "UPDATE refresh43 SET finished=1,reason=? WHERE id=1 AND started=?",
-      )
-      .bind(reason, now)
-      .run();
-  }
-}
-async function market(db, ctx, now, active, env = { DB: db }) {
-  let [last, info] = await Promise.all([
-    latest(db),
-    db.prepare("SELECT * FROM refresh43 WHERE id=1").first(),
-  ]);
-  const inputs = { ...last.inputs, ...cycle(et(now).day) };
-  const current = health({ ...last, inputs, result: model(inputs) }, now);
-  if (now < sessions[dates.indexOf(last.day)][1])
-    return {
-      ...current,
-      stale: true,
-      fault:
-        "Historical example only. The saved date is ahead of the server clock.",
-    };
-  let want;
-  try {
-    want = target(now);
-  } catch {
-    return {
-      ...current,
-      stale: true,
-      fault: "The NYSE calendar needs an update.",
-    };
-  }
-  const locked = want.day === last.day && last.locked;
-  const need = !locked && (want.day > last.day || !last.locked);
-  const open = sessions[want.i][1],
-    pre = open + 21600,
-    eod = open + 24300;
-  const delay = info?.finished ? (info.reason ? 120 : 900) : 45;
-  const ready =
-    !info ||
-    now - info.started >= delay ||
-    (info.finished &&
-      ((want.locked && info.started < eod) ||
-        (now >= pre && info.started < pre)));
-  let refreshing = need && !!info && !info.finished && now - info.started < 45;
-  if (active && need && ready) {
-    const res = await db
-      .prepare(
-        "INSERT INTO refresh43(id,started,finished) VALUES (1,?,0) ON CONFLICT(id) DO UPDATE SET started=excluded.started,finished=0 WHERE refresh43.started=? AND refresh43.started<?",
-      )
-      .bind(now, info?.started ?? -1, now)
-      .run();
-    if (res.meta.changes > 0) {
-      ctx.waitUntil(update(db, now, want, last, env));
-      refreshing = true;
-    }
-  }
-  return { ...current, refreshing, fault: (need && info?.reason) || null };
-}
-function chartPoint(k, snap) {
-  const s = snap.inputs,
-    d = snap.diagnostics,
-    r = snap.result;
-  const val = {
-    CORE_TREND: r.trend_diff,
-    EP: s.epPct,
-    CORE_CREDIT: r.credit_spread,
-    T65: s.t65,
-    T18: s.t18,
-    T62: s.t62,
-    T11: s.vix >= d.vix_avg + 5 ? (d.move < d.move_avg + 15 ? 1 : -1) : 0,
-    T63: s.t63,
-    T02: s.t02,
-    T74: s.vtExp,
-    rvol: s.rv20,
-    curve: r.vix_ratio,
-    breadth: s.sec,
-  }[k];
-  return [snap.day, Number(val.toFixed(5))];
-}
-async function history(db, k) {
-  const base = charts[k],
-    points = new Map(base.recent);
-  const rows = await db
-    .prepare(
-      "SELECT snapshot FROM readings43 WHERE locked=1 ORDER BY day DESC LIMIT 270",
-    )
-    .all();
-  for (const entry of rows.results.reverse()) {
-    const [day, v] = chartPoint(k, JSON.parse(entry.snapshot));
-    points.set(day, v);
-  }
-  const arr = [...points].sort(([a], [b]) => a.localeCompare(b));
-  const long = new Map(base.long.map((pair) => [pair[0].slice(0, 7), pair]));
-  for (const pair of arr) long.set(pair[0].slice(0, 7), pair);
-  return {
-    recent: arr.slice(-252),
-    ...(base.missing ? { missing: base.missing } : {}),
-    long: [...long.values()].slice(-361),
-  };
-}
 const safeHeaders = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -275,59 +142,114 @@ async function route(request, env, ctx, now) {
       },
     );
   }
-  if (request.method === "GET" && p === "/api/ledger.csv") return ledgerCSV(db);
-  if (request.method === "GET" && p === "/api/operations")
-    return send(await marketStatus(env, now));
-  if (request.method === "GET" && p === "/api/feed-status")
-    return send(await checkSource(env, now));
-  if (get && ["/api/snapshot", "/api/alerts"].includes(p)) {
-    await checkCalendar(db, now);
-    if (channels(env).length) ctx.waitUntil(deliver(env, now));
-  }
+
   if (get && p === "/feedback") return inbox(request, env, url);
-  if (get && p === "/api/snapshot") {
-    const mode = url.searchParams.get("mode") || "base";
-    if (!["base", "extra_patient"].includes(mode))
-      return send({ error: "Invalid mode" }, 422);
-    const snap = await market(db, ctx, now, true, env),
-      inputs = { ...snap.inputs, mode };
-    // Pre-score midnight changes so an open tab can flip even during network loss.
-    const today = et(now).day,
-      nextDate = iso(Date.parse(today) / 1000 + 86400);
-    let calendar_next;
-    if (JSON.stringify(cycle(today)) !== JSON.stringify(cycle(nextDate))) {
-      const t = Date.parse(nextDate) / 1000;
-      const midnight = et(t + 14400).day === nextDate ? t + 14400 : t + 18000;
-      const next = { ...inputs, ...cycle(nextDate) };
-      calendar_next = { at: midnight, inputs: next, result: model(next) };
-    }
-    return send({ ...snap, inputs, result: model(inputs), calendar_next });
+  if (get && p === "/api/ledger-v4.3.csv") return legacyCSV(db);
+  if (get && p === "/api/ledger.csv") {
+    await seedClose(db, now);
+    return ledgerCSV(db);
   }
-  if (get && p.startsWith("/api/chart/") && Object.hasOwn(charts, p.slice(11)))
-    return send(await history(db, p.slice(11)));
-  if (get && p === "/api/alerts") {
-    const snap = await market(db, ctx, now, true, env);
-    const recent = await db
+  if (get && p === "/api/half-day") {
+    const local = et(now).day,
+      row = sessions[indexByDay.get(local)];
+    if (!row || row[2] - row[1] !== 12600)
+      return send({ day: local, half_day: false });
+    return send({ half_day: true, ...(await marketStatus(env, now)) });
+  }
+  if (get && p === "/api/operations") return send(await marketStatus(env, now));
+  if (get && p === "/api/feed-status") return send(await checkSource(env, now));
+  if (
+    get &&
+    [
+      "/api/snapshot",
+      "/api/regime-snapshot",
+      "/api/widget",
+      "/api/alerts",
+    ].includes(p)
+  ) {
+    let mode;
+    try {
+      mode = modeOf(url.searchParams.get("mode"));
+    } catch {
+      return send({ error: "Unknown mode" }, 422);
+    }
+    const b = await readBundle(env, now),
+      s = expose(b, mode, now);
+    if (p === "/api/widget") {
+      return send({
+        version: VERSION,
+        day: s.day,
+        mode: modeName(mode),
+        share_in_force_pct: s.share_in_force_pct,
+        decision_date_et: s.decision_date_et,
+        next_decision_date_et: s.next_decision_date_et,
+        projected_share_pct: s.projected_share_pct,
+        stale: s.stale,
+        warnings: s.warnings,
+        expires_at: Math.min(
+          s.expires_at,
+          b.decisions[mode].pending?.at || Infinity,
+        ),
+        score_secondary: s.score_secondary,
+        summary: s.summary,
+      });
+    }
+    if (p === "/api/alerts") {
+      const q = await db
+        .prepare("SELECT id,body FROM notices43 ORDER BY id DESC LIMIT 40")
+        .all();
+      return send({
+        events: q.results.map((r) => ({ id: r.id, ...JSON.parse(r.body) })),
+        day: b.day,
+        watch: watch({ ...b.inputs, day: et(now).day }),
+        channels: channels(env),
+        paused: s.stale,
+      });
+    }
+    return send(s);
+  }
+  if (
+    get &&
+    p.startsWith("/api/chart/") &&
+    Object.hasOwn(charts, p.slice(11))
+  ) {
+    const key = p.slice(11),
+      map = new Map(charts[key]);
+    const q = await db
       .prepare(
-        "SELECT id AS seq,body AS event FROM notices43 UNION ALL SELECT -seq AS seq,event FROM readings43 WHERE event IS NOT NULL ORDER BY seq DESC LIMIT 40",
+        "SELECT snapshot FROM book45 WHERE mode='base_me' ORDER BY reading_date_et DESC,row_id DESC LIMIT 300",
       )
       .all();
+    for (const row of q.results.reverse()) {
+      const snap = JSON.parse(row.snapshot),
+        s = snap.inputs,
+        r = snap.recorded;
+      map.set(
+        s.day,
+        {
+          CORE_TREND: r.trend_diff,
+          EP: s.epPct,
+          CORE_CREDIT: r.credit_spread,
+          T65: s.t65,
+          T74: r.max_rv,
+          T11: s.move,
+          T02: s.t02,
+          curve: r.vix_ratio,
+        }[key],
+      );
+    }
     return send({
-      events: recent.results.map((r) => ({
-        id: r.seq,
-        ...JSON.parse(r.event),
-      })),
-      channels: channels(env),
-      watch: watch(snap.inputs),
-      day: snap.day,
-      paused: !!(snap.stale || snap.fault),
-      webKey: null,
-      native: false,
+      recent: [...map].sort(([a], [b]) => a.localeCompare(b)).slice(-252),
     });
   }
   if (
     request.method === "POST" &&
-    ["/api/feedback", "/api/simulate", "/api/alert-preview"].includes(p)
+    [
+      "/api/feedback",
+      "/api/simulate",
+      "/api/alert-preview",
+      "/api/correction",
+    ].includes(p)
   ) {
     if (
       request.headers.get("Origin") !== url.origin ||
@@ -358,11 +280,61 @@ async function route(request, env, ctx, now) {
       return send({ ok: false }, 400);
     }
     if (p === "/api/feedback") return accept(db, v, now);
-    const s = checked(v);
-    if (!s) return send({ ok: false }, 422);
-    if (p === "/api/simulate") return send(model(s));
-    const snap = await latest(db);
-    return send({ day: snap.day, changes: changes(snap.inputs, s) });
+
+    if (p === "/api/correction") {
+      const email = request.headers.get("oai-authenticated-user-email");
+      if (
+        !email ||
+        email.toLowerCase() !== env.HQ_FEEDBACK_OWNER?.toLowerCase()
+      )
+        return send({ error: "Owner required" }, 403);
+      if (
+        !Number.isInteger(v?.row_id) ||
+        !Number.isSafeInteger(v.row_id) ||
+        typeof v.reason !== "string" ||
+        v.reason.trim().length < 3 ||
+        v.reason.length > 220
+      )
+        return send({ error: "Base row ID and reason required" }, 422);
+      const row = await db
+        .prepare(
+          "SELECT reading_date_et AS day FROM book45 WHERE row_id=? AND mode='base_me'",
+        )
+        .bind(v.row_id)
+        .first();
+      if (!row) return send({ error: "Unknown reading" }, 404);
+      try {
+        const prior = await latest(db, row.day);
+        const replacement = await observe(
+          env,
+          row.day,
+          now,
+          prior?.inputs,
+          true,
+        );
+        await appendCorrection(db, replacement, now, v.reason, v.row_id);
+        return send({ appended: true }, 201);
+      } catch {
+        return send(
+          {
+            error:
+              "Correction requires a current row and complete verified inputs",
+          },
+          409,
+        );
+      }
+    }
+    const last = (await latest(db)) || initial;
+    try {
+      const sim = simulation(v, last.inputs);
+      return send(
+        p === "/api/simulate"
+          ? { ...sim.result, mode: sim.mode, simulation: true }
+          : { day: last.day, changes: changes(last.inputs, sim.inputs) },
+      );
+    } catch {
+      return send({ error: "Incomplete simulation inputs" }, 422);
+    }
   }
   return send({ error: "Not found" }, 404);
 }

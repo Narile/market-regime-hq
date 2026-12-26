@@ -3,23 +3,12 @@ const columns =
   "date,spy_close,sma200,ep_pct_126d,hyg_63d_tr,lqd_63d_tr,credit_spread,tnx_yield,t65_range_pct,t18_active,t62_h1_active,t11_state,t63_pct,t74_state,t02_28d_ret,composite_score,regime_stance".split(
     ",",
   );
-async function seedClose(db) {
-  // Carry over the one verified v4.3 Yahoo close, with its real capture timestamp.
-  const stamp = Math.floor(Date.parse(initial.as_of) / 1000);
-  await db
-    .prepare(
-      "INSERT OR IGNORE INTO readings43(stamp,day,locked,snapshot) SELECT ?,?,1,? WHERE NOT EXISTS(SELECT 1 FROM readings43 WHERE day=? AND locked=1)",
-    )
-    .bind(stamp, initial.day, JSON.stringify(initial), initial.day)
-    .run();
-}
 function csvCell(v) {
   if (typeof v === "number" && Number.isFinite(v)) return String(v);
   ensure(typeof v === "string" && !/^[\s=+@-]/.test(v), "Invalid ledger field");
   return /[",\r\n]/.test(v) ? '"' + v.replaceAll('"', '""') + '"' : v;
 }
-async function ledgerCSV(db) {
-  await seedClose(db);
+async function legacyCSV(db) {
   const limit = 600,
     lines = [columns.join(",")];
   let after = "";
@@ -50,16 +39,7 @@ async function ledgerCSV(db) {
   });
 }
 const calendarSignals = ["September", "T62"];
-function noticeQuery(
-  db,
-  token,
-  now,
-  day,
-  phase,
-  countdown,
-  items,
-  reading = false,
-) {
+function noticeQuery(db, token, now, day, phase, countdown, items) {
   const body = JSON.stringify({
     day,
     stamp: new Date(now * 1000).toISOString(),
@@ -67,12 +47,8 @@ function noticeQuery(
     countdown,
     changes: items,
   });
-  const sql =
-    "INSERT OR IGNORE INTO notices43(token,stamp,body) SELECT ?,?,?" +
-    (reading
-      ? " WHERE EXISTS(SELECT 1 FROM readings43 WHERE stamp=? AND day=?)"
-      : "");
-  return db.prepare(sql).bind(token, now, body, ...(reading ? [now, day] : []));
+  const sql = "INSERT OR IGNORE INTO notices43(token,stamp,body) SELECT ?,?,?";
+  return db.prepare(sql).bind(token, now, body);
 }
 async function checkCalendar(db, now) {
   const { day } = et(now),
@@ -81,8 +57,8 @@ async function checkCalendar(db, now) {
     b = cycle(day);
   if (a.t18 === b.t18 && a.t62 === b.t62) return;
   const items = changes(
-    { ...initial.inputs, ...a },
-    { ...initial.inputs, ...b },
+    { ...initial.inputs, day: prior },
+    { ...initial.inputs, day },
   ).filter((v) => calendarSignals.includes(v.signal));
   if (items.length)
     await noticeQuery(
@@ -98,12 +74,12 @@ async function checkCalendar(db, now) {
 function preClose(snap, previous, now, confirmed = {}) {
   const s = snap.inputs,
     i = dates.indexOf(snap.day);
-  if (i < 0 || snap.locked || ![0, 10].includes(s.t) || !previous) return [];
-  const start = sessions[i][1] + 21600; // 15:30 Eastern
+  if (i < 0 || snap.locked || !isME(s.day) || !previous) return [];
+  const start = sessions[i][2] - 1800;
   if (now < start || now >= sessions[i][2]) return [];
   const results = model(s),
     items = [];
-  for (const key of s.t === 0 ? ["Base", "Extra-Patient"] : ["Extra-Patient"]) {
+  for (const key of ["Base", "Extra-Patient"]) {
     const ep = key === "Extra-Patient";
     const state = watch(s),
       prev = watch(previous.inputs),
@@ -135,73 +111,6 @@ function preClose(snap, previous, now, confirmed = {}) {
   }
   return items;
 }
-async function confirmations(db, day) {
-  const rows = await db
-    .prepare(
-      "SELECT snapshot FROM readings43 WHERE locked=1 AND day<? ORDER BY day DESC LIMIT 32",
-    )
-    .bind(day)
-    .all();
-  const history = rows.results.map((row) => JSON.parse(row.snapshot));
-  return {
-    Base: history.find((s) => s.inputs.t === 0),
-    "Extra-Patient": history.find((s) => [0, 10].includes(s.inputs.t)),
-  };
-}
-async function saveReading(db, now, snap, last, previous) {
-  const diffs = changes(last.inputs, snap.inputs).filter(
-    (v) => !calendarSignals.includes(v.signal),
-  );
-  const checks = preClose(
-    snap,
-    previous,
-    now,
-    [0, 10].includes(snap.inputs.t) && !snap.locked
-      ? await confirmations(db, snap.day)
-      : {},
-  );
-  const queries = [
-    db
-      .prepare(
-        "INSERT OR IGNORE INTO readings43(stamp,day,locked,snapshot) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM refresh43 WHERE id=1 AND started=?) AND NOT EXISTS(SELECT 1 FROM readings43 WHERE day>=? AND locked=1)",
-      )
-      .bind(
-        now,
-        snap.day,
-        Number(snap.locked),
-        JSON.stringify(snap),
-        now,
-        snap.day,
-      ),
-  ];
-  if (diffs.length)
-    queries.push(
-      noticeQuery(
-        db,
-        "state-" + now,
-        now,
-        snap.day,
-        snap.locked ? "Close" : "Intraday",
-        snap.inputs.t,
-        diffs,
-        true,
-      ),
-    );
-  if (checks.length)
-    queries.push(
-      noticeQuery(
-        db,
-        "pre-" + snap.day,
-        now,
-        snap.day,
-        "Pre-close",
-        snap.inputs.t,
-        checks,
-        true,
-      ),
-    );
-  await db.batch(queries);
-}
 function channels(env) {
   const list = [];
   if (env.HQ_ALERT_WEBHOOK) list.push("Webhook");
@@ -212,7 +121,7 @@ function channels(env) {
 }
 async function sendNotice(env, channel, record) {
   const event = JSON.parse(record.body),
-    id = "hq43-" + record.token;
+    id = "hq45-" + record.token;
   const title = "Market Regime HQ · " + event.phase + " · " + event.day;
   const text = event.changes
     .map(
@@ -296,98 +205,4 @@ async function deliver(env, now) {
       }
     }
   }
-}
-// GET only. No caller can specify a date, prices, destinations, messages or scores.
-// Use the same server-owned refresh clock and lock as interactive requests.
-async function marketStatus(env, now) {
-  const db = env.DB;
-  await seedClose(db);
-  await checkCalendar(db, now);
-  const work = [];
-  const first = await market(
-    db,
-    {
-      waitUntil(p) {
-        work.push(p);
-      },
-    },
-    now,
-    true,
-    env,
-  );
-  await Promise.all(work);
-  await deliver(env, now);
-  const current = work.length ? await market(db, null, now, false, env) : first;
-  const ledger = await db
-    .prepare("SELECT COUNT(*) AS rows, MAX(date) AS last FROM regime_ledger")
-    .first();
-  const recent = await db
-    .prepare("SELECT token FROM notices43 ORDER BY id DESC LIMIT 1")
-    .first();
-  const pending = await db
-    .prepare(
-      "SELECT COUNT(*) AS n FROM dispatch43 JOIN notices43 ON notice=id WHERE stamp>? AND state!='sent'",
-    )
-    .bind(now - 3600)
-    .first();
-  return {
-    day: current.day,
-    locked: current.locked,
-    serverTime: new Date(now * 1000).toISOString(),
-    session: target(now).day,
-    score: current.result.score,
-    ledger,
-    refreshing: !!current.refreshing,
-    fault: current.fault,
-    stale: current.stale,
-    lastAlert: recent?.token || null,
-    pending: pending.n,
-    channels: channels(env),
-  };
-}
-
-// A read-only feed check. Do not feed replay data into alerts or the ledger.
-async function checkSource(env, now) {
-  const db = env.DB,
-    day = target(now);
-  const lease = await db
-    .prepare(
-      "INSERT INTO source_check43(id,started,status) VALUES(1,?,NULL) ON CONFLICT(id) DO UPDATE SET started=excluded.started,status=NULL WHERE started<=?",
-    )
-    .bind(now, now - 900)
-    .run();
-  if (!lease.meta.changes) {
-    const row = await db
-      .prepare("SELECT status FROM source_check43 WHERE id=1")
-      .first();
-    return row?.status ? JSON.parse(row.status) : { checking: true };
-  }
-  let status = {
-    verified: false,
-    day: day.day,
-    checked: new Date(now * 1000).toISOString(),
-  };
-  try {
-    const f = await quotes(day.day, now, providerFor(env));
-    const snap = calculate(f, day, null, now);
-    status = {
-      ...status,
-      verified: true,
-      symbols: Object.keys(f).length,
-      source: f.HYG.source,
-      tnx_at: snap.diagnostics.tnx_at,
-      adjusted_spread: snap.result.credit_spread,
-    };
-  } catch (e) {
-    status.reason = String(e.message).match(
-      /^(Some market inputs|A data provider|A primary price|No same-session|Dividend|[A-Z]+ history)/,
-    )
-      ? e.message
-      : "Incomplete data";
-  }
-  await db
-    .prepare("UPDATE source_check43 SET status=? WHERE started=?")
-    .bind(JSON.stringify(status), now)
-    .run();
-  return status;
 }

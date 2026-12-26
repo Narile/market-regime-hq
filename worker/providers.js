@@ -2,7 +2,7 @@ async function tnxQuote(meta, day, now) {
   if (validRate(meta.regularMarketTime, meta.regularMarketPrice, day, now))
     return [meta.regularMarketTime, meta.regularMarketPrice];
   const r = await fetchVendor(
-    "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=5m",
+    "https://query1.finance.yahoo.com/v8/finance/chart/%5ETNX?range=5d&interval=1m",
   );
   const intraday = (await r.json()).chart.result[0];
   ensure(intraday.meta.symbol === "^TNX");
@@ -10,14 +10,14 @@ async function tnxQuote(meta, day, now) {
   const i = intraday.timestamp.findLastIndex((t, i) =>
     validRate(t, values[i], day, now),
   );
-  ensure(i >= 0, "No same-session ^TNX quote before 16:00 ET");
+  ensure(i >= 0, "No same-session ^TNX quote before the NYSE close");
   return [intraday.timestamp[i], values[i]];
 }
 async function fetchVendor(url, headers = {}) {
   const get = (address) =>
     fetch(address, {
       headers: {
-        "User-Agent": "Market-Regime-HQ/4.3 (market data verification)",
+        "User-Agent": "Market-Regime-HQ/4.5 (market data verification)",
         ...headers,
       },
       signal: AbortSignal.timeout(7200),
@@ -89,8 +89,7 @@ class MarketDataProvider {
 }
 class YahooProvider extends MarketDataProvider {
   async history(s) {
-    const range =
-      { SPY: "4y", "^GSPC": "100y", "^VIX": "6y", "^MOVE": "6y" }[s] || "6mo";
+    const range = { SPY: "4y", "^VIX": "6y", "^MOVE": "6y" }[s] || "6mo";
     const url =
       "https://query1.finance.yahoo.com/v8/finance/chart/" +
       encodeURIComponent(s) +
@@ -159,26 +158,128 @@ function providerFor(env = {}) {
       throw Error("Unsupported provider");
   }
 }
+
+// Free independent prices and issuer distributions for confirmation checks.
+const issuerURLs = {
+  HYG: "https://www.ishares.com/us/products/239565/ishares-iboxx-high-yield-corporate-bond-etf",
+  LQD: "https://www.ishares.com/us/products/239566/ishares-iboxx-investment-grade-corporate-bond-etf",
+};
+async function issuerDates(sym) {
+  const markup = await (await fetchVendor(issuerURLs[sym])).text();
+  const text = markup
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/\s+/g, " ");
+  const events = {};
+  for (const m of text.matchAll(
+    /[A-Z][a-z]{2} \d{1,2}, \d{4} ([A-Z][a-z]{2} \d{1,2}, \d{4}) [A-Z][a-z]{2} \d{1,2}, \d{4} \$([\d.]+)/g,
+  )) {
+    const [mon, d, y] = m[1].replace(",", "").split(" ");
+    const month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(mon) / 3 + 1;
+    events[
+      y + "-" + String(month).padStart(2, "0") + "-" + d.padStart(2, "0")
+    ] = Number(m[2]);
+  }
+  ensure(Object.keys(events).length > 0, sym + " issuer dates unavailable");
+  return events;
+}
+async function alternate(sym, day) {
+  const i = indexByDay.get(day);
+  const data = (
+    await (
+      await fetchVendor(
+        "https://api.nasdaq.com/api/quote/" +
+          sym +
+          "/historical?assetclass=etf&fromdate=" +
+          dates[i - 340] +
+          "&todate=" +
+          day +
+          "&limit=500",
+      )
+    ).json()
+  ).data;
+  ensure(data.symbol === sym);
+  const rows = new Map();
+  for (const r of data.tradesTable.rows) {
+    const [m, d, y] = r.date.split("/");
+    rows.set([y, m, d].join("-"), {
+      close: Number(r.close.replace(/[,$]/g, "")),
+    });
+  }
+  rows.source = "Nasdaq";
+  return rows;
+}
+async function crossCheck(day, inputs, events) {
+  const i = indexByDay.get(day);
+  const [spy, hyg, lqd] = await Promise.all(
+    ["SPY", "HYG", "LQD"].map((sym) => alternate(sym, day)),
+  );
+  const altTrend = trend(spy, i);
+  function total(sym, rows) {
+    const x = dayWindow(rows, i, 64);
+    let tr = 1;
+    for (let k = 1; k < x.length; k++)
+      tr *=
+        (x[k].close + (events[sym][dates[i - 63 + k]] || 0)) / x[k - 1].close;
+    return (tr - 1) * 100;
+  }
+  const other = {
+    ...inputs,
+    ...altTrend,
+    hyg: total("HYG", hyg),
+    lqd: total("LQD", lqd),
+  };
+  const a = model(inputs),
+    b = model(other);
+  ensure(
+    a.credit === b.credit &&
+      a.trend === b.trend &&
+      other.epPct >= 20 === inputs.epPct >= 20 &&
+      Math.abs(a.trend_diff - b.trend_diff) <= 0.15 &&
+      Math.abs(a.credit_spread - b.credit_spread) <= 0.15,
+    "Secondary price disagreement",
+  );
+  return {
+    status: "verified",
+    source: "Nasdaq + iShares",
+    trend_diff: b.trend_diff,
+    credit_spread: b.credit_spread,
+    epPct: other.epPct,
+  };
+}
 async function quotes(day, now, provider = providerFor()) {
-  const frames = {};
+  const frames = {},
+    problems = [];
   let next = 0;
   async function run() {
     while (next < symbols.length) {
-      const s = symbols[next++];
-      const rows = (frames[s] = await (s.startsWith("^")
-        ? provider.getVolatilityAndRates(s, day)
-        : provider.getEquityHistory(s, day)));
-      if (s === "^TNX") {
-        const [stamp, close] = await provider.getLiveQuote(s, day, now);
-        ensure(
-          validRate(stamp, close, day, now),
-          "No same-session ^TNX quote before 16:00 ET",
-        );
-        rows.set(day, { close });
-        rows.stamp = stamp;
+      const sym = symbols[next++];
+      try {
+        const rows = await (sym.startsWith("^")
+          ? provider.getVolatilityAndRates(sym, day)
+          : provider.getEquityHistory(sym, day));
+        if (sym === "^TNX") {
+          const [t, v] = await provider.getLiveQuote(sym, day, now);
+          ensure(validRate(t, v, day, now));
+          rows.set(day, { close: v });
+          rows.stamp = t;
+        }
+        frames[sym] = rows;
+        if (
+          !Number.isFinite(rows.get(day)?.close) ||
+          rows.get(day).close <= 0
+        ) {
+          const last = Array.from(rows.keys())
+            .filter((d) => d < day)
+            .at(-1);
+          problems.push(sym + " MISSING" + (last ? " · last " + last : ""));
+        }
+      } catch {
+        problems.push(sym + " MISSING");
       }
     }
   }
-  await Promise.all([run(), run(), run(), run()]);
+  await Promise.all([run(), run(), run()]);
+  frames.issues = problems;
   return frames;
 }

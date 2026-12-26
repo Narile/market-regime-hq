@@ -1,0 +1,3 @@
+DOM 390 · modes, dates, 10/10 checks, 9 dialogs, simulator, missing data and clipboard passed
+DOM 768 · modes, dates, 10/10 checks, 9 dialogs, simulator, missing data and clipboard passed
+DOM 1200 · modes, dates, 10/10 checks, 9 dialogs, simulator, missing data and clipboard passed

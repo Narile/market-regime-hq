@@ -1,0 +1,13 @@
+RegimeWidget.swift Swift syntax passed
+Resource IDs from generated Android layout ['widget_container', 'flag', 'rating', 'posture', 'caption', 'allocation']
+Archive:  widget.jar
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+       55  1980-01-01 00:00   META-INF/MANIFEST.MF
+      753  1980-01-01 00:00   com/marketregime/hq/R.class
+      788  1980-01-01 00:00   com/marketregime/hq/R$layout.class
+     1047  1980-01-01 00:00   com/marketregime/hq/R$id.class
+    12222  1980-01-01 00:00   com/marketregime/hq/RegimeWidget.class
+       24  1980-01-01 00:00   META-INF/main.kotlin_module
+---------                     -------
+    14889                     6 files

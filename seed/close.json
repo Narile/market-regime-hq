@@ -1,1 +1,112 @@
-{"day":"2026-12-24","locked":true,"as_of":"2026-12-25T16:47:37.761080-05:00","state":{"date":"2026-12-24","armed":false,"vt":"IDLE","last74":"2025-06-03","above":false,"last02":"2026-05-08","remaining":0,"cooldown":0,"held":35,"vm":"ACTIVE"},"execution":"2026-12-28","inputs":{"mode":"base","spy":740.22998046875,"sma":737.0379992675781,"epPct":82.53968253968254,"hyg":0.10143176491270722,"lqd":1.5314373503790613,"t65":40.2953831296,"t18":0,"vm":"ACTIVE","t62":0,"t63":67.79493589226675,"vt":"IDLE","t02":-1.8744137148,"y10":5.028,"arming":true,"vmDays":35,"vix":14.819999694824219,"vix3m":18.709999084472656,"rv20":20.960365213144474,"rv40":26.85206250900573,"vtExp":37.2410871479469,"cooldown":0,"sec":3,"rspSpyRoc":7.530971333988723,"t":4},"result":{"score":75,"sep_cap":false,"t65_stress_warning":false,"breakdown":{"trend":35,"credit":15,"cycle_cal":10,"rates_10y":10,"vix_move":5},"raw_score":75,"points":{"spy_trend":35,"credit_tr":15,"vix_move_t11":5,"rates_10y_t65":10,"cycle_cal_t62_t18":10},"color":"#10B981","states":{"CORE_TREND":"PASS","CORE_CREDIT":"TIGHTENING","T65":"CLEAR","T18":"OFF","T11":"ACTIVE","T62":"ARMING H1","T63":"NORMAL VOL","T74":"IDLE","T02":"IDLE","curve":"CONTANGO","rvol":"NORMAL","breadth":"RECOVERING"},"stance":"Constructive — Near Full Risk-On","core_count":1,"macro_veto":false,"score_capped":false,"macro_stance":"100% Equity / 0% Cash","t62_overridden":false,"t74_status":"IDLE","t02_status":"IDLE","core_equity":50,"macro_equity":100,"credit_spread":-0.5417719222464985,"trend_diff":0.4330823111350961,"ep_days":104,"vix_ratio":0.792089814003426,"healed":true,"dip_window":"OPEN","crosstalk":["Rates Clear: ^TNX is at 40.3% of its 63-session range.","VIX/MOVE Active: The 63-session divergence signal contributes five points.","Trend & Credit Split (1/2): Credit (-0.54%) is the last holdout ahead of T-4 month-end close."]},"diagnostics":{"credit":{"start":"2026-09-25","end":"2026-12-24","sessions":63,"funds":{"HYG":{"source":"Yahoo Finance","distributions":{"2026-10-01":{"amount":0.342,"implied":0.3420041077069216,"reinvested":0.3421465125045667},"2026-11-02":{"amount":0.401,"implied":0.4010088016391203,"reinvested":0.40028521614305995},"2026-12-01":{"amount":0.395,"implied":0.3950031486014817,"reinvested":0.395080870638108},"2026-12-18":{"amount":0.421,"implied":0.420997619628903,"reinvested":0.4221133912037228}},"start_adj":76.29261779785156,"end_adj":76.37000274658203,"adjusted_pct":0.10143176491270722,"price_only_pct":-1.9136884820052713},"LQD":{"source":"Yahoo Finance","distributions":{"2026-10-01":{"amount":0.439,"implied":0.4389959787567146,"reinvested":0.4402429430808418},"2026-11-02":{"amount":0.4,"implied":0.40000456591897193,"reinvested":0.3993884310150952},"2026-12-01":{"amount":0.439,"implied":0.4389971095055139,"reinvested":0.43610947687023477},"2026-12-18":{"amount":0.461,"implied":0.46099853515624983,"reinvested":0.4619430051202743}},"start_adj":101.48580932617188,"end_adj":103.04000091552734,"adjusted_pct":1.5314373503790613,"price_only_pct":-0.16471094899068728}},"spread_pct":-0.5417719222464985},"tnx_at":"2026-12-24T14:59:54-05:00","move":82.7300033569336,"move_avg":90.94990732304002,"vix_avg":17.716812194339813,"rates_min":4.836999893188477,"rates_max":5.310999870300293,"spx":7430.93017578125,"sectors_above":["XLI","XLU","XLY"],"sources":{"SPY":"Yahoo Finance","HYG":"Yahoo Finance","LQD":"Yahoo Finance","RSP":"Yahoo Finance","XLB":"Yahoo Finance","XLE":"Yahoo Finance","XLF":"Yahoo Finance","XLI":"Yahoo Finance","XLK":"Yahoo Finance","XLP":"Yahoo Finance","XLU":"Yahoo Finance","XLV":"Yahoo Finance","XLY":"Yahoo Finance","^GSPC":"Yahoo Finance","^VIX":"Yahoo Finance","^MOVE":"Yahoo Finance","^TNX":"Yahoo Finance","^VIX3M":"Yahoo Finance"}},"price_dates":{"SPY":"2026-12-24","HYG":"2026-12-24","LQD":"2026-12-24","RSP":"2026-12-24","XLB":"2026-12-24","XLE":"2026-12-24","XLF":"2026-12-24","XLI":"2026-12-24","XLK":"2026-12-24","XLP":"2026-12-24","XLU":"2026-12-24","XLV":"2026-12-24","XLY":"2026-12-24","^GSPC":"2026-12-24","^VIX":"2026-12-24","^MOVE":"2026-12-24","^TNX":"2026-12-24","^VIX3M":"2026-12-24"},"cross_check":{"status":"not required"},"confirmations":{},"stale":false,"age_sessions":0,"expires_at":1798664400,"oldest_day":"2026-12-24","fault":null,"alerts_paused":false}
+{
+  "day": "2026-12-24",
+  "inputs": {
+    "day": "2026-12-24",
+    "spy": 740.22998046875,
+    "sma": 737.0379992675781,
+    "epPct": 82.53968253968254,
+    "hyg": 0.10143176491270722,
+    "lqd": 1.5314449832043442,
+    "t65": 41.1392787083,
+    "y10": 5.0320000648498535,
+    "rv20": 20.96036521314449,
+    "rv40": 26.852062509005854,
+    "armed": false,
+    "vt": "QUIET",
+    "shadowDays": 0,
+    "vix": 14.819999694824219,
+    "vix3m": 18.709999084472656,
+    "move": 82.7300033569336,
+    "moveRoc": -3.902884334864587,
+    "t02": -1.874413714750267
+  },
+  "issues": [],
+  "as_of": "2026-12-26T03:41:07.173Z",
+  "diagnostics": {
+    "credit": {
+      "HYG": {
+        "source": "Yahoo Finance",
+        "distributions": {
+          "2026-10-01": {
+            "amount": 0.342,
+            "implied": 0.3420041077069216,
+            "reinvested": 0.3421465125045667
+          },
+          "2026-11-02": {
+            "amount": 0.401,
+            "implied": 0.4010088016391203,
+            "reinvested": 0.40028521614305995
+          },
+          "2026-12-01": {
+            "amount": 0.395,
+            "implied": 0.3950031486014817,
+            "reinvested": 0.395080870638108
+          },
+          "2026-12-18": {
+            "amount": 0.421,
+            "implied": 0.420997619628903,
+            "reinvested": 0.4221133912037228
+          }
+        },
+        "start_adj": 76.29261779785156,
+        "end_adj": 76.37000274658203,
+        "adjusted_pct": 0.10143176491270722,
+        "price_only_pct": -1.9136884820052713
+      },
+      "LQD": {
+        "source": "Yahoo Finance",
+        "distributions": {
+          "2026-10-01": {
+            "amount": 0.439,
+            "implied": 0.4389882749602744,
+            "reinvested": 0.4402351840673702
+          },
+          "2026-11-02": {
+            "amount": 0.4,
+            "implied": 0.4000045540463237,
+            "reinvested": 0.399388419115065
+          },
+          "2026-12-01": {
+            "amount": 0.439,
+            "implied": 0.43900477305093966,
+            "reinvested": 0.43611712228860333
+          },
+          "2026-12-18": {
+            "amount": 0.461,
+            "implied": 0.46099853515624983,
+            "reinvested": 0.4619430051202743
+          }
+        },
+        "start_adj": 101.48580169677734,
+        "end_adj": 103.04000091552734,
+        "adjusted_pct": 1.5314449832043442,
+        "price_only_pct": -0.16471094899068728
+      }
+    },
+    "tnx_at": "2026-12-24T17:59:00.000Z",
+    "rates_min": 4.836999893188477,
+    "rates_max": 5.310999870300293,
+    "sources": {
+      "SPY": "Yahoo Finance",
+      "HYG": "Yahoo Finance",
+      "LQD": "Yahoo Finance",
+      "^TNX": "Yahoo Finance",
+      "^VIX": "Yahoo Finance",
+      "^VIX3M": "Yahoo Finance",
+      "^MOVE": "Yahoo Finance"
+    },
+    "price_dates": {
+      "SPY": "2026-12-24",
+      "HYG": "2026-12-24",
+      "LQD": "2026-12-24",
+      "^TNX": "2026-12-24",
+      "^VIX": "2026-12-24",
+      "^VIX3M": "2026-12-24",
+      "^MOVE": "2026-12-24"
+    },
+    "cross_check": {
+      "status": "not required"
+    }
+  },
+  "locked": true
+}

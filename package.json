@@ -1,1 +1,15 @@
-{"name":"market-regime-hq","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test tests/backend.test.mjs"}}
+{
+  "name": "market-regime-hq",
+  "version": "4.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node tests/backend.test.mjs",
+    "test:ui": "node tests/interface.cjs",
+    "start": "node serve.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "20.0.3"
+  }
+}

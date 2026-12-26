@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Screen reading · Regime HQ</title><style>/*APP_CSS*/</style></head>
+<body><main class="container" style="max-width:950px"><header><a href="/files/">← Verification</a><b>v4.5.0 · Screen-reading exercise</b></header>
+<div class="warning caution">SIMULATOR — INVENTED INPUTS</div>
+<div id="intro" class="card"><h1>Read the confirmed share</h1><p>Two people complete this independently. For each of 12 scenarios, enter the equity share in force for three starting accounts. The starting balance does not affect the answer.</p><p>Choose the confirmed value on the screen. A projection is provided for comparison. Responses stay in this browser until you download the results or leave the page.</p><button class="primary" id="start">Begin</button></div>
+<div id="round"></div><div id="answers" class="card" hidden></div>
+</main><script>
+const by=id=>document.getElementById(id);
+const results=[];
+function draw(){
+ const n=results.length;
+ const a=[0,50,100][(n*5+Math.floor(n/3))%3],p=[50,100,0,100,0,50][n%6];
+ const mode=n%2?"Extra-Patient (ME)":"Core Base (ME)";
+ if(n===12){
+ const misses=results.reduce((sum,r)=>sum+r.answers.filter(x=>x!==r.correct).length,0);
+ by("round").innerHTML="<h2>"+misses+" misses in 36 checks</h2><div class='sub'>Target fewer than 4 misses per 36. Repeat independently with the second reviewer.</div>";
+ by("answers").innerHTML='<a download="screen-reading-v45.json" class="action" id="save">Download results</a><a href="/review/">Start another review</a>';
+ by("save").href=URL.createObjectURL(new Blob([JSON.stringify({version:"4.5.0",misses,checks:36,results},null,2)],{type:"application/json"}));return;
+ }
+ by("round").innerHTML='<section id="hero"><div><div class="eyebrow sky">Confirmed · '+mode+'</div><h2>Share in Force</h2><div class="allocation">'+a+'% Equity <span>/ '+(100-a)+'% T-Bills</span></div><div class="dates">Decided 2026-11-30 · Next Decision 2026-12-31</div></div><div class="projection"><div class="eyebrow amber">Projected · Not in force</div><strong>'+p/50+' of 2 lights on · Projected '+p+'%</strong></div></section>';
+ const panel=by("answers");panel.hidden=false;panel.innerHTML='<h2>Screen '+(n+1)+' of 12</h2>'+[0,50,100].map(x=>'<label>Starting at '+x+'% equity<select><option value="">Share in force?</option><option value="0">0%</option><option value="50">50%</option><option value="100">100%</option></select></label>').join("")+'<button class="primary" id="next">Continue</button><div id="error" role="alert"></div>';
+ by("next").onclick=()=>{const inputs=[...panel.querySelectorAll("select")];if(inputs.some(x=>x.value==="")){by("error").textContent="Choose all three shares.";return}results.push({screen:n+1,mode,correct:a,projected:p,answers:inputs.map(x=>Number(x.value))});draw();window.scrollTo(0,0)};
+}
+by("start").onclick=()=>{by("intro").hidden=true;draw()};
+</script></body></html>
