@@ -15,11 +15,21 @@ function currentPayload(snap) {
     "vix",
     "vix3m",
     "move",
-    "moveRoc",
+    "vixMA",
+    "moveMA",
+    "t11Start",
   ];
+  // The baseline predates the new radar. Add only the independently replayed
+  // averages to the read model, never to the stored row or its digest.
+  const legacy =
+    snap.day === initial.day && !Object.hasOwn(snap.inputs, "moveMA");
+  const inputs = legacy ? { ...initial.inputs, ...snap.inputs } : snap.inputs;
   return {
     ...rest,
-    inputs: Object.fromEntries(keys.map((k) => [k, snap.inputs[k]])),
+    diagnostics: legacy
+      ? { ...snap.diagnostics, radar: initial.diagnostics.radar }
+      : snap.diagnostics,
+    inputs: Object.fromEntries(keys.map((k) => [k, inputs[k]])),
   };
 }
 const baseline = spec.tier_1_share_in_force_baseline_2026_12_24;
@@ -221,7 +231,7 @@ async function ledgerCSV(db, archive = false) {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition":
         'attachment; filename="Market-Regime-Ledger-v' +
-        (archive ? "4.5" : "4.6") +
+        (archive ? "4.5" : VERSION) +
         '.csv"',
     },
   });
@@ -232,7 +242,7 @@ async function saveReading(db, now, snap, last, prior, review = null) {
       indexByDay.get(isME(snap.day) ? snap.day : nextME(snap.day)) - i;
   const queries = [];
   if (snap.locked) {
-    const confirmed = await decisionsAt(db, sessions[i][1]);
+    const confirmed = await decisionsAt(db, sessions[i][2]);
     if (review)
       queries.push(
         db
@@ -466,13 +476,13 @@ async function checkSource(env, now) {
     day = target(now);
   const lease = await db
     .prepare(
-      "INSERT INTO check45(id,started,status) VALUES(2,?,NULL) ON CONFLICT(id) DO UPDATE SET started=excluded.started,status=NULL WHERE started<=?",
+      "INSERT INTO check45(id,started,status) VALUES(3,?,NULL) ON CONFLICT(id) DO UPDATE SET started=excluded.started,status=NULL WHERE started<=?",
     )
     .bind(now, now - 900)
     .run();
   if (!lease.meta.changes) {
     const row = await db
-      .prepare("SELECT status FROM check45 WHERE id=2")
+      .prepare("SELECT status FROM check45 WHERE id=3")
       .first();
     return row?.status ? JSON.parse(row.status) : { checking: true };
   }
@@ -487,7 +497,9 @@ async function checkSource(env, now) {
       tnx_at: s.diagnostics.tnx_at,
       adjusted_spread: model(s.inputs).credit_spread,
       issuer_verified: true,
-      move_available: s.inputs.move != null && s.inputs.moveRoc != null,
+      radar: s.diagnostics.radar,
+      t11_state: t11(s.inputs).move_status,
+      move_available: s.inputs.move != null && s.inputs.moveMA != null,
       cross_check: s.diagnostics.cross_check.status,
       series: s.diagnostics.price_dates,
     };
@@ -499,7 +511,7 @@ async function checkSource(env, now) {
       : "Incomplete data";
   }
   await db
-    .prepare("UPDATE check45 SET status=? WHERE id=2 AND started=?")
+    .prepare("UPDATE check45 SET status=? WHERE id=3 AND started=?")
     .bind(JSON.stringify(status), now)
     .run();
   return status;

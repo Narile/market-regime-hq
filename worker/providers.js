@@ -17,7 +17,7 @@ async function fetchVendor(url, headers = {}) {
   const get = (address) =>
     fetch(address, {
       headers: {
-        "User-Agent": "Market-Regime-HQ/4.5 (market data verification)",
+        "User-Agent": "Market-Regime-HQ/4.6.1 (market data verification)",
         ...headers,
       },
       signal: AbortSignal.timeout(7200),
@@ -89,7 +89,7 @@ class MarketDataProvider {
 }
 class YahooProvider extends MarketDataProvider {
   async history(s) {
-    const range = { SPY: "4y", "^VIX": "6y", "^MOVE": "6y" }[s] || "6mo";
+    const range = { SPY: "4y", "^VIX": "4y", "^MOVE": "4y" }[s] || "6mo";
     const url =
       "https://query1.finance.yahoo.com/v8/finance/chart/" +
       encodeURIComponent(s) +

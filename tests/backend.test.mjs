@@ -86,6 +86,10 @@ test("A1 locked baseline and dates for both modes; archived decision is separate
       ],
       [share, "2026-11-30", "2026-12-31", 50, 59],
     );
+    assert.match(
+      s.summary,
+      /T\+1 close, 3:45–3:55 PM ET via marketable limit orders/,
+    );
     assert.equal(
       (await (await send("/api/widget?mode=" + mode)).json())
         .share_in_force_pct,
@@ -105,6 +109,7 @@ test("A2 neutral text, persistent warning precedence and exact decision context 
       output,
       /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i,
     );
+    assert.match(output, /T\+1 close, 3:45–3:55 PM ET/);
     sim.stale = true;
     assert.match(
       api.summary(api.viewOf(base, "base_me", stamp, sim)),
@@ -128,13 +133,13 @@ test("A3 first missed NYSE close, holiday, missing decision withdrawal and offli
 });
 test("A4 missing MOVE is isolated from the core", () => {
   const s = initial.inputs;
-  for (const x of [{ move: null }, { moveRoc: null }, { move: undefined }]) {
+  for (const x of [{ move: null }, { moveMA: null }, { move: undefined }]) {
     const r = api.model({ ...s, ...x });
     assert.equal(r.move_status, "MOVE MISSING");
     assert.equal(r.score, 59);
     assert.equal(r.projected_share_pct, 50);
   }
-  assert.equal(api.model({ ...s, vix: 19, vix3m: 19 }).backwardation, true);
+  assert.equal(api.model({ ...s, vix3m: 1 }).move_status, "QUIET");
 });
 test("Core boundaries remain disjoint across calendar, credit, trend and rate thresholds", () => {
   for (const day of ["2026-12-24", "2027-04-01", "2027-09-02"])
@@ -163,7 +168,7 @@ test("Core boundaries remain disjoint across calendar, credit, trend and rate th
           );
         }
 });
-test("No midmonth switch, both modes take effect only at the following session's opening bell", async () => {
+test("No midmonth switch, both modes take effect only at the T+1 NYSE close", async () => {
   const {
     env: { DB },
   } = setup();
@@ -177,13 +182,46 @@ test("No midmonth switch, both modes take effect only at the following session's
   assert.equal(before.extra_patient_me.pending.share, 50);
   const b = { ...reading, decisions: before, lastLocked: reading.day };
   assert.equal(
-    view("2027-01-04T14:29:59Z", "base_me", b).decision.share_in_force_pct,
+    view("2027-01-04T20:59:59Z", "base_me", b).decision.share_in_force_pct,
     0,
   );
-  const after = view("2027-01-04T14:30Z", "base_me", b);
+  assert.equal(before.base_me.pending.at, ts("2027-01-04T21:00Z"));
+  assert.equal(
+    (await api.decisionsAt(DB, ts("2027-01-04T14:30Z"))).base_me
+      .share_in_force_pct,
+    0,
+  );
+  assert.equal(
+    (await api.decisionsAt(DB, ts("2027-01-04T20:55Z"))).base_me
+      .share_in_force_pct,
+    0,
+  );
+  assert.equal(
+    (await api.decisionsAt(DB, ts("2027-01-04T21:00Z"))).base_me
+      .share_in_force_pct,
+    100,
+  );
+  assert.match(
+    api.executionText(before.base_me),
+    /2027-01-04 · 100% equity takes effect at 4:00 PM ET/,
+  );
+  const after = view("2027-01-04T21:00Z", "base_me", b);
   assert.equal(after.decision.share_in_force_pct, 100);
   assert.equal(after.decision.next_decision_date_et, "2027-01-29");
   assert.equal(after.health.withdraw, false);
+  await api.saveReading(
+    DB,
+    ts("2027-01-04T21:15Z"),
+    snap("2027-01-04", {}),
+    reading,
+    reading,
+  );
+  assert.equal(
+    DB.prepare(
+      "SELECT share_in_force_pct FROM book45 WHERE reading_date_et='2027-01-04' AND mode='base_me'",
+    ).first().share_in_force_pct,
+    100,
+  );
   assert.equal(
     api.preClose(
       snap("2026-12-16", { spy: 700 }, false),
@@ -312,7 +350,7 @@ test("A4 unavailable MOVE leaves a verified decision and alerts active", async (
   await api.seedClose(DB, stamp);
   const day = "2026-12-31",
     close = ts(day + "T21:15Z");
-  const s = snap(day, { move: null, moveRoc: null });
+  const s = snap(day, { move: null, moveMA: null });
   s.issues = ["^MOVE MISSING"];
   await api.saveReading(DB, close, s, initial, initial);
   const v = await (await send("/api/regime-snapshot", null, {}, close)).json();
@@ -492,4 +530,80 @@ test("A6 read-only verifier, linked corrections, protected hashes and deliberate
   db.exec("UPDATE book45 SET score_secondary=score_secondary+1 WHERE row_id=2");
   assert.equal((await check()).first_invalid_id, 2);
   assert.equal((await send("/api/ledger/verify")).status, 409);
+});
+
+test("T11 uses strict gaps, gates the tailwind, and never changes score or projected shares", () => {
+  const s = { ...initial.inputs, vixMA: 17, moveMA: 90 };
+  for (const [vix, move, expected] of [
+    [22, 89, "QUIET"],
+    [22, 106, "QUIET"],
+    [22.01, 90, "QUIET"],
+    [23, 105, "QUIET"],
+    [23, 105.01, "DANGER"],
+    [22.01, 89.99, "ACTIVE (63d)"],
+    [19, null, "MOVE MISSING"],
+    [null, 90, "VIX MISSING"],
+  ]) {
+    for (const t65 of [80, 80.001]) {
+      const r = api.model({ ...s, vix, move, t65 });
+      assert.equal(r.move_status, expected);
+      assert.equal(r.t11_tailwind, expected === "ACTIVE (63d)" && t65 === 80);
+      assert.equal(r.score, api.model({ ...initial.inputs, t65 }).score);
+      assert.equal(r.projected_share_pct, 50);
+    }
+  }
+});
+test("T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays", () => {
+  const id = sessions.findIndex(([d]) => d === "2026-12-31");
+  const s = { ...initial.inputs, day: sessions[id][0], vix: 25, move: 70 };
+  const start = api.t11(s);
+  assert.equal(start.t11_start, s.day);
+  for (let i = 1; i <= 63; i++) {
+    const row = {
+      ...initial.inputs,
+      day: sessions[id + i][0],
+      t11Start: start.t11_start,
+    };
+    const held = api.t11(row);
+    assert.equal(held.move_status, i === 63 ? "QUIET" : "ACTIVE (63d)");
+    assert.equal(held.t11_days_left, 63 - i);
+    if (i === 15) {
+      assert.equal(
+        api.t11({ ...row, vix: 30, move: 110 }).move_status,
+        "DANGER",
+      );
+      assert.equal(api.t11({ ...row, move: null }).move_status, "MOVE MISSING");
+      assert.equal(api.t11({ ...row, vix: 25, move: 80 }).t11_days_left, 48);
+    }
+  }
+});
+test("Index-specific 756-day averages skip missing observations and never use future values", () => {
+  const data = sessions.slice(0, 800).map(([d], i) => [d, { close: i + 1 }]);
+  const series = new Map(data);
+  series.delete(data[771][0]);
+  series.delete(data[745][0]);
+  const today = data[785][0],
+    r = api.radarHistory(series, today);
+  assert.equal(r.observations, 756);
+  assert.equal(r.level, 786);
+  assert.deepEqual(r.gaps, [data[745][0], data[771][0]]);
+  assert.equal(r.ma, ((786 * 787) / 2 - (28 * 29) / 2 - 772 - 746) / 756);
+  assert.equal(api.radarHistory(new Map(data.slice(0, 755)), today).ma, null);
+  assert.equal(
+    api.radarHistory(new Map(data.slice(0, 785)), today).level,
+    null,
+  );
+});
+test("T+1 calendar honors short sessions, year boundary, and January versus September pills", () => {
+  const half = sessions.findIndex((r, i) => i > 0 && r[2] - r[1] === 12600);
+  const day = sessions[half - 1][0];
+  assert.equal(api.fillTime(day), sessions[half][2]);
+  assert.match(
+    api.executionText({ next_decision_date_et: day }),
+    /12:45–12:55 PM ET/,
+  );
+  assert.equal(api.cycleLabel("2026-12-31"), "OFF (Arms Jan 1, 2027)");
+  assert.equal(api.cycleLabel("2027-01-01"), "ACTIVE");
+  assert.equal(api.cycleLabel("2027-07-01"), "OFF (Arms Jan 1, 2031)");
+  assert.equal(api.cycle("2027-09-01").t18, 1);
 });

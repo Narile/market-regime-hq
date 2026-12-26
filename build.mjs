@@ -106,6 +106,9 @@ const files = {
         },
         edition: "Yahoo Finance · Free",
         humanReview: "Separate screen-reading exercise required",
+        execution:
+          "T+1 close, 3:45–3:55 PM ET via marketable limit orders. On 1 PM ET half-days the window is 12:45–12:55 PM ET.",
+        radar_baseline: initial.diagnostics.radar,
         baseline: initial.day,
         tnx_at: initial.diagnostics.tnx_at,
       },

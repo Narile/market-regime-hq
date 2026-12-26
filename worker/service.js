@@ -244,7 +244,7 @@ async function route(request, env, ctx, now) {
           CORE_CREDIT: r.credit_spread,
           T65: s.t65,
           T11: s.move,
-          curve: r.vix_ratio,
+          curve: s.vix && s.vix3m ? s.vix / s.vix3m : null,
         }[key],
       );
     }

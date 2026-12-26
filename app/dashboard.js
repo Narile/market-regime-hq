@@ -35,7 +35,7 @@ const presets = [
   "Red Core + Rate Stress (T65 >80%)",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:46:verified";
+const storeKey = "regime:461:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -137,13 +137,7 @@ function render() {
   $("sifNext").textContent = d.next_decision_date_et;
   $("fill").textContent = h.withdraw
     ? "Waiting for a verified month-end reading."
-    : d.pending
-      ? "Month-end decision confirmed. Effective " +
-        iso(d.pending.at) +
-        " at " +
-        prettyTime(d.pending.at * 1000) +
-        "."
-      : "Month-end decisions take effect at the next NYSE session’s opening bell.";
+    : executionText(d);
   $("projSummary").textContent =
     r.lights + " of 2 lights on · Projected " + r.projected_share_pct + "%";
   $("projDetail").textContent = sim
@@ -151,7 +145,7 @@ function render() {
     : h.stale
       ? "Last available reading. Check the data warning before using it."
       : d.pending
-        ? "The newly confirmed share applies next session."
+        ? "The confirmed share takes effect at the T+1 close."
         : "Projection only until the " +
           d.next_decision_date_et +
           " close. This reading is not an order.";
@@ -204,8 +198,16 @@ function render() {
   $("scoreBar").style.background = "var(--" + tier + ")";
   $("calStatus").innerHTML = row(
     "ET calendar · " + v.date,
-    r.t18 ? "September floor" : r.t62 ? "Year 3 H1 · 15/15" : "Neutral · 10/15",
+    r.t18
+      ? "Score floor only · 0/15"
+      : r.t62
+        ? "Year 3 H1 · 15/15"
+        : "Neutral · 10/15",
   );
+  $("yearFlag").textContent = "T62 · Year 3 · " + cycleLabel(v.date);
+  $("yearFlag").className = "pill " + (r.t62 ? "green" : "inactive");
+  $("sepFlag").textContent = "T18 · September · " + (r.t18 ? "VETO" : "OFF");
+  $("sepFlag").className = "pill " + (r.t18 ? "amber" : "inactive");
   $("t65Status").innerHTML = row(
     "10Y range · " + fmt(s.t65, 1) + "%",
     r.t18 ? "Floor applies" : r.ratePts + "/15",
@@ -225,33 +227,36 @@ function render() {
     para(
       "Shadow signal only when one light is on and the range position exceeds 80%.",
     );
-  const missing =
-    r.move_status === "MOVE MISSING" ||
-    (!sim && bundle.issues.some((k) => k.includes("MOVE")));
+  const missing = r.move_status.endsWith("MISSING");
+  const active = r.move_status === "ACTIVE (63d)";
+  const count = diagnostics.radar?.move?.gaps?.length;
   $("move").innerHTML =
     head(
       "T11 · VIX / MOVE",
-      missing ? "MOVE MISSING" : r.move_status,
-      missing || r.move_status === "DANGER"
-        ? "red"
-        : r.backwardation
-          ? "amber"
-          : "sky",
+      r.move_status,
+      missing || r.move_status === "DANGER" ? "red" : active ? "amber" : "sky",
     ) +
-    value(fmt(r.vix_ratio, 3) + " ratio") +
-    row("VIX / VIX3M", fmt(s.vix) + " / " + fmt(s.vix3m)) +
-    row(
-      "MOVE · 10d",
-      missing ? "Missing" : fmt(s.move) + " · " + pct(s.moveRoc, 1),
-    ) +
+    row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
+    row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
+    (active
+      ? para(
+          r.t11_days_left +
+            " sessions left including today · " +
+            (r.t11_tailwind
+              ? "T65 clear · conditional tailwind."
+              : "Rate stress · no tailwind."),
+        )
+      : "") +
+    (!sim && count
+      ? para(
+          count +
+            " MOVE " +
+            (count === 1 ? "gap" : "gaps") +
+            " in 252 sessions · radar only.",
+        )
+      : "") +
     para(
-      "Backwardation starts at 1.00. " +
-        (r.backwardation
-          ? "Currently in backwardation."
-          : "Currently below the threshold."),
-    ) +
-    para(
-      "The supplied study attributes most of T11’s edge to calm ^MOVE alone (p = 0.048 across 77 tests). Informational only.",
+      "Informational only. Supplied study attributes most of T11's edge to calm ^MOVE alone.",
     );
   if ($("sheet").open) context();
 }
@@ -278,8 +283,8 @@ function validBundle(b) {
       indexByDay.has(b.lastLocked),
   );
   ensure(
-    ["spy", "sma", "epPct", "hyg", "lqd", "vix", "vix3m", "t65", "y10"].every(
-      (k) => Number.isFinite(b.inputs[k]),
+    ["spy", "sma", "epPct", "hyg", "lqd", "t65", "y10"].every((k) =>
+      Number.isFinite(b.inputs[k]),
     ) &&
       b.diagnostics?.sources &&
       b.diagnostics?.tnx_at &&
@@ -337,7 +342,19 @@ function dialog(title, html) {
   $("dismiss").focus();
   return dialogId;
 }
-$("dismiss").onclick = () => $("sheet").close();
+function closeSheet() {
+  if ($("sheet").open) {
+    dialogId++;
+    $("sheet").close();
+  }
+}
+$("dismiss").onclick = closeSheet;
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && $("sheet").open) {
+    event.preventDefault();
+    closeSheet();
+  }
+});
 $("sheet").addEventListener("click", (e) => {
   if (e.target === $("sheet")) {
     const b = e.target.getBoundingClientRect();
@@ -347,7 +364,7 @@ $("sheet").addEventListener("click", (e) => {
       e.clientY < b.top ||
       e.clientY > b.bottom
     )
-      e.target.close();
+      closeSheet();
   }
 });
 $("copy").onclick = async () => {
@@ -389,7 +406,9 @@ $("audit").onclick = () => {
         (r.t18 ? "September sets context to zero. " : "") +
           "Not a % of stock. Only a verified month-end decision changes the confirmed share.",
       ) +
-      para("The radar is informational. It contributes no points."),
+      para(
+        "The radar is informational. It contributes no points. September applies the score floor within the current tier and leaves Share in Force unchanged.",
+      ),
   );
 };
 
@@ -404,9 +423,9 @@ const definitions = [
   ["credit_sma200", "Test average"],
   ["t65_pct", "10Y range (%)"],
   ["vix", "VIX"],
-  ["vix3m", "VIX3M"],
+  ["vixMA", "VIX 756d MA"],
   ["move", "MOVE"],
-  ["moveRoc", "MOVE 10d (%)"],
+  ["moveMA", "MOVE 756d MA"],
 ];
 const ids = definitions.map((d) => d[0]);
 $("fields").innerHTML =
@@ -429,6 +448,25 @@ $("presets").innerHTML = presets
       '<button data-preset="' + i + '">V' + (i + 1) + " · " + p + "</button>",
   )
   .join("");
+// Round the presentation only. Reading the editor must never move a boundary.
+const originals = new WeakMap();
+function formatInput(input, value) {
+  const precision = ["in_credit", "in_credit_sma200"].includes(input.id)
+    ? 4
+    : 2;
+  input.value = Number.isFinite(value) ? value.toFixed(precision) : "";
+  originals.set(input, { display: input.value, exact: value ?? null });
+}
+function fieldNumber(input) {
+  const saved = originals.get(input);
+  if (saved?.display === input.value) return saved.exact;
+  return input.value === "" ? null : Number(input.value);
+}
+$("fields").addEventListener("focusout", (event) => {
+  const input = event.target;
+  if (input.type === "number" && input.validity.valid)
+    formatInput(input, fieldNumber(input));
+});
 function populate(s) {
   const vals = {
     ...s,
@@ -437,7 +475,11 @@ function populate(s) {
     t65_pct: s.t65 ?? s.t65_pct,
   };
   $("basis").value = s.ratioInput ? "ratio" : "tr";
-  for (const key of ids) $("in_" + key).value = vals[key] ?? "";
+  for (const key of ids) {
+    const input = $("in_" + key);
+    if (key === "date") input.value = vals[key] ?? "";
+    else formatInput(input, vals[key]);
+  }
 }
 function edit() {
   const ratio = $("basis").value === "ratio",
@@ -448,8 +490,7 @@ function edit() {
       (["hyg", "lqd"].includes(k) && ratio) ||
       (["credit", "credit_sma200"].includes(k) && !ratio);
     if (!inp.parentElement.hidden)
-      v[k] =
-        k === "date" ? inp.value : inp.value === "" ? null : Number(inp.value);
+      v[k] = k === "date" ? inp.value : fieldNumber(inp);
   }
   try {
     ensure(["date", "spy_sma200", "t65_pct"].every((k) => v[k] != null));
@@ -496,7 +537,8 @@ $("edit").onclick = () => {
     $("edit").textContent = "Edit inputs";
   }
 };
-$("fields").oninput = () => {
+$("fields").oninput = (event) => {
+  originals.delete(event.target);
   document
     .querySelectorAll("[data-preset]")
     .forEach((b) => b.classList.remove("active"));
@@ -513,7 +555,6 @@ function preset(i) {
     day: x.date,
     sma: x.spy_sma200,
     t65: x.t65_pct,
-    moveRoc: [-3.1, -3.1, -2, 4, 1, 32][i],
   });
   document
     .querySelectorAll("[data-preset]")
@@ -533,7 +574,6 @@ $("staleTest").onclick = () => {
 $("moveTest").onclick = () => {
   begin();
   $("in_move").value = "";
-  $("in_moveRoc").value = "";
   edit();
   $("move").focus();
 };
@@ -569,14 +609,18 @@ $("qa").onclick = () => {
       !!$("sifValue").textContent &&
         $("sifDecided").textContent === current.decision.decision_date_et &&
         $("sifNext").textContent === current.decision.next_decision_date_et &&
+        (current.health.withdraw ||
+          $("fill").textContent === executionText(current.decision)) &&
+        executionText(test.decision).includes("T+1 close, 3:45–3:55 PM ET") &&
         test.decision.share_in_force_pct === 0 &&
         viewOf(fallback, modes[1], t).decision.share_in_force_pct === 50,
     ],
     [
       "A2 · Display terms",
-      !/\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Constructive|Full Risk-On|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i.test(
-        display,
-      ),
+      summary(test).includes("T+1 close, 3:45–3:55 PM ET") &&
+        !/\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Constructive|Full Risk-On|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i.test(
+          display,
+        ),
     ],
     [
       "A3 · First missed close",
@@ -596,8 +640,7 @@ const labels = {
   EP: "Extra-Patient · 126 sessions",
   CORE_CREDIT: "Hedged credit return",
   T65: "10Y range position",
-  T11: "MOVE index",
-  curve: "VIX / VIX3M",
+  T11: "T11 · VIX / MOVE",
 };
 function linePlot(series, key) {
   const values = series.map((s) => s[1]).filter(Number.isFinite);
@@ -618,7 +661,7 @@ function linePlot(series, key) {
       (163 - ((n - lo) * 145) / (hi - lo || 1)).toFixed(2);
     start = false;
   });
-  const suffix = key === "T11" || key === "curve" ? "" : "%";
+  const suffix = key === "T11" ? "" : "%";
   return (
     '<svg class="chart" viewBox="0 0 600 180" role="img" aria-label="' +
     esc(labels[key]) +
@@ -641,7 +684,7 @@ document.querySelectorAll("[data-chart]").forEach(
     (btn.onclick = async () => {
       const key = btn.dataset.chart;
       const extras = {
-        T11: "The ratio is VIX divided by VIX3M. A ratio of 1.00 or more signals backwardation. MOVE is compared with ten NYSE sessions earlier.",
+        T11: "Each average uses the index’s latest 756 published closes. A VIX gap above 5 with MOVE below its average starts a 63-session hold. A VIX gap above 5 and MOVE gap above 15 signals danger. Only a clear T65 permits a tailwind. This radar adds zero points and never changes Share in Force.",
         T65: "The latest yield must be from the same NYSE session and before that session’s closing bell. Above 80% is stress. Only a split Core triggers the shadow signal.",
         CORE_CREDIT:
           "The calculation uses dividend-adjusted 63-session returns. Credit passes only when HYG minus 0.42 × LQD is positive.",
@@ -652,6 +695,28 @@ document.querySelectorAll("[data-chart]").forEach(
       const id = dialog(
         labels[key],
         para(extras[key]) +
+          (key === "T11"
+            ? row(
+                "VIX gap",
+                Number.isFinite(current.result.vix_gap)
+                  ? signed(current.result.vix_gap)
+                  : "Unavailable",
+              ) +
+              row(
+                "MOVE gap",
+                Number.isFinite(current.result.move_gap)
+                  ? signed(current.result.move_gap)
+                  : "Unavailable",
+              ) +
+              (bundle.diagnostics.radar?.move?.gaps?.length
+                ? para(
+                    "MOVE gaps in the past 252 sessions · " +
+                      bundle.diagnostics.radar.move.gaps.join(", ") +
+                      ". These gaps affect the radar only.",
+                  )
+                : "") +
+              "<h3>MOVE · 1 year</h3>"
+            : "") +
           '<div class="section" id="plot">Retrieving observations…</div>',
       );
       try {

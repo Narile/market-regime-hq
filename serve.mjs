@@ -21,14 +21,14 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://127.0.0.1:" + port);
     if (
-      url.pathname === "/files/Market-Regime-HQ-v4.5.zip" &&
+      url.pathname === "/files/Market-Regime-HQ-v4.6.1.zip" &&
       process.env.HQ_DOWNLOAD &&
       existsSync(process.env.HQ_DOWNLOAD)
     ) {
       res.writeHead(200, {
         "Content-Type": "application/zip",
         "Content-Disposition":
-          'attachment; filename="Market-Regime-HQ-v4.5.zip"',
+          'attachment; filename="Market-Regime-HQ-v4.6.1.zip"',
         "Cache-Control": "private,no-store",
       });
       return res.end(readFileSync(process.env.HQ_DOWNLOAD));
@@ -66,7 +66,7 @@ createServer(async (req, res) => {
       return res.end(
         (await r.text()).replace(
           "</h1>",
-          '</h1><a class="action" href="/files/Market-Regime-HQ-v4.5.zip">Download v4.5 source ZIP</a>',
+          '</h1><a class="action" href="/files/Market-Regime-HQ-v4.6.1.zip">Download v4.6.1 source ZIP</a>',
         ),
       );
     res.end(Buffer.from(await r.arrayBuffer()));
@@ -75,5 +75,5 @@ createServer(async (req, res) => {
     res.end("Preview unavailable");
   }
 }).listen(port, process.env.HQ_BIND || "127.0.0.1", () =>
-  console.log("Market Regime HQ v4.5 · port " + port),
+  console.log("Market Regime HQ v4.6.1 · port " + port),
 );

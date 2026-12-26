@@ -65,7 +65,28 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     const ban =
       /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
     assert.equal(d.querySelectorAll("#radar button").length, 2);
-    assert.match(text("move"), /0\.048/);
+    assert.match(text("move"), /QUIET/);
+    assert.match(text("move"), /14\.82 vs\. 17\.74/);
+    assert.match(text("move"), /82\.73 vs\. 90\.95/);
+    assert.match(text("move"), /2 MOVE gaps/);
+    assert.match(text("cohort"), /100% FDRXX/);
+    assert.match(text("yearFlag"), /OFF \(Arms Jan 1, 2027\)/);
+    assert.match(text("sepFlag"), /OFF/);
+    assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
+    assert.equal(d.title.endsWith("v4.6.1"), true);
+    const credit = text("credit");
+    await click("edit");
+    assert.equal($("in_spy").value, "740.23");
+    assert.equal($("in_vixMA").value, "17.74");
+    assert.equal($("in_moveMA").value, "90.95");
+    assert.equal($("in_credit_sma200").value, "0.7301");
+    assert.equal(credit, text("credit"));
+    assert.equal($("basis").selectedOptions[0].textContent, "Adjusted returns");
+    $("in_spy").value = "720.11805";
+    $("in_spy").dispatchEvent(new win.Event("input", { bubbles: true }));
+    $("in_spy").dispatchEvent(new win.Event("focusout", { bubbles: true }));
+    assert.equal($("in_spy").value, "720.12");
+    await click("exitSim");
     assert.match(text("gate"), /12:59:00 ET/);
     assert.match(text("presets"), /Red Core \+ Rate Stress \(T65 >80%\)/);
     assert.doesNotMatch(text("fields"), ban);
@@ -85,13 +106,30 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       if ($("plot")) assert.match(text("plot"), /252 NYSE dates/);
       if (name === "settings")
         assert($("dialogBody").querySelector('a[href="/api/ledger.csv"]'));
-      await click("dismiss");
+      if (["audit", "move", "credit"].includes(name)) {
+        d.dispatchEvent(
+          new win.KeyboardEvent("keydown", {
+            key: "Escape",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      } else await click("dismiss");
+      assert(!$("sheet").open);
     }
     let n = 0;
     for (const button of d.querySelectorAll("[data-preset]")) {
       button.click();
       await wait();
       assert.equal(Number(text("scoreVal")), [59, 64, 100, 78, 67, 11][n++]);
+      if (n === 2) {
+        assert.match(text("yearFlag"), /ACTIVE/);
+        assert.match(text("calStatus"), /15\/15/);
+      }
+      if (n === 5) {
+        assert.match(text("sepFlag"), /VETO/);
+        assert.match(text("yearFlag"), /OFF/);
+      }
       assert.match(text("warnings"), /SIMULATOR — INVENTED INPUTS/);
       assert.doesNotMatch(d.querySelector("main").textContent, ban);
       await click("copy");
@@ -134,7 +172,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 7 dialogs, simulator, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, 7 dialogs, Escape, calendar pills, simulator precision, T11 averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

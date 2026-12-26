@@ -17,7 +17,37 @@ const isME = (day) => monthEnds.includes(day);
 const nextME = (d) => monthEnds.find((x) => x > d) || null;
 const lastME = (t) =>
   monthEnds.findLast((day) => sessions[indexByDay.get(day)][2] <= t);
-const fillTime = (d) => sessions[indexByDay.get(d) + 1]?.[1];
+const fillTime = (d) => sessions[indexByDay.get(d) + 1]?.[2];
+function executionText(d) {
+  const pending = d.pending;
+  const next =
+    sessions[indexByDay.get(pending?.day ?? d.next_decision_date_et) + 1];
+  const early = next && next[2] - next[1] === 12600;
+  const windowET = early ? "12:45–12:55 PM" : "3:45–3:55 PM";
+  const rule =
+    "Month-end decisions execute at the next NYSE session’s closing window (T+1 close, " +
+    windowET +
+    " ET via marketable limit orders).";
+  if (!pending) return rule;
+  return (
+    rule +
+    " Confirmed for " +
+    iso(pending.at) +
+    " · " +
+    pending.share +
+    "% equity takes effect at " +
+    (early ? "1:00" : "4:00") +
+    " PM ET."
+  );
+}
+function cycleLabel(date) {
+  const year = Number(date.slice(0, 4)),
+    next =
+      year +
+      (3 - (year % 4)) +
+      (year % 4 === 3 && Number(date.slice(5, 7)) >= 7 ? 4 : 0);
+  return cycle(date).t62 ? "ACTIVE" : "OFF (Arms Jan 1, " + next + ")";
+}
 const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 const stamp = (t) => new Date(t * 1000).toISOString();
 const easternDay = new Intl.DateTimeFormat("sv-SE", {
@@ -64,6 +94,38 @@ function adjustedSpread(a, b) {
   return fraction(100n * x * v - 42n * y * u, 100n * u * v);
 }
 
+// Count the trigger session as day 1. A carry comes from a verified daily close.
+// Missing observations and a current danger signal take precedence over a carry.
+function t11(s) {
+  const valid = (x) => Number.isFinite(x) && x > 0;
+  const vix_gap = valid(s.vix) && valid(s.vixMA) ? s.vix - s.vixMA : null;
+  const move_gap = valid(s.move) && valid(s.moveMA) ? s.move - s.moveMA : null;
+  const age = indexByDay.get(s.day) - indexByDay.get(s.t11Start);
+  const carried = age >= 0 && age < 63;
+  const triggered =
+    vix_gap !== null &&
+    s.vix > s.vixMA + 5 &&
+    move_gap !== null &&
+    s.move < s.moveMA;
+  const start = carried ? s.t11Start : triggered ? s.day : null;
+  const status =
+    move_gap === null
+      ? "MOVE MISSING"
+      : vix_gap === null
+        ? "VIX MISSING"
+        : s.vix > s.vixMA + 5 && s.move > s.moveMA + 15
+          ? "DANGER"
+          : start
+            ? "ACTIVE (63d)"
+            : "QUIET";
+  return {
+    vix_gap,
+    move_gap,
+    move_status: status,
+    t11_start: start,
+    t11_days_left: carried ? 63 - age : triggered ? 63 : 0,
+  };
+}
 function model(input, mode = "base_me", date = input.day) {
   const s = input,
     ep = modeOf(mode) === "extra_patient_me";
@@ -95,8 +157,7 @@ function model(input, mode = "base_me", date = input.day) {
         : rates.gt_80_pct_pts;
   const rawCtx = flags.t18 ? 0 : calPts + ratePts;
   const bonus = Math.round((rawCtx * t.span) / 30);
-  const vix_ratio = s.vix / s.vix3m;
-  const hasMove = Number.isFinite(s.move) && Number.isFinite(s.moveRoc);
+  const radar = t11(s);
   return {
     ...flags,
     score: t.floor + bonus,
@@ -117,15 +178,9 @@ function model(input, mode = "base_me", date = input.day) {
     credit_bps: credit_spread * 100,
     near_tie: Math.min(Math.abs(trend_diff), Math.abs(credit_spread)) <= 0.15,
     t65_gate: lights === 1 && s.t65 > 80,
-    vix_ratio,
-    backwardation: vix_ratio >= 1,
-    move_status: !hasMove
-      ? "MOVE MISSING"
-      : s.moveRoc >= 25
-        ? "DANGER"
-        : vix_ratio >= 1
-          ? "BACKWARDATION"
-          : "QUIET",
+    ...radar,
+    t11_tailwind:
+      radar.move_status === "ACTIVE (63d)" && !(lights === 1 && s.t65 > 80),
   };
 }
 function simulation(v, real) {
@@ -142,6 +197,7 @@ function simulation(v, real) {
     ...real,
     day,
     ratioInput,
+    t11Start: null,
     spy: v.spy,
     sma: v.spy_sma200 ?? v.sma,
     t65: v.t65_pct ?? v.t65,
@@ -149,9 +205,9 @@ function simulation(v, real) {
   for (const key of [
     "epPct",
     "vix",
-    "vix3m",
+    "vixMA",
     "move",
-    "moveRoc",
+    "moveMA",
     "hyg",
     "lqd",
     "credit",
@@ -161,8 +217,6 @@ function simulation(v, real) {
   for (const key of [
     "spy",
     "sma",
-    "vix",
-    "vix3m",
     ...(ratioInput ? ["credit", "credit_sma200"] : []),
   ])
     ensure(Number.isFinite(s[key]) && s[key] > 0 && s[key] < 1e8);
@@ -170,12 +224,10 @@ function simulation(v, real) {
     ensure(Number.isFinite(s[key]) && s[key] >= 0 && s[key] <= 100);
   for (const key of ["hyg", "lqd"])
     ensure(Number.isFinite(s[key]) && s[key] >= -100 && s[key] <= 1e4);
-  for (const key of ["move", "moveRoc"])
+  for (const key of ["vix", "move", "vixMA", "moveMA"])
     ensure(
-      s[key] === null ||
-        (Number.isFinite(s[key]) &&
-          Math.abs(s[key]) <= 1e5 &&
-          (key !== "move" || s[key] > 0)),
+      s[key] == null ||
+        (Number.isFinite(s[key]) && s[key] > 0 && s[key] <= 1e5),
     );
   return { inputs: s, result: model(s, mode, day), mode };
 }
@@ -245,6 +297,7 @@ function viewOf(bundle, mode, now, sim = null) {
     !warnings.some((w) => w.includes("MOVE MISSING"))
   )
     warnings.push("MOVE MISSING");
+  if (result.move_status === "VIX MISSING") warnings.push("VIX MISSING");
   if (bundle.offline) warnings.push("OFFLINE · Cached reading");
   if (result.near_tie && isME(inputs.day))
     warnings.push("NEAR-TIE · VERIFY QUOTE");
@@ -266,6 +319,7 @@ function summary(v) {
       (d?.decision_date_et || "unavailable") +
       " · Next decision " +
       (d?.next_decision_date_et || "pending"),
+    ...(h.withdraw ? [] : [executionText(d)]),
     "Projected, not in force · " +
       r.lights +
       " of 2 lights on · " +
@@ -305,7 +359,14 @@ function changes(old, s) {
     Base: signed(m.trend_diff) + "% vs 200d SMA",
     "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
     Credit: signed(m.credit_bps) + " bps",
-    T11: "VIX/VIX3M " + m.vix_ratio.toFixed(3),
+    T11:
+      m.move_gap == null || m.vix_gap == null
+        ? m.move_status
+        : "756d gaps · VIX " +
+          signed(m.vix_gap) +
+          " · MOVE " +
+          signed(m.move_gap) +
+          " · informational only",
   };
   return Object.keys(a)
     .filter((k) => a[k] !== b[k])

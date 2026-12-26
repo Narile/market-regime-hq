@@ -91,10 +91,32 @@ function auditCredit(symbol, rows, i, events) {
   );
   return record;
 }
+// Each index has its own publication calendar. Use real observations only.
+function radarHistory(rows, day) {
+  const valid = (x) => Number.isFinite(x) && x > 0;
+  const observations = Array.from(rows || [])
+    .filter(([d, x]) => d <= day && valid(x.close))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .slice(-756);
+  const end = indexByDay.get(day);
+  const gaps = dates
+    .slice(end - 251, end)
+    .filter((d) => !valid(rows?.get(d)?.close));
+  const latest = rows?.get(day)?.close;
+  return {
+    level: valid(latest) ? latest : null,
+    ma:
+      observations.length === 756
+        ? mean(observations.map(([, x]) => x.close))
+        : null,
+    gaps,
+    observations: observations.length,
+  };
+}
 function calculate(frames, day, now, events, prior) {
   const i = indexByDay.get(day);
   const issues = [...frames.issues];
-  const critical = issues.filter((v) => !v.startsWith("^MOVE"));
+  const critical = issues.filter((v) => !/^\^(MOVE|VIX)/.test(v));
   if (critical.length) throw Error(issues.join(" · "));
   let credit = {};
   for (const sym of ["HYG", "LQD"]) {
@@ -121,13 +143,8 @@ function calculate(frames, day, now, events, prior) {
     lo = Math.min(...yields),
     hi = Math.max(...yields);
   ensure(hi > lo, "^TNX range unavailable");
-  const move = issues.some((x) => x.startsWith("^MOVE"))
-    ? null
-    : (frames["^MOVE"]?.get(day)?.close ?? null);
-  const priorMove = frames["^MOVE"]?.get(dates[i - 10])?.close;
-  const moveRoc = move > 0 && priorMove > 0 ? roc(move, priorMove) : null;
-  if (moveRoc == null && !issues.some((x) => x.includes("MOVE")))
-    issues.push("MOVE MISSING · 10-session comparison");
+  const vixSeries = radarHistory(frames["^VIX"], day),
+    moveSeries = radarHistory(frames["^MOVE"], day);
   const inputs = {
     day,
     ...trend(frames.SPY, i),
@@ -135,19 +152,23 @@ function calculate(frames, day, now, events, prior) {
     lqd: credit.LQD.adjusted_pct,
     t65: Math.round(((y10 - lo) / (hi - lo)) * 1e12) / 1e10,
     y10,
-    vix: value("^VIX", 1)[0],
-    vix3m: value("^VIX3M", 1)[0],
-    move,
-    moveRoc,
+    vix: vixSeries.level,
+    vixMA: vixSeries.ma,
+    vix3m: frames["^VIX3M"]?.get(day)?.close ?? null,
+    move: moveSeries.level,
+    moveMA: moveSeries.ma,
+    t11Start: prior?.t11Start ?? null,
   };
+  inputs.t11Start = t11(inputs).t11_start;
   return {
     day,
     inputs,
-    issues: issues.filter((x) => !/^\^?MOVE MISSING/.test(x)),
+    issues: critical,
     as_of: stamp(now),
     diagnostics: {
       credit,
       tnx_at: stamp(frames["^TNX"].stamp),
+      radar: { vix: vixSeries, move: moveSeries },
       rates_min: lo,
       rates_max: hi,
       sources: Object.fromEntries(

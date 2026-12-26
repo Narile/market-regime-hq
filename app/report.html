@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090f1c"><title>Verification &amp; files · v4.6.0</title><style>/*APP_CSS*/</style></head>
-<body><main class="container" style="max-width:820px"><header><a href="/">← Dashboard</a><span class="pill sky">v4.6.0</span></header>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090f1c"><title>Verification &amp; files · v4.6.1</title><style>/*APP_CSS*/</style></head>
+<body><main class="container" style="max-width:820px"><header><a href="/">← Dashboard</a><span class="pill sky">v4.6.1</span></header>
 <section class="card"><h1>Verification &amp; files</h1><p class="sub">The daily ledger separates the confirmed share from the latest projection. Each date has a record for each mode. Corrections link to the original record.</p>
 <a class="primary action" href="/api/ledger.csv" download>Download Regime Ledger (CSV)</a>
 <a class="action" href="/api/ledger/verify">Verify the ledger hash chain</a>
@@ -14,6 +14,9 @@
 <div class="metric">Both lights on · Rate stress<strong>78 · Green</strong></div>
 <div class="metric">September floor<strong>67 · Green</strong></div>
 <div class="metric">Red Core + Rate Stress (T65 &gt;80%)<strong>11 · Red</strong></div></section>
+<section class="card"><h2>Month-end execution</h2>
+<p>Month-end decisions execute at the next NYSE session’s closing window (T+1 close, 3:45–3:55 PM ET via marketable limit orders). Share in Force changes at the official close. For 1:00 PM ET closes, the window is 12:45–12:55 PM ET. The dashboard does not place orders.</p>
+<p class="sub">T11 uses 756 published closes per index. Missing MOVE observations affect the informational radar only. September sets the context score to the floor of its tier.</p></section>
 <section class="card"><h2>Backend checks</h2>
 <p><strong>A5 · Independent quotes</strong></p><p>For a month-end SPY gap or credit spread within ±0.15 percentage points of zero, the app checks Nasdaq prices and iShares distributions. A simulated disagreement stopped the lock until review.</p>
 <p><strong>A6 · Ledger and calculation</strong></p><p>The independent calculation matched the original December 24 Yahoo prices in both modes. New downloads can differ slightly because vendors revise adjusted closes. The ledger retains the original inputs. Database triggers guard each entry and SHA-256 links it to the preceding entry.</p>

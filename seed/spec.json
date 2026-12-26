@@ -1,6 +1,6 @@
 {
   "spec_name": "Market Regime Super-Composite HQ",
-  "version": "4.6.0",
+  "version": "4.6.1",
   "release_date": "2026-12-26",
   "baseline_snapshot_date": "2026-12-24",
   "status": "Protocol v2.13 Institutional Release Specification (Commercial Dual-Vendor & Sealed-Exam Pruned)",
@@ -16,11 +16,11 @@
     "Locked 'Share in Force' hero (last confirmed month-end decision + decision date + next decision date) strictly separated from 'Projected (Not in Force)' live reading.",
     "Core-Locked 0-100 secondary score positioned below Share in Force with explicit 'Not a % of stock' label and zero partial-credit buffers.",
     "1st-missed-close stale-feed circuit breaker against official NYSE calendar, naming lagging/missing series and withdrawing share text if a decision close is missing.",
-    "NYSE 13:00 ET early-close holiday handling (pre-close watch before 13:00 ET; execute fill at next session open).",
+    "NYSE 13:00 ET early-close holiday handling (pre-close watch before 13:00 ET; execute fill at next session close).",
     "HYG/LQD monthly ex-dividend verification gate, 1.2%-2.4%/yr US taxable drag disclosure, and warning-first Copy Summary contract."
   ],
   "core_governance": {
-    "primary_cadence": "Month-End (ME) — last NYSE session of each month; fill at next session open",
+    "primary_cadence": "Month-End (ME) — last NYSE session of each month; fill at next session close",
     "execution_modes": {
       "base_me": {
         "label": "Core Base (ME)",
@@ -126,7 +126,7 @@
         "shadow_overlay_rule": "Rate-stress warning active ONLY when Core == 1/2 Amber and T65 > 80%"
       },
       "t11_vix_move": {
-        "display_format": "Raw VIX, VIX/VIX3M ratio (backwardation >= 1.00), ^MOVE level and 10d ROC; missing ^MOVE must display 'MOVE MISSING', never neutral",
+        "display_format": "VIX and MOVE vs. their own 756 published closes. VIX gap > 5 and MOVE gap < 0 starts a 63-session hold. VIX gap > 5 and MOVE gap > 15 displays DANGER. Missing ^MOVE displays MOVE MISSING. T65 must be clear for a tailwind.",
         "ablation_note": "Single-component ablation shows calm ^MOVE alone drives most of T11's validated sealed-data edge (p = 0.048 across 77 tests)."
       }
     }
@@ -147,7 +147,7 @@
   "data_hygiene_and_controls": {
     "stale_feed_trigger": "1st missed NYSE trading close (raises STALE FEED banner, removes version-live wording, withdraws share action text if a decision close is missing)",
     "series_date_alignment": "Flag banner naming any ticker whose latest date lags the snapshot reading date",
-    "early_close_handling": "Use official NYSE calendar; on 13:00 ET half-days, run pre-close watch before 13:00 ET and execute fill at next session open",
+    "early_close_handling": "Use official NYSE calendar; on 13:00 ET half-days, run pre-close watch before 13:00 ET and execute fill at next session close",
     "credit_ex_date_gate": "Refuse Credit light calculation if current-month HYG or LQD ex-dividend distributions are missing from total-return series",
     "immutable_ledger": {
       "db_enforcement": "Production app role granted INSERT and SELECT only (REVOKE UPDATE, DELETE) on regime_ledger table; verify via /api/ledger/verify endpoint.",

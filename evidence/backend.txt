@@ -1,31 +1,35 @@
 
-> market-regime-hq@4.6.0 test
+> market-regime-hq@4.6.1 test
 > node build.mjs && node tests/backend.test.mjs
 
-HQ 4.6.0 · 6/6 scores, tiers and projections · 902116 bytes
-✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (137.923757ms)
-✔ Six handoff scores, tiers and projections via actual API, no write from simulator (24.677846ms)
-✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (55.18056ms)
-✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (5.892495ms)
-✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.932978ms)
-✔ A4 missing MOVE is isolated from the core (1.029715ms)
-✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (4.012036ms)
-✔ No midmonth switch, both modes take effect only at the following session's opening bell (25.659112ms)
-✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (2.699805ms)
-✔ Issuer payment and adjusted price gates fail closed on either missing payment (5.433913ms)
-✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (11.982221ms)
-✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (7.515414ms)
-✔ Missing source returns the last verified close with named fault; simulations cannot clear it (12.7957ms)
-✔ A4 unavailable MOVE leaves a verified decision and alerts active (7.479575ms)
-✔ A2 old snapshots and queued alerts cannot restore removed readings (25.554937ms)
-✔ A5 inclusive near-tie requests independent quotes only on decision days (7.249576ms)
-✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (28.316657ms)
-✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (39.91631ms)
-ℹ tests 18
+HQ 4.6.1 · 6/6 scores, tiers and projections · 914536 bytes
+✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (99.56146ms)
+✔ Six handoff scores, tiers and projections via actual API, no write from simulator (24.230795ms)
+✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (47.244606ms)
+✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (6.673596ms)
+✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (1.806832ms)
+✔ A4 missing MOVE is isolated from the core (1.73255ms)
+✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (4.275228ms)
+✔ No midmonth switch, both modes take effect only at the T+1 NYSE close (25.835682ms)
+✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (3.105966ms)
+✔ Issuer payment and adjusted price gates fail closed on either missing payment (2.260075ms)
+✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (12.840309ms)
+✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (4.438082ms)
+✔ Missing source returns the last verified close with named fault; simulations cannot clear it (18.529543ms)
+✔ A4 unavailable MOVE leaves a verified decision and alerts active (22.233494ms)
+✔ A2 old snapshots and queued alerts cannot restore removed readings (24.583653ms)
+✔ A5 inclusive near-tie requests independent quotes only on decision days (2.864729ms)
+✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (28.805416ms)
+✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (30.455016ms)
+✔ T11 uses strict gaps, gates the tailwind, and never changes score or projected shares (2.022164ms)
+✔ T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays (4.000962ms)
+✔ Index-specific 756-day averages skip missing observations and never use future values (7.502725ms)
+✔ T+1 calendar honors short sessions, year boundary, and January versus September pills (0.881519ms)
+ℹ tests 22
 ℹ suites 0
-ℹ pass 18
+ℹ pass 22
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 426.362576
+ℹ duration_ms 399.702597
