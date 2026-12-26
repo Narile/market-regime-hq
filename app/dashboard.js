@@ -18,8 +18,6 @@ const row = (k, v) =>
 const head = (title, v, c) =>
   '<div class="line">' + esc(title) + badge(v, c) + "</div>";
 const para = (x) => '<div class="detail">' + esc(x) + "</div>";
-const value = (x) => '<div class="value">' + esc(x) + "</div>";
-const flag = (k, v) => head(k, v ? "PASS" : "FAIL", v ? "green" : "red");
 const now = () => Math.floor(Date.now() / 1000);
 const prettyTime = (str) =>
   new Date(str).toLocaleTimeString("en-US", {
@@ -158,52 +156,68 @@ function context() {
     " · Next decision " +
     esc(v.decision.next_decision_date_et);
 }
-function t11Card(s, r, diagnostics, sim) {
-  const missing = r.move_status.endsWith("MISSING");
+// Cards format the current view only. A tap opens the same values and their provenance.
+const infoMark = '<span class="inspect-icon" aria-hidden="true">ⓘ</span>';
+function signalCard(title, status, line, primary = "") {
+  return (
+    '<span class="signal-head"><span class="signal-title">' +
+    esc(title) +
+    "</span>" +
+    (primary ? "" : '<span class="weight">0% wt</span>') +
+    status +
+    infoMark +
+    "</span>" +
+    (primary ? '<span class="primary-value">' + esc(primary) + "</span>" : "") +
+    '<span class="signal-data">' +
+    esc(line) +
+    "</span>"
+  );
+}
+function t11Card(s, r) {
   const active =
     r.move_status === T11_ACTIVE || r.move_status === T11_NEUTRALIZED;
-  const count = diagnostics.radar?.move?.gaps?.length;
-  return (
-    head(
-      "T11 · VIX / MOVE",
-      r.move_status,
-      missing || r.move_status === "DANGER" ? "red" : active ? "amber" : "sky",
-    ) +
-    (active ? para("Shadow-Tracked Radar · 0% Live Weight") : "") +
-    row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
-    row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
+  const tone =
+    r.move_status.endsWith("MISSING") || r.move_status === "DANGER"
+      ? "red"
+      : active
+        ? "amber"
+        : "sky";
+  const remaining = r.t11SessionsRemaining;
+  return signalCard(
+    "T11 · VIX / MOVE",
+    badge(r.move_status, tone),
     (active
-      ? para(
-          sim
-            ? r.t11_days_left +
-                " sessions left including today · " +
-                (r.t11_tailwind
-                  ? "T65 clear · conditional tailwind."
-                  : "Rate stress · no tailwind.")
-            : r.t11SessionsRemaining +
-                (r.t11SessionsRemaining === 1
-                  ? " session left"
-                  : " sessions left") +
-                " (started " +
-                r.t11Start +
-                (r.t11LastTrigger && r.t11LastTrigger !== r.t11Start
-                  ? " · last re-triggered " + r.t11LastTrigger
-                  : "") +
-                ")" +
-                (r.t11_tailwind ? " · T65 clear · conditional tailwind" : ""),
-        )
+      ? remaining + (remaining === 1 ? " session left · " : " sessions left · ")
       : "") +
-    (!sim && count
-      ? para(
-          count +
-            " MOVE " +
-            (count === 1 ? "gap" : "gaps") +
-            " in 252 sessions · radar only.",
-        )
-      : "") +
-    para(
-      "Informational only. Supplied study attributes most of T11's edge to calm ^MOVE alone.",
-    )
+      "VIX " +
+      fmt(s.vix) +
+      " / MOVE " +
+      fmt(s.move),
+  );
+}
+function coreSource() {
+  if (sim) return "SIMULATOR — INVENTED INPUTS";
+  if (current.health.stale)
+    return "Last verified input set · " + current.inputs.day;
+  return eod?.state === "verified" && eod.day === bundle.day
+    ? "Yahoo + Tiingo · Adjusted closes · iShares ex-dates verified"
+    : bundle.diagnostics.sources.HYG +
+        " · Free feed · Adjusted closes · iShares ex-dates verified";
+}
+function passCount(s) {
+  return Math.round(s.epPct * 1.26) + "/126";
+}
+function creditLine(s) {
+  return s.ratioInput
+    ? "Test ratio " + fmt(s.credit, 4) + " / " + fmt(s.credit_sma200, 6)
+    : "HYG " + pct(s.hyg) + " / LQD " + pct(s.lqd);
+}
+function allocationText(d) {
+  return (
+    d.share_in_force_pct +
+    "% Equity / " +
+    (100 - d.share_in_force_pct) +
+    "% FDRXX"
   );
 }
 function render() {
@@ -239,8 +253,7 @@ function render() {
     r = v.result,
     d = v.decision,
     h = v.health,
-    ep = mode === "extra_patient_me",
-    diagnostics = bundle.diagnostics;
+    ep = mode === "extra_patient_me";
   for (const id of ["copy", "settings", "alerts", "feedback"])
     $(id).disabled = false;
   $("loading").hidden = true;
@@ -259,118 +272,64 @@ function render() {
   $("ageBadge").className = "sub " + (h.stale ? "red" : "");
   warningBar(v);
   $("sifModeLabel").textContent = ep
-    ? "Extra-Patient (ME) · Parallel only · Base governs"
-    : "Confirmed · Core Base (ME) · Live authority";
+    ? "Extra-Patient (ME) · Parallel only"
+    : "Confirmed · Core Base (ME)";
   $("sifValue").innerHTML = h.withdraw
     ? '<span class="red">Withdrawn · Decision missing</span>'
     : d.share_in_force_pct +
       "% Equity <span>/ " +
       (100 - d.share_in_force_pct) +
-      "% FDRXX<small> (Fidelity Government Cash Reserves)</small></span>";
+      "% FDRXX</span>";
   $("sifDecided").textContent = d.decision_date_et;
   $("sifNext").textContent = d.next_decision_date_et;
-  $("fill").textContent = h.withdraw
-    ? "Waiting for a verified month-end reading."
-    : h.stale
-      ? "New locks suspended. Last confirmed share retained."
-      : ep
-        ? "Parallel tracking only. Base governs live execution. " +
-          executionText(d)
-        : executionText(d);
-  $("projSummary").textContent =
-    r.lights + " of 2 lights on · Projected " + r.projected_share_pct + "%";
-  $("projDetail").textContent = sim
-    ? "Invented inputs. The confirmed share above stays unchanged."
-    : h.stale
-      ? "Last available reading. Check the data warning before using it."
-      : d.pending
-        ? "The confirmed share takes effect at the T+1 close."
-        : "Projection only until the " +
-          d.next_decision_date_et +
-          " close. This reading is not an order.";
-  $("nearTieTag").innerHTML =
-    r.near_tie && isME(s.day)
-      ? badge("NEAR-TIE · VERIFY QUOTE", "amber")
-      : badge("Month-end only", "sky");
-  $("trend").dataset.chart = ep ? "EP" : "CORE_TREND";
-  $("trend").innerHTML =
-    flag(ep ? "Extra-Patient trend" : "SPY trend", r.trend) +
-    value(
-      ep ? fmt(s.epPct, 1) + "% of 126 days" : pct(r.trend_diff) + " vs. SMA",
-    ) +
-    row("SPY / 200d SMA", "$" + fmt(s.spy) + " / $" + fmt(s.sma)) +
-    row(
-      ep ? "SPY gap" : "Days above SMA",
-      ep ? pct(r.trend_diff) : Math.round(s.epPct * 1.26) + " / 126",
-    ) +
-    para(
-      ep
-        ? "Passes on at least 26 of 126 sessions."
-        : "Passes at or above the 200-day average.",
-    );
-  $("credit").innerHTML =
-    flag("HYG/LQD credit", r.credit) +
-    value(signed(r.credit_bps, 2) + " bps") +
-    row("Credit gap", pct(r.credit_spread, 4)) +
-    (s.ratioInput
-      ? row(
-          "Test ratio / average",
-          fmt(s.credit, 4) + " / " + fmt(s.credit_sma200, 6),
-        )
-      : row("63d HYG / LQD TR", pct(s.hyg) + " / " + pct(s.lqd))) +
-    para(
-      s.ratioInput
-        ? "Simulator ratio comparison only."
-        : "HYG total return − 0.42 × LQD total return. Passes above zero.",
-    );
-  $("feedLine").textContent = sim
-    ? "SIMULATOR — INVENTED INPUTS"
-    : h.stale
-      ? "Last verified input set · " + s.day
-      : eod?.state === "verified" && eod.day === bundle.day
-        ? "Yahoo + Tiingo · Adjusted closes · iShares ex-dates verified"
-        : diagnostics.sources.HYG +
-          " · Free feed · Adjusted closes · iShares ex-dates verified";
-  const tier = r.tier.toLowerCase();
-  $("scoreVal").className = tier;
-  $("scoreVal").textContent = r.score;
-  $("tierBadge").innerHTML = badge(r.tier + " · " + r.range.join("–"), tier);
-  $("scoreBar").style.width = r.score + "%";
-  $("scoreBar").style.background = "var(--" + tier + ")";
-  $("calStatus").innerHTML = row(
-    "ET calendar · " + v.date,
+  $("projSummary").innerHTML =
+    r.lights + " of 2 lights · <strong>" + r.projected_share_pct + "%</strong>";
+  const pass = (v) => badge(v ? "PASS" : "FAIL", v ? "green" : "red");
+  $("trend").innerHTML = signalCard(
+    ep ? "Extra-Patient trend" : "SPY Trend",
+    pass(r.trend),
+    "$" + fmt(s.spy) + " / $" + fmt(s.sma) + " · " + passCount(s),
+    ep ? fmt(s.epPct, 1) + "% of 126 days" : pct(r.trend_diff) + " vs. SMA",
+  );
+  $("credit").innerHTML = signalCard(
+    "HYG/LQD Credit",
+    pass(r.credit),
+    creditLine(s),
+    signed(r.credit_bps, 2) + " bps",
+  );
+  $("audit").innerHTML = signalCard(
+    "Context Score",
+    '<span class="pill ' +
+      r.tier.toLowerCase() +
+      '"><strong id="scoreVal">' +
+      r.score +
+      "</strong> " +
+      esc(r.tier) +
+      "</span>",
+    "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 context points",
+  );
+  $("calendar").innerHTML = signalCard(
+    "Calendar",
     r.t18
-      ? "Score floor only · 0/15"
+      ? badge("SEPTEMBER FLOOR", "amber")
       : r.t62
-        ? "Year 3 Jan–Jun · 15/15"
-        : "Neutral · 10/15",
+        ? badge("YEAR 3 ACTIVE", "green")
+        : badge("NEUTRAL", "sky"),
+    v.date + " ET · " + r.calPts + "/15 points",
   );
-  $("yearFlag").textContent = "T62 · Year 3 · " + cycleLabel(v.date);
-  $("yearFlag").className = "pill " + (r.t62 ? "green" : "inactive");
-  $("sepFlag").textContent = "T18 · September · " + (r.t18 ? "VETO" : "OFF");
-  $("sepFlag").className = "pill " + (r.t18 ? "amber" : "inactive");
-  $("t65Status").innerHTML = row(
-    "10Y range · " + fmt(s.t65, 1) + "%",
-    r.t18 ? "Floor applies" : r.ratePts + "/15",
+  $("gate").innerHTML = signalCard(
+    "T65 · Gated rates",
+    badge(r.t65_gate ? "ACTIVE" : "CLEAR", r.t65_gate ? "amber" : "sky"),
+    fmt(s.t65, 1) +
+      "% of range · " +
+      (sim ? "Scenario" : "^TNX " + fmt(s.y10, 3) + "%"),
   );
-  $("gate").innerHTML =
-    head(
-      "T65 · Gated rates",
-      r.t65_gate ? "ACTIVE" : "CLEAR",
-      r.t65_gate ? "amber" : "sky",
-    ) +
-    value(fmt(s.t65, 1) + "% of range") +
-    para(
-      sim
-        ? "Hypothetical 10Y range position."
-        : "^TNX " + fmt(s.y10, 3) + "% · " + prettyTime(diagnostics.tnx_at),
-    ) +
-    para(
-      "Non-binding context · 0% weight. Not an operational crash alarm. Shadow signal only when one light is on and the range position exceeds 80%.",
-    );
-  $("move").innerHTML = t11Card(s, r, diagnostics, !!sim);
+  $("move").innerHTML = t11Card(s, r);
   renderBreadth();
-  if ($("sheet").open) context();
+  if ($("sheet").open) {
+    context();
+    if (inspected) updateInspection(inspected);
+  }
 }
 // Breadth is a completed-session observation, independent of both execution modes.
 const sectorNames = {
@@ -390,51 +349,21 @@ let breadth = null,
 const breadthKey = "regime:465:breadth";
 function renderBreadth() {
   const b = breadth;
-  const ok = Number.isInteger(b?.count);
-  const label = ok ? b.state : breadthBusy ? "CHECKING" : "UNAVAILABLE";
-  const incomplete = b?.missing?.length
-    ? "Missing · " + b.missing.join(", ")
-    : "Waiting for all nine closes";
-  const parts =
-    b?.sectors
-      ?.map(
-        (x) =>
-          '<span class="' +
-          (x.above == null ? "absent" : x.above ? "above" : "") +
-          '"></span>',
-      )
-      .join("") || "";
-  const day = b?.day
-    ? (breadthFromCache ? "Cached · " : sim ? "Observed · " : "Close · ") +
-      b.day +
-      " ET"
-    : "Sector closes";
-  $("breadth").innerHTML =
-    head(
-      spec.c06.title,
-      label,
-      label === "WASHOUT" ? "amber" : label === "NORMAL" ? "sky" : "inactive",
-    ) +
-    value(ok ? b.count + " / 9 > 50-DMA" : "— / 9 > 50-DMA") +
-    (parts
-      ? '<span aria-hidden="true" class="sector-bars">' + parts + "</span>"
-      : "") +
-    row(day, "0 pts") +
-    (ok
-      ? para(
-          b.sectors
-            .filter((x) => x.above)
-            .map((x) => x.symbol)
-            .join(" · ") || "None above average",
-        )
-      : para(incomplete)) +
-    para(spec.c06.caption) +
-    '<span class="continuity">9 legacy SPDRs (1998+ continuity; excludes post-2015 XLRE and post-2018 XLC)</span>';
-  $("breadth").disabled = !b;
+  const valid = Number.isInteger(b?.count);
+  const label = valid ? b.state : breadthBusy ? "CHECKING" : "UNAVAILABLE";
+  const tone =
+    label === "WASHOUT" ? "amber" : label === "NORMAL" ? "sky" : "inactive";
+  const stamp = breadthFromCache ? "Cached · " : sim ? "Observed · " : "";
+  $("breadth").innerHTML = signalCard(
+    spec.c06.title,
+    badge(label, tone),
+    valid
+      ? b.count + " / 9 > 50-DMA · " + stamp + b.day
+      : "— / 9 > 50-DMA · Awaiting closes",
+  );
 }
-$("breadth").onclick = () => {
-  const b = breadth;
-  if (!b) return;
+function sectorTable(b) {
+  if (!b) return para("Waiting for all nine dated closes.");
   const rows = b.sectors
     .map((x) => {
       const flag =
@@ -462,26 +391,13 @@ $("breadth").onclick = () => {
       );
     })
     .join("");
-  dialog(
-    spec.c06.title,
-    row((breadthFromCache ? "Cached · " : "") + b.source, b.day + " ET") +
-      head(
-        b.count === null ? "No complete reading" : b.count + " / 9 > 50-DMA",
-        b.state,
-        b.state === "NORMAL" ? "sky" : "amber",
-      ) +
-      para(
-        "Each average includes the latest completed session. Only a close strictly above the unrounded 50-day average counts. Zero or one above is a washout.",
-      ) +
-      '<table class="sector-table"><thead><tr><th scope="col">ETF</th><th scope="col">Close</th><th scope="col">50-DMA</th><th scope="col">Status</th></tr></thead><tbody>' +
-      rows +
-      "</tbody></table>" +
-      para(
-        "Observed data · 0 points · No change to Share in Force. Simulator inputs do not affect this reading.",
-      ) +
-      para(spec.c06.caption),
+  return (
+    "<details><summary>View all nine sectors</summary>" +
+    '<table class="sector-table"><thead><tr><th scope="col">ETF</th><th scope="col">Close</th><th scope="col">50-DMA</th><th scope="col">Status</th></tr></thead><tbody>' +
+    rows +
+    "</tbody></table></details>"
   );
-};
+}
 async function api(path, post) {
   const resp = await fetch("/api/" + path, {
     cache: "no-store",
@@ -701,6 +617,7 @@ $("btnBase").onclick = () => setMode("base_me");
 $("btnEP").onclick = () => setMode("extra_patient_me");
 $("sync").onclick = () => refresh(true);
 function dialog(title, html) {
+  inspected = null;
   const box = $("sheet");
   dialogId++;
   $("dialogTitle").textContent = title;
@@ -714,6 +631,7 @@ function dialog(title, html) {
 function closeSheet() {
   if ($("sheet").open) {
     dialogId++;
+    inspected = null;
     $("sheet").close();
   }
 }
@@ -752,35 +670,25 @@ $("copy").onclick = async () => {
     $("copyArea").select();
   }
 };
-$("audit").onclick = () => {
-  const r = current.result;
-  dialog(
-    "Score breakdown",
+function scoreBreakdown(r) {
+  return (
     row("Projected Core lights", r.lights + " of 2") +
-      row("Tier", r.tier + " · " + r.range.join("–")) +
-      row("Tier floor", r.floor) +
-      row("ET calendar", r.calPts + " / 15") +
-      row("10Y rates", r.ratePts + " / 15") +
-      row("Applied context", r.rawCtx + " / 30") +
-      '<div class="notice">' +
-      r.floor +
-      " + round(" +
-      r.rawCtx +
-      " ÷ 30 × " +
-      r.span +
-      ") = <b>" +
-      r.score +
-      "/100</b></div>" +
-      para(
-        (r.t18 ? "September sets context to zero. " : "") +
-          "Not a % of stock. Only a verified month-end decision changes the confirmed share.",
-      ) +
-      para(
-        "The radar is informational. It contributes no points. September applies the score floor within the current tier and leaves Share in Force unchanged.",
-      ),
+    row("Tier", r.tier + " · " + r.range.join("–")) +
+    row("Tier floor", r.floor) +
+    row("ET calendar", r.calPts + " / 15") +
+    row("10Y rates", r.ratePts + " / 15") +
+    row("Applied context", r.rawCtx + " / 30") +
+    '<div class="notice">' +
+    r.floor +
+    " + round(" +
+    r.rawCtx +
+    " ÷ 30 × " +
+    r.span +
+    ") = <b>" +
+    r.score +
+    "/100</b></div>"
   );
-};
-
+}
 const definitions = [
   ["date", "ET date", "date"],
   ["spy", "SPY ($)"],
@@ -1070,7 +978,7 @@ $("qa").onclick = async () => {
   const calm = { ...fallback.inputs, vix: 14.82 };
   const hold = model(calm);
   const panel = document.createElement("div");
-  panel.innerHTML = t11Card(calm, hold, fallback.diagnostics, false);
+  panel.innerHTML = t11Card(calm, hold);
   const display =
     [$("hero"), $("dashboard"), $("warnings")]
       .map((e) => e.innerText || e.textContent)
@@ -1083,7 +991,9 @@ $("qa").onclick = async () => {
         $("sifNext").textContent === current.decision.next_decision_date_et &&
         (current.health.stale ||
           mode === "extra_patient_me" ||
-          $("fill").textContent === executionText(current.decision)) &&
+          inspection("share").run.includes(
+            esc(executionText(current.decision)),
+          )) &&
         executionText(test.decision).includes("T+1 close, 3:45–3:55 PM ET") &&
         test.decision.share_in_force_pct === 0 &&
         viewOf(fallback, modes[1], t).decision.share_in_force_pct === 50,
@@ -1104,8 +1014,9 @@ $("qa").onclick = async () => {
         hold.vix_gap < 0 &&
         hold.t11SessionsElapsed === 10 &&
         panel.querySelector(".pill")?.textContent === "ACTIVE (63d)" &&
-        panel.textContent.includes(
-          "53 sessions left (started 2026-12-10 · last re-triggered 2026-12-16)",
+        panel.textContent.includes("53 sessions left · VIX 14.82") &&
+        windowNote(hold).includes(
+          "started 2026-12-10 · last re-triggered 2026-12-16",
         ),
     ],
     ["Ledger CSV · Version, vendors and status match header", matches],
@@ -1117,7 +1028,7 @@ $("qa").onclick = async () => {
     "/10 dashboard checks passed. " +
     (matches
       ? "See Verification & files for the two backend checks."
-      : "The latest settlement is unavailable or differs from the live header. Check Verification & files for write times.") +
+      : "The latest settlement is unavailable or differs from the live header. Each sealed row keeps the release version from its write date. Check Verification & files for details.") +
     "\n" +
     checks.map((c) => (c[1] ? "✓ " : "× ") + c[0]).join("   ");
 };
@@ -1165,55 +1076,442 @@ function linePlot(series, key) {
     )
   );
 }
-document.querySelectorAll("[data-chart]").forEach(
-  (btn) =>
-    (btn.onclick = async () => {
-      const key = btn.dataset.chart;
-      const extras = {
-        T11: "Each average uses the index’s latest 756 published closes. A VIX gap above 5 with MOVE below its average starts a 63-session hold. Repeat triggers do not extend it. A VIX gap above 5 and MOVE gap above 15 signals danger. A 10Y range position above 80% neutralizes the live tailwind. This radar adds zero points and never changes Share in Force.",
-        T65: "Non-binding context · 0% weight. Not an operational crash alarm. The latest yield must be from the same NYSE session and before that session’s closing bell. Above 80% is stress. Only a split Core triggers the shadow signal.",
-        CORE_CREDIT:
-          "The calculation uses dividend-adjusted 63-session returns. Credit passes only when HYG minus 0.42 × LQD is positive.",
-        CORE_TREND:
-          "SPY must close at or above its 200-session moving average.",
-        EP: "At least 26 of 126 sessions must close at or above the 200-day average.",
+// Inspect the selected view without changing its inputs, mode or lock.
+let inspected = null;
+const sectionNames = [
+  "What It Measures",
+  "How It's Calculated",
+  "Authority & Weight",
+  "How to Run It & Disclosures",
+];
+const firewall =
+  "Applies only to the 20% Volatility-Sensitive cohort · Defensive parking: 100% FDRXX · Static All-Weather (60/10/30) and Tail-Fortress (40/20/40) remain ungated.";
+const taxes =
+  "Historical backtests are pre-tax. US taxable accounts historically experienced 1.2%–2.4% annual tax drag vs. SPY from active month-end switching.";
+const tieNote =
+  "At month-end, a gap within ±15 bp of zero requires both Yahoo and Tiingo prints. A disagreement on pass or fail suspends confirmation.";
+function executionNotes(d, h) {
+  const state = h.withdraw
+    ? "Waiting for a verified month-end reading."
+    : h.stale
+      ? "New locks suspended. Last confirmed share retained."
+      : sim
+        ? "The simulator leaves the confirmed share unchanged."
+        : d.pending
+          ? "The pending target does not apply before the T+1 close."
+          : "The projection is provisional until the " +
+            d.next_decision_date_et +
+            " close.";
+  return (
+    para(state + " This reading is not an order.") +
+    '<p class="detail" id="fill">' +
+    esc(executionText(d)) +
+    "</p>" +
+    '<p class="detail" id="cohort">' +
+    esc(firewall) +
+    "</p>" +
+    para("FDRXX is Fidelity Government Cash Reserves.") +
+    para(taxes)
+  );
+}
+function windowNote(r) {
+  if (!r.t11Start) return "No current 63-session hold.";
+  return (
+    r.t11SessionsRemaining +
+    (r.t11SessionsRemaining === 1 ? " session left" : " sessions left") +
+    " (started " +
+    r.t11Start +
+    (r.t11LastTrigger && r.t11LastTrigger !== r.t11Start
+      ? " · last re-triggered " + r.t11LastTrigger
+      : "") +
+    ")" +
+    (r.t11_tailwind
+      ? " · T65 clear · conditional tailwind"
+      : r.move_status === T11_NEUTRALIZED
+        ? " · Rate stress · no tailwind"
+        : "")
+  );
+}
+function inspection(key) {
+  const { inputs: s, result: r, health: h, decision: d, date } = current;
+  const ep = mode === "extra_patient_me",
+    diagnostics = bundle.diagnostics;
+  const authority = ep
+    ? "Extra-Patient is tracked in parallel only. Base governs live execution."
+    : "Core Base is the sole live authority.";
+  const creditMethod =
+    "Each 63-session total return is 100 × (latest adjusted close ÷ adjusted close 63 sessions ago − 1). HYG return − 0.42 × LQD return must be strictly positive.";
+  const trendMethod = ep
+    ? "Over the last 126 sessions, count how often SPY closed at or above its own 200-session average. At least 26 passes are required."
+    : "SPY passes at or above its 200-session simple moving average. Gap = 100 × (SPY ÷ SMA − 1).";
+  const observed = coreSource();
+  const weight =
+    "50% Core light · Each pass adds 50 percentage points to projected equity. " +
+    authority;
+  const dateSource = sim ? "Simulator date" : "New York calendar";
+  const rates =
+    "The 63-session range earns 15 points below 60%, 8 from 60% through 80%, and 0 above 80%.";
+  const calendar =
+    "Year 3 (year modulo 4 = 3) earns 15 points from January through June. Other months earn 10, except September, which sets all context points to zero.";
+  const gaps = diagnostics.radar?.move?.gaps || [];
+  const values = sim ? "Scenario" : s.day + " ET";
+  switch (key) {
+    case "share":
+      return {
+        title: "Share in Force",
+        measure:
+          para(
+            "The confirmed equity and cash split comes from the last effective month-end decision.",
+          ) +
+          row(modeName(mode), h.withdraw ? "Withdrawn" : allocationText(d)) +
+          row("Decided", d.decision_date_et) +
+          row("Next decision", d.next_decision_date_et) +
+          row(
+            sim ? "Scenario projection" : "Projected",
+            r.lights + " of 2 lights · " + r.projected_share_pct + "%",
+          ),
+        calculation:
+          para("Equity = 50% × passing Core lights. FDRXX = 100% − equity.") +
+          para(trendMethod) +
+          para(creditMethod) +
+          para(
+            "Source · " +
+              observed +
+              ". Decisions use verified month-end closes.",
+          ),
+        authority: para(
+          authority +
+            " Trend and credit each carry 50%. The context score, calendar and radar carry 0%.",
+        ),
+        run: executionNotes(d, h),
       };
-      const id = dialog(
-        labels[key],
-        para(extras[key]) +
-          (key === "T11"
-            ? row(
-                "VIX gap",
-                Number.isFinite(current.result.vix_gap)
-                  ? signed(current.result.vix_gap)
-                  : "Unavailable",
+    case "trend":
+      return {
+        title: ep ? "Extra-Patient trend" : "SPY Trend",
+        measure:
+          head(
+            "SPY vs. its 200-session average",
+            r.trend ? "PASS" : "FAIL",
+            r.trend ? "green" : "red",
+          ) +
+          row("SPY / 200-DMA", "$" + fmt(s.spy) + " / $" + fmt(s.sma)) +
+          row("Gap", pct(r.trend_diff, 4)) +
+          row(
+            "Sessions at or above",
+            passCount(s) + " · " + fmt(s.epPct, 2) + "%",
+          ),
+        calculation:
+          para(trendMethod) +
+          para(
+            "The average includes the current session. " +
+              (ep
+                ? "Base uses the latest close alone."
+                : "Extra-Patient requires at least 26 of the last 126 closes at or above their respective averages."),
+          ) +
+          para(
+            sim
+              ? "Source · Scenario inputs."
+              : "Source · Yahoo Finance SPY prices. " + eodLabel(eod) + ".",
+          ),
+        authority: para(weight),
+        run: para(tieNote),
+        chart: ep ? "EP" : "CORE_TREND",
+      };
+    case "credit":
+      return {
+        title: "HYG/LQD Credit",
+        measure:
+          head(
+            "Hedged credit spread",
+            r.credit ? "PASS" : "FAIL",
+            r.credit ? "green" : "red",
+          ) +
+          row(
+            "Gap",
+            signed(r.credit_bps, 2) + " bps · " + pct(r.credit_spread, 4),
+          ) +
+          row(s.ratioInput ? "Scenario" : "63-session returns", creditLine(s)),
+        calculation:
+          para(creditMethod) +
+          (s.ratioInput
+            ? para(
+                "This preset uses the test ratio. Gap = 100 × (ratio ÷ test average − 1).",
+              )
+            : "") +
+          para(
+            "Live returns include dividends. Yahoo Finance provides adjusted closes, Tiingo cross-checks them and iShares supplies ex-dates.",
+          ) +
+          '<p class="detail" id="feedLine">' +
+          esc(observed) +
+          "</p>",
+        authority: para(weight),
+        run: para(tieNote + " Check any ex-dividend warning before acting."),
+        chart: "CORE_CREDIT",
+      };
+    case "score":
+      return {
+        title: "Score breakdown",
+        measure:
+          head(
+            "Context Score",
+            r.score + "/100 · " + r.tier,
+            r.tier.toLowerCase(),
+          ) +
+          para(
+            "The two lights set the tier. Calendar and rates determine the score within that tier.",
+          ) +
+          scoreBreakdown(r),
+        calculation:
+          para(
+            "Score = tier floor + round(applied context ÷ 30 × tier span).",
+          ) +
+          para("Zero lights gives 0–34, one gives 35–64 and two give 67–100.") +
+          para(calendar) +
+          para(rates) +
+          para(
+            sim
+              ? "Source · Scenario inputs."
+              : "Sources · Core readings, the ET calendar and same-day Yahoo ^TNX.",
+          ),
+        authority: para(
+          "0% allocation weight. The score is not a percentage of stock. The radar adds zero points.",
+        ),
+        run: para(
+          "Use the score to compare conditions within the current tier. Only a verified Core decision changes the share.",
+        ),
+      };
+    case "calendar":
+      return {
+        title: "Calendar",
+        measure:
+          para(
+            "The Eastern date sets the seasonal contribution to the context score.",
+          ) +
+          row(dateSource, date + " ET") +
+          row("Calendar points", r.calPts + "/15") +
+          row("T62 · Year 3", cycleLabel(date)) +
+          row("T18 · September", r.t18 ? "VETO · Tier floor" : "OFF"),
+        calculation:
+          para(calendar) +
+          para(
+            "The calendar follows America/New_York. Year 3 switches off at midnight ET on July 1.",
+          ),
+        authority: para(
+          "0% allocation weight. September moves the score to the floor of its current tier and leaves both Core lights unchanged.",
+        ),
+        run: para(
+          "Check the date when comparing readings. A calendar change alone never calls for a trade.",
+        ),
+      };
+    case "move":
+      return {
+        title: "T11 · VIX / MOVE",
+        measure:
+          head(
+            values,
+            r.move_status,
+            r.move_status === "DANGER" || r.move_status.endsWith("MISSING")
+              ? "red"
+              : "sky",
+          ) +
+          para(
+            "T11 compares equity and bond volatility to their own baselines.",
+          ) +
+          row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
+          row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
+          row(
+            "VIX / MOVE gaps",
+            [r.vix_gap, r.move_gap]
+              .map((x) => (Number.isFinite(x) ? signed(x) : "—"))
+              .join(" / "),
+          ) +
+          para(windowNote(r)),
+        calculation:
+          para(
+            "For each of the last 63 NYSE sessions, compare Yahoo ^VIX and ^MOVE with their respective 756 published closes. VIX more than 5 above its mean and MOVE below its mean starts a 63-session hold. Repeats do not extend it.",
+          ) +
+          para(
+            "With VIX more than 5 above its mean, MOVE more than 15 above its mean signals DANGER. Missing closes cannot trigger a new hold.",
+          ) +
+          (gaps.length
+            ? para(
+                gaps.length +
+                  " MOVE " +
+                  (gaps.length === 1 ? "gap" : "gaps") +
+                  " in 252 sessions · " +
+                  gaps.join(", ") +
+                  ". These gaps affect the radar only.",
+              )
+            : ""),
+        authority: para(
+          "Shadow-Tracked Radar · 0% Live Weight. No change to Share in Force.",
+        ),
+        run: para(
+          "T65 above 80% neutralizes the tailwind. The study attributes most of the historical effect to calm MOVE alone.",
+        ),
+        chart: "T11",
+      };
+    case "gate":
+      return {
+        title: "T65 · Gated rates",
+        measure:
+          head(
+            "10-year Treasury yield",
+            r.t65_gate ? "ACTIVE" : "CLEAR",
+            r.t65_gate ? "amber" : "sky",
+          ) +
+          row("Range position", fmt(s.t65, 1) + "%") +
+          (sim
+            ? para("Hypothetical range position.")
+            : row(
+                "Yahoo Finance · ^TNX",
+                fmt(s.y10, 3) + "% · " + prettyTime(diagnostics.tnx_at),
               ) +
               row(
-                "MOVE gap",
-                Number.isFinite(current.result.move_gap)
-                  ? signed(current.result.move_gap)
-                  : "Unavailable",
+                "63-session low / high",
+                fmt(diagnostics.rates_min, 3) +
+                  "% / " +
+                  fmt(diagnostics.rates_max, 3) +
+                  "%",
+              )),
+        calculation:
+          para(
+            "Position = 100 × (yield − low) ÷ (high − low) over 63 sessions. Live ^TNX must be from the same NYSE session before the closing bell.",
+          ) + para(rates),
+        authority: para(
+          "Non-binding context · 0% weight. Not an operational crash alarm.",
+        ),
+        run: para(
+          "The shadow warning requires exactly one passing Core light and a range position above 80%. Above 80%, the T11 tailwind is neutralized regardless of the light count.",
+        ),
+        chart: "T65",
+      };
+    case "breadth":
+      return {
+        title: spec.c06.title,
+        measure:
+          para(
+            "C06 counts sectors trading above their own 50-session averages.",
+          ) +
+          (breadth
+            ? row(
+                (breadthFromCache ? "Cached · " : "") + breadth.source,
+                breadth.day + " ET",
               ) +
-              (bundle.diagnostics.radar?.move?.gaps?.length
-                ? para(
-                    "MOVE gaps in the past 252 sessions · " +
-                      bundle.diagnostics.radar.move.gaps.join(", ") +
-                      ". These gaps affect the radar only.",
-                  )
-                : "") +
-              "<h3>MOVE · 1 year</h3>"
+              head(
+                breadth.count + " / 9 > 50-DMA",
+                breadth.state,
+                breadth.state === "NORMAL" ? "sky" : "amber",
+              )
             : "") +
-          '<div class="section" id="plot">Retrieving observations…</div>',
-      );
-      try {
-        const data = await api("chart/" + key);
-        if (dialogId === id) $("plot").innerHTML = linePlot(data.recent, key);
-      } catch {
-        if (dialogId === id)
-          $("plot").textContent = "Chart unavailable. Check your connection.";
-      }
-    }),
-);
+          sectorTable(breadth),
+        calculation:
+          para(
+            "Use Yahoo Finance closes for the same session across the 9 legacy SPDRs. Each average includes the latest close. Only prices strictly above the unrounded average count. Zero or one above signals WASHOUT.",
+          ) +
+          para(
+            "The 1998 sector set excludes XLRE and XLC. Any missing or mismatched close suppresses this reading.",
+          ),
+        authority: para(
+          "0% live weight · 0 pts. Simulator inputs do not change observed breadth.",
+        ),
+        run: para(spec.c06.caption),
+      };
+    case "sim":
+      return {
+        title: "What-if simulator",
+        measure:
+          para(
+            "Preview hypothetical readings alongside the last confirmed share.",
+          ) +
+          row("Inputs", sim ? "Invented scenario" : "Live preview") +
+          row("Projected equity", r.projected_share_pct + "%") +
+          row("Context score", r.score + " / 100"),
+        calculation:
+          para(
+            "Scenarios start from the displayed data or a V1–V6 preset. Equity = 50% × passing lights. " +
+              trendMethod,
+          ) +
+          para(creditMethod) +
+          para(
+            "Presets use a test credit ratio and average. The live feed uses adjusted returns.",
+          ),
+        authority: para(
+          "0% live weight. Simulations do not write to the ledger, send alerts or change the confirmed share.",
+        ),
+        run: para(
+          "Choose a preset or edit inputs. The simulator banner appears when a value changes. Exit the simulator to restore the live view. The first missed close suspends new locks and retains the confirmed share.",
+        ),
+      };
+  }
+}
+function inspectionContent(key) {
+  const detail = inspection(key);
+  const chart = detail.chart
+    ? '<details class="history"><summary>' +
+      esc(detail.chart === "T11" ? "MOVE" : labels[detail.chart]) +
+      ' · 1 year</summary><div id="plot" class="section">Retrieving observations…</div></details>'
+    : "";
+  const disclosures =
+    key === "share"
+      ? ""
+      : "<details><summary>Execution, cohort and tax details</summary>" +
+        executionNotes(current.decision, current.health) +
+        "</details>";
+  const parts = [
+    detail.measure + chart,
+    detail.calculation,
+    detail.authority,
+    detail.run + disclosures,
+  ];
+  const html = parts
+    .map(
+      (part, i) =>
+        '<section class="inspect-section"><h3>' +
+        sectionNames[i] +
+        "</h3>" +
+        part +
+        "</section>",
+    )
+    .join("");
+  return { ...detail, html };
+}
+function updateInspection(key) {
+  const detail = inspectionContent(key);
+  const body = $("dialogBody"),
+    opened = Array.from(body.querySelectorAll("details"), (el) => el.open);
+  const plot = $("plot"),
+    scroll = body.scrollTop,
+    focus = [...body.querySelectorAll("summary")].indexOf(
+      document.activeElement,
+    );
+  $("dialogTitle").textContent = detail.title;
+  body.innerHTML = detail.html;
+  if (plot && $("plot")) $("plot").replaceWith(plot);
+  body.querySelectorAll("details").forEach((el, i) => {
+    el.open = !!opened[i];
+  });
+  if (focus >= 0)
+    body.querySelectorAll("summary")[focus]?.focus({ preventScroll: true });
+  body.scrollTop = scroll;
+}
+document.querySelectorAll("[data-inspect]").forEach((btn) => {
+  btn.onclick = async () => {
+    const key = btn.dataset.inspect;
+    const detail = inspectionContent(key);
+    const id = dialog(detail.title, detail.html);
+    inspected = key;
+    if (!detail.chart) return;
+    try {
+      const data = await api("chart/" + detail.chart);
+      if (dialogId === id)
+        $("plot").innerHTML = linePlot(data.recent, detail.chart);
+    } catch {
+      if (dialogId === id)
+        $("plot").textContent = "Chart unavailable. Check your connection.";
+    }
+  };
+});
 $("alerts").onclick = async () => {
   if (!bundle) return;
   const id = dialog("Regime alerts", para("Retrieving server activity…"));

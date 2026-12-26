@@ -71,7 +71,7 @@ test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:
   assert(v.verified && v.rows === before.rows + 2);
   assert.equal(v.latest.write_timestamp_utc, "2026-12-31T22:45:00.000Z");
   assert.equal(v.latest.write_timestamp_et, "2026-12-31 17:45:00.000 ET");
-  assert.equal(v.latest.version, "4.6.5");
+  assert.equal(v.latest.version, "4.6.6");
   assert.equal(v.latest.vendors, "yahoo+tiingo");
   assert.equal(v.latest.indexVendor, "yahoo");
   assert.equal(v.latest.secondary_crosscheck_status, "verified");

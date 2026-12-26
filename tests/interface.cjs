@@ -95,37 +95,102 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("breadth"), /C06 · Sector Breadth/);
     assert.match(text("breadth"), /3 \/ 9 > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
-    assert.match(
-      text("breadth"),
-      /9 legacy SPDRs .*excludes post-2015 XLRE and post-2018 XLC/,
-    );
     assert.match(text("qaResult"), /✓ Ledger CSV/);
-    assert.match(text("breadth"), /0 pts/);
-    assert.ok(
-      text("breadth").includes(
-        "Informational cue for waiting/new cash only (up to 25% tranche, 63d) — never overrides Core.",
-      ),
-    );
-    await click("breadth");
-    assert.equal(d.querySelectorAll(".sector-table tbody tr").length, 9);
-    assert.match(text("dialogBody"), /XLI/);
-    assert.match(text("dialogBody"), /166\.3814/);
-    await click("dismiss");
     assert.match(text("qaResult"), /T11 hold after calm VIX/);
-    assert.equal($("move").querySelector(".pill").textContent, "ACTIVE (63d)");
-    assert.ok(
-      text("move").includes(
-        "53 sessions left (started 2026-12-10 · last re-triggered 2026-12-16) · T65 clear · conditional tailwind",
-      ),
+    assert.equal(text("sifModeLabel"), "Confirmed · Core Base (ME)");
+    assert.equal(text("sifValue"), "0% Equity / 100% FDRXX");
+    assert.match(text("projSummary"), /1 of 2 lights · 50%/);
+    assert.match(
+      text("trend"),
+      /\+0\.43% vs\. SMA.*\$740\.23 \/ \$737\.04 · 104\/126/,
     );
-    assert.match(text("move"), /14\.82 vs\. 17\.74/);
-    assert.match(text("move"), /82\.73 vs\. 90\.95/);
-    assert.match(text("move"), /2 MOVE gaps/);
-    assert.match(text("cohort"), /100% FDRXX/);
-    assert.match(text("yearFlag"), /OFF \(Arms Jan 1, 2027\)/);
-    assert.match(text("sepFlag"), /OFF/);
-    assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
-    assert.equal(d.title.endsWith("v4.6.5"), true);
+    assert.match(text("credit"), /-54\.18 bps.*HYG \+0\.10% \/ LQD \+1\.53%/);
+    assert.equal($("move").querySelector(".pill").textContent, "ACTIVE (63d)");
+    assert.match(text("move"), /53 sessions left · VIX 14\.82 \/ MOVE 82\.73/);
+    assert.match(text("gate"), /41\.1% of range · \^TNX 5\.032%/);
+    assert.doesNotMatch(
+      text("hero") + text("dashboard"),
+      /T\+1 close|tax drag|Volatility-Sensitive|0 pts|Shadow-Tracked Radar|crash alarm|MOVE gaps|This reading is not an order|Fidelity Government/,
+    );
+    assert.equal(d.querySelectorAll(".tile .weight").length, 5);
+    const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
+    assert.equal(cards.length, 9);
+    for (const button of cards) {
+      assert(button.querySelector(".inspect-icon"));
+      assert.equal(button.getAttribute("aria-haspopup"), "dialog");
+      await click(button.id);
+      assert($("sheet").open);
+      assert.deepEqual(
+        Array.from(
+          d.querySelectorAll(".inspect-section h3"),
+          (x) => x.textContent,
+        ),
+        [
+          "What It Measures",
+          "How It's Calculated",
+          "Authority & Weight",
+          "How to Run It & Disclosures",
+        ],
+      );
+      assert.match(text("dialogBody"), /This reading is not an order/);
+      assert.match(
+        text("cohort"),
+        /20% Volatility-Sensitive cohort.*100% FDRXX/,
+      );
+      assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
+      assert.match(text("dialogBody"), /1\.2%–2\.4% annual tax drag/);
+      if (button.id === "move") {
+        assert.match(
+          text("dialogBody"),
+          /53 sessions left \(started 2026-12-10 · last re-triggered 2026-12-16\) · T65 clear · conditional tailwind/,
+        );
+        assert.match(text("dialogBody"), /14\.82 vs\. 17\.74/);
+        assert.match(text("dialogBody"), /82\.73 vs\. 90\.95/);
+        assert.match(text("dialogBody"), /2 MOVE gaps/);
+        assert.match(
+          text("dialogBody"),
+          /Shadow-Tracked Radar · 0% Live Weight/,
+        );
+      }
+      if (button.id === "gate")
+        assert.match(
+          text("dialogBody"),
+          /Non-binding context · 0% weight. Not an operational crash alarm/,
+        );
+      if (button.id === "calendar")
+        assert.match(
+          text("dialogBody"),
+          /OFF \(Arms Jan 1, 2027\).*SeptemberOFF/,
+        );
+      if (button.id === "audit")
+        assert.match(
+          text("dialogBody"),
+          /35 \+ round\(25 ÷ 30 × 29\) = 59\/100/,
+        );
+      if (button.id === "breadth") {
+        assert.match(text("dialogBody"), /9 legacy SPDRs/);
+        assert.match(text("dialogBody"), /0 pts/);
+        assert.ok(
+          text("dialogBody").includes(
+            "Informational cue for waiting/new cash only (up to 25% tranche, 63d) — never overrides Core.",
+          ),
+        );
+        assert.equal(d.querySelectorAll(".sector-table tbody tr").length, 9);
+        assert.match(text("dialogBody"), /XLI/);
+        assert.match(text("dialogBody"), /166\.3814/);
+      }
+      if (button.id === "hero")
+        $("sheet").dispatchEvent(
+          new win.MouseEvent("click", {
+            bubbles: true,
+            clientX: 1,
+            clientY: 1,
+          }),
+        );
+      else await click("dismiss");
+      assert(!$("sheet").open);
+    }
+    assert.equal(d.title.endsWith("v4.6.6"), true);
     assert.equal(
       text("eodStatus"),
       "Tiingo key not configured — single-feed mode",
@@ -157,10 +222,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     const key = "regime:465:verified",
       saved = win.localStorage.getItem(key);
     assert(saved);
-    assert.match(
-      text("sifValue"),
-      /100% FDRXX \(Fidelity Government Cash Reserves\)/,
-    );
+    assert.match(text("sifValue"), /100% FDRXX$/);
     for (const mutate of [
       (b) => (b.decisions.extra_patient_me.share_in_force_pct = 75),
       (b) => (b.projections.base_me = 150),
@@ -180,7 +242,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click("sync");
       assert.match(text("warnings"), /DATA QUARANTINED — INVALID PAYLOAD · .+/);
       assert.match(text("sifValue"), /^0% Equity/);
-      assert.match(text("fill"), /locks suspended/i);
+      assert.match(text("warnings"), /locks suspended/i);
       assert.equal(win.localStorage.getItem(key), saved);
       assert.doesNotMatch(text("eodStatus"), /Verified/);
     }
@@ -207,7 +269,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       text("eodStatus"),
       /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3.15 bps/,
     );
+    await click("credit");
     assert.match(text("feedLine"), /^Yahoo \+ Tiingo · Adjusted closes/);
+    await click("dismiss");
     await click("qa");
     assert.match(text("qaResult"), /9\/10.*differs/); // injected verified badge versus a single-feed CSV
     await click("settings");
@@ -239,7 +303,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     mockEod = { day: verified.day, state: "single" };
     await click("sync");
     assert.equal(text("eodStatus"), "1-Feed (Yahoo only)");
+    await click("credit");
     assert.match(text("feedLine"), /^Yahoo Finance · Free feed/);
+    await click("dismiss");
     assert.equal(text("warnings"), "");
     mockEod = null;
     const credit = text("credit");
@@ -252,7 +318,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     };
     const live = () => {
       assert.equal($("exitSim"), null);
-      assert.doesNotMatch(text("warnings") + text("feedLine"), /SIMULATOR/);
+      assert.doesNotMatch(text("warnings") + text("ageBadge"), /SIMULATOR/);
       assert.match(text("ageBadge"), /Reading .*Locked close/);
       assert.equal(text("credit"), credit);
     };
@@ -286,12 +352,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     fill("in_spy", "740.23001");
     assert.match(text("move"), /ACTIVE \(63d\).*53 sessions left/);
-    assert.match(text("move"), /Shadow-Tracked Radar · 0% Live Weight/);
+    assert.doesNotMatch(text("move"), /Shadow-Tracked Radar · 0% Live Weight/);
     const rate = $("in_t65_pct").value;
     fill("in_t65_pct", "80.01");
     assert.match(text("move"), /NEUTRALIZED BY T65/);
     fill("in_t65_pct", "80");
-    assert.match(text("move"), /T65 clear/);
+    await click("move");
+    assert.match(text("dialogBody"), /T65 clear/);
+    await click("dismiss");
     fill("in_t65_pct", rate);
     fill("in_move", "");
     fill("in_spy", "740.23");
@@ -309,7 +377,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     $("in_spy").dispatchEvent(new win.Event("focusout", { bubbles: true }));
     assert.equal($("in_spy").value, "720.12");
     await click("exitSim");
-    assert.match(text("gate"), /12:59:00 ET/);
+    await click("gate");
+    assert.match(text("dialogBody"), /12:59:00 ET/);
+    await click("dismiss");
     assert.equal(
       win.getComputedStyle(d.querySelector('[data-preset="5"]')).whiteSpace,
       "nowrap",
@@ -351,12 +421,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.match(text("breadth"), /Observed · 2026-12-24/);
       assert.match(text("breadth"), /3 \/ 9 > 50-DMA/);
       if (n === 2) {
-        assert.match(text("yearFlag"), /ACTIVE/);
-        assert.match(text("calStatus"), /15\/15/);
+        assert.match(text("calendar"), /YEAR 3 ACTIVE/);
+        assert.match(text("calendar"), /15\/15/);
       }
       if (n === 5) {
-        assert.match(text("sepFlag"), /VETO/);
-        assert.match(text("yearFlag"), /OFF/);
+        assert.match(text("calendar"), /SEPTEMBER FLOOR/);
+        await click("calendar");
+        assert.match(text("dialogBody"), /Year 3OFF.*SeptemberVETO/);
+        await click("dismiss");
       }
       assert.match(text("warnings"), /SIMULATOR — INVENTED INPUTS/);
       assert.doesNotMatch(d.querySelector("main").textContent, ban);
@@ -403,7 +475,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 8 dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, 9 four-section sheets, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

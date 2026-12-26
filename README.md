@@ -1,4 +1,4 @@
-# Market Regime Super-Composite HQ v4.6.5 · Yahoo Finance and Tiingo
+# Market Regime Super-Composite HQ v4.6.6 · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
 
