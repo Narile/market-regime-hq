@@ -144,6 +144,7 @@ function setSimulatorExpanded(expanded) {
 // The live receipt is optional detail, never a second source of allocation state.
 async function showVerification() {
   if (!current) return;
+  if (clientView()) return clientVerification();
   const selected = eod;
   const id = dialog(
     "Market data verification",

@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#090f1c"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Regime HQ"><meta name="robots" content="noindex,nofollow">
 <title>Market Regime HQ · {{uiVersion}}</title>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/hq-180.png"><link rel="icon" href="/hq-192.png">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/hq-180.png"><link rel="icon" href="data:image/png;base64,{{iconData}}">
 <style>/*APP_CSS*/</style>
 </head>
 <body>
@@ -73,18 +73,25 @@
      <button type="button" role="menuitemradio" tabindex="-1" data-choice="private-wealth"><span class="palette" aria-hidden="true"></span>Private Wealth</button>
     </div>
    </div>
+   <div class="view-picker" role="group" aria-label="View mode">
+    <span class="view-label" aria-hidden="true">View</span>
+    <button type="button" id="viewClient" data-view="client" aria-pressed="false">Client</button>
+    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Quant</button>
+   </div>
+  </nav>
+  <nav class="desk-tools" data-quant-only aria-label="Desk tools">
    <button type="button" id="alerts">Alerts</button>
    <button type="button" id="settings">Settings</button>
    <button type="button" id="copy">Copy Summary</button>
   </nav>
-  <nav aria-label="Checks and resources">
+  <nav class="desk-links" data-quant-only aria-label="Checks and resources">
    <button type="button" id="simToggle" aria-expanded="false" aria-controls="sim" disabled>Simulator &amp; Checks<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
    <a href="/files/">Verification &amp; Files</a>
-   <button type="button" id="sync">Refresh</button>
-   <span class="release"><span>UI {{uiVersion}}</span><span>Engine {{engineVersion}}</span></span>
   </nav>
+  <button type="button" id="sync">Refresh</button>
+  <span class="release" data-quant-only><span>UI {{uiRelease}}</span><span>Engine {{engineVersion}}</span></span>
  </footer>
-  <section class="card simulator" id="sim" hidden aria-label="Simulator and checks"><div class="line"><h2>What-if simulator</h2>
+  <section data-quant-only class="card simulator" id="sim" hidden aria-label="Simulator and checks"><div class="line"><h2>What-if simulator</h2>
    <div class="actions"><button type="button" id="feedback">Feedback</button><button id="edit">Edit inputs</button>
    <button id="simHelp" type="button" data-inspect="sim" aria-haspopup="dialog" aria-label="About the simulator"><span class="inspect-icon" aria-hidden="true">ⓘ</span></button></div></div>
    <div class="presets" id="presets" role="group" aria-label="Simulator presets"></div>
@@ -93,7 +100,7 @@
    <div id="qaResult" role="status" hidden></div>
   </section>
 </main>
-<dialog id="sheet" aria-labelledby="dialogTitle"><div class="dialogHeader"><div class="line"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div><div id="dialogContext"></div></div><div id="dialogBody"></div></dialog>
+<dialog id="sheet" aria-labelledby="dialogTitle"><div class="dialogHeader"><div class="line"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></div><div id="dialogContext"></div></div><div id="drawerTabs" role="tablist" aria-label="Card details" hidden></div><div id="dialogBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <noscript>This dashboard requires JavaScript.</noscript>
 <script>/*APP_JS*/</script>

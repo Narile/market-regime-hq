@@ -1,6 +1,14 @@
-# Market Regime HQ v4.7.2 · Yahoo Finance and Tiingo
+# Market Regime HQ v4.8.0-dual-persona · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
+
+## v4.8.0-dual-persona
+
+Share `/?mode=client` for the clean briefing or `/?mode=quant` for the desk. Links override the local preference on load. Explicit choices save `hq_view_mode` and update the URL. The default is Quant. This is a presentation preference. Anyone with the public link can change views.
+
+Client opens Overview first and keeps desk tools out of the document. Entering Client ends an open scenario and restores the selected live model. Quant remembers the chosen drawer tab for the browser session. The hero graph shows the underlying equity trend, including the Low-Turnover pass rate when selected.
+
+The supplied Protocol v2.14 findings in `app/research.json` populate the eight drawers and `/files/research-v2.14.csv`. Historical study results are separate from ledger seals. The study describes total-return SPY. The frozen live model uses SPY closing prices, accepts equality with the 200-session average, and counts qualifying closes across 126 sessions. RV20 is a research control.
 
 ## v4.7.2
 

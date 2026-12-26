@@ -15,7 +15,10 @@ const spec = json("seed/spec.json"),
   initial = json("seed/close.json"),
   sessions = json("seed/sessions.json");
 const { engineVersion, uiVersion } = spec;
-if (engineVersion !== "v" + spec.version || !/^v\d+\.\d+\.\d+$/.test(uiVersion))
+if (
+  engineVersion !== "v" + spec.version ||
+  !/^v\d+\.\d+\.\d+(?:-[a-z0-9-]+)?$/.test(uiVersion)
+)
   throw Error("Invalid engine or UI version");
 const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
@@ -27,14 +30,30 @@ const themeHead =
   "</script>";
 const file = (name) => {
   const page = read("app/" + name + ".html")
+    // A same-page URL change can prompt a favicon request in Chromium.
+    .replace("{{iconData}}", () =>
+      readFile("client/hq-192.png").toString("base64"),
+    )
     .replaceAll("{{uiVersion}}", uiVersion)
+    .replaceAll("{{uiRelease}}", uiVersion.split("-")[0])
     .replaceAll("{{engineVersion}}", engineVersion);
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
     return page.replace("/*APP_CSS*/", () => originalCss);
-  const styled = name === "index" ? css + "\n" + read("app/clarity.css") : css;
+  const styled =
+    name === "index"
+      ? css + "\n" + read("app/clarity.css") + "\n" + read("app/personas.css")
+      : css;
   return page
-    .replace("<style>", () => themeHead + "<style>")
+    .replace(
+      "<style>",
+      () =>
+        themeHead +
+        (name === "index"
+          ? "<script>" + read("app/view-init.js") + "</script>"
+          : "") +
+        "<style>",
+    )
     .replace("/*APP_CSS*/", () => styled);
 };
 const worker = [
@@ -99,6 +118,7 @@ const clientSpec = {
   tier_2_core_locked_score: spec.tier_2_core_locked_score,
   core_governance: { execution_modes: spec.core_governance.execution_modes },
 };
+const research = json("app/research.json");
 const pageScript =
   "(()=>{'use strict';const spec=" +
   JSON.stringify(clientSpec) +
@@ -113,13 +133,59 @@ const pageScript =
   "\n" +
   read("app/charts.js") +
   "\n" +
+  "const research = " +
+  JSON.stringify(research) +
+  ";\n" +
+  read("app/view-mode.js") +
+  "\n" +
+  read("app/personas.js") +
+  "\n" +
   read("app/dashboard.js") +
   "\n})();";
 const html = file("index").replace("/*APP_JS*/", () =>
   pageScript.replaceAll("</script", "<\\/script"),
 );
 const config = "text/html; charset=utf-8";
+// Export the same supplied figures shown in the drawers without synthesizing trades.
+const study = research.share;
+const summary =
+  [
+    ["Indicator", "Measure", "Finding", "Comparison"],
+    ...Object.values(research).map((item) => [
+      item.title,
+      "Research summary",
+      item.history,
+      item.sample || "",
+    ]),
+    ...study.drawdowns.map(([label, base, parallel]) => [
+      study.title,
+      "Max drawdown · " + label,
+      "Base " + base,
+      "Extra-Patient " + parallel,
+    ]),
+    ...study.losses.map(([label, rate]) => [
+      study.title,
+      "Loss ≥5% within 21 sessions",
+      rate,
+      label + " days",
+    ]),
+    ...study.delays.map(([label, value]) => [
+      study.title,
+      "Base max drawdown",
+      value,
+      label,
+    ]),
+    ...research.move.controls.map(([label, value]) => [
+      research.move.title,
+      label,
+      value.replace(/^\+/, ""),
+      label.includes("Sharpe") ? "Same-risk portfolio" : "63-session washout",
+    ]),
+  ]
+    .map((row) => row.map((s) => '"' + s.replaceAll('"', '""') + '"').join(","))
+    .join("\r\n") + "\r\n";
 const files = {
+  "/files/research-v2.14.csv": ["text/csv; charset=utf-8", summary, false],
   "/": [config, html, false],
   "/files/": [config, file("report"), false],
   "/files/methodology/": [config, file("methodology"), false],

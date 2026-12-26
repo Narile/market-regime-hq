@@ -9,7 +9,7 @@ const files = JSON.parse(
 const themes = ["original", "daylight", "cockpit", "private-wealth"];
 const url = "https://dashboard.test/";
 const key = "hq_ui_theme";
-async function load(path, saved, blocked = false) {
+async function load(path, saved, blocked = false, view = null) {
   const requests = [];
   const html = files[new URL(url + path).pathname][1];
   const dom = new JSDOM(html, {
@@ -24,6 +24,7 @@ async function load(path, saved, blocked = false) {
           },
         });
       else if (saved) w.localStorage.setItem(key, saved);
+      if (view && !blocked) w.localStorage.setItem("hq_view_mode", view);
       w.fetch = (path) => {
         requests.push(path);
         return new Promise(() => {});
@@ -112,8 +113,40 @@ async function load(path, saved, blocked = false) {
     assert.equal(a.current(), "cockpit");
     a.w.close();
   }
+  for (const [path, stored, blocked, expected] of [
+    ["", null, false, "quant"],
+    ["", "client", false, "client"],
+    ["?mode=invalid", "quant", false, "quant"],
+    ["?mode=quant", "client", false, "quant"],
+    ["?mode=client", "quant", false, "client"],
+    ["?mode=client", null, true, "client"],
+    ["", null, true, "quant"],
+  ]) {
+    const a = await load(
+      path + (path ? "&" : "?") + "theme=cockpit#home",
+      null,
+      blocked,
+      stored,
+    );
+    assert.equal(a.doc.documentElement.dataset.viewMode, expected);
+    assert.equal(
+      a.doc.getElementById("simToggle") === null,
+      expected === "client",
+    );
+    if (!blocked)
+      assert.equal(a.w.localStorage.getItem("hq_view_mode"), stored);
+    const calls = a.requests.slice();
+    const next = expected === "client" ? "quant" : "client";
+    a.doc.querySelector('[data-view="' + next + '"]').click();
+    assert.equal(a.doc.documentElement.dataset.viewMode, next);
+    assert.equal(a.current(), "cockpit");
+    assert.equal(a.w.location.hash, "#home");
+    assert.equal(new URL(a.w.location.href).searchParams.get("mode"), next);
+    assert.deepEqual(a.requests, calls);
+    a.w.close();
+  }
   console.log(
-    "Theme menu, keyboard, saved choices, links, reference pages, privacy fallback and no extra requests passed.",
+    "View modes, theme menu, keyboard, saved choices, links, reference pages, privacy fallback and no extra requests passed.",
   );
 })().catch((error) => {
   console.error(error);

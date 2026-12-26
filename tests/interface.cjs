@@ -32,6 +32,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.error(e.message.slice(0, 230));
   });
   for (const width of [390, 768, 1200, 1440]) {
+    let networkCalls = 0;
     let shortHistory = false;
     let clip = "",
       mockEod,
@@ -46,8 +47,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       beforeParse(w) {
         w.scrollTo = () => {};
         w.innerWidth = width;
-        w.fetch = (p, o) =>
-          shortHistory && p.startsWith("/api/chart/CORE_TREND")
+        w.fetch = (p, o) => {
+          networkCalls++;
+          return shortHistory && p.startsWith("/api/chart/CORE_TREND")
             ? Response.json({
                 recent: require("../seed/charts.json").CORE_TREND.slice(-200),
               })
@@ -60,6 +62,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
                   : mockEod && p === "/api/eod-cross-check"
                     ? Response.json(mockEod)
                     : get(p, o?.body ? JSON.parse(o.body) : null);
+        };
         w.AbortSignal = AbortSignal;
         w.navigator.clipboard = { writeText: async (t) => (clip = t) };
         w.Date.now = () => Date.parse("2026-12-26T19:00Z");
@@ -105,7 +108,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v4.7.2Engine v4.6.5",
+      "UI v4.8.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -178,7 +181,17 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       "Effective Mon, Jan 4 close (4:00 PM ET)",
     );
     const labCodes = /\b(?:T11|T65|C06|ME|Extra-Patient)\b/i;
-    assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
+    function checkLabTags() {
+      const main = d.querySelector("main").cloneNode(true);
+      const tags = [...main.querySelectorAll(".lab-tag")];
+      assert.deepEqual(
+        tags.map((tag) => tag.textContent),
+        ["T11", "T65", "C06"],
+      );
+      tags.forEach((tag) => tag.remove());
+      assert.doesNotMatch(main.textContent, labCodes);
+    }
+    checkLabTags();
     assert.equal(d.querySelectorAll(".core-weight").length, 2);
     assert(
       [...d.querySelectorAll(".core-weight")].every(
@@ -233,12 +246,18 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
           d.querySelectorAll(".inspect-section h3"),
           (x) => x.textContent,
         ),
-        [
-          "What It Measures",
-          "How It's Calculated",
-          "Authority & Weight",
-          "How to Run It & Disclosures",
-        ],
+        button.id === "simHelp"
+          ? [
+              "What It Measures",
+              "How It's Calculated",
+              "Authority & Weight",
+              "How to Run It & Disclosures",
+            ]
+          : [
+              "Exact Formula & Rule",
+              "Verified Historical Backtest",
+              "Protocol v2.14 Governance",
+            ],
       );
       assert.match(text("dialogBody"), /This reading is not an order/);
       assert.match(
@@ -314,7 +333,50 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       else await click("dismiss");
       assert(!$("sheet").open);
     }
-    assert.equal(d.title.endsWith("v4.7.2"), true);
+    const toggleView = async (view) => {
+      const before = networkCalls;
+      await click(view === "client" ? "viewClient" : "viewQuant");
+      assert.equal(networkCalls, before);
+      assert.equal(d.documentElement.dataset.viewMode, view);
+      assert.equal(win.localStorage.hq_view_mode, view);
+      assert.equal(new URL(win.location.href).searchParams.get("mode"), view);
+    };
+    assert.equal(d.documentElement.dataset.viewMode, "quant");
+    await click("trend");
+    assert.equal($("researchPanel").hidden, false);
+    await click("overviewTab");
+    await click("dismiss");
+    await click("credit");
+    assert.equal($("overviewPanel").hidden, false);
+    await click("dismiss");
+    await toggleView("client");
+    assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
+    for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "qa"])
+      assert.equal($(k), null);
+    for (const btn of cards.filter((b) => b.id !== "simHelp")) {
+      await click(btn.id);
+      assert.equal($("overviewPanel").hidden, false);
+      assert.equal(text("researchTab"), "Research & History");
+      assert.equal($("plot").dataset.sessions, "252");
+      await click("researchTab");
+      assert.equal($("overviewPanel").hidden, true);
+      assert.doesNotMatch(text("sheet"), labCodes);
+      assert.match(text("sheet"), /What the research found/);
+      await click("dismiss");
+    }
+    await toggleView("quant");
+    checkLabTags();
+    await click("hero");
+    assert.equal($("overviewPanel").hidden, false);
+    await click("researchTab");
+    assert.match(text("researchPanel"), /3 of 23.*\$337,663/);
+    assert.equal(
+      $("researchPanel").querySelector(".audit-link").getAttribute("href"),
+      "/files/",
+    );
+    await click("dismiss");
+    await click("simToggle");
+    assert.equal(d.title.endsWith("v4.8.0-dual-persona"), true);
     assert.equal(
       text("eodStatus"),
       "Tiingo key not configured — single-feed mode",
@@ -598,7 +660,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       }
       assert.match(text("warnings"), /SIMULATOR — INVENTED INPUTS/);
       assert.doesNotMatch(d.querySelector("main").textContent, ban);
-      assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
+      checkLabTags();
       assert(!text("projectionNote").startsWith("Effective"));
       await click("copy");
       assert.doesNotMatch(clip, ban);
@@ -674,7 +736,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 9 four-section sheets, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, both views, eight two-tab drawers, simulator help, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

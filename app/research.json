@@ -1,0 +1,80 @@
+{
+  "share": {
+    "title": "Active Equity Allocation",
+    "definition": "The model adjusts the stock allocation for 20% of the portfolio. Within that portion, money outside stocks stays in FDRXX cash reserves.",
+    "rule": "At month-end, each passing signal adds 50 percentage points to the stock allocation. The new mix takes effect at the next trading day’s close. The low-turnover model runs alongside the active model for comparison.",
+    "history": "The Month-End model moved into and out of a defensive position 23 times. Only 3 of 23 moves beat holding stocks throughout. The 2008–09 episode alone saved $337,663 per $1M.",
+    "governance": "Use the average across 21 calendar offsets for drawdown planning. The loss rates measure near-term downside risk. They do not predict expected returns.",
+    "drawdowns": [
+      ["Month-end", "-17.63%", "-18.76%"],
+      ["21-offset average", "-26.4%", "-27.3%"],
+      ["Worst offset", "-36.1%", "-33.7%"]
+    ],
+    "losses": [
+      ["Red", "37.1%"],
+      ["Amber", "27.5%"],
+      ["Green", "11.4%"]
+    ],
+    "delays": [
+      ["T+1 open", "-16.03%"],
+      ["T+1 close", "-17.63%"],
+      ["T+2 close", "-18.97%"],
+      ["T+3 close", "-20.56%"]
+    ],
+    "sample": "Live ETFs · 2007–2026 · 233 month-ends"
+  },
+  "trend": {
+    "title": "Equity Trend",
+    "definition": "This compares SPY, a fund tracking the S&P 500, with its average closing price over the past 200 trading days.",
+    "rule": "The month-end model passes when SPY closes at or above its average. The low-turnover comparison needs at least 26 qualifying closes in the last 126 trading days. They can be spread across the window.",
+    "history": "The long-term trend filter helped identify extended market declines. Nearby lookback periods produced similar results, so the finding did not depend on choosing exactly 200 days.",
+    "governance": "The trend signal controls half the active allocation. It can reduce stock exposure during prolonged declines, but can also miss the start of a recovery."
+  },
+  "credit": {
+    "title": "Credit Health",
+    "definition": "This checks whether riskier corporate bonds are keeping up after allowing for the effect of interest rates. HYG holds high-yield bonds and LQD holds investment-grade bonds.",
+    "rule": "Over 63 trading days, subtract 42% of LQD’s return from HYG’s return. Both include dividends. A positive result passes. Zero or a negative result fails.",
+    "history": "Including dividends eliminated 40 false signal changes caused by price drops when funds paid distributions. The older mutual-fund substitutes VWEHX and FBNDX disagreed with HYG and LQD at 27/233 month-ends (11.6%).",
+    "governance": "Credit controls half the active allocation. The study excludes the pre-2007 mutual-fund substitutes from claims about live ETF performance because they gave different signals."
+  },
+  "move": {
+    "title": "Volatility Stress",
+    "definition": "VIX measures expected stock market volatility. MOVE measures expected Treasury market volatility. This comparison highlights periods when stock-market anxiety rises while bond markets remain relatively calm.",
+    "rule": "A qualifying reading starts a 63-trading-day window. Repeated signals leave the end date unchanged. When Treasury yields are near the top of their recent range, the model sets aside any favorable interpretation.",
+    "history": "Over the next 63 sessions, new signal periods beat the VIX-only comparison by 7.31 percentage points and the combined VIX and MOVE comparison by 2.97 points. The confidence interval for the second difference stayed above zero.",
+    "controls": [
+      ["VIX-only control", "+7.31 pp"],
+      ["Joint VIX + MOVE control", "+2.97 pp"],
+      ["Out-of-sample Sharpe difference", "-0.037"]
+    ],
+    "governance": "Trading on this signal alone reduced risk-adjusted performance in a separate test. The model tracks each new window without changing the stock allocation."
+  },
+  "gate": {
+    "title": "10-Year Yield",
+    "definition": "This shows where the 10-year Treasury yield sits between its lowest and highest readings over the last 63 trading days.",
+    "rule": "The rate warning turns on only when the yield is above 80% of its range and exactly one primary signal passes. A high yield reading can also cancel the favorable volatility interpretation.",
+    "history": "When one of two signals passed, a comparison based on the last 20 days of market volatility performed better than the yield signal. The comparison used only information available at each decision.",
+    "governance": "The study used realized volatility for comparison. The dashboard shows Treasury yields for context. Neither measure can force a move to cash."
+  },
+  "breadth": {
+    "title": "Sector Breadth",
+    "definition": "This counts how many of nine major U.S. stock sectors are trading above their own 50-day average price.",
+    "rule": "Each sector counts once, and only when its closing price is strictly above its average. A count of zero or one means participation is unusually weak.",
+    "history": "The study used sector breadth to describe how widely a market move was shared. The research summary provides no separate return estimate for this measure.",
+    "governance": "Broad participation helps explain a market move. The count has no authority to buy or sell stocks."
+  },
+  "calendar": {
+    "title": "Election Cycle",
+    "definition": "The calendar shows whether the current date falls in a part of the presidential cycle where stocks have historically behaved differently.",
+    "rule": "The first half of the third presidential year earns 15 calendar points. Most dates earn 10. In September the score stays at the bottom of its current band.",
+    "history": "A small number of presidential cycles accounted for much of the stronger historical performance in Year 3.",
+    "governance": "The evidence fell short of the protocol’s standard for changing an allocation. The calendar can move the score only within the band set by the two primary signals."
+  },
+  "score": {
+    "title": "Context Score",
+    "definition": "The score summarizes market conditions on a scale of 0 to 100. The color shows how many primary signals pass.",
+    "rule": "The two signals choose the score band. Calendar and Treasury readings determine where the score sits inside that band. A higher score within the same band leaves the stock allocation unchanged.",
+    "history": "The score summarizes the two signals and market conditions. The research summary provides no separate return estimate for trading on the score.",
+    "governance": "The score describes conditions. Only the two primary signals determine the stock allocation."
+  }
+}

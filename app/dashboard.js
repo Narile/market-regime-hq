@@ -1,4 +1,5 @@
-const $ = (id) => document.getElementById(id);
+const $ = (id) =>
+  document.getElementById(id) || deskControls.getElementById(id);
 const esc = (x) =>
   String(x)
     .replaceAll("&", "&amp;")
@@ -102,6 +103,8 @@ function renderEod() {
       textContent: el.textContent,
     }),
   );
+  if ($("sheet").open && $("clientFeeds"))
+    $("clientFeeds").innerHTML = clientFeedText();
   if ($("sheet").open && $("verificationFeeds")) {
     const detailsOpen = $("verificationFeeds").querySelector("details")?.open;
     $("verificationFeeds").innerHTML = verificationFeeds();
@@ -169,6 +172,7 @@ function warningBar(v) {
 }
 function context() {
   const v = current;
+  if (clientView()) return clientContext(v);
   $("dialogContext").innerHTML =
     (v.warnings.length
       ? '<div class="amber">' +
@@ -338,6 +342,7 @@ function render() {
   );
   $("move").innerHTML = t11Card(s, r);
   renderBreadth();
+  showLabTags();
   if ($("sheet").open) {
     context();
     if (inspected) updateInspection(inspected);
@@ -633,6 +638,8 @@ $("sim").addEventListener("keydown", (event) => {
 });
 function dialog(title, html) {
   inspected = null;
+  $("drawerTabs").hidden = true;
+  $("drawerTabs").replaceChildren();
   const box = $("sheet");
   dialogId++;
   $("dialogTitle").textContent = title;
@@ -1434,17 +1441,13 @@ function inspection(key) {
 }
 function inspectionContent(key) {
   const detail = inspection(key);
-  const chart = detail.chart
-    ? '<div class="history" id="plot">Retrieving observations…</div>'
-    : "";
+  if (key !== "sim") return personaCard(key, detail);
   const disclosures =
-    key === "share"
-      ? ""
-      : "<details><summary>Execution, cohort and tax details</summary>" +
-        executionNotes(current.decision, current.health) +
-        "</details>";
+    "<details><summary>Execution, cohort and tax details</summary>" +
+    executionNotes(current.decision, current.health) +
+    "</details>";
   const parts = [
-    detail.measure + chart,
+    detail.measure,
     detail.calculation,
     detail.authority,
     detail.run + disclosures,
@@ -1459,23 +1462,7 @@ function inspectionContent(key) {
         "</section>",
     )
     .join("");
-  const reference = {
-    share: modeName(mode),
-    trend: modeName(mode) + " · SPY",
-    credit: "HYG / LQD",
-    move: "T11",
-    gate: "T65",
-    breadth: "C06",
-    calendar: "T62 / T18",
-  }[key];
-  return {
-    ...detail,
-    html:
-      html +
-      (reference
-        ? '<p class="reference-id">Reference ID: ' + esc(reference) + "</p>"
-        : ""),
-  };
+  return { ...detail, html };
 }
 function updateInspection(key) {
   const detail = inspectionContent(key);
@@ -1489,6 +1476,7 @@ function updateInspection(key) {
   $("dialogTitle").textContent = detail.title;
   body.innerHTML = detail.html;
   if (plot && $("plot")) $("plot").replaceWith(plot);
+  if (key !== "sim") selectCardTab(activeTab());
   body.querySelectorAll("details").forEach((el, i) => {
     el.open = !!opened[i];
   });
@@ -1502,6 +1490,7 @@ document.querySelectorAll("[data-inspect]").forEach((btn) => {
     const detail = inspectionContent(key);
     const id = dialog(detail.title, detail.html);
     inspected = key;
+    if (key !== "sim") openCardTabs();
     if (!detail.chart) return;
     try {
       const data = await api("chart/" + detail.chart + "?sessions=1260");
@@ -1716,6 +1705,7 @@ function boot() {
     $(id).disabled = true;
 
   mode = liveMode;
+  installViewPicker();
   const saved = getCache(storeKey);
   if (saved) {
     try {
