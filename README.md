@@ -2,6 +2,12 @@
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
 
+## v4.6.6-themes
+
+The header swatch opens Original, Daylight Brief, Cockpit Focus and Private Wealth. A choice is stored locally under `hq_ui_theme`. Open `?theme=original`, `?theme=daylight`, `?theme=cockpit` or `?theme=private-wealth` to preview that theme without replacing the saved preference. Choosing a theme from the menu updates the preference and any existing theme parameter. The selection also applies to Verification & files and the review exercise. The fixed methodology archive stays script-free.
+
+The build stamps the presentation in the application-version meta tag. The dashboard, engine and settlement versions retain their independent meanings. Run `node tests/themes.cjs` after building with the UI test dependencies installed to check the switcher, saved choices, query overrides and storage fallback.
+
 ## Verification and development
 
 Use Node 24. Run npm test to build and verify the service with disposable SQLite databases. Run npm install and npm run test:ui for the DOM interaction checks. npm start serves the built app on port 8787 with a separate local ledger and no external alert recipients. Use the same-origin HTTPS service on iPhone and iPad. In Safari choose Share and Add to Home Screen.

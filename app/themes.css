@@ -1,0 +1,427 @@
+/* Original retains all v4.6.6 colors and gradients, including hover states. */
+:root {
+  --bg-page: #090f1c;
+  --bg-card: #111b2c;
+  --text-primary: #edf4ff;
+  --text-muted: #a3b3ca;
+  --border-subtle: #293952;
+  --accent-green: #55e2b4;
+  --accent-amber: #ffc066;
+  --accent-red: #ff8d95;
+  --menu-shadow: 0 12px 32px #02071188;
+}
+:root[data-theme="daylight"] {
+  color-scheme: light;
+  --bg-page: #f7f7f5;
+  --bg-card: #fff;
+  --text-primary: #111827;
+  --text-muted: #4b5563;
+  --border-subtle: #e5e7eb;
+  --accent-green: #15803d;
+  --accent-amber: #b45309;
+  --accent-red: #b91c1c;
+  --green-bg: #dcfce7;
+  --amber-bg: #fef3c7;
+  --red-bg: #fee2e2;
+  --sky: #175987;
+  --sky-bg: #e8f2fb;
+  --tile: #f4f6f8;
+  --on-selected: white;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --menu-shadow: 0 12px 32px #12293920;
+  --veil: #0f21384f;
+}
+:root[data-theme="cockpit"] {
+  color-scheme: dark;
+  --bg-page: #090b0e;
+  --bg-card: #13171e;
+  --text-primary: #f3f6fa;
+  --text-muted: #a6b2c2;
+  --border-subtle: #2a3444;
+  --accent-green: #5ce4a6;
+  --accent-amber: #ffbf61;
+  --accent-red: #ff8282;
+  --green-bg: #102e24;
+  --amber-bg: #302518;
+  --red-bg: #381d25;
+  --sky: #86caff;
+  --sky-bg: #182a3d;
+  --tile: #1b212b;
+  --on-selected: #090b0e;
+  --shadow: none;
+  --veil: #030609c9;
+}
+:root[data-theme="private-wealth"] {
+  color-scheme: light;
+  --bg-page: #f3efe8;
+  --bg-card: #fcfbf8;
+  --text-primary: #1b2a38;
+  --text-muted: #5f6b76;
+  --border-subtle: #ddd6c8;
+  --accent-green: #2e6b4e;
+  --accent-amber: #9a6518;
+  /* 4.62:1 on ochre cream. The original accent stays on the outline. */
+  --amber-ink: #946016;
+  --accent-red: #8f2d2d;
+  --green-bg: #e4f0ea;
+  --amber-bg: #f7eedb;
+  --red-bg: #f6e4e4;
+  --sky: #354f62;
+  --sky-bg: #e4ebee;
+  --tile: #f1ede5;
+  --on-selected: #fcfbf8;
+  --shadow: 0 2px 5px #58442908;
+  --menu-shadow: 0 12px 32px #45332124;
+  --veil: #26251e52;
+}
+
+/* Fixed-size control. Only the swatch changes, never the toolbar width. */
+#themePicker {
+  position: relative;
+  flex: none;
+  z-index: 6;
+}
+#themeToggle {
+  padding-inline: 12px 9px;
+  gap: 8px;
+  border-radius: 24px;
+}
+#themeToggle svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+#themeToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+#themeToggle[aria-expanded="true"] {
+  border-color: var(--sky);
+}
+#themeMenu {
+  position: absolute;
+  inset: calc(100% + 7px) 0 auto auto;
+  width: min(216px, calc(100vw - 24px));
+  max-height: 55dvh;
+  overflow: auto;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--menu-shadow);
+}
+#themeMenu button {
+  width: 100%;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  padding: 9px 11px;
+  gap: 11px;
+  font-size: 0.9rem;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  outline-offset: -2px;
+}
+#themeMenu button:is(:hover, [aria-checked="true"]) {
+  background: var(--tile);
+}
+#themeMenu [aria-checked="true"]::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  border: solid var(--sky);
+  border-width: 0 2px 2px 0;
+  margin: 0 3px 3px auto;
+  transform: rotate(45deg);
+}
+.palette {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #71809665;
+  background: linear-gradient(125deg, var(--swatches));
+}
+:root,
+[data-choice="original"] {
+  --swatches: #142b47 45%, #74d2ff 45% 73%, #55e2b4 73%;
+}
+:root[data-theme="daylight"],
+[data-choice="daylight"] {
+  --swatches: #fff 45%, #2981b3 45% 73%, #15803d 73%;
+}
+:root[data-theme="cockpit"],
+[data-choice="cockpit"] {
+  --swatches: #090b0e 45%, #4f5e72 45% 73%, #ffbf61 73%;
+}
+:root[data-theme="private-wealth"],
+[data-choice="private-wealth"] {
+  --swatches: #f3efe8 45%, #2e6b4e 45% 73%, #b88539 73%;
+}
+@media (max-width: 600px) {
+  header .actions {
+    gap: 5px;
+  }
+  #themeToggle {
+    gap: 1px;
+    padding-inline: 8px 5px;
+  }
+  #themeToggle .theme-label {
+    display: none;
+  }
+  header nav.actions > button {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 340px) {
+  header nav.actions > button {
+    font-size: 0.76rem;
+  }
+  #themeToggle svg {
+    display: none;
+  }
+  #themeToggle {
+    padding-inline: 8px;
+  }
+}
+:root[data-switching] :is(button, .action) {
+  transition: none;
+}
+
+/* Bind existing design tokens without changing the dashboard or its drawers. */
+:root[data-theme]:not([data-theme="original"]) {
+  --bg: var(--bg-page);
+  --panel: var(--bg-card);
+  --ink: var(--text-primary);
+  --muted: var(--text-muted);
+  --line: var(--border-subtle);
+  --green: var(--accent-green);
+  --amber: var(--amber-ink, var(--accent-amber));
+  --red: var(--accent-red);
+  accent-color: var(--sky);
+}
+:root[data-theme]:not([data-theme="original"]) body {
+  background: var(--bg-page);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme]:not([data-theme="original"])
+  :is(button, input, select, textarea) {
+  font-variant-numeric: tabular-nums;
+}
+/* Scope the surface overrides so Original continues to use dashboard.css. */
+[data-theme]:not([data-theme="original"])
+  :is(
+    h1 span,
+    .metric strong,
+    .allocation,
+    .dates strong,
+    #hero h2,
+    #projSummary strong,
+    #dialogContext b
+  ) {
+  color: var(--ink);
+}
+[data-theme]:not([data-theme="original"])
+  :is(
+    .allocation span:not(.red),
+    .dates,
+    .dates [aria-hidden],
+    .signal-head .weight,
+    .signal-data,
+    .signal-group h2,
+    .inspect-icon,
+    label,
+    .inactive,
+    .inspect-section .metric,
+    .inspect-section .detail
+  ),
+[data-theme]:not([data-theme="original"]) #dialogContext {
+  color: var(--muted);
+}
+[data-theme]:not([data-theme="original"]) :is(h1 small, .signal-head .weight) {
+  border-color: var(--line);
+}
+[data-theme]:not([data-theme="original"]) .signal-group > h2::after {
+  background: var(--line);
+}
+[data-theme]:not([data-theme="original"]) :is(.card, .tile),
+[data-theme]:not([data-theme="original"]) #hero {
+  background: var(--bg-card);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow);
+}
+[data-theme]:not([data-theme="original"])
+  :is(
+    .projection,
+    #modes,
+    #qaResult,
+    .notice,
+    .tag,
+    .inspect-section details,
+    #dialogBody svg.chart,
+    #dismiss
+  ) {
+  background: var(--tile);
+  border-color: var(--line);
+}
+[data-theme]:not([data-theme="original"]) :is(input, select, textarea, #basis) {
+  background-color: var(--bg-card);
+}
+[data-theme]:is([data-theme="daylight"], [data-theme="private-wealth"]) #basis {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%234b5563' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+[data-theme]:not([data-theme="original"])
+  :is(
+    #projSummary,
+    #modes button[aria-pressed="false"],
+    #sim > .actions button:not(.primary)
+  ) {
+  color: var(--ink);
+}
+[data-theme]:not([data-theme="original"]) :is(.primary, .pill.sky, #toast) {
+  background: var(--sky-bg);
+  color: var(--sky);
+  border-color: color-mix(in srgb, var(--sky) 22%, var(--line));
+}
+[data-theme]:not([data-theme="original"]) :is(button, .action):hover {
+  border-color: var(--sky);
+  background-color: var(--sky-bg);
+}
+[data-theme]:not([data-theme="original"])
+  :is(button, a, input, select, textarea, summary):focus-visible {
+  outline-color: var(--sky);
+}
+[data-theme]:not([data-theme="original"])
+  [data-inspect]:is(:hover, :focus-visible)
+  .inspect-icon {
+  color: var(--sky);
+}
+[data-theme]:not([data-theme="original"])
+  :is(#modes button[aria-pressed="true"], .presets button.active) {
+  color: var(--on-selected);
+  background: var(--sky);
+}
+[data-theme]:not([data-theme="original"]) .pill.green {
+  background: var(--green-bg);
+}
+[data-theme]:not([data-theme="original"]) :is(.pill.red, .warning) {
+  background: var(--red-bg);
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 32%, var(--line));
+}
+[data-theme]:not([data-theme="original"])
+  :is(.pill.amber, .warning.caution, .caveat) {
+  background: var(--amber-bg);
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--accent-amber) 32%, var(--line));
+}
+[data-theme]:not([data-theme="original"]) .warning button {
+  background: var(--bg-card);
+  border-color: currentColor;
+}
+[data-theme]:not([data-theme="original"]) #sheet {
+  background: var(--bg-card);
+  border-color: var(--line);
+  box-shadow: var(--menu-shadow);
+}
+[data-theme]:not([data-theme="original"]) #sheet::backdrop {
+  background: var(--veil);
+}
+[data-theme]:not([data-theme="original"]) #sheet .dialogHeader {
+  background: var(--bg-card);
+}
+[data-theme]:not([data-theme="original"]) #dismiss {
+  color: var(--ink);
+}
+[data-theme]:not([data-theme="original"]) #dismiss:hover {
+  background: var(--sky-bg);
+}
+[data-theme]:not([data-theme="original"]) .chart path:first-child {
+  stroke: var(--line);
+  fill: none;
+}
+[data-theme]:not([data-theme="original"]) .chart path:last-child {
+  stroke: var(--sky);
+}
+
+/* Extend the white surface into existing gutters. Content and hit boxes stay fixed. */
+@media (max-width: 1040px) {
+  :root[data-theme="daylight"]
+    :is(.tile, #hero, .card):not(:hover, :focus-visible) {
+    border-color: var(--bg-card);
+    box-shadow:
+      0 0 0 1px var(--bg-card),
+      0 0 0 2px var(--line),
+      0 1px 3px 2px rgba(0, 0, 0, 0.06);
+  }
+}
+:root[data-theme="cockpit"] :is(.core-lights .tile, #hero) {
+  --stripe: var(--red);
+  background: var(--bg-card);
+  border-color: #2a3444;
+  box-shadow: inset 3px 0 var(--stripe);
+}
+:root[data-theme="cockpit"]
+  :is(.core-lights .tile:has(.pill.green), #hero[data-stripe="green"]) {
+  --stripe: var(--green);
+}
+:root[data-theme="cockpit"] #hero[data-stripe="amber"] {
+  --stripe: var(--amber);
+}
+:root[data-theme="cockpit"]
+  :is(
+    .core-lights .signal-data,
+    .position .allocation span:not(.red),
+    .position .dates
+  ) {
+  color: var(--ink);
+}
+:root[data-theme="cockpit"] .signal-grid:not(.core-lights) .tile {
+  --muted: #7c8798;
+  background: #0e1116;
+  border-color: #1c222d;
+  color: #c6cfdb;
+  box-shadow: none;
+}
+:root[data-theme="cockpit"] [data-inspect]:is(:hover, :focus-visible) {
+  border-color: var(--sky);
+}
+:root[data-theme="cockpit"] :is(.position .eyebrow, .signal-group > h2) {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+/* An inline slot keeps the release badge anchored to its original type metrics. */
+.title-slot,
+.title-slot strong {
+  font-weight: inherit;
+}
+@media (min-width: 601px) {
+  :root[data-theme="private-wealth"] .title-slot {
+    display: inline-block;
+    position: relative;
+    white-space: nowrap;
+  }
+  :root[data-theme="private-wealth"] .title-slot::before {
+    content: "Market Regime ";
+    visibility: hidden;
+  }
+  :root[data-theme="private-wealth"] .title-slot::after {
+    content: "Super-Composite HQ";
+    font-weight: 500;
+    visibility: hidden;
+  }
+  :root[data-theme="private-wealth"] .title-slot strong {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+:root[data-theme="private-wealth"]
+  :is(.title-slot strong, .sheet h1, .position .allocation) {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.025em;
+}
+:root[data-theme="private-wealth"] .position .allocation span {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}

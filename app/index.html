@@ -11,11 +11,23 @@
 <body>
 <main class="container dashboard-home">
  <header>
-  <div class="brand"><img src="/hq-180.png" width="42" height="42" alt=""><div><h1>Market Regime <span>Super-Composite HQ</span> <small>v4.6.6</small></h1><div class="freshness"><span class="sub" id="ageBadge" aria-live="polite">Checking the latest NYSE session…</span><span class="pill sky" id="eodStatus" role="status" hidden></span></div></div></div>
+  <div class="brand"><img src="/hq-180.png" width="42" height="42" alt=""><div><h1><b class="title-slot"><strong>Market Regime <span>Super-Composite HQ</span></strong></b> <small>v4.6.6</small></h1><div class="freshness"><span class="sub" id="ageBadge" aria-live="polite">Checking the latest NYSE session…</span><span class="pill sky" id="eodStatus" role="status" hidden></span></div></div></div>
   <nav class="actions" aria-label="Dashboard tools">
    <button id="copy" class="primary"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9q0 1 2 1"/></svg>Copy Summary</button>
    <button id="alerts"><svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 1 1 14 0q0 4 2 7H3q2-3 2-7M10 20q2 3 4 0"/></svg>Alerts</button>
    <button id="settings"><svg viewBox="0 0 24 24"><path d="M3 6h6m6 0h6M3 17h10m6 0h2"/><circle cx="12" cy="6" r="3"/><circle cx="16" cy="17" r="3"/></svg>Settings</button>
+   <div id="themePicker">
+    <button type="button" id="themeToggle" aria-label="Theme: Original" aria-haspopup="menu" aria-controls="themeMenu" aria-expanded="false">
+     <span class="palette" aria-hidden="true"></span><span class="theme-label">Theme</span>
+     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+    </button>
+    <div id="themeMenu" role="menu" aria-label="Theme" hidden>
+     <button type="button" role="menuitemradio" tabindex="-1" data-choice="original"><span class="palette" aria-hidden="true"></span>Original</button>
+     <button type="button" role="menuitemradio" tabindex="-1" data-choice="daylight"><span class="palette" aria-hidden="true"></span>Daylight Brief</button>
+     <button type="button" role="menuitemradio" tabindex="-1" data-choice="cockpit"><span class="palette" aria-hidden="true"></span>Cockpit Focus</button>
+     <button type="button" role="menuitemradio" tabindex="-1" data-choice="private-wealth"><span class="palette" aria-hidden="true"></span>Private Wealth</button>
+    </div>
+   </div>
   </nav>
  </header>
  <div id="modes" role="group" aria-label="Decision mode"><button id="btnBase" aria-pressed="true">Core Base (ME)</button><button id="btnEP" aria-pressed="false">Extra-Patient (ME)</button></div>

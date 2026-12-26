@@ -14,9 +14,23 @@ if (!manifest.project_id || manifest.d1 !== "DB")
 const spec = json("seed/spec.json"),
   initial = json("seed/close.json"),
   sessions = json("seed/sessions.json");
-const css = read("app/dashboard.css");
-const file = (name) =>
-  read("app/" + name + ".html").replace("/*APP_CSS*/", () => css);
+const originalCss = read("app/dashboard.css");
+const css = originalCss + "\n" + read("app/themes.css");
+// Choose the presentation before the first paint, also on the reference pages.
+const themeHead =
+  '<meta name="application-version" content="v4.6.6-themes">' +
+  "<script>" +
+  read("app/themes.js") +
+  "</script>";
+const file = (name) => {
+  const page = read("app/" + name + ".html");
+  // The methodology archive is intentionally script-free.
+  if (name === "methodology")
+    return page.replace("/*APP_CSS*/", () => originalCss);
+  return page
+    .replace("<style>", () => themeHead + "<style>")
+    .replace("/*APP_CSS*/", () => css);
+};
 const worker = [
   "model",
   "validation",
