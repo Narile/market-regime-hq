@@ -20,6 +20,7 @@ const worker = [
   "model",
   "market",
   "providers",
+  "sectors",
   "operations",
   "integrity",
   "ledger",
@@ -59,6 +60,7 @@ const tests = spec.qa_parity_test_vectors.map((v) => {
   };
 });
 const clientSpec = {
+  c06: spec.tier_3_tactical_radar_info_only.signals.c06,
   version: spec.version,
   qa_parity_test_vectors: spec.qa_parity_test_vectors.map(
     ({ name, ...fields }) => fields,
@@ -109,6 +111,14 @@ const files = {
         execution:
           "T+1 close, 3:45–3:55 PM ET via marketable limit orders. On 1 PM ET half-days the window is 12:45–12:55 PM ET.",
         radar_baseline: initial.diagnostics.radar,
+        breadth: {
+          id: "C06",
+          title: "Sector Breadth",
+          source: "/api/sector-breadth",
+          period: 50,
+          symbols: spec.tier_3_tactical_radar_info_only.signals.c06.symbols,
+          points: 0,
+        },
         baseline: initial.day,
         tnx_at: initial.diagnostics.tnx_at,
       },

@@ -125,6 +125,14 @@
         "display_format": "Live ^TNX level, HH:MM:SS ET timestamp, 10Y 63d range position (%), and Active/Clear badge",
         "shadow_overlay_rule": "Rate-stress warning active ONLY when Core == 1/2 Amber and T65 > 80%"
       },
+      "c06": {
+        "title": "C06 · Sector Breadth",
+        "symbols": ["XLB","XLE","XLF","XLI","XLK","XLP","XLU","XLV","XLY"],
+        "window": 50,
+        "rule": "Count closes strictly above each ETF's 50-session SMA. WASHOUT for 0 or 1, NORMAL for 2 through 9. All 9 series must be complete.",
+        "points": 0,
+        "caption": "Informational cue for waiting/new cash only (up to 25% tranche, 63d) — never overrides Core."
+      },
       "t11_vix_move": {
         "display_format": "VIX and MOVE vs. their own 756 published closes. VIX gap > 5 and MOVE gap < 0 starts a 63-session hold. VIX gap > 5 and MOVE gap > 15 displays DANGER. Missing ^MOVE displays MOVE MISSING. T65 must be clear for a tailwind.",
         "ablation_note": "Single-component ablation shows calm ^MOVE alone drives most of T11's validated sealed-data edge (p = 0.048 across 77 tests)."

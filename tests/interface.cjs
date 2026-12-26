@@ -3,8 +3,24 @@ const assert = require("node:assert/strict");
 const wait = () => new Promise((done) => setTimeout(done, 45));
 (async () => {
   Date.now = () => Date.parse("2026-12-25T19:00Z");
-  const { setup } = await import("./helpers.mjs");
+  const { api, setup } = await import("./helpers.mjs");
   const { env, ctx, req, db } = setup();
+  const capture = require("../evidence/sectors.json");
+  const series = Object.fromEntries(
+    capture.sectors.map((s) => [
+      s.symbol,
+      new Map(capture.dates.map((d, i) => [d, { close: s.values[i] }])),
+    ]),
+  );
+  const sampleBreadth = {
+    ...api.sectorResult(capture.dates.at(-1), series),
+    source: "Yahoo Finance",
+  };
+  db.prepare("INSERT INTO breadth_cache VALUES(1,?,?,?)").run(
+    sampleBreadth.day,
+    Date.now() / 1000,
+    JSON.stringify(sampleBreadth),
+  );
   const handler = (await import("../dist/server/index.js")).default;
   const get = async (path, v) => handler.fetch(req(path, v), env, ctx);
   const html = await (await get("/")).text();
@@ -64,7 +80,21 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("qaResult"), /^10\/10/, text("qaResult"));
     const ban =
       /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
-    assert.equal(d.querySelectorAll("#radar button").length, 2);
+    assert.equal(d.querySelectorAll("#radar button").length, 3);
+    assert.match(text("breadth"), /C06 · Sector Breadth/);
+    assert.match(text("breadth"), /3 \/ 9 > 50-DMA/);
+    assert.match(text("breadth"), /NORMAL/);
+    assert.match(text("breadth"), /0 pts/);
+    assert.ok(
+      text("breadth").includes(
+        "Informational cue for waiting/new cash only (up to 25% tranche, 63d) — never overrides Core.",
+      ),
+    );
+    await click("breadth");
+    assert.equal(d.querySelectorAll(".sector-table tbody tr").length, 9);
+    assert.match(text("dialogBody"), /XLI/);
+    assert.match(text("dialogBody"), /166\.3814/);
+    await click("dismiss");
     assert.match(text("move"), /QUIET/);
     assert.match(text("move"), /14\.82 vs\. 17\.74/);
     assert.match(text("move"), /82\.73 vs\. 90\.95/);
@@ -122,6 +152,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       button.click();
       await wait();
       assert.equal(Number(text("scoreVal")), [59, 64, 100, 78, 67, 11][n++]);
+      assert.match(text("breadth"), /Observed · 2026-12-24/);
+      assert.match(text("breadth"), /3 \/ 9 > 50-DMA/);
       if (n === 2) {
         assert.match(text("yearFlag"), /ACTIVE/);
         assert.match(text("calStatus"), /15\/15/);
@@ -172,7 +204,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 7 dialogs, Escape, calendar pills, simulator precision, T11 averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, 8 dialogs, C06 details, Escape, calendar pills, simulator precision, T11 averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

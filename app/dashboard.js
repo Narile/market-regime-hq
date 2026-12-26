@@ -258,8 +258,173 @@ function render() {
     para(
       "Informational only. Supplied study attributes most of T11's edge to calm ^MOVE alone.",
     );
+  renderBreadth();
   if ($("sheet").open) context();
 }
+// Breadth is a completed-session observation, independent of both execution modes.
+const sectorNames = {
+  XLB: "Materials",
+  XLE: "Energy",
+  XLF: "Financials",
+  XLI: "Industrials",
+  XLK: "Technology",
+  XLP: "Consumer staples",
+  XLU: "Utilities",
+  XLV: "Health care",
+  XLY: "Consumer discretionary",
+};
+let breadth = null,
+  breadthBusy = false,
+  breadthRetry,
+  breadthFromCache = false;
+const breadthKey = "regime:461:breadth";
+function renderBreadth() {
+  const b = breadth;
+  const ok = Number.isInteger(b?.count);
+  const label = ok ? b.state : breadthBusy ? "CHECKING" : "UNAVAILABLE";
+  const incomplete = b?.missing?.length
+    ? "Missing · " + b.missing.join(", ")
+    : "Waiting for all nine closes";
+  const parts =
+    b?.sectors
+      ?.map(
+        (x) =>
+          '<span class="' +
+          (x.above == null ? "absent" : x.above ? "above" : "") +
+          '"></span>',
+      )
+      .join("") || "";
+  const day = b?.day
+    ? (breadthFromCache ? "Cached · " : sim ? "Observed · " : "Close · ") +
+      b.day +
+      " ET"
+    : "Sector closes";
+  $("breadth").innerHTML =
+    head(
+      spec.c06.title,
+      label,
+      label === "WASHOUT" ? "amber" : label === "NORMAL" ? "sky" : "inactive",
+    ) +
+    value(ok ? b.count + " / 9 > 50-DMA" : "— / 9 > 50-DMA") +
+    (parts
+      ? '<span aria-hidden="true" class="sector-bars">' + parts + "</span>"
+      : "") +
+    row(day, "0 pts") +
+    (ok
+      ? para(
+          b.sectors
+            .filter((x) => x.above)
+            .map((x) => x.symbol)
+            .join(" · ") || "None above average",
+        )
+      : para(incomplete)) +
+    para(spec.c06.caption);
+  $("breadth").disabled = !b;
+}
+function validBreadth(data) {
+  if (
+    !data ||
+    !indexByDay.has(data.day) ||
+    data.id !== "C06" ||
+    data.points !== 0 ||
+    data.sectors?.length !== 9
+  )
+    return false;
+  if (!spec.c06.symbols.every((s, i) => data.sectors[i].symbol === s))
+    return false;
+  if (data.count === null)
+    return data.state === "UNAVAILABLE" && data.missing?.length > 0;
+  return (
+    data.sectors.every(
+      (x) =>
+        typeof x.above === "boolean" &&
+        Number.isFinite(x.close) &&
+        Number.isFinite(x.sma50),
+    ) &&
+    data.count === data.sectors.filter((x) => x.above).length &&
+    data.state === (data.count <= 1 ? "WASHOUT" : "NORMAL")
+  );
+}
+async function updateBreadth() {
+  if (breadthBusy) return;
+  clearTimeout(breadthRetry);
+  breadthBusy = true;
+  const day = sessions.findLast((s) => s[2] + 900 <= now())?.[0];
+  if (breadth?.day !== day) breadth = null;
+  renderBreadth();
+  try {
+    const b = await api("sector-breadth");
+    if (b.checking) {
+      breadthRetry = setTimeout(updateBreadth, 4000);
+      return;
+    }
+    ensure(validBreadth(b));
+    breadth = b;
+    breadthFromCache = false;
+    if (b.count !== null) cache(breadthKey, JSON.stringify(b));
+    else breadthRetry = setTimeout(updateBreadth, 185000);
+  } catch {
+    let old;
+    try {
+      old = JSON.parse(getCache(breadthKey));
+    } catch {}
+    breadth = old?.day === day && validBreadth(old) ? old : null;
+    breadthFromCache = !!breadth;
+  } finally {
+    breadthBusy = false;
+    renderBreadth();
+  }
+}
+$("breadth").onclick = () => {
+  const b = breadth;
+  if (!b) return;
+  const rows = b.sectors
+    .map((x) => {
+      const flag =
+        x.above == null
+          ? "Missing"
+          : x.above
+            ? "Above"
+            : x.close === x.sma50
+              ? "Equal"
+              : "Below";
+      return (
+        '<tr><th scope="row">' +
+        esc(x.symbol) +
+        "<small>" +
+        esc(sectorNames[x.symbol]) +
+        "</small></th><td>" +
+        fmt(x.close) +
+        "</td><td>" +
+        fmt(x.sma50, 4) +
+        '</td><td class="' +
+        (x.above ? "sky" : "") +
+        '">' +
+        flag +
+        "</td></tr>"
+      );
+    })
+    .join("");
+  dialog(
+    spec.c06.title,
+    row((breadthFromCache ? "Cached · " : "") + b.source, b.day + " ET") +
+      head(
+        b.count === null ? "No complete reading" : b.count + " / 9 > 50-DMA",
+        b.state,
+        b.state === "NORMAL" ? "sky" : "amber",
+      ) +
+      para(
+        "Each average includes the latest completed session. Only a close strictly above the unrounded 50-day average counts. Zero or one above is a washout.",
+      ) +
+      '<table class="sector-table"><thead><tr><th scope="col">ETF</th><th scope="col">Close</th><th scope="col">50-DMA</th><th scope="col">Status</th></tr></thead><tbody>' +
+      rows +
+      "</tbody></table>" +
+      para(
+        "Observed data · 0 points · No change to Share in Force. Simulator inputs do not affect this reading.",
+      ) +
+      para(spec.c06.caption),
+  );
+};
 async function api(path, post) {
   const resp = await fetch("/api/" + path, {
     cache: "no-store",
@@ -300,6 +465,7 @@ function validBundle(b) {
 async function refresh(manual = false) {
   if (syncing) return;
   syncing = true;
+  void updateBreadth();
   $("sync").disabled = true;
   try {
     const b = validBundle(await api("regime-snapshot"));

@@ -1,0 +1,67 @@
+{
+  "id": "C06",
+  "day": "2026-12-24",
+  "period": 50,
+  "count": 3,
+  "total": 9,
+  "state": "NORMAL",
+  "points": 0,
+  "missing": [],
+  "sectors": [
+    {
+      "symbol": "XLB",
+      "close": 49.72999954223633,
+      "sma50": 51.068600006103516,
+      "above": false
+    },
+    {
+      "symbol": "XLE",
+      "close": 62.08000183105469,
+      "sma50": 63.41719985961914,
+      "above": false
+    },
+    {
+      "symbol": "XLF",
+      "close": 56.099998474121094,
+      "sma50": 56.23380012512207,
+      "above": false
+    },
+    {
+      "symbol": "XLI",
+      "close": 169.66000366210938,
+      "sma50": 166.38140045166017,
+      "above": true
+    },
+    {
+      "symbol": "XLK",
+      "close": 167.55999755859375,
+      "sma50": 169.06359985351563,
+      "above": false
+    },
+    {
+      "symbol": "XLP",
+      "close": 89.01000213623047,
+      "sma50": 89.87919982910157,
+      "above": false
+    },
+    {
+      "symbol": "XLU",
+      "close": 43.689998626708984,
+      "sma50": 43.16240005493164,
+      "above": true
+    },
+    {
+      "symbol": "XLV",
+      "close": 181.47999572753906,
+      "sma50": 182.02620025634766,
+      "above": false
+    },
+    {
+      "symbol": "XLY",
+      "close": 119.01000213623047,
+      "sma50": 117.21260025024414,
+      "above": true
+    }
+  ],
+  "source": "Yahoo Finance"
+}

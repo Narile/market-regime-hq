@@ -607,3 +607,130 @@ test("T+1 calendar honors short sessions, year boundary, and January versus Sept
   assert.equal(api.cycleLabel("2027-07-01"), "OFF (Arms Jan 1, 2031)");
   assert.equal(api.cycle("2027-09-01").t18, 1);
 });
+
+const sectorKeys = "XLB XLE XLF XLI XLK XLP XLU XLV XLY".split(" ");
+const sectorDates = sessions
+  .filter((r) => r[0] <= initial.day)
+  .slice(-50)
+  .map((r) => r[0]);
+function sectorFixtures(n) {
+  return Object.fromEntries(
+    sectorKeys.map((sym, i) => [
+      sym,
+      new Map(
+        sectorDates.map((day, j) => [
+          day,
+          { close: 100.1 + (j === 49 && i < n ? 0.01 : 0), adj: 1 },
+        ]),
+      ),
+    ]),
+  );
+}
+test("C06 real close replay, dates, exact ties, and all washout thresholds", async () => {
+  const data = JSON.parse(
+    (await import("node:fs")).readFileSync("evidence/sectors.json", "utf8"),
+  );
+  assert.deepEqual(sectorDates, data.dates);
+  assert.deepEqual(
+    spec.tier_3_tactical_radar_info_only.signals.c06.symbols,
+    sectorKeys,
+  );
+  const series = Object.fromEntries(
+    data.sectors.map((s) => [
+      s.symbol,
+      new Map(data.dates.map((d, i) => [d, { close: s.values[i] }])),
+    ]),
+  );
+  const reading = api.sectorResult(initial.day, series);
+  assert.equal(reading.count, 3);
+  assert.equal(reading.state, "NORMAL");
+  assert.deepEqual(
+    reading.sectors.filter((r) => r.above).map((r) => r.symbol),
+    ["XLI", "XLU", "XLY"],
+  );
+  for (const [i, r] of reading.sectors.entries()) {
+    assert(Math.abs(r.sma50 - data.sectors[i].sma50) < 1e-10);
+    assert.equal(r.above, data.sectors[i].above);
+  }
+  for (const n of [0, 1, 2, 3, 9]) {
+    const f = sectorFixtures(n);
+    f.XLB.set("2026-12-28", { close: 0.1 });
+    const r = api.sectorResult(initial.day, f);
+    assert.equal(r.count, n);
+    assert.equal(r.state, n < 2 ? "WASHOUT" : "NORMAL");
+    assert.equal(r.points, 0);
+  }
+  assert.equal(api.sectorDay(ts("2026-12-24T18:14Z")), "2026-12-23");
+  assert.equal(api.sectorDay(ts("2026-12-24T18:15Z")), "2026-12-24");
+  assert.equal(api.sectorDay(ts("2026-12-28T20:59Z")), "2026-12-24");
+  assert.equal(api.sectorDay(ts("2026-12-28T21:15Z")), "2026-12-28");
+});
+test("C06 never treats a missing sector, incomplete history or data error as washout", async () => {
+  const series = sectorFixtures(1);
+  series.XLB.delete(sectorDates.at(-1));
+  series.XLU.delete(sectorDates[0]);
+  series.XLF.set(sectorDates[12], { close: NaN });
+  const r = await api.fetchSectors(
+    {
+      getEquityHistory: async (sym) => {
+        if (sym === "XLE") throw Error("unavailable");
+        return series[sym];
+      },
+    },
+    initial.day,
+  );
+  assert.deepEqual(r.missing, ["XLB", "XLE", "XLF", "XLU"]);
+  assert.equal(r.state, "UNAVAILABLE");
+  assert.equal(r.count, null);
+  assert.equal(r.points, 0);
+});
+test("C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger", async () => {
+  const { send, db } = setup();
+  const snapshots = async () =>
+    Promise.all(
+      [
+        "regime-snapshot?mode=base_me",
+        "regime-snapshot?mode=extra_patient_me",
+        "alerts",
+        "ledger.csv",
+        "ledger/verify",
+      ].map(async (path) => await (await send("/api/" + path)).text()),
+    );
+  await send("/api/regime-snapshot"); // Initialize the disposable ledger before taking the comparison.
+  const original = await snapshots();
+  const saved = globalThis.fetch;
+  let calls = 0;
+  try {
+    for (const n of [0, 1, 2, 9]) {
+      const fixtures = sectorFixtures(n);
+      db.exec("DELETE FROM breadth_cache");
+      globalThis.fetch = async (url) => {
+        const symbol = new URL(url).pathname.split("/").pop();
+        calls++;
+        const bars = fixtures[symbol];
+        return Response.json({
+          chart: {
+            result: [
+              {
+                meta: { symbol },
+                timestamp: sectorDates.map((d) => ts(d + "T15:00Z")),
+                indicators: {
+                  quote: [{ close: [...bars.values()].map((v) => v.close) }],
+                },
+              },
+            ],
+          },
+        });
+      };
+      const one = await (await send("/api/sector-breadth")).json();
+      const two = await (await send("/api/sector-breadth")).json();
+      assert.equal(one.count, n);
+      assert.deepEqual(one, two);
+      assert.equal(one.state, n <= 1 ? "WASHOUT" : "NORMAL");
+      assert.deepEqual(await snapshots(), original);
+    }
+    assert.equal(calls, 36);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});

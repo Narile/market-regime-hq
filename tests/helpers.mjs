@@ -18,6 +18,7 @@ const api = Function(
       "model",
       "market",
       "providers",
+      "sectors",
       "operations",
       "integrity",
       "ledger",
@@ -26,7 +27,7 @@ const api = Function(
       .map((k) => read("worker/" + k + ".js"))
       .join("\n")
       .split("export default")[0] +
-    ";return {radarHistory,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts);
 export function setup() {
   const db = new DatabaseSync(":memory:");
@@ -35,6 +36,7 @@ export function setup() {
   db.exec(read("drizzle/0002_production.sql"));
   db.exec(read("drizzle/0003_month_end.sql"));
   db.exec(read("drizzle/0004_audit.sql"));
+  db.exec(read("drizzle/0005_breadth.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

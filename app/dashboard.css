@@ -358,7 +358,7 @@ button svg {
   flex: 1;
 }
 #radar {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .tile {
@@ -551,8 +551,13 @@ footer {
   .cols {
     grid-template-columns: 1fr;
   }
+}
+@media (min-width: 601px) and (max-width: 940px) {
   #radar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #breadth {
+    grid-column: 1/-1;
   }
 }
 @media (max-width: 800px) {
@@ -740,4 +745,54 @@ footer {
   background: #0c1527
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23b6c5da' stroke-width='1.6'/%3E%3C/svg%3E")
     right 12px center/16px 16px no-repeat;
+}
+.sector-bars {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+}
+.sector-bars span {
+  display: block;
+  border-radius: 3px;
+  height: 7px;
+  background: #3f516d;
+}
+.sector-bars .above {
+  background: var(--sky);
+}
+.sector-bars .absent {
+  background: transparent;
+  border: 1px dashed var(--muted);
+}
+.sector-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.91rem;
+  font-variant-numeric: tabular-nums;
+}
+.sector-table td,
+.sector-table th {
+  padding: 0.6em 0.2em;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.sector-table th:first-child {
+  text-align: left;
+}
+.sector-table thead {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.sector-table small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (max-width: 440px) {
+  .sector-table small {
+    display: none;
+  }
+  .sector-table {
+    font-size: 0.83rem;
+  }
 }

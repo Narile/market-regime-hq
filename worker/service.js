@@ -162,6 +162,8 @@ async function route(request, env, ctx, now) {
     return send({ half_day: true, ...(await marketStatus(env, now)) });
   }
   if (get && p === "/api/operations") return send(await marketStatus(env, now));
+  if (get && p === "/api/sector-breadth")
+    return send(await sectorReading(env, now));
   if (get && p === "/api/feed-status") return send(await checkSource(env, now));
   if (
     get &&
