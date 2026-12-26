@@ -1,0 +1,344 @@
+// Keep the vendor's daily bar timestamp distinct from the time HQ saw it.
+function observedPrint(symbol, rows, day, at) {
+  const i = indexByDay.get(day),
+    q = rows.get(day);
+  ensure(
+    positive(q?.close) && positive(q.adj) && q.bar_at?.slice(0, 10) === day,
+  );
+  const print = {
+    symbol,
+    day,
+    source: rows.source,
+    bar_at: q.bar_at,
+    observed_at: at,
+    close: q.close,
+    adjClose: q.adj,
+  };
+  if (symbol === "SPY") return { ...print, ...trend(rows, i) };
+  const start = dates[i - 63],
+    prior = rows.get(start);
+  ensure(positive(prior?.adj));
+  return {
+    ...print,
+    start,
+    start_adj: prior.adj,
+    end_adj: q.adj,
+    return_pct: roc(q.adj, prior.adj),
+  };
+}
+function nearTieEvidence(snap, q) {
+  ensure(
+    q?.day === snap.day && [1, 2].includes(q.slot),
+    "NEAR-TIE · Awaiting dual quotes",
+  );
+  return {
+    day: snap.day,
+    slot: q.slot,
+    yahoo: snap.diagnostics.yahoo_prints,
+    tiingo: q.tiingoPrints,
+  };
+}
+function verifyTie(snap, evidence, now) {
+  const { day, inputs: s } = snap;
+  const missing = "NEAR-TIE · Both dated vendor prints required";
+  ensure(evidence?.day === day && isME(day), missing);
+  const readings = [];
+  for (const [source, prints] of [
+    ["Yahoo Finance", evidence.yahoo],
+    ["Tiingo EOD", evidence.tiingo],
+  ]) {
+    for (const symbol of coreSymbols) {
+      const p = prints?.[symbol];
+      ensure(
+        p?.symbol === symbol &&
+          p.day === day &&
+          p.source === source &&
+          positive(p.close) &&
+          positive(p.adjClose) &&
+          instant(p.observed_at) >= sessions[indexByDay.get(day)][2] + 900 &&
+          instant(p.observed_at) <= now &&
+          instant(p.bar_at) <= instant(p.observed_at) &&
+          p.bar_at.slice(0, 10) === day,
+        missing,
+      );
+      if (symbol === "SPY")
+        ensure(
+          p.spy === p.close &&
+            positive(p.sma) &&
+            Number.isInteger(p.epPassCount) &&
+            p.epPassCount >= 0 &&
+            p.epPassCount <= 126 &&
+            p.epPct === (100 * p.epPassCount) / 126,
+          missing,
+        );
+      else
+        ensure(
+          p.start === dates[indexByDay.get(day) - 63] &&
+            positive(p.start_adj) &&
+            p.end_adj === p.adjClose &&
+            p.return_pct === roc(p.end_adj, p.start_adj),
+          missing,
+        );
+    }
+    const { SPY, HYG, LQD } = prints;
+    const raw = {
+      spy: SPY.close,
+      sma: SPY.sma,
+      epPct: SPY.epPct,
+      hyg: HYG.return_pct,
+      lqd: LQD.return_pct,
+    };
+    if (source === "Yahoo Finance")
+      ensure(
+        Object.keys(raw).every((k) => s[k] === raw[k]) &&
+          ["HYG", "LQD"].every((k) =>
+            ["start_adj", "end_adj"].every(
+              (field) => prints[k][field] === snap.diagnostics.credit[k][field],
+            ),
+          ),
+        missing,
+      );
+    readings.push({
+      source,
+      trend_diff: percentChange(raw.spy, raw.sma),
+      credit_spread: adjustedSpread(raw.hyg, raw.lqd),
+      epPct: raw.epPct,
+    });
+  }
+  const [primary, secondary] = readings;
+  if (
+    primary.trend_diff >= 0 !== secondary.trend_diff >= 0 ||
+    primary.credit_spread > 0 !== secondary.credit_spread > 0 ||
+    primary.epPct >= 20 !== secondary.epPct >= 20
+  )
+    throw Object.assign(new Error(mismatchMessage), {
+      code: "POLARITY",
+      details: { primary, secondary, near_tie_quotes: evidence },
+    });
+  return true;
+}
+async function recordTie(db, snap, q, now) {
+  const evidence = nearTieEvidence(snap, q);
+  let error = null;
+  try {
+    verifyTie(snap, evidence, now);
+  } catch (e) {
+    if (e.code !== "POLARITY") throw e;
+    error = e;
+  }
+  const coreOK = coreSymbols.every((k) => {
+    const row = q.checks?.find((x) => x.symbol === k);
+    return sameSession(row, snap.day) && row.bps <= 10 && !row.pending.length;
+  });
+  await db
+    .prepare(
+      "INSERT OR IGNORE INTO tie_evidence465(day,slot,checked_at,status,quotes) VALUES(?,?,?,?,?)",
+    )
+    .bind(
+      snap.day,
+      q.slot,
+      stamp(now),
+      error ? "disagreement" : coreOK ? "agreed" : "pending",
+      JSON.stringify(evidence),
+    )
+    .run();
+  if (error) {
+    await db
+      .prepare(
+        "INSERT INTO discrepancies46(day,detected,details) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET detected=excluded.detected,details=excluded.details,reviewed=NULL,reason=NULL",
+      )
+      .bind(snap.day, now, JSON.stringify(error.details))
+      .run();
+    throw error;
+  }
+  ensure(coreOK, "NEAR-TIE · Core vendor check pending");
+  snap.diagnostics.near_tie_quotes = evidence;
+}
+async function verifyObservation(env, snap, now, review = false) {
+  validateInputs(snap.inputs, snap.diagnostics, snap.day);
+  check(
+    instant(snap.as_of) <= now &&
+      instant(snap.as_of) >=
+        sessions[indexByDay.get(snap.day)][snap.locked ? 2 : 1] +
+          (snap.locked ? 900 : 0),
+    "observation timestamp",
+  );
+  if (
+    !snap.locked ||
+    !isME(snap.day) ||
+    (!review && !model(snap.inputs).near_tie)
+  )
+    return;
+  ensure(now < fillTime(snap.day), "NEAR-TIE · Execution window passed");
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO staged465(day,snapshot) VALUES(?,?)",
+  )
+    .bind(snap.day, JSON.stringify(snap))
+    .run();
+  ensure(
+    checkSlot(snap.day, now) > 0 || et(now).day > snap.day,
+    "NEAR-TIE · Awaiting Tiingo EOD confirmation",
+  );
+  const q =
+    sectorDay(now) === snap.day
+      ? await eodCheck(env, now)
+      : await cachedCheck(env.DB, snap.day, 2);
+  await recordTie(env.DB, snap, q, now);
+}
+
+// An owner-linked job signs its own ET date and fixed job name. The request
+// cannot supply prices, outcomes, dates, counters or fabricated historical runs.
+const scheduledJobs = {
+  early_close: "13:15",
+  eod_close: "16:15",
+  eod_verification: "17:45",
+  correction_verification: "20:15",
+};
+async function signedJob(request, env, name, now) {
+  if (!Object.hasOwn(scheduledJobs, name) || !env.HQ_SCHEDULE_IDS) return false;
+  const id = JSON.parse(env.HQ_SCHEDULE_IDS)[name];
+  const signature = request.headers.get("X-HQ-Run") || "";
+  if (!id || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(id),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  return crypto.subtle.verify(
+    "HMAC",
+    key,
+    Uint8Array.from(signature.match(/../g), (h) => parseInt(h, 16)),
+    enc.encode(name + "|" + et(now).day),
+  );
+}
+async function runScheduled(env, now, ctx, clock, name) {
+  const local = et(now).day,
+    session = sessions[indexByDay.get(local)];
+  const receipt = {
+    job_name: name,
+    run_at_et: writtenET(stamp(now)),
+    market_date: local,
+    status: "failed",
+    symbols_verified: 0,
+  };
+  let result = {};
+  const time = eodClock.format(new Date(now * 1000)),
+    start = scheduledJobs[name];
+  const early = session && session[2] - session[1] === 12600;
+  const verification = name.endsWith("_verification");
+  try {
+    if (!session || (!verification && early !== (name === "early_close")))
+      receipt.status = "skipped";
+    else if (
+      time < start ||
+      Number(time.slice(0, 2)) * 60 +
+        Number(time.slice(3)) -
+        Number(start.slice(0, 2)) * 60 -
+        Number(start.slice(3)) >=
+        75
+    )
+      receipt.status = "outside_window";
+    else {
+      result = await settlementRun(env, now, ctx, clock);
+      const report = await verifyLedger(env.DB);
+      const locked =
+        result.locked && result.day === local && result.ledger.last === local;
+      if (locked) {
+        const snap = await latest(env.DB);
+        validateInputs(snap.inputs, snap.diagnostics, local);
+        receipt.symbols_verified = symbols.length;
+      }
+      let ok = locked && report.verified && !result.fault && !result.stale;
+      if (verification) {
+        const q = await cachedCheck(env.DB, local, ledgerSlot(local, now));
+        receipt.symbols_verified = twelve.filter((k) =>
+          q?.checks?.some(
+            (x) =>
+              x.symbol === k &&
+              sameSession(x, local) &&
+              !x.divergent &&
+              !x.pending.length,
+          ),
+        ).length;
+        ok =
+          ok &&
+          q?.state === "verified" &&
+          q.slot === (name === "eod_verification" ? 1 : 2) &&
+          validateComparison(q, local, now) &&
+          report.latest.reading_date_et === local &&
+          report.latest.crossCheckStatus === "verified" &&
+          report.head_sha256 === result.audit?.head_sha256;
+      }
+      receipt.status = ok
+        ? "verified"
+        : result.refreshing || !locked || result.etfCheck?.state === "checking"
+          ? "pending"
+          : "review";
+    }
+  } catch {
+    receipt.status = "failed";
+  }
+  await env.DB.prepare(
+    "INSERT INTO receipts465(job_name,run_at_et,market_date,status,symbols_verified) VALUES(?,?,?,?,?)",
+  )
+    .bind(
+      name,
+      receipt.run_at_et,
+      local,
+      receipt.status,
+      receipt.symbols_verified,
+    )
+    .run();
+  return { ...result, receipt };
+}
+async function receipts(db) {
+  const latest_verified = await db
+    .prepare(
+      "SELECT job_name,run_at_et,market_date,status,symbols_verified FROM receipts465 WHERE status='verified' ORDER BY run_at_et DESC,id DESC LIMIT 1",
+    )
+    .first();
+  const recent = (
+    await db
+      .prepare(
+        "SELECT job_name,run_at_et,market_date,status,symbols_verified FROM receipts465 ORDER BY id DESC LIMIT 30",
+      )
+      .all()
+  ).results;
+  return { latest_verified, recent };
+}
+function receiptPanel(log) {
+  const last = log.latest_verified;
+  return (
+    '<h2>Latest verified cron run</h2><p class="sub">' +
+    (last
+      ? escapeText(
+          last.run_at_et +
+            " · " +
+            last.job_name +
+            " · " +
+            last.symbols_verified +
+            " symbols verified",
+        )
+      : "Awaiting the first verified scheduled run.") +
+    "</p><details><summary>Automation run log</summary>" +
+    log.recent
+      .map(
+        (x) =>
+          '<p class="sub">' +
+          escapeText(
+            [
+              x.job_name,
+              x.run_at_et,
+              "Market date " + x.market_date,
+              x.status,
+              x.symbols_verified + " symbols verified",
+            ].join(" · "),
+          ) +
+          "</p>",
+      )
+      .join("") +
+    '<a href="/api/receipts">View receipts (JSON)</a></details>'
+  );
+}

@@ -135,10 +135,10 @@ function t11(s) {
   const start = held.t11Start ?? (triggered ? s.day : null);
   const remaining = held.t11SessionsRemaining || (triggered ? T11_HOLD : 0);
   // A valid, clear close ends a danger override, without resetting the hold.
-  // Preserve the original standalone, single-date simulator convention.
+
   let status = signal;
   if (start && (signal === "QUIET" || triggered)) {
-    status = !s.t11Simulation && s.t65 > 80 ? T11_NEUTRALIZED : T11_ACTIVE;
+    status = s.t65 > 80 ? T11_NEUTRALIZED : T11_ACTIVE;
   }
   return {
     vix_gap,
@@ -161,7 +161,11 @@ function model(input, mode = "base_me", date = input.day) {
     s.ratioInput === true
       ? percentChange(s.credit, s.credit_sma200)
       : adjustedSpread(s.hyg, s.lqd);
-  const trend = ep ? s.epPct >= 20 : s.spy >= s.sma,
+  const trend = ep
+      ? s.epPassCount != null && s.epPct === (100 * s.epPassCount) / 126
+        ? s.epPassCount >= 26
+        : s.epPct >= 20
+      : s.spy >= s.sma,
     credit = credit_spread > 0;
   const lights = Number(trend) + Number(credit);
   const scoring = spec.tier_2_core_locked_score,
@@ -205,8 +209,7 @@ function model(input, mode = "base_me", date = input.day) {
     near_tie: Math.min(Math.abs(trend_diff), Math.abs(credit_spread)) <= 0.15,
     t65_gate: lights === 1 && s.t65 > 80,
     ...radar,
-    t11_tailwind:
-      radar.move_status === T11_ACTIVE && !(lights === 1 && s.t65 > 80),
+    t11_tailwind: radar.move_status === T11_ACTIVE && s.t65 <= 80,
   };
 }
 function simulation(v, real) {
@@ -223,8 +226,7 @@ function simulation(v, real) {
     ...real,
     day,
     ratioInput,
-    t11Simulation: true,
-    ...t11Window(day, null, null),
+    ...t11Window(day, real.t11Start, real.t11LastTrigger),
     spy: v.spy,
     sma: v.spy_sma200 ?? v.sma,
     t65: v.t65_pct ?? v.t65,
@@ -277,14 +279,19 @@ function clockHealth(reading, now, calendar) {
     stale,
     issues,
     withdraw:
-      decisionMissing ||
+      (decisionMissing && missed > 1) ||
       expired ||
       !Number.isFinite(calendar?.share_in_force_pct),
     expires_at: sessions[i + 1]?.[2] ?? 0,
   };
 }
 function activeDecision(cal, now) {
-  if (cal?.pending && now >= cal.pending.at)
+  if (
+    cal?.pending &&
+    isME(cal.pending.day) &&
+    cal.pending.at === fillTime(cal.pending.day) &&
+    now >= cal.pending.at
+  )
     return {
       share_in_force_pct: cal.pending.share,
       decision_date_et: cal.pending.day,
@@ -293,24 +300,32 @@ function activeDecision(cal, now) {
   return cal;
 }
 function viewOf(bundle, mode, now, sim = null) {
-  const decision = activeDecision(bundle.decisions[mode], now);
+  const decision =
+    bundle.suspended || sim?.stale || bundle.hold
+      ? bundle.decisions[mode]
+      : activeDecision(bundle.decisions[mode], now);
   const health = clockHealth(bundle, now, decision);
   if (sim?.stale) {
-    health.missed = Math.max(1, health.missed);
+    health.missed = 1;
+    health.withdraw = false;
     health.stale = true;
-    health.withdraw = true;
+    health.locksSuspended = true;
   }
   const inputs = sim?.inputs || bundle.inputs;
   const date = sim ? inputs.day : et(now).day;
   const result = model(inputs, mode, date);
   const warnings = [];
   if (bundle.hold) {
-    health.withdraw = true;
     health.stale = true;
   }
+  if (bundle.suspended) {
+    health.stale = true;
+    health.withdraw = false;
+  }
+  health.locksSuspended = health.stale;
   if (health.stale)
     warnings.push(
-      "STALE FEED — " +
+      "STALE — NEW LOCKS SUSPENDED · " +
         health.missed +
         " missed " +
         (health.missed === 1 ? "close" : "closes") +
@@ -341,12 +356,15 @@ function summary(v) {
         : d.share_in_force_pct +
           "% Equity / " +
           (100 - d.share_in_force_pct) +
-          "% T-Bills"),
+          "% FDRXX (Fidelity Government Cash Reserves)"),
     "Decided " +
       (d?.decision_date_et || "unavailable") +
       " · Next decision " +
       (d?.next_decision_date_et || "pending"),
-    ...(h.withdraw ? [] : [executionText(d)]),
+    ...(mode === "extra_patient_me"
+      ? ["Parallel tracking only. Base governs live execution."]
+      : []),
+    ...(h.stale ? [] : [executionText(d)]),
     "Projected, not in force · " +
       r.lights +
       " of 2 lights on · " +

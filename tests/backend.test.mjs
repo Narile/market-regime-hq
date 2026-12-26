@@ -113,7 +113,7 @@ test("A2 neutral text, persistent warning precedence and exact decision context 
     sim.stale = true;
     assert.match(
       api.summary(api.viewOf(base, "base_me", stamp, sim)),
-      /^STALE FEED.*\nSIMULATOR/,
+      /^STALE — NEW LOCKS SUSPENDED.*\nSIMULATOR/,
     );
   }
 });
@@ -122,7 +122,7 @@ test("A3 first missed NYSE close, holiday, missing decision withdrawal and offli
   const v = view("2026-12-28T21:00Z");
   assert.equal(v.health.missed, 1);
   assert(v.health.stale);
-  assert.match(api.summary(v), /^STALE FEED/);
+  assert.match(api.summary(v), /^STALE — NEW LOCKS SUSPENDED/);
   const late = view("2026-12-31T21:00Z");
   assert(late.health.withdraw);
   assert.match(api.summary(late), /WITHDRAWN/);
@@ -296,7 +296,7 @@ test("Append-only ledger, corrections, duplicate saves, full CSV and legacy arch
   );
   await api.settleLedger({ DB }, stamp + 100, initial.day);
   const csv = await (await send("/api/ledger.csv")).text();
-  assert.equal(csv.trim().split("\r\n").length, 6);
+  assert.equal(csv.trim().split("\r\n").length, 7);
   assert(
     csv.startsWith(
       spec.data_hygiene_and_controls.immutable_ledger.columns.join(","),
@@ -465,7 +465,7 @@ test("A5 opposing polarity persists on refresh and prevents database lock until 
     await send("/api/regime-snapshot", null, {}, close + 1000)
   ).json();
   assert.match(v.summary, /VENDOR DISCREPANCY — MANUAL VERIFICATION REQUIRED/);
-  assert.equal(v.share_in_force_pct, null);
+  assert.equal(v.share_in_force_pct, 0);
   assert.equal(v.alerts_paused, true);
   assert.equal(v.hold.day, day);
   assert.equal(
@@ -477,18 +477,20 @@ test("A5 opposing polarity persists on refresh and prevents database lock until 
   );
   await assert.rejects(
     api.saveReading(env.DB, close, x, initial, initial),
-    /Manual verification/,
+    /Both dated vendor prints required/,
+  );
+  await assert.rejects(
+    api.saveReading(
+      env.DB,
+      close + 1001,
+      x,
+      initial,
+      initial,
+      "Reviewed both sources",
+    ),
+    /Both dated vendor prints required/,
   );
   assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 2);
-  await api.saveReading(
-    env.DB,
-    close + 1001,
-    x,
-    initial,
-    initial,
-    "Reviewed both sources",
-  );
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 4);
   assert.equal((await api.verifyLedger(env.DB)).verified, true);
 });
 test("A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database", async () => {
@@ -500,7 +502,7 @@ test("A6 read-only verifier, linked corrections, protected hashes and deliberate
   const v = await check();
   assert.equal(before(), n);
   assert.equal(v.core.rows_verified, 2);
-  assert.equal(v.rows_verified, 3);
+  assert.equal(v.rows_verified, 4);
   assert.equal(v.verified, true);
   assert.equal(v.role_grants, false);
   for (const sql of [
@@ -526,7 +528,7 @@ test("A6 read-only verifier, linked corrections, protected hashes and deliberate
   assert(
     after.verified &&
       after.head_sha256 !== v.head_sha256 &&
-      after.rows_verified === 5 &&
+      after.rows_verified === 6 &&
       after.core.rows_verified === 4,
   );
   db.exec("DROP TRIGGER no_updates45");
@@ -859,7 +861,7 @@ test("T11 suppresses overlaps past the left edge, clears DANGER, skips gaps and 
   assert.equal(sample(863, sample(862)).t11Start, ds[863]);
   assert.equal(sample(863).t11SessionsRemaining, 63);
 });
-test("T11 rate override is independent of the split-Core gate and simulation keeps its standalone convention", () => {
+test("T11 rate override is independent of the split-Core gate and simulation agrees for held and fresh signals", () => {
   for (const [spy, hyg] of [
     [101, 1],
     [101, -1],
@@ -875,10 +877,13 @@ test("T11 rate override is independent of the split-Core gate and simulation kee
     assert.equal(r.projected_share_pct, quiet.projected_share_pct);
     assert.equal(api.model({ ...s, t65: 80 }).t11_tailwind, true);
     assert.equal(api.model({ ...s, vix: 30, move: 120 }).move_status, "DANGER");
-    assert.equal(api.simulation(s, initial.inputs).result.move_status, "QUIET");
+    assert.equal(
+      api.simulation(s, initial.inputs).result.move_status,
+      r.move_status,
+    );
     assert.equal(
       api.simulation({ ...s, vix: 30 }, initial.inputs).result.move_status,
-      "ACTIVE (63d)",
+      r.move_status,
     );
   }
 });

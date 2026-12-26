@@ -1,0 +1,319 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { api, initial, ts, sessions, setup } from "./helpers.mjs";
+
+const at = ts("2026-12-26T19:00:00Z"),
+  day = "2026-12-31",
+  close = ts(day + "T21:15:00Z"),
+  first = close + 5400,
+  second = first + 9000;
+const symbols = "SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY".split(" ");
+const stamp = (t) => new Date(t * 1000).toISOString();
+const fixture = (slot = 1) => ({
+  day,
+  slot,
+  checked_at: stamp(slot === 1 ? first : second),
+  state: "verified",
+  checks: symbols.map((symbol) => ({
+    symbol,
+    day,
+    yahooDate: day,
+    tiingoDate: day,
+    yahooSource: "Yahoo Finance",
+    tiingoSource: "Tiingo EOD",
+    status: 200,
+    pending: [],
+    divergent: false,
+    bps: 0,
+  })),
+  pending: [],
+  divergent: [],
+  missing: [],
+  max_core_bps: 0,
+});
+const snapshot = async (send, t) =>
+  (await send("/api/regime-snapshot", null, {}, t)).json();
+test("Reject both modes' invalid shares, extra fields, corrupt prices, signed return inconsistencies and time travel", async () => {
+  const { send } = setup(),
+    good = await snapshot(send, at);
+  api.validateSnapshot(good, at);
+  const changes = [
+    (b) => (b.share_in_force_pct = 75),
+    (b) => (b.projected_share_pct = 150),
+    (b) => (b.cash = -50),
+    (b) => (b.decisions.base_me.share_in_force_pct = NaN),
+    (b) => (b.decisions.extra_patient_me.share_in_force_pct = -50),
+    (b) => (b.projections.base_me = 75),
+    (b) => (b.projections.extra_patient_me = 150),
+    (b) => (b.result.projected_share_pct = 75),
+    (b) => (b.inputs.epPassCount = 127),
+    (b) => (b.inputs.epPassCount = -1),
+    (b) => (b.inputs.epPassCount = 7.1),
+    (b) => (b.inputs.epPassCount = 105),
+    (b) => (b.inputs.hyg = Infinity),
+    (b) => (b.diagnostics.credit.HYG.start_adj = 0),
+    (b) => (b.diagnostics.credit.LQD.end_adj = -1),
+    (b) => (b.decisions.base_me.decision_date_et = day),
+    (b) => (b.serverTime = stamp(at + 86400)),
+    (b) => (b.lockedAt = stamp(at + 1)),
+    (b) => (b.lockedAt = stamp(ts("2026-12-23T21:15:00Z"))),
+    (b) =>
+      (b.decisions.extra_patient_me.pending = {
+        day,
+        share: 100,
+        at: at - 86400,
+        lockedAt: stamp(at - 1),
+      }),
+    (b) => (b.authority = "extra_patient_me"),
+    (b) => b.result.score++,
+    (b) => (b.inputs.t11Start = day),
+    ...["spy", "sma", "vix", "move", "vixMA", "moveMA", "y10"].flatMap((k) =>
+      [0, -1, NaN, Infinity, null, "100"].map((n) => (b) => (b.inputs[k] = n)),
+    ),
+  ];
+  for (const mutate of changes) {
+    const bad = structuredClone(good);
+    mutate(bad);
+    assert.throws(
+      () => api.validateSnapshot(bad, at),
+      (e) => e.invalidPayload === true,
+      String(mutate),
+    );
+  }
+  assert.throws(
+    () => api.validateSnapshot(good, at, { ...good, lockedAt: stamp(at + 1) }),
+    /rollback/,
+  );
+});
+test("All twelve ETF timestamps and provenance are mandatory. C06 is counted again using strict above", () => {
+  const q = fixture();
+  api.validateComparison(q, day, first);
+  for (const symbol of symbols)
+    for (const key of [
+      "day",
+      "yahooDate",
+      "tiingoDate",
+      "yahooSource",
+      "tiingoSource",
+      "status",
+    ]) {
+      const bad = structuredClone(q);
+      bad.checks.find((x) => x.symbol === symbol)[key] = "2026-12-30";
+      assert.throws(
+        () => api.validateComparison(bad, day, first),
+        new RegExp(symbol),
+      );
+    }
+  const b = {
+    day,
+    id: "C06",
+    source: "Yahoo Finance",
+    period: 50,
+    total: 9,
+    points: 0,
+    count: 9,
+    state: "NORMAL",
+    sectors: symbols
+      .slice(3)
+      .map((symbol, i) => ({
+        symbol,
+        day,
+        source: "Yahoo Finance",
+        close: i ? 100 : 101,
+        sma50: 100,
+        above: true,
+      })),
+  };
+  assert.equal(api.recount(b, day).state, "WASHOUT");
+  assert.equal(api.recount(b, day).count, 1);
+  b.sectors[1].close = 101;
+  assert.equal(api.recount(b, day).state, "NORMAL");
+  b.sectors[8].day = "2026-12-30";
+  assert.throws(() => api.recount(b, day), /XLY/);
+});
+function prints(source, time, patch = {}) {
+  const end = sessions.findIndex((x) => x[0] === day);
+  return Object.fromEntries(
+    symbols.slice(0, 3).map((symbol) => {
+      const rows = new Map(
+        sessions.slice(end - 324, end + 1).map(([date]) => {
+          const price = date === day ? (patch[symbol] ?? 100) : 100;
+          return [
+            date,
+            { close: price, adj: price, bar_at: date + "T00:00:00.000Z" },
+          ];
+        }),
+      );
+      rows.source = source;
+      return [symbol, api.observedPrint(symbol, rows, day, stamp(time))];
+    }),
+  );
+}
+function observation(patch = {}) {
+  const s = structuredClone(initial),
+    d = s.diagnostics;
+  s.day = day;
+  s.as_of = stamp(close);
+  d.tnx_at = stamp(close - 960);
+  for (const k in d.price_dates) d.price_dates[k] = day;
+  const p = (d.yahoo_prints = prints("Yahoo Finance", close, patch));
+  d.cross_check = { status: "verified", source: "Nasdaq + iShares" };
+  Object.assign(s.inputs, {
+    day,
+    spy: p.SPY.close,
+    sma: p.SPY.sma,
+    epPct: p.SPY.epPct,
+    epPassCount: p.SPY.epPassCount,
+    t11Start: null,
+    t11LastTrigger: null,
+    t11SessionsRemaining: 0,
+    t11SessionsElapsed: 0,
+  });
+  for (const k of ["HYG", "LQD"]) {
+    s.inputs[k.toLowerCase()] = p[k].return_pct;
+    Object.assign(d.credit[k], {
+      start_adj: p[k].start_adj,
+      end_adj: p[k].end_adj,
+      adjusted_pct: p[k].return_pct,
+    });
+  }
+  return s;
+}
+async function staged() {
+  const ctx = setup(),
+    { db, env } = ctx;
+  await api.seedClose(env.DB, at);
+  env.TIINGO_API_KEY = "fixture";
+  const load = async (t) =>
+    api.sync(
+      env,
+      t,
+      initial,
+      db.prepare("SELECT * FROM sync45").get(),
+      async () => observation(),
+    );
+  const cache = (slot, patch = {}) => {
+    const time = slot === 1 ? first : second;
+    const q = {
+      ...fixture(slot),
+      tiingoPrints: prints("Tiingo EOD", time, patch),
+    };
+    db.prepare("INSERT INTO eod_checks VALUES(?,?,?,?)").run(
+      day,
+      slot,
+      time,
+      JSON.stringify(q),
+    );
+    return q;
+  };
+  await load(close);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM staged465").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 2);
+  return { ...ctx, load, cache };
+}
+test("Near-tie staging holds until both raw prints are sealed and pending can activate only at the exact T+1 close", async () => {
+  const { db, env, send, load, cache } = await staged(),
+    q = cache(1);
+  await load(first);
+  const s = await snapshot(send, first);
+  api.validateSnapshot(s, first);
+  const fill = ts("2027-01-04T21:00Z");
+  assert.equal(s.decisions.base_me.pending.at, fill);
+  for (const at of [close - 1, first, fill - 1, fill + 1]) {
+    const bad = structuredClone(s);
+    bad.decisions.base_me.pending.at = at;
+    assert.throws(() => api.validateSnapshot(bad, first), /pending/);
+  }
+  assert.equal(
+    (await api.decisionsAt(env.DB, fill - 1)).base_me.share_in_force_pct,
+    0,
+  );
+  assert.equal(
+    (await api.decisionsAt(env.DB, fill)).base_me.share_in_force_pct,
+    50,
+  );
+  for (const x of db
+    .prepare("SELECT snapshot FROM book45 WHERE decision=1")
+    .all()) {
+    const e = JSON.parse(x.snapshot).diagnostics.near_tie_quotes;
+    assert.equal(e.yahoo.SPY.observed_at, stamp(close));
+    assert.equal(e.tiingo.HYG.observed_at, stamp(first));
+    assert.equal(e.tiingo.LQD.start_adj, 100);
+  }
+  await api.settleLedger(env, first, day, q);
+  const v = await api.verifyLedger(env.DB);
+  assert(v.verified);
+  assert.equal(JSON.parse(v.latest.near_tie_quotes).tiingo.HYG.close, 100);
+  const csv = await (await send("/api/ledger.csv", null, {}, first)).text();
+  assert.match(csv, /near_tie_quotes/);
+  assert.match(csv, /Tiingo EOD/);
+  const corrected = cache(2, { HYG: 100.01 });
+  await api.settleLedger(env, second, day, corrected);
+  assert.equal(
+    (await api.decisionsAt(env.DB, fill)).base_me.share_in_force_pct,
+    0,
+  );
+  assert.equal(
+    db
+      .prepare("SELECT COUNT(*) n FROM discrepancies46 WHERE reviewed IS NULL")
+      .get().n,
+    1,
+  );
+});
+test("SPY equality passes and credit equality fails. Opposing signs at either light archive both vendors and stop both locks", async () => {
+  for (const bad of [{ SPY: 99.99 }, { HYG: 100.01 }]) {
+    const { db, env, load, cache } = await staged();
+    cache(1, bad);
+    await load(first);
+    assert.equal(
+      db.prepare("SELECT COUNT(*) n FROM book45 WHERE decision=1").get().n,
+      0,
+    );
+    const q = db.prepare("SELECT * FROM tie_evidence465").get();
+    assert.equal(q.status, "disagreement");
+    assert.equal(JSON.parse(q.quotes).yahoo.HYG.close, 100);
+    assert.throws(() => db.exec("DELETE FROM tie_evidence465"));
+    assert.equal(
+      (await api.decisionsAt(env.DB, second)).base_me.pending,
+      undefined,
+    );
+  }
+});
+test("Scheduled calls authenticate, ordinary visits do not log runs, and the latest verified receipt survives failures", async () => {
+  const { env, db, send, load, cache } = await staged();
+  cache(1);
+  await load(first);
+  const name = "eod_verification",
+    path = "/api/scheduled/" + name;
+  env.HQ_SCHEDULE_IDS = JSON.stringify({ [name]: "private-test-only" });
+  assert.equal((await send(path, {}, {}, first)).status, 403);
+  await send("/api/operations", null, {}, first);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM receipts465").get().n, 0);
+  const sig = createHmac("sha256", "private-test-only")
+    .update(name + "|" + day)
+    .digest("hex");
+  const run = await (
+    await send(path, { status: "fake" }, { "X-HQ-Run": sig }, first)
+  ).json();
+  assert.deepEqual(run.receipt, {
+    job_name: name,
+    run_at_et: day + " 17:45:00.000 ET",
+    market_date: day,
+    status: "verified",
+    symbols_verified: 12,
+  });
+  delete env.TIINGO_API_KEY;
+  const later = await api.runScheduled(
+    env,
+    second,
+    null,
+    () => second,
+    "correction_verification",
+  );
+  assert.notEqual(later.receipt.status, "verified");
+  const log = await (await send("/api/receipts", null, {}, second)).json();
+  assert.equal(log.recent.length, 2);
+  assert.deepEqual(log.latest_verified, run.receipt);
+  assert.throws(() => db.exec("UPDATE receipts465 SET status='forged'"));
+});

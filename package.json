@@ -1,11 +1,11 @@
 {
   "name": "market-regime-hq",
-  "version": "4.6.4",
+  "version": "4.6.5",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs && node tests/settlement.test.mjs",
+    "test": "node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs && node tests/settlement.test.mjs && node tests/launch.test.mjs",
     "test:ui": "node tests/interface.cjs",
     "start": "node serve.mjs"
   },

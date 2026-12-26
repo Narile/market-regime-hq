@@ -68,6 +68,7 @@ function trend(rows, i) {
     spy: spy.at(-1),
     sma: mean(spy.slice(-200)),
     epPct: (pass * 100) / 126,
+    epPassCount: pass,
   };
 }
 function auditCredit(symbol, rows, i, events) {
@@ -245,6 +246,31 @@ async function observe(env, day, now, prior, locked, manual = false) {
     ).then(Object.fromEntries),
   ]);
   const snapshot = calculate(frames, day, now, events, prior);
-  await confirmPrices(snapshot, events, locked, crossCheck, manual);
+  if (locked && isME(day) && (manual || model(snapshot.inputs).near_tie)) {
+    snapshot.diagnostics.yahoo_prints = Object.fromEntries(
+      coreSymbols.map((k) => [
+        k,
+        observedPrint(k, frames[k], day, snapshot.as_of),
+      ]),
+    );
+  }
+  try {
+    await confirmPrices(snapshot, events, locked, crossCheck, manual);
+  } catch (err) {
+    // Preserve the original dated prints even when the additional independent
+    // source puts a decision on hold before the Tiingo publication window.
+    if (!manual && locked && snapshot.diagnostics.yahoo_prints) {
+      snapshot.diagnostics.cross_check = {
+        status: err.code === "POLARITY" ? "discrepancy" : "pending",
+      };
+      validateInputs(snapshot.inputs, snapshot.diagnostics, day);
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO staged465(day,snapshot) VALUES(?,?)",
+      )
+        .bind(day, JSON.stringify({ ...snapshot, locked }))
+        .run();
+    }
+    throw err;
+  }
   return { ...snapshot, locked };
 }

@@ -35,13 +35,12 @@ const presets = [
   "Red Core + T65 >80%",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:464:verified";
+const storeKey = "regime:465:verified";
 let bundle,
   mode = "base_me",
   sim = null,
   current,
   eod = null,
-  eodBusy = false,
   eodRetry,
   syncing = false,
   toasting,
@@ -94,40 +93,6 @@ function renderEod() {
   el.className =
     "pill " +
     (verified ? "green" : eod?.state === "checking" ? "sky" : "amber");
-}
-async function updateEod() {
-  if (eodBusy) return;
-  eodBusy = true;
-  clearTimeout(eodRetry);
-  try {
-    const result = await api("eod-cross-check");
-    if (result.state === "verified") {
-      ensure(
-        result.checks?.length === 12 &&
-          Number.isFinite(result.max_core_bps) &&
-          result.checks.every(
-            (c) =>
-              c.status === 200 &&
-              Number.isFinite(c.bps) &&
-              !c.divergent &&
-              !c.pending.length,
-          ),
-      );
-    }
-    eod = result;
-    if (eod.state === "checking") eodRetry = setTimeout(updateEod, 5000);
-  } catch {
-    eod = {
-      state: "unavailable",
-      divergent: eod?.divergent,
-      pending: eod?.pending,
-    };
-    eodRetry = setTimeout(updateEod, 60000);
-  } finally {
-    eodBusy = false;
-    renderEod();
-    render();
-  }
 }
 function eodDetails() {
   return (
@@ -204,6 +169,7 @@ function t11Card(s, r, diagnostics, sim) {
       r.move_status,
       missing || r.move_status === "DANGER" ? "red" : active ? "amber" : "sky",
     ) +
+    (active ? para("Shadow-Tracked Radar · 0% Live Weight") : "") +
     row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
     row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
     (active
@@ -242,7 +208,26 @@ function t11Card(s, r, diagnostics, sim) {
 }
 function render() {
   if (!bundle) return;
+  if (breadth && breadth.day !== closingSession()) breadth = null;
   current = viewOf(bundle, mode, now(), sim);
+  if (quarantineReason)
+    current.warnings.unshift(
+      "DATA QUARANTINED — INVALID PAYLOAD · " + quarantineReason,
+    );
+  if (
+    eod?.state === "verified" &&
+    (bundle.hold ||
+      bundle.issues.length ||
+      !breadth ||
+      breadthFromCache ||
+      bundle.offline ||
+      !bundle.locked ||
+      bundle.day !== eod.day ||
+      eod.day !== closingSession() ||
+      (!sim && current.health.stale))
+  )
+    eod = { state: "single" };
+  renderEod();
   if (eod?.divergent?.length)
     current.warnings.push(
       "DATA DIVERGENCE — VERIFY BEFORE T+1 · " + eod.divergent.join(", "),
@@ -273,18 +258,25 @@ function render() {
     (sim ? "" : bundle.locked ? " · Locked close" : " · Intraday");
   $("ageBadge").className = "sub " + (h.stale ? "red" : "");
   warningBar(v);
-  $("sifModeLabel").textContent = "Confirmed · " + modeName(mode);
+  $("sifModeLabel").textContent = ep
+    ? "Extra-Patient (ME) · Parallel only · Base governs"
+    : "Confirmed · Core Base (ME) · Live authority";
   $("sifValue").innerHTML = h.withdraw
     ? '<span class="red">Withdrawn · Decision missing</span>'
     : d.share_in_force_pct +
       "% Equity <span>/ " +
       (100 - d.share_in_force_pct) +
-      "% T-Bills</span>";
+      "% FDRXX<small> (Fidelity Government Cash Reserves)</small></span>";
   $("sifDecided").textContent = d.decision_date_et;
   $("sifNext").textContent = d.next_decision_date_et;
   $("fill").textContent = h.withdraw
     ? "Waiting for a verified month-end reading."
-    : executionText(d);
+    : h.stale
+      ? "New locks suspended. Last confirmed share retained."
+      : ep
+        ? "Parallel tracking only. Base governs live execution. " +
+          executionText(d)
+        : executionText(d);
   $("projSummary").textContent =
     r.lights + " of 2 lights on · Projected " + r.projected_share_pct + "%";
   $("projDetail").textContent = sim
@@ -313,7 +305,7 @@ function render() {
     ) +
     para(
       ep
-        ? "Passes at 20% or more of sessions."
+        ? "Passes on at least 26 of 126 sessions."
         : "Passes at or above the 200-day average.",
     );
   $("credit").innerHTML =
@@ -374,7 +366,7 @@ function render() {
         : "^TNX " + fmt(s.y10, 3) + "% · " + prettyTime(diagnostics.tnx_at),
     ) +
     para(
-      "Shadow signal only when one light is on and the range position exceeds 80%.",
+      "Non-binding context · 0% weight. Not an operational crash alarm. Shadow signal only when one light is on and the range position exceeds 80%.",
     );
   $("move").innerHTML = t11Card(s, r, diagnostics, !!sim);
   renderBreadth();
@@ -394,9 +386,8 @@ const sectorNames = {
 };
 let breadth = null,
   breadthBusy = false,
-  breadthRetry,
   breadthFromCache = false;
-const breadthKey = "regime:462:breadth";
+const breadthKey = "regime:465:breadth";
 function renderBreadth() {
   const b = breadth;
   const ok = Number.isInteger(b?.count);
@@ -440,60 +431,6 @@ function renderBreadth() {
     para(spec.c06.caption) +
     '<span class="continuity">9 legacy SPDRs (1998+ continuity; excludes post-2015 XLRE and post-2018 XLC)</span>';
   $("breadth").disabled = !b;
-}
-function validBreadth(data) {
-  if (
-    !data ||
-    !indexByDay.has(data.day) ||
-    data.id !== "C06" ||
-    data.points !== 0 ||
-    data.sectors?.length !== 9
-  )
-    return false;
-  if (!spec.c06.symbols.every((s, i) => data.sectors[i].symbol === s))
-    return false;
-  if (data.count === null)
-    return data.state === "UNAVAILABLE" && data.missing?.length > 0;
-  return (
-    data.sectors.every(
-      (x) =>
-        typeof x.above === "boolean" &&
-        Number.isFinite(x.close) &&
-        Number.isFinite(x.sma50),
-    ) &&
-    data.count === data.sectors.filter((x) => x.above).length &&
-    data.state === (data.count <= 1 ? "WASHOUT" : "NORMAL")
-  );
-}
-async function updateBreadth() {
-  if (breadthBusy) return;
-  clearTimeout(breadthRetry);
-  breadthBusy = true;
-  const day = sessions.findLast((s) => s[2] + 900 <= now())?.[0];
-  if (breadth?.day !== day) breadth = null;
-  renderBreadth();
-  try {
-    const b = await api("sector-breadth");
-    if (b.checking) {
-      breadthRetry = setTimeout(updateBreadth, 4000);
-      return;
-    }
-    ensure(validBreadth(b));
-    breadth = b;
-    breadthFromCache = false;
-    if (b.count !== null) cache(breadthKey, JSON.stringify(b));
-    else breadthRetry = setTimeout(updateBreadth, 185000);
-  } catch {
-    let old;
-    try {
-      old = JSON.parse(getCache(breadthKey));
-    } catch {}
-    breadth = old?.day === day && validBreadth(old) ? old : null;
-    breadthFromCache = !!breadth;
-  } finally {
-    breadthBusy = false;
-    renderBreadth();
-  }
 }
 $("breadth").onclick = () => {
   const b = breadth;
@@ -558,53 +495,192 @@ async function api(path, post) {
       : {}),
   });
   if (!resp.ok) throw Error("Unavailable");
-  return resp.json();
+  const primary = [
+    "sector-breadth",
+    "eod-cross-check",
+    "regime-snapshot",
+  ].includes(path);
+  try {
+    const data = await resp.json();
+    if (primary) return data;
+    if (path.startsWith("chart/")) {
+      fields(data, ["recent"], "Chart fields");
+      check(
+        Array.isArray(data.recent) &&
+          data.recent.length <= 252 &&
+          data.recent.every(
+            (point, i) =>
+              Array.isArray(point) &&
+              point.length === 2 &&
+              indexByDay.has(point[0]) &&
+              point[0] <= et(now()).day &&
+              (!i || data.recent[i - 1][0] < point[0]) &&
+              (Number.isFinite(point[1]) ||
+                (path === "chart/T11" && point[1] === null)),
+          ),
+        "Chart series",
+      );
+    } else if (path === "alerts" || path === "alert-preview") {
+      const validChanges = (c) =>
+        Array.isArray(c) &&
+        c.every((x) =>
+          ["signal", "before", "after", "reading"].every(
+            (k) => typeof x?.[k] === "string",
+          ),
+        );
+      check(
+        indexByDay.has(data.day) && data.day <= et(now()).day,
+        "Alert date",
+      );
+      if (path === "alert-preview")
+        check(validChanges(data.changes), "Preview events");
+      else
+        check(
+          Array.isArray(data.events) &&
+            data.events.every(
+              (x) =>
+                typeof x?.phase === "string" &&
+                typeof x.day === "string" &&
+                x.day <= et(now()).day &&
+                validChanges(x.changes),
+            ) &&
+            Array.isArray(data.channels) &&
+            data.channels.every((x) => typeof x === "string") &&
+            typeof data.paused === "boolean" &&
+            data.watch &&
+            Object.values(data.watch).every((x) => typeof x === "string"),
+          "Regime alerts",
+        );
+    } else if (path === "feedback")
+      check(data?.ok === true, "Feedback response");
+    else
+      check(
+        path === "vendor-review" &&
+          data?.verified === true &&
+          data.day === post.day,
+        "Vendor review",
+      );
+    return data;
+  } catch (e) {
+    const error = e.invalidPayload
+      ? e
+      : Object.assign(Error(path + " JSON"), { invalidPayload: true });
+    if (!primary) {
+      quarantine(error.message);
+      render();
+    }
+    throw error;
+  }
 }
-function validBundle(b) {
-  ensure(
-    b?.version === VERSION &&
-      b.inputs?.day === b.day &&
-      indexByDay.has(b.day) &&
-      indexByDay.has(b.lastLocked),
-  );
-  ensure(
-    ["spy", "sma", "epPct", "hyg", "lqd", "t65", "y10"].every((k) =>
-      Number.isFinite(b.inputs[k]),
-    ) &&
-      b.diagnostics?.sources &&
-      b.diagnostics?.tnx_at &&
-      Array.isArray(b.issues),
-  );
-  for (const m of modes)
-    ensure(
-      b.decisions?.[m]?.decision_date_et &&
-        b.decisions[m].next_decision_date_et,
-    );
-  return b;
+const closingSession = () => sessions.findLast((r) => r[2] + 900 <= now())?.[0];
+let lastValid = null,
+  quarantineReason = "",
+  liveMode = "base_me";
+function quarantine(reason) {
+  quarantineReason = reason;
+  bundle = { ...(lastValid || fallback), suspended: true };
+  eod = { state: "single" };
 }
 async function refresh(manual = false) {
   if (syncing) return;
   syncing = true;
-  void updateBreadth();
-  void updateEod();
+  clearTimeout(eodRetry);
   $("sync").disabled = true;
+  breadthBusy = true;
+  const [live, comparison, sectors] = await Promise.allSettled(
+    ["regime-snapshot", "eod-cross-check", "sector-breadth"].map((p) => api(p)),
+  );
+  const day = closingSession();
+  let candidate,
+    verified,
+    computed,
+    failed = "";
+  const test = (res, fn) => {
+    if (res.status === "rejected") {
+      if (res.reason?.invalidPayload) failed ||= res.reason.message;
+      return;
+    }
+    try {
+      return fn(res.value);
+    } catch (e) {
+      failed ||= e.invalidPayload ? e.message : "response schema";
+    }
+  };
   try {
-    const b = validBundle(await api("regime-snapshot"));
-    bundle = b;
-    cache(storeKey, JSON.stringify(b));
-    if (manual) note("Reading checked · " + b.day);
-    if (b.refreshing) setTimeout(() => refresh(), 8000);
-  } catch {
-    let saved = bundle;
-    if (!saved)
+    candidate = test(live, (b) => {
+      validateSnapshot(b, now(), lastValid);
+      check(b.mode === "base_me", "Unexpected authority");
+      const issue = b.issues.find((x) => x.startsWith("DATA QUARANTINED"));
+      check(!issue, issue?.split(" · ").at(-1));
+      return b;
+    });
+    verified = test(comparison, (q) => {
+      check(
+        !q?.quarantine,
+        typeof q?.quarantine === "string" ? q.quarantine : "ETF evidence",
+      );
+      return validateComparison(q, day, now());
+    });
+    computed = test(sectors, (b) => {
+      if (b?.checking === true && b.day === day && !b.sectors) return null;
+      return recount(b, day);
+    });
+    breadth = computed || null;
+    breadthFromCache = false;
+    if (!computed && sectors.status === "rejected" && !failed) {
       try {
-        saved = validBundle(JSON.parse(getCache(storeKey)));
-      } catch {}
-    bundle = { ...(saved || fallback), offline: true };
-    if (!saved)
-      bundle.issues = ["Reference data only · connection unavailable"];
-    if (manual) note("Unable to refresh. Showing the last available reading.");
+        const saved = JSON.parse(getCache(breadthKey));
+        if (saved?.day === day) {
+          breadth = recount(saved, day);
+          breadthFromCache = true;
+        }
+      } catch {
+        failed = "Cached sector data";
+      }
+    }
+    if (comparison.status === "fulfilled" && !verified) {
+      const rows = comparison.value?.checks;
+      if (
+        !Array.isArray(rows) ||
+        sectorsExpected.some(
+          (symbol) =>
+            !rows.some((q) => q?.symbol === symbol && sameSession(q, day)),
+        )
+      )
+        breadth = null;
+    }
+    if (failed || (!candidate && quarantineReason)) {
+      quarantine(failed || quarantineReason);
+    } else {
+      quarantineReason = "";
+      if (candidate) {
+        lastValid = candidate;
+        bundle = candidate;
+        cache(storeKey, JSON.stringify(candidate));
+      } else {
+        bundle = { ...(lastValid || fallback), offline: true };
+        if (!lastValid)
+          bundle.issues = ["Reference data only · connection unavailable"];
+      }
+      if (computed) cache(breadthKey, JSON.stringify(computed));
+      eod = verified || { state: "single" };
+      if (manual)
+        note(
+          candidate
+            ? "Reading checked · " + candidate.day
+            : "Showing the last available reading.",
+        );
+    }
+    if (
+      verified?.state === "checking" ||
+      computed === null ||
+      candidate?.refreshing
+    )
+      eodRetry = setTimeout(() => refresh(), 8000);
+    else if (!verified || !computed)
+      eodRetry = setTimeout(() => refresh(), 60000);
   } finally {
+    breadthBusy = false;
     syncing = false;
     $("sync").disabled = false;
     if (!sim && !$("editor").hidden && !$("simError").textContent)
@@ -618,7 +694,7 @@ async function refresh(manual = false) {
 }
 function setMode(m) {
   mode = m;
-  if (!sim) cache("hq45:mode", m);
+  if (!sim) liveMode = m;
   render();
 }
 $("btnBase").onclick = () => setMode("base_me");
@@ -830,10 +906,7 @@ function begin() {
 }
 function reset() {
   sim = null;
-  mode =
-    getCache("hq45:mode") === "extra_patient_me"
-      ? "extra_patient_me"
-      : "base_me";
+  mode = liveMode;
   $("editor").hidden = true;
   $("edit").textContent = "Edit inputs";
   $("simError").textContent = "";
@@ -1008,7 +1081,8 @@ $("qa").onclick = async () => {
       !!$("sifValue").textContent &&
         $("sifDecided").textContent === current.decision.decision_date_et &&
         $("sifNext").textContent === current.decision.next_decision_date_et &&
-        (current.health.withdraw ||
+        (current.health.stale ||
+          mode === "extra_patient_me" ||
           $("fill").textContent === executionText(current.decision)) &&
         executionText(test.decision).includes("T+1 close, 3:45–3:55 PM ET") &&
         test.decision.share_in_force_pct === 0 &&
@@ -1024,7 +1098,8 @@ $("qa").onclick = async () => {
     [
       "A3 · First missed close · A4 · Missing MOVE and T11 hold after calm VIX",
       stale.health.missed === 1 &&
-        summary(stale).startsWith("STALE FEED") &&
+        !stale.health.withdraw &&
+        summary(stale).startsWith("STALE — NEW LOCKS SUSPENDED") &&
         move.result.move_status === "MOVE MISSING" &&
         hold.vix_gap < 0 &&
         hold.t11SessionsElapsed === 10 &&
@@ -1096,7 +1171,7 @@ document.querySelectorAll("[data-chart]").forEach(
       const key = btn.dataset.chart;
       const extras = {
         T11: "Each average uses the index’s latest 756 published closes. A VIX gap above 5 with MOVE below its average starts a 63-session hold. Repeat triggers do not extend it. A VIX gap above 5 and MOVE gap above 15 signals danger. A 10Y range position above 80% neutralizes the live tailwind. This radar adds zero points and never changes Share in Force.",
-        T65: "The latest yield must be from the same NYSE session and before that session’s closing bell. Above 80% is stress. Only a split Core triggers the shadow signal.",
+        T65: "Non-binding context · 0% weight. Not an operational crash alarm. The latest yield must be from the same NYSE session and before that session’s closing bell. Above 80% is stress. Only a split Core triggers the shadow signal.",
         CORE_CREDIT:
           "The calculation uses dividend-adjusted 63-session returns. Credit passes only when HYG minus 0.42 × LQD is positive.",
         CORE_TREND:
@@ -1211,6 +1286,7 @@ $("settings").onclick = () => {
       row("Reading", bundle.day + " ET") +
       row("Primary", d.sources.HYG + " · Free feed") +
       eodDetails() +
+      row("Near-tie quotes", "Yahoo Finance + Tiingo EOD") +
       row("Independent check", "Nasdaq prices + iShares distributions") +
       row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", prettyTime(d.tnx_at)) +
       row("HYG / LQD", "Adjusted closes · iShares checks") +
@@ -1223,7 +1299,12 @@ $("settings").onclick = () => {
           row("Review required", bundle.hold.day) +
           [
             ["Yahoo", bundle.hold.details.primary],
-            ["Nasdaq", bundle.hold.details.secondary],
+            [
+              bundle.hold.details.secondary.source === "Tiingo EOD"
+                ? "Tiingo"
+                : "Nasdaq",
+              bundle.hold.details.secondary,
+            ],
           ]
             .map(([name, x]) =>
               row(
@@ -1332,10 +1413,15 @@ function boot() {
   for (const id of ["copy", "settings", "alerts", "feedback"])
     $(id).disabled = true;
 
-  mode =
-    getCache("hq45:mode") === "extra_patient_me"
-      ? "extra_patient_me"
-      : "base_me";
+  mode = liveMode;
+  const saved = getCache(storeKey);
+  if (saved) {
+    try {
+      lastValid = validateSnapshot(JSON.parse(saved), now());
+    } catch (e) {
+      quarantine(e.invalidPayload ? e.message : "Cached snapshot");
+    }
+  }
   void refresh();
   setInterval(() => refresh(), 15 * 60 * 1000);
   document.addEventListener("visibilitychange", () => {

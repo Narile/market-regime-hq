@@ -13,10 +13,15 @@ const fixture = (slot, extra = {}) => ({
   checked_at: new Date(1000 * (slot === 1 ? first : second)).toISOString(),
   checks: symbols.map((symbol, i) => ({
     symbol,
-    bps: i === 0 ? 0.513 : 0,
+    day,
+    yahooDate: day,
+    tiingoDate: day,
+    yahooSource: "Yahoo Finance",
+    tiingoSource: "Tiingo EOD",
+    bps: extra.divergent?.includes(symbol) ? 28 : i === 0 ? 0.513 : 0,
     status: 200,
-    pending: [],
-    divergent: false,
+    pending: extra.pending?.includes(symbol) ? [day] : [],
+    divergent: extra.divergent?.includes(symbol) ?? false,
   })),
   max_core_bps: 0.513,
   missing: [],
@@ -47,7 +52,10 @@ test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:
   const before = await check();
   assert.equal(before.latest.reading_date_et, initial.day);
   assert.equal(before.genesis.entryType, "GENESIS_HANDOFF");
-  assert.equal(before.genesis.allocation, "0% Equity / 100% T-Bills");
+  assert.equal(
+    before.genesis.allocation,
+    "0% Equity / 100% FDRXX (Fidelity Government Cash Reserves)",
+  );
   assert.equal(before.genesis.effectiveFrom, "2026-12-01");
   assert.equal(before.genesis.source, "manual_genesis_handoff");
   assert.equal(before.genesis.previous_sha256, "0".repeat(64));
@@ -63,7 +71,7 @@ test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:
   assert(v.verified && v.rows === before.rows + 2);
   assert.equal(v.latest.write_timestamp_utc, "2026-12-31T22:45:00.000Z");
   assert.equal(v.latest.write_timestamp_et, "2026-12-31 17:45:00.000 ET");
-  assert.equal(v.latest.version, "4.6.4");
+  assert.equal(v.latest.version, "4.6.5");
   assert.equal(v.latest.vendors, "yahoo+tiingo");
   assert.equal(v.latest.indexVendor, "yahoo");
   assert.equal(v.latest.secondary_crosscheck_status, "verified");
@@ -103,7 +111,7 @@ test("Correction appends only changed evidence for both modes and never overwrit
   assert.equal(b.latest.coreSha256, a.latest.coreSha256);
   assert.equal(
     db
-      .prepare("SELECT row_sha256 FROM audit464 WHERE audit_id=?")
+      .prepare("SELECT row_sha256 FROM audit465 WHERE audit_id=?")
       .get(a.latest.row_id).row_sha256,
     a.head_sha256,
   );
@@ -191,17 +199,17 @@ test("Root and rows reject updates, deletion, replacement and skipped links. Ver
   cache(fixture(1));
   await run(first);
   for (const sql of [
-    "DELETE FROM audit464",
-    "UPDATE audit464 SET payload='{}'",
-    "INSERT OR REPLACE INTO audit464 SELECT * FROM audit464 WHERE audit_id=0",
-    "INSERT INTO audit464 VALUES(42,2,2,'{}',hex(zeroblob(32)),hex(zeroblob(32)))",
+    "DELETE FROM audit465",
+    "UPDATE audit465 SET payload='{}'",
+    "INSERT OR REPLACE INTO audit465 SELECT * FROM audit465 WHERE audit_id=0",
+    "INSERT INTO audit465 VALUES(42,2,2,'{}',hex(zeroblob(32)),hex(zeroblob(32)))",
   ])
     assert.throws(() => db.exec(sql));
   assert((await check()).verified);
-  db.exec("DROP TRIGGER immutable_update464");
+  db.exec("DROP TRIGGER immutable_update465");
   assert.equal((await check()).verified, false);
   db.exec(
-    "UPDATE audit464 SET payload=json_set(payload,'$.vendors','fake') WHERE audit_id=2",
+    "UPDATE audit465 SET payload=json_set(payload,'$.vendors','fake') WHERE audit_id=2",
   );
   const failure = await check();
   assert.equal(failure.chain_valid, false);

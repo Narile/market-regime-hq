@@ -17,6 +17,7 @@ const api = Function(
   "const publicFiles={};" +
     [
       "model",
+      "validation",
       "market",
       "providers",
       "sectors",
@@ -25,12 +26,13 @@ const api = Function(
       "integrity",
       "audit",
       "ledger",
+      "launch",
       "service",
     ]
       .map((k) => read("worker/" + k + ".js"))
       .join("\n")
       .split("export default")[0] +
-    ";return {settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts);
 prepareBaseline(initial, data("seed/t11-history"), api.replayRadar);
 export function setup() {
@@ -43,6 +45,7 @@ export function setup() {
   db.exec(read("drizzle/0005_breadth.sql"));
   db.exec(read("drizzle/0006_eod_check.sql"));
   db.exec(read("drizzle/0007_settlement.sql"));
+  db.exec(read("drizzle/0008_launch.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

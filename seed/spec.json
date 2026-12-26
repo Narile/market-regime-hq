@@ -1,6 +1,6 @@
 {
   "spec_name": "Market Regime Super-Composite HQ",
-  "version": "4.6.4",
+  "version": "4.6.5",
   "release_date": "2026-12-26",
   "baseline_snapshot_date": "2026-12-24",
   "status": "Protocol v2.13 Institutional Release Specification (Commercial Dual-Vendor & Sealed-Exam Pruned)",
@@ -150,7 +150,7 @@
     "api_key_security": "Store all commercial vendor API keys exclusively in server-side secrets manager (never expose keys in browser/PWA bundle)."
   },
   "data_hygiene_and_controls": {
-    "stale_feed_trigger": "1st missed NYSE trading close (raises STALE FEED banner, removes version-live wording, withdraws share action text if a decision close is missing)",
+    "stale_feed_trigger": "1st missed NYSE trading close (raises STALE — NEW LOCKS SUSPENDED banner, removes version-live wording, retains the prior confirmed share on the first miss)",
     "series_date_alignment": "Flag banner naming any ticker whose latest date lags the snapshot reading date",
     "early_close_handling": "Use official NYSE calendar; on 13:00 ET half-days, run pre-close watch before 13:00 ET and execute fill at next session close",
     "credit_ex_date_gate": "Refuse Credit light calculation if current-month HYG or LQD ex-dividend distributions are missing from total-return series",
@@ -186,9 +186,9 @@
   "audit_acceptance_tests": [
     { "id": "A1", "name": "Share in Force Visibility", "check": "Top hero line prints Share in Force (0% Base / 50% EP on Dec 24), Decision Date (2026-11-30), and Next Decision Date (2026-12-31) above Projected reading." },
     { "id": "A2", "name": "Zero Forbidden Terms", "check": "None of OPEN, BLOCKED, STANDBY, CARRY MODE, TIGHTENING, Near Full Risk-On, Macro Overlay 100% Equity, Vol-Target Washout, T02, or 28d Momentum Thrust appear anywhere on screen, in Simulator, or in copied summary." },
-    { "id": "A3", "name": "1st Missed Close Stale Halt", "check": "Advancing clock 1 NYSE close past reading date displays STALE FEED banner, removes live status, and prepends STALE FEED to Copy Summary." },
+    { "id": "A3", "name": "1st Missed Close Stale Halt", "check": "Advancing clock 1 NYSE close past reading date displays STALE — NEW LOCKS SUSPENDED banner, removes live status, and prepends STALE — NEW LOCKS SUSPENDED to Copy Summary." },
     { "id": "A4", "name": "Missing MOVE Handling", "check": "Null/missing ^MOVE renders 'MOVE MISSING' badge rather than Calm/Neutral without blocking Tier 1 Share in Force." },
-    { "id": "A5", "name": "Dual-Vendor Near-Tie Cross-Check", "check": "When SPY vs. 200d SMA or HYG/LQD spread is within +/-0.15% on a decision day, backend invokes secondary vendor; opposing light polarity raises VENDOR DISCREPANCY banner and pauses auto-lock." },
+    { "id": "A5", "name": "Dual-Vendor Near-Tie Cross-Check", "check": "When SPY vs. 200d SMA or HYG/LQD spread is within +/-0.15% on a decision day, backend records dated Yahoo and Tiingo prints alongside the independent check. Opposing light polarity raises VENDOR DISCREPANCY banner and pauses auto-lock." },
     { "id": "A6", "name": "Independent Blind Rule-Rebuild & Ledger Integrity", "check": "Independent rebuild script recomputes Tier 1 + Tier 2 from raw commercial vendor bars with 0-bp/0-pt drift vs. /api/regime-snapshot, and /api/ledger/verify confirms append-only hash-chain integrity." }
   ]
 }

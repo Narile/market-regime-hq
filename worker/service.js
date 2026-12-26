@@ -122,11 +122,22 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if (get && p === "/api/receipts") return send(await receipts(db));
+  if (request.method === "POST" && p.startsWith("/api/scheduled/")) {
+    const name = p.split("/").at(-1);
+    if (!(await signedJob(request, env, name, now)))
+      return send({ error: "Job authentication required" }, 403);
+    return send(await runScheduled(env, now, ctx, clock, name));
+  }
   if (get && p === "/files/" && publicFiles[p]) {
-    if (!(await auditTip(db))) await seedClose(db, now, env, clock);
+    await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
+    const panel = receiptPanel(await receipts(db));
     return htmlPage(
-      publicFiles[p][1].replace("<!--LEDGER-->", () => auditReport(report)),
+      publicFiles[p][1].replace(
+        "<!--LEDGER-->",
+        () => auditReport(report) + panel,
+      ),
     );
   }
   if (get && Object.hasOwn(publicFiles, p)) {
@@ -154,6 +165,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && p === "/api/ledger-v4.3.csv") return legacyCSV(db);
   if (get && p === "/api/ledger-v4.5.csv") return ledgerCSV(db, true);
   if (get && p === "/api/ledger/verify") {
+    await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
     return send(report, report.verified ? 200 : 409);
   }
@@ -346,7 +358,23 @@ async function route(request, env, ctx, now, clock = () => now) {
             true,
           );
           ensure(snap.diagnostics.cross_check.status === "verified" && prior);
-          await saveReading(db, now, snap, prior, prior, v.reason.trim());
+          await verifyObservation(env, snap, now, true);
+          const original = await db
+            .prepare(
+              "SELECT row_id FROM book45 WHERE reading_date_et=? AND mode='base_me' ORDER BY row_id DESC LIMIT 1",
+            )
+            .bind(v.day)
+            .first();
+          if (original)
+            await appendCorrection(
+              db,
+              snap,
+              now,
+              v.reason.trim(),
+              original.row_id,
+              true,
+            );
+          else await saveReading(db, now, snap, prior, prior, v.reason.trim());
           await db
             .prepare("UPDATE sync45 SET problem=NULL WHERE id=1 AND problem=?")
             .bind(mismatchMessage)
@@ -392,7 +420,9 @@ async function route(request, env, ctx, now, clock = () => now) {
           now,
           prior?.inputs,
           true,
+          isME(row.day),
         );
+        await verifyObservation(env, replacement, now, isME(row.day));
         await appendCorrection(db, replacement, now, v.reason, v.row_id);
         const settlement = await settleLedger(
           env,

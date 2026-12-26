@@ -17,7 +17,7 @@ async function fetchVendor(url, headers = {}) {
   const get = (address) =>
     fetch(address, {
       headers: {
-        "User-Agent": "Market-Regime-HQ/4.6.4 (market data verification)",
+        "User-Agent": "Market-Regime-HQ/4.6.5 (market data verification)",
         ...headers,
       },
       signal: AbortSignal.timeout(7200),
@@ -63,6 +63,7 @@ function decodePrices(payload, symbol) {
     if (!Number.isFinite(q.close[i])) continue;
     rows.set(day, {
       close: q.close[i],
+      bar_at: stamp(t),
       high: q.high?.[i],
       low: q.low?.[i],
       adj: r.indicators.adjclose?.[0]?.adjclose?.[i],

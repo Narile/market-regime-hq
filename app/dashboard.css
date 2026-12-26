@@ -329,7 +329,13 @@ button svg {
   font-size: 0.56em;
   letter-spacing: -0.025em;
   font-weight: 500;
-  white-space: nowrap;
+  white-space: normal;
+}
+.allocation small {
+  display: block;
+  font-size: 0.88rem;
+  letter-spacing: 0;
+  line-height: 1.4;
 }
 .dates {
   margin: 13px 0 5px;

@@ -19,6 +19,7 @@ const file = (name) =>
   read("app/" + name + ".html").replace("/*APP_CSS*/", () => css);
 const worker = [
   "model",
+  "validation",
   "market",
   "providers",
   "sectors",
@@ -27,11 +28,12 @@ const worker = [
   "integrity",
   "audit",
   "ledger",
+  "launch",
   "service",
 ]
   .map((s) => read("worker/" + s + ".js"))
   .join("\n");
-const shared = read("worker/model.js");
+const shared = read("worker/model.js") + "\n" + read("worker/validation.js");
 const { startingDecisions, simulation, replayRadar } = Function(
   "spec",
   "sessions",

@@ -1,6 +1,49 @@
 // HQ/ledger/1 remains the immutable Core observation book. The settled public
 // chain links its original digests and adds the independent ETF evidence.
-const chainVersion = "HQ/ledger/2";
+const legacyVersion = "HQ/ledger/2",
+  chainVersion = "HQ/ledger/3";
+const parking = (share) =>
+  share +
+  "% Equity / " +
+  (100 - share) +
+  "% FDRXX (Fidelity Government Cash Reserves)";
+const parallelHandoff = {
+  entryType: "GENESIS_HANDOFF",
+  mode: "extra_patient_me",
+  reading_date_et: "2026-11-30",
+  decision_date_et: "2026-11-30",
+  decision_date: "2026-11-30",
+  effective_date: "2026-12-01",
+  effectiveFrom: "2026-12-01",
+  next_decision_date_et: "2026-12-31",
+  confirmed_share: 50,
+  share_in_force_pct: 50,
+  allocation: parking(50),
+  provenance: "manual_handoff",
+  source: "manual_handoff",
+  version: "v4.6.5",
+  correction_reason:
+    "Added parallel Extra-Patient Nov 30 genesis handoff without altering prior Base chain",
+  note: "Parallel record only. Base remains the sole live authority.",
+};
+async function ensureParallel(db, now) {
+  if (
+    await db
+      .prepare("SELECT 1 FROM audit465 WHERE core_id IS NULL AND audit_id>0")
+      .first()
+  )
+    return;
+  const current = await verifyLedger(db, true);
+  ensure(current.verified, "Cannot extend an invalid ledger");
+  const head = await auditTip(db);
+  if (head.row_sha256 !== current.head_sha256) {
+    ensure((await verifyLedger(db)).verified, "Concurrent migration");
+    return;
+  }
+  await appendAudit(db, head, [
+    { ...parallelHandoff, write_timestamp_utc: stamp(now) },
+  ]);
+}
 const migrationNote =
   "The November handoff anchors the settlement chain. Original Core rows and HQ/ledger/1 seals are preserved. Later checks never restate a decision.";
 const handoff = {
@@ -62,6 +105,11 @@ const auditFields = [
   "nearTieCheck",
   "checkSlot",
   "write_timestamp_et",
+  "decision_date",
+  "effective_date",
+  "confirmed_share",
+  "provenance",
+  "near_tie_quotes",
 ];
 const etTime = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/New_York",
@@ -127,13 +175,21 @@ async function rateComparison(env, day, snap) {
   }
   return result;
 }
-function provenance(check) {
+function provenance(check, day, now) {
+  if (check?.state === "verified" || check?.state === "warning") {
+    try {
+      validateComparison(check, day, now);
+    } catch {
+      check = null;
+    }
+  }
   const quotes = check?.checks || [];
-  const complete = etfs.every((symbol) =>
-    quotes.some(
-      (q) => q.symbol === symbol && q.status === 200 && Number.isFinite(q.bps),
-    ),
-  );
+  const complete =
+    quotes.length === 12 &&
+    !check.missing?.length &&
+    etfs.every((symbol) =>
+      quotes.some((q) => q.symbol === symbol && sameSession(q, check.day)),
+    );
   const pending = check?.pending?.length > 0;
   const crossCheckStatus =
     !complete || check.state === "single"
@@ -150,7 +206,19 @@ function provenance(check) {
     maxAllEtfBps: complete ? Math.max(...quotes.map((q) => q.bps)) : null,
     checkedAt: check?.checked_at,
     etfChecks: JSON.stringify(
-      Object.fromEntries(quotes.map((q) => [q.symbol, [q.status, q.bps]])),
+      Object.fromEntries(
+        quotes.map((q) => [
+          q.symbol,
+          [
+            q.status,
+            q.bps,
+            q.yahooDate,
+            q.tiingoDate,
+            q.yahooSource,
+            q.tiingoSource,
+          ],
+        ]),
+      ),
     ),
     etfExceptions: JSON.stringify({
       missing: check?.missing || [],
@@ -191,6 +259,12 @@ function fromCore(row) {
     coreWriteUtc: row.write_timestamp_utc,
     coreSha256: row.row_sha256,
     corePreviousSha256: row.previous_sha256,
+    allocation: shareValid(row.share_in_force_pct)
+      ? parking(row.share_in_force_pct)
+      : null,
+    near_tie_quotes: snap.diagnostics.near_tie_quotes
+      ? JSON.stringify(snap.diagnostics.near_tie_quotes)
+      : null,
     nearTieCheck:
       row.secondary_crosscheck_status === "not required"
         ? "not-triggered"
@@ -200,7 +274,11 @@ function fromCore(row) {
 // Hash exactly the exported UTF-8 CSV record (no CRLF, omit row_sha256).
 // This permits independent verification without exporting private snapshots.
 function auditLine(data, withDigest = true) {
-  return auditFields
+  return (
+    !withDigest && data.chainVersion === legacyVersion
+      ? auditFields.slice(0, auditFields.indexOf("write_timestamp_et") + 1)
+      : auditFields
+  )
     .filter((k) => withDigest || k !== "row_sha256")
     .map((k) => {
       const v = data[k];
@@ -219,7 +297,7 @@ async function auditHash(data) {
 }
 async function auditTip(db) {
   return db
-    .prepare("SELECT * FROM audit464 ORDER BY audit_id DESC LIMIT 1")
+    .prepare("SELECT * FROM journal465 ORDER BY audit_id DESC LIMIT 1")
     .first();
 }
 async function appendAudit(db, head, entries) {
@@ -239,7 +317,7 @@ async function appendAudit(db, head, entries) {
     jobs.push(
       db
         .prepare(
-          "INSERT INTO audit464(audit_id,core_id,slot,payload,previous_sha256,row_sha256) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO audit465(audit_id,core_id,slot,payload,previous_sha256,row_sha256) VALUES(?,?,?,?,?,?)",
         )
         .bind(
           id,
@@ -263,7 +341,7 @@ async function appendAudit(db, head, entries) {
       if (
         item.coreRowId &&
         !(await db
-          .prepare("SELECT 1 FROM audit464 WHERE core_id=? AND slot=?")
+          .prepare("SELECT 1 FROM journal465 WHERE core_id=? AND slot=?")
           .bind(item.coreRowId, item.checkSlot)
           .first())
       )
@@ -276,7 +354,12 @@ async function anchorAudit(db, now) {
   const core = await verifyCore(db);
   ensure(core.verified, "Core seals invalid");
   const entries = [
-    { ...handoff, version: VERSION, write_timestamp_utc: stamp(now) },
+    {
+      ...handoff,
+      allocation: parking(0),
+      version: VERSION,
+      write_timestamp_utc: stamp(now),
+    },
   ];
   // Only the original pre-Day-Zero seals are archived. New observations
   // first enter this chain at settlement, including on shortened days.
@@ -336,21 +419,46 @@ async function settleLedger(env, now, day, check, clock = () => now) {
       rows.every((r) => r.row_sha256),
   );
   await anchorAudit(db, now);
+  await ensureParallel(db, clock());
   if (check?.state === "checking") return "checking";
   if (check?.slot > due) return "waiting";
   if (!check || check.day !== day) check = await cachedCheck(db, day, due);
-  const slot = check?.slot ?? (env.TIINGO_API_KEY?.trim() ? due : 0);
+  const slot = check?.proof
+    ? 3
+    : (check?.slot ?? (env.TIINGO_API_KEY?.trim() ? due : 0));
   const prior = await db
     .prepare(
-      "SELECT slot,payload FROM audit464 WHERE core_id=? ORDER BY slot DESC LIMIT 1",
+      "SELECT slot,payload FROM journal465 WHERE core_id=? ORDER BY slot DESC LIMIT 1",
     )
     .bind(rows[1].row_id)
     .first();
   if (prior && prior.slot >= slot) return "current";
+  const locked = JSON.parse(rows[0].snapshot);
+  let correction = null,
+    disputed = false;
+  if (
+    isME(day) &&
+    model(locked.inputs).near_tie &&
+    check?.slot > locked.diagnostics.near_tie_quotes?.slot &&
+    now < fillTime(day)
+  ) {
+    try {
+      await recordTie(db, locked, check, now);
+      correction = locked.diagnostics.near_tie_quotes;
+    } catch (e) {
+      if (e.code === "POLARITY") {
+        correction = e.details.near_tie_quotes;
+        disputed = true;
+      }
+    }
+  }
   const prev = prior && JSON.parse(prior.payload),
-    meta = provenance(check);
+    meta = provenance(check, day, now);
+  if (disputed) meta.crossCheckStatus = "divergence";
   if (
     prev &&
+    !correction &&
+    prev.version === VERSION &&
     prior.slot >= 0 &&
     Object.keys(meta).every((k) => k === "checkedAt" || prev[k] === meta[k])
   )
@@ -372,11 +480,11 @@ async function settleLedger(env, now, day, check, clock = () => now) {
   for (const row of rows) {
     const parent = await db
       .prepare(
-        "SELECT audit_id FROM audit464 WHERE core_id=? ORDER BY audit_id DESC LIMIT 1",
+        "SELECT audit_id FROM journal465 WHERE core_id=? ORDER BY audit_id DESC LIMIT 1",
       )
       .bind(prior ? row.row_id : (row.correction_of_row_id ?? row.row_id))
       .first();
-    const archived = prior?.slot === -1;
+    const archived = prior?.slot === -1 || (prev && prev.version !== VERSION);
     const type = archived
       ? "EOD_VERIFICATION"
       : prior
@@ -385,6 +493,7 @@ async function settleLedger(env, now, day, check, clock = () => now) {
           ? "CORE_CORRECTION"
           : "EOD_CLOSE";
     const coreFields = fromCore(row);
+    if (correction) coreFields.near_tie_quotes = JSON.stringify(correction);
     if (archived)
       coreFields.t11_state = t11(
         currentPayload(JSON.parse(row.snapshot)).inputs,
@@ -399,11 +508,13 @@ async function settleLedger(env, now, day, check, clock = () => now) {
       source: "locked_core",
       correction_of_row_id: parent?.audit_id,
       checkSlot: slot,
-      note: archived
-        ? "Post-lock ETF verification and T11 replay. Original Core inputs and decisions unchanged."
-        : prior
-          ? "Updated ETF comparison only. Core decision unchanged."
-          : "",
+      note: disputed
+        ? "Vendor sign disagreement. Pending activation suspended."
+        : archived
+          ? "Post-lock ETF verification and T11 replay. Original Core inputs and decisions unchanged."
+          : prior
+            ? "Updated ETF comparison only. Core decision unchanged."
+            : "",
     });
   }
   const utc = stamp(clock());
@@ -425,7 +536,7 @@ async function auditCSV(db, latestOnly = false) {
     const batch = (
       await db
         .prepare(
-          "SELECT * FROM audit464 WHERE audit_id>? AND audit_id<=? ORDER BY audit_id LIMIT 250",
+          "SELECT * FROM journal465 WHERE audit_id>? AND audit_id<=? ORDER BY audit_id LIMIT 250",
         )
         .bind(after, head.audit_id)
         .all()
@@ -446,17 +557,25 @@ async function auditCSV(db, latestOnly = false) {
     },
   });
 }
-async function verifyLedger(db) {
+async function verifyLedger(db, allowInitial = false) {
   const core = await verifyCore(db);
   const guards = (
     await db
       .prepare(
-        "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='audit464'",
+        "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name IN ('audit464','audit465')",
       )
       .all()
   ).results;
   const protectedWrites =
     core.append_only_triggers &&
+    [
+      "sequence465",
+      "immutable_update465",
+      "immutable_delete465",
+      "freeze464",
+    ].every((name) =>
+      guards.some((g) => g.name === name && /RAISE\s*\(/i.test(g.sql)),
+    ) &&
     ["sequence464", "immutable_update464", "immutable_delete464"].every(
       (name, i) =>
         guards.some(
@@ -473,6 +592,7 @@ async function verifyLedger(db) {
   let n = 0,
     previous = genesis,
     root = null,
+    parallel = null,
     latestEntry = null;
   const result = (problem = null) => ({
     chainVersion,
@@ -481,7 +601,8 @@ async function verifyLedger(db) {
     rows_verified: n,
     rows,
     chain_valid: !problem && core.chain_valid,
-    head_sha256: latestEntry?.row_sha256 ?? null,
+    head_sha256: head?.row_sha256 ?? null,
+    extra_patient_genesis: parallel,
     genesis: root,
     latest: latestEntry,
     core,
@@ -499,7 +620,7 @@ async function verifyLedger(db) {
     const batch = (
       await db
         .prepare(
-          "SELECT a.*,s.row_sha256 AS original FROM audit464 a LEFT JOIN seals46 s ON a.core_id=s.row_id WHERE a.audit_id>=? AND a.audit_id<? ORDER BY a.audit_id LIMIT 250",
+          "SELECT a.*,s.row_sha256 AS original FROM journal465 a LEFT JOIN seals46 s ON a.core_id=s.row_id WHERE a.audit_id>=? AND a.audit_id<? ORDER BY a.audit_id LIMIT 250",
         )
         .bind(n, rows)
         .all()
@@ -508,23 +629,37 @@ async function verifyLedger(db) {
     for (const r of batch) {
       try {
         const item = recordOf(r);
+        const isParallel = n > 0 && r.core_id === null;
+        const expected =
+          item.chainVersion === legacyVersion
+            ? handoff
+            : { ...handoff, allocation: parking(0) };
         if (
           r.audit_id !== n ||
           item.row_id !== n ||
-          item.chainVersion !== chainVersion ||
+          ![legacyVersion, chainVersion].includes(item.chainVersion) ||
+          (parallel && item.chainVersion === legacyVersion) ||
           item.previous_sha256 !== previous ||
           r.previous_sha256 !== previous ||
           (n === 0
-            ? Object.keys(handoff).some((k) => item[k] !== handoff[k])
-            : !r.original ||
-              item.coreSha256 !== r.original ||
-              item.coreRowId !== r.core_id ||
-              item.checkSlot !== r.slot) ||
+            ? Object.keys(expected).some((k) => item[k] !== expected[k])
+            : isParallel
+              ? parallel !== null ||
+                item.chainVersion !== chainVersion ||
+                n % 2 !== 1 ||
+                Object.keys(parallelHandoff).some(
+                  (k) => item[k] !== parallelHandoff[k],
+                )
+              : !r.original ||
+                item.coreSha256 !== r.original ||
+                item.coreRowId !== r.core_id ||
+                item.checkSlot !== r.slot) ||
           (await auditHash(item)) !== r.row_sha256
         )
           return result("Settlement link or digest mismatch");
         if (!n) root = item;
-        latestEntry = item;
+        if (isParallel) parallel = item;
+        else latestEntry = item;
         previous = r.row_sha256;
         n++;
       } catch {
@@ -532,17 +667,16 @@ async function verifyLedger(db) {
       }
     }
   }
-  if (n % 2 !== 1) return result("Incomplete settlement pair");
+  if (!parallel && !allowInitial)
+    return result("Missing Extra-Patient handoff");
+  if ((n - Number(!!parallel)) % 2 !== 1)
+    return result("Incomplete settlement pair");
   return result();
 }
 async function settlementRun(env, now, ctx, clock) {
   const status = await marketStatus(env, now, clock),
     day = sectorDay(now);
-  if (
-    ledgerSlot(day, now) &&
-    status.ledger.last === day &&
-    status.session === day
-  ) {
+  if (ledgerSlot(day, now) && status.session === day) {
     const check = await eodCheck(env, now, ctx);
     status.etfCheck = {
       state: check.state,
@@ -550,6 +684,22 @@ async function settlementRun(env, now, ctx, clock) {
       checkedAt: check.checked_at,
       day: check.day,
     };
+    if (status.ledger.last !== day && isME(day) && check?.tiingoPrints) {
+      const held = await env.DB.prepare(
+        "SELECT snapshot FROM staged465 WHERE day=?",
+      )
+        .bind(day)
+        .first();
+      if (held)
+        try {
+          await recordTie(env.DB, JSON.parse(held.snapshot), check, now);
+        } catch (e) {
+          status.fault =
+            e.code === "POLARITY"
+              ? mismatchMessage
+              : "NEAR-TIE · Awaiting dual quotes";
+        }
+    }
     status.settlement = await settleLedger(env, now, day, check, clock);
   }
   const head = await auditTip(env.DB);
@@ -633,7 +783,7 @@ function auditReport(report) {
         escapeText(root.reading_date_et) +
         '</strong><span class="eyebrow sky">GENESIS_HANDOFF</span></div>' +
         "<p>Base · " +
-        escapeText(root.allocation) +
+        escapeText(parking(0)) +
         " · Effective " +
         escapeText(root.effectiveFrom) +
         '</p><p class="sub">' +
@@ -641,7 +791,7 @@ function auditReport(report) {
         "</p>" +
         '<p class="sub">Source · ' +
         escapeText(root.source) +
-        " · Extra-Patient remains a separate decision series.</p></div>"
+        "</p><p>Extra-Patient · 50% Equity / 50% FDRXX · Effective 2026-12-01</p><p class='sub'>Manual handoff · Parallel tracking only. Base is the sole live authority.</p></div>"
       : "")
   );
 }

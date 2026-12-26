@@ -15,6 +15,7 @@ function currentPayload(snap) {
     "spy",
     "sma",
     "epPct",
+    "epPassCount",
     "hyg",
     "lqd",
     "t65",
@@ -52,7 +53,14 @@ function currentPayload(snap) {
       price_dates: activeSources(snap.diagnostics.price_dates || {}),
       radar: legacy ? initial.diagnostics.radar : snap.diagnostics.radar,
     },
-    inputs: Object.fromEntries(keys.map((k) => [k, inputs[k]])),
+    inputs: {
+      ...Object.fromEntries(keys.map((k) => [k, inputs[k]])),
+      epPassCount:
+        inputs.epPassCount ??
+        (snap.day === initial.day
+          ? Math.round((inputs.epPct * 126) / 100)
+          : undefined),
+    },
   };
 }
 const baseline = spec.tier_1_share_in_force_baseline_2026_12_24;
@@ -71,7 +79,7 @@ function startingDecisions() {
 async function decisionsAt(db, t) {
   const q = await db
     .prepare(
-      "SELECT mode,reading_date_et AS day,projected_share_pct AS share FROM book45 WHERE decision=1 AND reading_date_et<=? ORDER BY reading_date_et DESC,row_id DESC LIMIT 100",
+      "SELECT mode,reading_date_et AS day,projected_share_pct AS share, write_timestamp_utc AS lockedAt FROM book45 WHERE decision=1 AND NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=reading_date_et AND reviewed IS NULL) AND reading_date_et<=? ORDER BY reading_date_et DESC,row_id DESC LIMIT 100",
     )
     .bind(et(t).day)
     .all();
@@ -85,6 +93,7 @@ async function decisionsAt(db, t) {
       out[m] = {
         share_in_force_pct: active.share,
         decision_date_et: active.day,
+        lockedAt: active.lockedAt,
         next_decision_date_et: nextME(active.day),
       };
     const top = rows[0];
@@ -93,6 +102,7 @@ async function decisionsAt(db, t) {
         day: top.day,
         share: top.share,
         at: fillTime(top.day),
+        lockedAt: top.lockedAt,
       };
   }
   return out;
@@ -114,11 +124,15 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
   ensure(now >= sessions[i][2] + 900);
   const r = model(snap.inputs, mode);
   const decision = isME(snap.day);
-  if (decision && r.near_tie)
+  if (decision)
+    ensure(now < fillTime(snap.day), "Decision activation deadline");
+  if (decision && r.near_tie) {
     ensure(
       snap.diagnostics.cross_check.status === "verified",
       "Secondary confirmation missing",
     );
+    verifyTie(snap, snap.diagnostics.near_tie_quotes, now);
+  }
   const previous = monthEnds.findLast((x) => x < snap.day);
   const share = d.decision_date_et === previous ? d.share_in_force_pct : null;
   const args = [
@@ -143,8 +157,10 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
 }
 async function seedClose(db, now, env = { DB: db }, clock = () => now) {
   await seedCore(db, now);
-  if (await auditTip(db)) return;
-  await anchorAudit(db, clock());
+  const seeded = !!(await auditTip(db));
+  if (!seeded) await anchorAudit(db, clock());
+  await ensureParallel(db, clock());
+  if (seeded) return;
   const cached = await cachedCheck(
     db,
     initial.day,
@@ -167,7 +183,14 @@ async function seedCore(db, now) {
     if ((await tip(db)).row_id < 2) throw err;
   }
 }
-async function appendCorrection(db, snap, now, reason, expectedRow) {
+async function appendCorrection(
+  db,
+  snap,
+  now,
+  reason,
+  expectedRow,
+  review = false,
+) {
   // Only fresh verified vendor replay is allowed from the authenticated operator route.
   ensure(
     typeof reason === "string" &&
@@ -188,7 +211,16 @@ async function appendCorrection(db, snap, now, reason, expectedRow) {
     );
     changes.push(bookRow(db, snap, mode, row, now, row.row_id, reason.trim()));
   }
-  const results = await db.batch(await appendPair(db, changes));
+  const jobs = await appendPair(db, changes);
+  if (review)
+    jobs.unshift(
+      db
+        .prepare(
+          "UPDATE discrepancies46 SET reviewed=?,reason=? WHERE day=? AND reviewed IS NULL",
+        )
+        .bind(now, reason, snap.day),
+    );
+  const results = await db.batch(jobs);
   ensure(
     results.every((r) => r.meta.changes === 1),
     "Concurrent correction",
@@ -363,7 +395,15 @@ async function sync(env, now, prior, info, reader = observe) {
     if (!info.finished && now - info.started < 60) return;
     const due =
       (now >= pre && info.started < pre) || (now >= eod && info.started < eod);
-    if (!due && now - info.started < (info.problem ? 120 : 900)) return;
+    if (
+      !due &&
+      !(
+        isME(current.day) &&
+        checkSlot(current.day, now) > checkSlot(current.day, info.started)
+      ) &&
+      now - info.started < (info.problem ? 120 : 900)
+    )
+      return;
   }
   const lease = await db
     .prepare(
@@ -373,13 +413,23 @@ async function sync(env, now, prior, info, reader = observe) {
     .run();
   if (!lease.meta.changes) return;
   try {
-    const snap = await reader(
-      env,
-      current.day,
-      now,
-      prior.inputs,
-      current.locked,
+    const staged =
+      current.locked &&
+      isME(current.day) &&
+      (await db
+        .prepare("SELECT snapshot FROM staged465 WHERE day=?")
+        .bind(current.day)
+        .first());
+    const stored = staged ? JSON.parse(staged.snapshot) : null;
+    const snap =
+      stored?.diagnostics.cross_check.status === "verified"
+        ? stored
+        : await reader(env, current.day, now, prior.inputs, current.locked);
+    check(
+      snap.day === current.day && snap.locked === current.locked,
+      "observation session",
     );
+    await verifyObservation(env, snap, now);
     const last = info?.intraday ? JSON.parse(info.intraday) : prior;
     await saveReading(db, now, snap, last, prior);
   } catch (err) {
@@ -391,10 +441,11 @@ async function sync(env, now, prior, info, reader = observe) {
         .bind(current.day, now, JSON.stringify(err.details))
         .run();
     }
-    const reason =
-      /^(?:VENDOR DISCREPANCY|SPY|HYG|LQD|NEAR-TIE|\^(?:TNX|MOVE|VIX)|Secondary|Dividend)/.test(
-        err.message,
-      )
+    const reason = err.invalidPayload
+      ? "DATA QUARANTINED — INVALID PAYLOAD · " + err.message
+      : /^(?:VENDOR DISCREPANCY|SPY|HYG|LQD|NEAR-TIE|\^(?:TNX|MOVE|VIX)|Secondary|Dividend)/.test(
+            err.message,
+          )
         ? err.message.slice(0, 250)
         : "Market data verification pending";
     await db
@@ -434,6 +485,12 @@ async function readBundle(env, now, active = true, clock = () => now) {
     )
     .first();
   const decisions = await decisionsAt(db, now);
+  const lastLock = await db
+    .prepare(
+      "SELECT write_timestamp_utc AS at FROM book45 WHERE reading_date_et=? AND mode='base_me' ORDER BY row_id DESC LIMIT 1",
+    )
+    .bind(locked.day)
+    .first();
   return {
     ...currentPayload(snap),
     hold: hold
@@ -446,6 +503,11 @@ async function readBundle(env, now, active = true, clock = () => now) {
     issues,
     decisions,
     lastLocked: locked.day,
+    lockedAt: lastLock.at,
+    authority: "base_me",
+    projections: Object.fromEntries(
+      modes.map((m) => [m, model(snap.inputs, m).projected_share_pct]),
+    ),
     refreshing: !!info && !info.finished && now - info.started < 60,
     serverTime: stamp(now),
     version: VERSION,
@@ -468,7 +530,7 @@ function expose(b, mode, now) {
         : b.diagnostics.sources.HYG,
     mode,
     reading_date_et: b.day,
-    share_in_force_pct: h.withdraw ? null : d.share_in_force_pct,
+    share_in_force_pct: d.share_in_force_pct,
     decision_date_et: d.decision_date_et,
     next_decision_date_et: d.next_decision_date_et,
     projected_share_pct: v.result.projected_share_pct,

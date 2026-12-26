@@ -16,7 +16,14 @@ function sectorResult(day, series) {
       const ticks = scaled.map(([n, d]) => n * (units / d));
       const sum = ticks.reduce((x, y) => x + y, 0n);
       const sma50 = fraction(sum, 50n * units);
-      return { symbol, close, sma50, above: ticks.at(-1) * 50n > sum };
+      return {
+        symbol,
+        day,
+        source: series[symbol].source,
+        close,
+        sma50,
+        above: ticks.at(-1) * 50n > sum,
+      };
     } catch {
       return { symbol, close: null, sma50: null, above: null };
     }
@@ -66,7 +73,11 @@ async function sectorReading(env, now) {
     .first();
   if (prior?.day === day && prior.payload) {
     const reading = JSON.parse(prior.payload);
-    if (reading.count !== null || now - prior.started < 180) return reading;
+    try {
+      return recount(reading, day);
+    } catch {
+      if (reading.count === null && now - prior.started < 180) return reading;
+    }
   }
   // A short lease keeps multiple dashboard visitors from issuing duplicate requests.
   const lock = await db

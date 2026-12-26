@@ -33,7 +33,13 @@ async function tiingoHistory(token, symbol, start) {
   for (const q of data) {
     const day = q.date.slice(0, 10);
     ensure(!rows.has(day));
-    rows.set(day, { adj: q.adjClose, div: q.divCash });
+    rows.source = "Tiingo EOD";
+    rows.set(day, {
+      close: q.close,
+      bar_at: q.date,
+      adj: q.adjClose,
+      div: q.divCash,
+    });
   }
   return { status: 200, rows };
 }
@@ -80,6 +86,11 @@ function compareETF(symbol, day, yahoo, secondary, prior) {
   }
   return {
     symbol,
+    day,
+    yahooDate: validPrice(adj) ? day : null,
+    tiingoDate: validPrice(t?.adj) ? day : null,
+    yahooSource: yahoo?.source ?? null,
+    tiingoSource: secondary?.rows?.source ?? null,
     status: secondary?.status ?? null,
     bps,
     divergent,
@@ -88,7 +99,8 @@ function compareETF(symbol, day, yahoo, secondary, prior) {
 }
 async function reconcileClose(token, day, now, slot, previous) {
   const yahoo = new YahooProvider(),
-    checks = [];
+    checks = [],
+    tiingoPrints = {};
   let cursor = 0;
   async function next() {
     while (cursor < etfs.length) {
@@ -96,12 +108,21 @@ async function reconcileClose(token, day, now, slot, previous) {
         symbol = etfs[i];
       const prior = previous?.checks.find((q) => q.symbol === symbol);
       const from = prior?.pending[0] || day;
-      const start = dates[indexByDay.get(from) - 1];
+      const depth = isME(day) && i < 3 ? (i === 0 ? 324 : 63) : 1;
+      const start =
+        dates[Math.min(indexByDay.get(from) - 1, indexByDay.get(day) - depth)];
       const [a, b] = await Promise.all([
         yahoo.getEquityHistory(symbol, day).catch(() => null),
         tiingoHistory(token, symbol, start).catch(() => null),
       ]);
       checks[i] = compareETF(symbol, day, a, b, prior);
+      if (isME(day) && i < 3 && b?.rows) {
+        try {
+          tiingoPrints[symbol] = observedPrint(symbol, b.rows, day, stamp(now));
+        } catch {
+          /* A short history must not clear the tie gate. */
+        }
+      }
     }
   }
   await Promise.all([next(), next(), next()]);
@@ -127,9 +148,27 @@ async function reconcileClose(token, day, now, slot, previous) {
     divergent,
     pending,
     checks,
+    ...(isME(day) ? { tiingoPrints } : {}),
   };
 }
 async function eodCheck(env, now, ctx) {
+  const day = sectorDay(now);
+  const q = await dailyComparison(env, now, ctx);
+  if (q.state === "verified" || q.state === "warning") {
+    try {
+      return validateComparison(q, day, now);
+    } catch (err) {
+      return {
+        day,
+        state: "single",
+        slot: q.slot,
+        quarantine: err.invalidPayload ? err.message : "ETF evidence",
+      };
+    }
+  }
+  return q;
+}
+async function dailyComparison(env, now, ctx) {
   const day = sectorDay(now);
   const token = env.TIINGO_API_KEY?.trim();
   if (!token) return { state: "unconfigured", day };
@@ -150,8 +189,53 @@ async function eodCheck(env, now, ctx) {
     day < et(now).day
       ? 2
       : checkSlot(day, now);
-  if (last?.day === day && last.payload && last.slot >= slot)
-    return JSON.parse(last.payload);
+  if (last?.day === day && last.payload && last.slot >= slot) {
+    const previous = JSON.parse(last.payload);
+    // One-time independent, dated verification of the undated pre-launch cache.
+    // Use a non-trading day only. Never relabel the old comparisons as dated.
+    if (
+      day !== initial.day ||
+      indexByDay.has(et(now).day) ||
+      !previous.checks?.every((q) => !Object.hasOwn(q, "day"))
+    )
+      return previous;
+    const proof = await db
+      .prepare("SELECT * FROM proof465 WHERE day=?")
+      .bind(day)
+      .first();
+    if (proof)
+      return proof.payload
+        ? JSON.parse(proof.payload)
+        : { state: now - proof.started < 90 ? "checking" : "single", day };
+    const recent = (
+      await db
+        .prepare("SELECT started FROM eod_checks WHERE started>=?")
+        .bind(now - 86400)
+        .all()
+    ).results;
+    if (recent.filter((r) => et(r.started).day === et(now).day).length >= 2)
+      return { state: "single", day };
+    const lock = await db
+      .prepare("INSERT OR IGNORE INTO proof465(day,started) VALUES(?,?)")
+      .bind(day, now)
+      .run();
+    if (!lock.meta.changes) return { state: "checking", day };
+    const job = (async () => {
+      const result = {
+        ...(await reconcileClose(token, day, now, 2, previous)),
+        proof: true,
+      };
+      await db
+        .prepare(
+          "UPDATE proof465 SET payload=? WHERE day=? AND payload IS NULL",
+        )
+        .bind(JSON.stringify(result), day)
+        .run();
+      return result;
+    })();
+    ctx?.waitUntil?.(job.catch(() => {}));
+    return job;
+  }
   const recent = last?.payload
     ? last
     : await db
