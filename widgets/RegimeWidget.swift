@@ -27,7 +27,7 @@ struct ReadingEntry: TimelineEntry {
 }
 
 struct Provider: TimelineProvider {
-    private let cacheKey = "hq.base.v4.5." + serviceRoot
+    private let cacheKey = "hq.base.v4.6." + serviceRoot
     func placeholder(in context: Context) -> ReadingEntry {
         ReadingEntry(date: Date(), reading: nil, offline: true)
     }

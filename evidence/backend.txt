@@ -1,21 +1,31 @@
-✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (55.997142ms)
-✔ Six handoff scores, tiers and projections via actual API, no write from simulator (12.345357ms)
-✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (14.812042ms)
-✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (4.464788ms)
-✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.17844ms)
-✔ A4 null MOVE and raw volatility never change the score (0.924162ms)
-✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (7.659604ms)
-✔ No midmonth switch, both modes take effect only at the following session's opening bell (5.408448ms)
-✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (1.410052ms)
-✔ Issuer payment and adjusted price gates fail closed on either missing payment (1.999562ms)
-✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (7.151801ms)
-✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (3.63166ms)
-✔ Missing source returns the last verified close with named fault; simulations cannot clear it (9.379029ms)
-ℹ tests 13
+
+> market-regime-hq@4.6.0 test
+> node build.mjs && node tests/backend.test.mjs
+
+HQ 4.6.0 · 6/6 scores, tiers and projections · 902116 bytes
+✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (137.923757ms)
+✔ Six handoff scores, tiers and projections via actual API, no write from simulator (24.677846ms)
+✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (55.18056ms)
+✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (5.892495ms)
+✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.932978ms)
+✔ A4 missing MOVE is isolated from the core (1.029715ms)
+✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (4.012036ms)
+✔ No midmonth switch, both modes take effect only at the following session's opening bell (25.659112ms)
+✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (2.699805ms)
+✔ Issuer payment and adjusted price gates fail closed on either missing payment (5.433913ms)
+✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (11.982221ms)
+✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (7.515414ms)
+✔ Missing source returns the last verified close with named fault; simulations cannot clear it (12.7957ms)
+✔ A4 unavailable MOVE leaves a verified decision and alerts active (7.479575ms)
+✔ A2 old snapshots and queued alerts cannot restore removed readings (25.554937ms)
+✔ A5 inclusive near-tie requests independent quotes only on decision days (7.249576ms)
+✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (28.316657ms)
+✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (39.91631ms)
+ℹ tests 18
 ℹ suites 0
-ℹ pass 13
+ℹ pass 18
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 140.713524
+ℹ duration_ms 426.362576

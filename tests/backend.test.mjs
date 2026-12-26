@@ -103,7 +103,7 @@ test("A2 neutral text, persistent warning precedence and exact decision context 
     );
     assert.doesNotMatch(
       output,
-      /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63)\b/i,
+      /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i,
     );
     sim.stale = true;
     assert.match(
@@ -126,16 +126,15 @@ test("A3 first missed NYSE close, holiday, missing decision withdrawal and offli
   assert.equal(view("2027-07-01T03:59:59Z").result.t62, 1);
   assert.equal(view("2027-07-01T04:00Z").result.t62, 0);
 });
-test("A4 null MOVE and raw volatility never change the score", () => {
+test("A4 missing MOVE is isolated from the core", () => {
   const s = initial.inputs;
   for (const x of [{ move: null }, { moveRoc: null }, { move: undefined }]) {
-    const r = api.model({ ...s, ...x, rv20: 55 });
+    const r = api.model({ ...s, ...x });
     assert.equal(r.move_status, "MOVE MISSING");
     assert.equal(r.score, 59);
-    assert.equal(r.max_rv, 55);
+    assert.equal(r.projected_share_pct, 50);
   }
   assert.equal(api.model({ ...s, vix: 19, vix3m: 19 }).backwardation, true);
-  assert.equal(api.washout(Array(41).fill(100), { armed: true }).vt, "FIRED");
 });
 test("Core boundaries remain disjoint across calendar, credit, trend and rate thresholds", () => {
   for (const day of ["2026-12-24", "2027-04-01", "2027-09-02"])
@@ -261,7 +260,7 @@ test("Append-only ledger, corrections, duplicate saves, full CSV and legacy arch
   assert.equal(csv.trim().split("\r\n").length, 5);
   assert(
     csv.startsWith(
-      spec.data_hygiene_and_controls.immutable_ledger_columns.join(","),
+      spec.data_hygiene_and_controls.immutable_ledger.columns.join(","),
     ),
   );
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM readings43").get().n, 0);
@@ -303,4 +302,194 @@ test("Missing source returns the last verified close with named fault; simulatio
   } finally {
     globalThis.fetch = saved;
   }
+});
+
+test("A4 unavailable MOVE leaves a verified decision and alerts active", async () => {
+  const {
+    send,
+    env: { DB },
+  } = setup();
+  await api.seedClose(DB, stamp);
+  const day = "2026-12-31",
+    close = ts(day + "T21:15Z");
+  const s = snap(day, { move: null, moveRoc: null });
+  s.issues = ["^MOVE MISSING"];
+  await api.saveReading(DB, close, s, initial, initial);
+  const v = await (await send("/api/regime-snapshot", null, {}, close)).json();
+  assert(!v.stale && !v.alerts_paused);
+  assert.equal(v.share_in_force_pct, 0);
+  assert.equal(v.decisions.base_me.pending.share, 50);
+  assert.deepEqual(v.warnings, ["MOVE MISSING"]);
+});
+test("A2 old snapshots and queued alerts cannot restore removed readings", async () => {
+  const { db, send, env } = setup();
+  const old = snap(initial.day, {
+    rv20: 42,
+    t02: 17,
+    armed: true,
+    vt: "ARMED",
+    shadowDays: 63,
+  });
+  await api.saveReading(env.DB, stamp, old, initial, initial);
+  const body = JSON.stringify({
+    day: initial.day,
+    changes: [{ signal: "T74" }, { signal: "T02" }],
+  });
+  db.prepare("INSERT INTO notices43(token,stamp,body) VALUES(?,?,?)").run(
+    "historical",
+    stamp,
+    body,
+  );
+  const forbid =
+    /\b(T74|T02|t74_shadow|t02_status|max_rv|rv20|rv40|armed|vt|shadowDays)\b/i;
+  for (const route of [
+    "regime-snapshot",
+    "alerts",
+    "widget",
+    "ledger.csv",
+    "snapshot",
+  ])
+    assert.doesNotMatch(
+      await (await send("/api/" + route)).text(),
+      forbid,
+      route,
+    );
+  for (const key of ["T74", "T02"])
+    assert.equal((await send("/api/chart/" + key)).status, 404);
+  const saved = globalThis.fetch;
+  try {
+    let count = 0;
+    globalThis.fetch = async () => {
+      count++;
+      return new Response("ok");
+    };
+    await api.deliver(
+      { ...env, HQ_ALERT_WEBHOOK: "https://example.org" },
+      stamp,
+    );
+    assert.equal(count, 0);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});
+test("A5 inclusive near-tie requests independent quotes only on decision days", async () => {
+  for (const [day, spy, hyg, expected] of [
+    ["2026-12-31", 100.15, 1, 1],
+    ["2026-12-31", 99.85, 1, 1],
+    ["2026-12-31", 110, -0.15, 1],
+    ["2026-12-31", 110, 0.15, 1],
+    ["2026-12-31", 110, 0, 1],
+    ["2026-12-31", 110, 0.15001, 0],
+    ["2026-12-30", 100, 0, 0],
+  ]) {
+    const s = structuredClone(snap(day, { spy, sma: 100, hyg, lqd: 0 }));
+    let calls = 0;
+    await api.confirmPrices(s, {}, true, async (d, x) => {
+      calls++;
+      return api.compareLights(x, x, "source B");
+    });
+    assert.equal(calls, expected);
+  }
+  const s = snap("2026-12-31", { spy: 100, sma: 100, hyg: 0, lqd: 0 });
+  await assert.rejects(
+    api.confirmPrices(s, {}, true, async () => {
+      throw Error("unavailable");
+    }),
+    /Independent confirmation pending/,
+  );
+  for (const patch of [{ spy: 99.99 }, { hyg: 0.01 }, { epPct: 0 }])
+    await assert.rejects(
+      api.confirmPrices(s, {}, true, async (d, x) =>
+        api.compareLights(x, { ...x, ...patch }, "source B"),
+      ),
+      /VENDOR DISCREPANCY/,
+    );
+});
+test("A5 opposing polarity persists on refresh and prevents database lock until verified review", async () => {
+  const { db, env, send } = setup(),
+    day = "2026-12-31",
+    close = ts(day + "T21:15Z");
+  await api.seedClose(env.DB, stamp);
+  const x = structuredClone(snap(day, { hyg: 0, lqd: 0 }));
+  let count = 0;
+  const read = async () => {
+    count++;
+    await api.confirmPrices(x, {}, true, async (d, s) =>
+      api.compareLights(s, { ...s, hyg: 0.01 }, "independent"),
+    );
+    return x;
+  };
+  await api.sync(env, close, initial, null, read);
+  await api.sync(env, close + 950, initial, null, read);
+  assert.equal(count, 1);
+  const v = await (
+    await send("/api/regime-snapshot", null, {}, close + 1000)
+  ).json();
+  assert.match(v.summary, /VENDOR DISCREPANCY — MANUAL VERIFICATION REQUIRED/);
+  assert.equal(v.share_in_force_pct, null);
+  assert.equal(v.alerts_paused, true);
+  assert.equal(v.hold.day, day);
+  assert.equal(
+    (await send("/api/vendor-review", { day, reason: "check" })).status,
+    403,
+  );
+  await api.confirmPrices(x, {}, true, async (d, s) =>
+    api.compareLights(s, s, "independent"),
+  );
+  await assert.rejects(
+    api.saveReading(env.DB, close, x, initial, initial),
+    /Manual verification/,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 2);
+  await api.saveReading(
+    env.DB,
+    close + 1001,
+    x,
+    initial,
+    initial,
+    "Reviewed both sources",
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 4);
+  assert.equal((await api.verifyLedger(env.DB)).verified, true);
+});
+test("A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database", async () => {
+  const { db, env, send } = setup();
+  const before = () => db.prepare("SELECT total_changes() n").get().n;
+  await api.seedClose(env.DB, stamp);
+  const n = before();
+  const check = async () => await (await send("/api/ledger/verify")).json();
+  const v = await check();
+  assert.equal(before(), n);
+  assert.equal(v.rows_verified, 2);
+  assert.equal(v.verified, true);
+  assert.equal(v.role_grants, false);
+  for (const sql of [
+    "UPDATE seals46 SET primary_vendor='edited'",
+    "DELETE FROM seals46",
+    "INSERT OR REPLACE INTO seals46 SELECT * FROM seals46",
+    "INSERT OR REPLACE INTO book45 SELECT * FROM book45 WHERE row_id=1",
+  ]) {
+    try {
+      db.exec(sql);
+    } catch {}
+    assert.deepEqual(await check(), v);
+  }
+  await api.appendCorrection(
+    env.DB,
+    snap(initial.day, { spy: 760 }),
+    stamp + 200,
+    "verified revision",
+    1,
+  );
+  const after = await check();
+  assert(
+    after.verified &&
+      after.head_sha256 !== v.head_sha256 &&
+      after.rows_verified === 4,
+  );
+  db.exec("DROP TRIGGER no_updates45");
+  assert.equal((await check()).verified, false);
+  db.exec("UPDATE book45 SET score_secondary=score_secondary+1 WHERE row_id=2");
+  assert.equal((await check()).first_invalid_id, 2);
+  assert.equal((await send("/api/ledger/verify")).status, 409);
 });

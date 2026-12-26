@@ -145,6 +145,11 @@ async function route(request, env, ctx, now) {
 
   if (get && p === "/feedback") return inbox(request, env, url);
   if (get && p === "/api/ledger-v4.3.csv") return legacyCSV(db);
+  if (get && p === "/api/ledger-v4.5.csv") return ledgerCSV(db, true);
+  if (get && p === "/api/ledger/verify") {
+    const report = await verifyLedger(db);
+    return send(report, report.verified ? 200 : 409);
+  }
   if (get && p === "/api/ledger.csv") {
     await seedClose(db, now);
     return ledgerCSV(db);
@@ -199,13 +204,20 @@ async function route(request, env, ctx, now) {
         .prepare("SELECT id,body FROM notices43 ORDER BY id DESC LIMIT 40")
         .all();
       return send({
-        events: q.results.map((r) => ({ id: r.id, ...JSON.parse(r.body) })),
+        events: q.results
+          .map((r) => ({ id: r.id, ...activeNotice(JSON.parse(r.body)) }))
+          .filter((e) => e.changes.length),
         day: b.day,
         watch: watch({ ...b.inputs, day: et(now).day }),
         channels: channels(env),
         paused: s.stale,
       });
     }
+    if (s.hold)
+      s.can_review =
+        !!env.HQ_FEEDBACK_OWNER &&
+        request.headers.get("oai-authenticated-user-email")?.toLowerCase() ===
+          env.HQ_FEEDBACK_OWNER.toLowerCase();
     return send(s);
   }
   if (
@@ -231,9 +243,7 @@ async function route(request, env, ctx, now) {
           EP: s.epPct,
           CORE_CREDIT: r.credit_spread,
           T65: s.t65,
-          T74: r.max_rv,
           T11: s.move,
-          T02: s.t02,
           curve: r.vix_ratio,
         }[key],
       );
@@ -249,6 +259,7 @@ async function route(request, env, ctx, now) {
       "/api/simulate",
       "/api/alert-preview",
       "/api/correction",
+      "/api/vendor-review",
     ].includes(p)
   ) {
     if (
@@ -281,13 +292,55 @@ async function route(request, env, ctx, now) {
     }
     if (p === "/api/feedback") return accept(db, v, now);
 
-    if (p === "/api/correction") {
+    if (p === "/api/correction" || p === "/api/vendor-review") {
       const email = request.headers.get("oai-authenticated-user-email");
       if (
         !email ||
         email.toLowerCase() !== env.HQ_FEEDBACK_OWNER?.toLowerCase()
       )
         return send({ error: "Owner required" }, 403);
+      if (p === "/api/vendor-review") {
+        if (
+          !indexByDay.has(v?.day) ||
+          typeof v?.reason !== "string" ||
+          v.reason.trim().length < 3 ||
+          v.reason.length > 220
+        )
+          return send({ error: "Decision date and review note required" }, 422);
+        const record = await db
+          .prepare(
+            "SELECT day FROM discrepancies46 WHERE day=? AND reviewed IS NULL",
+          )
+          .bind(v.day)
+          .first();
+        if (!record) return send({ error: "No outstanding discrepancy" }, 409);
+        try {
+          const prior = await latest(db, v.day);
+          const snap = await observe(
+            env,
+            v.day,
+            now,
+            prior?.inputs,
+            true,
+            true,
+          );
+          ensure(snap.diagnostics.cross_check.status === "verified" && prior);
+          await saveReading(db, now, snap, prior, prior, v.reason.trim());
+          await db
+            .prepare("UPDATE sync45 SET problem=NULL WHERE id=1 AND problem=?")
+            .bind(mismatchMessage)
+            .run();
+          return send({ verified: true, day: v.day }, 201);
+        } catch {
+          return send(
+            {
+              error:
+                "Could not verify agreement. The decision remains on hold.",
+            },
+            409,
+          );
+        }
+      }
       if (
         !Number.isInteger(v?.row_id) ||
         !Number.isSafeInteger(v.row_id) ||

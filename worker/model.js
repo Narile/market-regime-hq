@@ -117,9 +117,7 @@ function model(input, mode = "base_me", date = input.day) {
     credit_bps: credit_spread * 100,
     near_tie: Math.min(Math.abs(trend_diff), Math.abs(credit_spread)) <= 0.15,
     t65_gate: lights === 1 && s.t65 > 80,
-    max_rv: Math.max(s.rv20, s.rv40),
     vix_ratio,
-    t74_shadow: !!s.shadowDays && lights < 2,
     backwardation: vix_ratio >= 1,
     move_status: !hasMove
       ? "MOVE MISSING"
@@ -128,7 +126,6 @@ function model(input, mode = "base_me", date = input.day) {
         : vix_ratio >= 1
           ? "BACKWARDATION"
           : "QUIET",
-    t02_status: s.t02 >= 16 ? "FIRED" : s.t02 >= 10 ? "BUILDING" : "QUIET",
   };
 }
 function simulation(v, real) {
@@ -151,20 +148,16 @@ function simulation(v, real) {
   };
   for (const key of [
     "epPct",
-    "rv20",
-    "rv40",
     "vix",
     "vix3m",
     "move",
     "moveRoc",
-    "t02",
     "hyg",
     "lqd",
     "credit",
     "credit_sma200",
   ])
     if (key in v) s[key] = v[key];
-  if ("rvol" in v) s.rv20 = s.rv40 = v.rvol;
   for (const key of [
     "spy",
     "sma",
@@ -175,9 +168,7 @@ function simulation(v, real) {
     ensure(Number.isFinite(s[key]) && s[key] > 0 && s[key] < 1e8);
   for (const key of ["epPct", "t65"])
     ensure(Number.isFinite(s[key]) && s[key] >= 0 && s[key] <= 100);
-  for (const key of ["rv20", "rv40"])
-    ensure(Number.isFinite(s[key]) && s[key] >= 0 && s[key] <= 1000);
-  for (const key of ["hyg", "lqd", "t02"])
+  for (const key of ["hyg", "lqd"])
     ensure(Number.isFinite(s[key]) && s[key] >= -100 && s[key] <= 1e4);
   for (const key of ["move", "moveRoc"])
     ensure(
@@ -186,17 +177,6 @@ function simulation(v, real) {
           Math.abs(s[key]) <= 1e5 &&
           (key !== "move" || s[key] > 0)),
     );
-  const maxRV = Math.max(s.rv20, s.rv40);
-  const armed = v.armed === true;
-  s.vt =
-    maxRV >= 40
-      ? "ARMED"
-      : armed && maxRV <= 100 / 3
-        ? "FIRED"
-        : armed
-          ? "ARMED"
-          : "QUIET";
-  s.shadowDays = s.vt === "FIRED" ? 63 : 0;
   return { inputs: s, result: model(s, mode, day), mode };
 }
 function clockHealth(reading, now, calendar) {
@@ -204,7 +184,9 @@ function clockHealth(reading, now, calendar) {
   const i = indexByDay.get(reading.lastLocked);
   const missed = Number.isInteger(i) ? Math.max(0, closeIndex - i) : 1;
   const expired = now >= sessions.at(-1)[2];
-  const issues = [...(reading.issues || [])];
+  const issues = (reading.issues || []).filter(
+    (x) => !/^\^?MOVE MISSING/.test(x),
+  );
   if (expired) issues.push("NYSE calendar needs renewal");
   const decisionMissing =
     !calendar ||
@@ -243,6 +225,10 @@ function viewOf(bundle, mode, now, sim = null) {
   const date = sim ? inputs.day : et(now).day;
   const result = model(inputs, mode, date);
   const warnings = [];
+  if (bundle.hold) {
+    health.withdraw = true;
+    health.stale = true;
+  }
   if (health.stale)
     warnings.push(
       "STALE FEED — " +
@@ -251,6 +237,8 @@ function viewOf(bundle, mode, now, sim = null) {
         (health.missed === 1 ? "close" : "closes") +
         (health.issues.length ? " · " + health.issues.join(" · ") : ""),
     );
+  if (bundle.hold && !warnings.some((x) => x.includes(bundle.hold.message)))
+    warnings.push(bundle.hold.message);
   if (sim) warnings.push("SIMULATOR — INVENTED INPUTS");
   if (
     result.move_status === "MOVE MISSING" &&
@@ -295,15 +283,14 @@ function watch(s) {
   const a = model(s),
     b = model(s, "extra_patient_me");
   return {
-    T65: s.t65 > 80 ? "STRESS" : "BELOW STRESS",
+    T65: a.t65_gate ? "ACTIVE" : "CLEAR",
+    "T65 · Extra-Patient": b.t65_gate ? "ACTIVE" : "CLEAR",
     September: a.t18 ? "FLOOR" : "OFF",
     T62: a.t62 ? "ON" : "OFF",
     T11: a.move_status,
     Base: a.trend ? "PASS" : "FAIL",
     "Extra-Patient": b.trend ? "PASS" : "FAIL",
     Credit: a.credit ? "PASS" : "FAIL",
-    T74: s.vt,
-    T02: a.t02_status,
   };
 }
 function changes(old, s) {
@@ -312,19 +299,16 @@ function changes(old, s) {
     m = model(s);
   const desc = {
     T65: s.t65.toFixed(2) + "% of 63-day range",
+    "T65 · Extra-Patient": s.t65.toFixed(2) + "% of 63-day range",
     September: "September floor",
     T62: "Year 3 H1",
     Base: signed(m.trend_diff) + "% vs 200d SMA",
     "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
     Credit: signed(m.credit_bps) + " bps",
     T11: "VIX/VIX3M " + m.vix_ratio.toFixed(3),
-    T74: m.max_rv.toFixed(2) + "% realized volatility",
-    T02: signed(s.t02) + "% in 28 sessions",
   };
   return Object.keys(a)
-    .filter(
-      (k) => a[k] !== b[k] && (!["T74", "T02"].includes(k) || b[k] !== "QUIET"),
-    )
+    .filter((k) => a[k] !== b[k])
     .map((signal) => ({
       signal,
       before: a[signal],

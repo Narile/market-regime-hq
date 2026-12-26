@@ -32,10 +32,10 @@ const presets = [
   "Two lights",
   "Rate stress",
   "September",
-  "Volatility arm",
+  "Red Core + Rate Stress (T65 >80%)",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:45:verified";
+const storeKey = "regime:46:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -195,7 +195,7 @@ function render() {
     : h.stale
       ? "Last verified input set · " + s.day
       : diagnostics.sources.HYG +
-        " · Adjusted closes · iShares ex-dates verified";
+        " · Free feed · Adjusted closes · iShares ex-dates verified";
   const tier = r.tier.toLowerCase();
   $("scoreVal").className = tier;
   $("scoreVal").textContent = r.score;
@@ -210,20 +210,10 @@ function render() {
     "10Y range · " + fmt(s.t65, 1) + "%",
     r.t18 ? "Floor applies" : r.ratePts + "/15",
   );
-  $("vol").innerHTML =
-    head("T74 · Volatility washout", s.vt, s.vt === "QUIET" ? "sky" : "amber") +
-    value(fmt(r.max_rv, 1) + "% realized") +
-    row("RV20 / RV40", fmt(s.rv20, 1) + "% / " + fmt(s.rv40, 1) + "%") +
-    para(
-      "Arms at 40%. Fires at or below 33⅓% after arming." +
-        (r.t74_shadow
-          ? " Shadow tracking · " + s.shadowDays + " sessions left."
-          : ""),
-    );
   $("gate").innerHTML =
     head(
       "T65 · Gated rates",
-      r.t65_gate ? "TRIGGERED" : "QUIET",
+      r.t65_gate ? "ACTIVE" : "CLEAR",
       r.t65_gate ? "amber" : "sky",
     ) +
     value(fmt(s.t65, 1) + "% of range") +
@@ -237,7 +227,7 @@ function render() {
     );
   const missing =
     r.move_status === "MOVE MISSING" ||
-    h.issues.some((k) => k.includes("MOVE"));
+    (!sim && bundle.issues.some((k) => k.includes("MOVE")));
   $("move").innerHTML =
     head(
       "T11 · VIX / MOVE",
@@ -254,16 +244,14 @@ function render() {
       "MOVE · 10d",
       missing ? "Missing" : fmt(s.move) + " · " + pct(s.moveRoc, 1),
     ) +
-    para("Backwardation starts at 1.00.");
-  $("thrust").innerHTML =
-    head(
-      "T02 · Momentum",
-      r.t02_status,
-      r.t02_status === "QUIET" ? "sky" : "amber",
-    ) +
-    value(pct(s.t02) + " · 28d") +
     para(
-      "Observational only. A 16% rise marks a thrust. Bear rallies in 1931 and 2009 show why it is excluded from execution.",
+      "Backwardation starts at 1.00. " +
+        (r.backwardation
+          ? "Currently in backwardation."
+          : "Currently below the threshold."),
+    ) +
+    para(
+      "The supplied study attributes most of T11’s edge to calm ^MOVE alone (p = 0.048 across 77 tests). Informational only.",
     );
   if ($("sheet").open) context();
 }
@@ -290,20 +278,9 @@ function validBundle(b) {
       indexByDay.has(b.lastLocked),
   );
   ensure(
-    [
-      "spy",
-      "sma",
-      "epPct",
-      "hyg",
-      "lqd",
-      "vix",
-      "vix3m",
-      "t65",
-      "y10",
-      "rv20",
-      "rv40",
-      "t02",
-    ].every((k) => Number.isFinite(b.inputs[k])) &&
+    ["spy", "sma", "epPct", "hyg", "lqd", "vix", "vix3m", "t65", "y10"].every(
+      (k) => Number.isFinite(b.inputs[k]),
+    ) &&
       b.diagnostics?.sources &&
       b.diagnostics?.tnx_at &&
       Array.isArray(b.issues),
@@ -426,12 +403,10 @@ const definitions = [
   ["credit", "Test credit ratio"],
   ["credit_sma200", "Test average"],
   ["t65_pct", "10Y range (%)"],
-  ["rvol", "Max RV (%)"],
   ["vix", "VIX"],
   ["vix3m", "VIX3M"],
   ["move", "MOVE"],
   ["moveRoc", "MOVE 10d (%)"],
-  ["t02", "SPY 28d (%)"],
 ];
 const ids = definitions.map((d) => d[0]);
 $("fields").innerHTML =
@@ -447,8 +422,7 @@ $("fields").innerHTML =
         id +
         '" step="any"></label>',
     )
-    .join("") +
-  '<label>Previous T74 state<select id="armed"><option value="no">Quiet</option><option value="yes">Armed</option></select></label>';
+    .join("");
 $("presets").innerHTML = presets
   .map(
     (p, i) =>
@@ -461,15 +435,13 @@ function populate(s) {
     date: s.day ?? s.date,
     spy_sma200: s.sma ?? s.spy_sma200,
     t65_pct: s.t65 ?? s.t65_pct,
-    rvol: s.rvol ?? Math.max(s.rv20, s.rv40),
   };
   $("basis").value = s.ratioInput ? "ratio" : "tr";
-  $("armed").value = s.armed ? "yes" : "no";
   for (const key of ids) $("in_" + key).value = vals[key] ?? "";
 }
 function edit() {
   const ratio = $("basis").value === "ratio",
-    v = { mode, armed: $("armed").value === "yes" };
+    v = { mode };
   for (const k of ids) {
     const inp = $("in_" + k);
     inp.parentElement.hidden =
@@ -541,9 +513,7 @@ function preset(i) {
     day: x.date,
     sma: x.spy_sma200,
     t65: x.t65_pct,
-    rvol: [11.8, 11.8, 10.5, 12.2, 13, 42.5][i],
     moveRoc: [-3.1, -3.1, -2, 4, 1, 32][i],
-    armed: false,
   });
   document
     .querySelectorAll("[data-preset]")
@@ -604,7 +574,7 @@ $("qa").onclick = () => {
     ],
     [
       "A2 · Display terms",
-      !/\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Constructive|Full Risk-On|Macro Overlay|T63)\b/i.test(
+      !/\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Constructive|Full Risk-On|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i.test(
         display,
       ),
     ],
@@ -618,7 +588,7 @@ $("qa").onclick = () => {
   $("qaResult").hidden = false;
   $("qaResult").textContent =
     count +
-    "/10 automated checks passed\n" +
+    "/10 dashboard checks passed. See Verification & files for the two backend checks.\n" +
     checks.map((c) => (c[1] ? "✓ " : "× ") + c[0]).join("   ");
 };
 const labels = {
@@ -626,9 +596,7 @@ const labels = {
   EP: "Extra-Patient · 126 sessions",
   CORE_CREDIT: "Hedged credit return",
   T65: "10Y range position",
-  T74: "Realized volatility",
   T11: "MOVE index",
-  T02: "SPY momentum",
   curve: "VIX / VIX3M",
 };
 function linePlot(series, key) {
@@ -674,14 +642,12 @@ document.querySelectorAll("[data-chart]").forEach(
       const key = btn.dataset.chart;
       const extras = {
         T11: "The ratio is VIX divided by VIX3M. A ratio of 1.00 or more signals backwardation. MOVE is compared with ten NYSE sessions earlier.",
-        T74: "Realized volatility uses annualized SPY log returns. A firing starts a 63-session shadow window when fewer than two lights pass.",
         T65: "The latest yield must be from the same NYSE session and before that session’s closing bell. Above 80% is stress. Only a split Core triggers the shadow signal.",
         CORE_CREDIT:
           "The calculation uses dividend-adjusted 63-session returns. Credit passes only when HYG minus 0.42 × LQD is positive.",
         CORE_TREND:
           "SPY must close at or above its 200-session moving average.",
         EP: "At least 26 of 126 sessions must close at or above the 200-day average.",
-        T02: "The 28-session reading is excluded from execution and scoring.",
       };
       const id = dialog(
         labels[key],
@@ -767,10 +733,39 @@ $("settings").onclick = () => {
     "Settings",
     "<h3>Feed status</h3>" +
       row("Reading", bundle.day + " ET") +
-      row("Provider", d.sources.HYG) +
+      row("Primary", d.sources.HYG + " · Free feed") +
+      row("Independent check", "Nasdaq prices + iShares distributions") +
       row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", prettyTime(d.tnx_at)) +
       row("HYG / LQD", "Adjusted closes · iShares checks") +
-      row("Near-tie check", d.cross_check.status) +
+      row(
+        "Near-tie check",
+        bundle.hold ? bundle.hold.message : d.cross_check.status,
+      ) +
+      (bundle.hold
+        ? '<div class="notice">' +
+          row("Review required", bundle.hold.day) +
+          [
+            ["Yahoo", bundle.hold.details.primary],
+            ["Nasdaq", bundle.hold.details.secondary],
+          ]
+            .map(([name, x]) =>
+              row(
+                name + " · SPY gap / credit / EP",
+                pct(x.trend_diff, 4) +
+                  " / " +
+                  pct(x.credit_spread, 4) +
+                  " / " +
+                  fmt(x.epPct, 2) +
+                  "%",
+              ),
+            )
+            .join("") +
+          (bundle.can_review
+            ? '<label>Manual review note<textarea id="resolution" maxlength="220"></textarea></label><button id="reviewPrices">Recheck both sources and confirm if they agree</button><div id="reviewOutcome" role="status"></div>'
+            : '<a href="/signin-with-chatgpt?return_to=%2F">Site owner sign-in for review</a>') +
+          "</div>"
+        : "") +
+      '<a class="action" href="/api/ledger/verify">Verify ledger integrity</a>' +
       para(
         "Monthly decisions use both Core lights. A missing decision suspends the displayed share. Alerts and execution dates follow the NYSE calendar, including 13:00 ET half-days.",
       ) +
@@ -786,6 +781,25 @@ $("settings").onclick = () => {
         "Market data can be delayed. Verify important readings with your broker.",
       ),
   );
+  if ($("reviewPrices"))
+    $("reviewPrices").onclick = async () => {
+      const reason = $("resolution").value.trim(),
+        out = $("reviewOutcome");
+      if (reason.length < 3) {
+        out.textContent = "Enter a review note first.";
+        return;
+      }
+      $("reviewPrices").disabled = true;
+      try {
+        await api("vendor-review", { day: bundle.hold.day, reason });
+        $("sheet").close();
+        await refresh();
+        note("Decision confirmed after both sources agreed.");
+      } catch {
+        out.textContent = "Unable to verify. The decision remains on hold.";
+        if ($("reviewPrices")) $("reviewPrices").disabled = false;
+      }
+    };
   $("share").onclick = async () => {
     try {
       const url = location.origin + "/";

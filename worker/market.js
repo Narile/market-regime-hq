@@ -59,18 +59,6 @@ function creditCheck(rows, i) {
     price_only_pct: roc(data.at(-1).close, data[0].close),
   };
 }
-function vol(arr, n) {
-  const end = arr.length - 1,
-    returns = [];
-  for (let j = end - n + 1; j <= end; j++)
-    returns.push(Math.log(arr[j]) - Math.log(arr[j - 1]));
-  const m = mean(returns);
-  return (
-    Math.sqrt((252 * returns.reduce((a, x) => a + (x - m) ** 2, 0)) / (n - 1)) *
-    100
-  );
-}
-
 function trend(rows, i) {
   const spy = dayWindow(rows, i, 325).map((v) => v.close);
   let pass = 0;
@@ -103,20 +91,6 @@ function auditCredit(symbol, rows, i, events) {
   );
   return record;
 }
-function washout(prices, state) {
-  const rv20 = vol(prices, 20),
-    rv40 = vol(prices, 40),
-    rv = Math.max(rv20, rv40);
-  const fired = !!state?.armed && rv <= 100 / 3;
-  const armed = rv >= 40 || (!!state?.armed && !fired);
-  return {
-    rv20,
-    rv40,
-    armed,
-    vt: fired ? "FIRED" : armed ? "ARMED" : "QUIET",
-    shadowDays: fired ? 63 : Math.max(0, (state?.shadowDays || 0) - 1),
-  };
-}
 function calculate(frames, day, now, events, prior) {
   const i = indexByDay.get(day);
   const issues = [...frames.issues];
@@ -147,14 +121,9 @@ function calculate(frames, day, now, events, prior) {
     lo = Math.min(...yields),
     hi = Math.max(...yields);
   ensure(hi > lo, "^TNX range unavailable");
-  const bars = value("SPY", 325),
-    prices = value("SPY", 541);
-  let state = prior;
-  const gap = prior ? i - indexByDay.get(prior.day) : 500;
-  ensure(gap >= 1 && gap <= 500, "SPY history discontinuity");
-  for (let lag = gap - 1; lag >= 0; lag--)
-    state = washout(prices.slice(-lag - 41, prices.length - lag), state);
-  const move = frames["^MOVE"]?.get(day)?.close ?? null;
+  const move = issues.some((x) => x.startsWith("^MOVE"))
+    ? null
+    : (frames["^MOVE"]?.get(day)?.close ?? null);
   const priorMove = frames["^MOVE"]?.get(dates[i - 10])?.close;
   const moveRoc = move > 0 && priorMove > 0 ? roc(move, priorMove) : null;
   if (moveRoc == null && !issues.some((x) => x.includes("MOVE")))
@@ -166,17 +135,15 @@ function calculate(frames, day, now, events, prior) {
     lqd: credit.LQD.adjusted_pct,
     t65: Math.round(((y10 - lo) / (hi - lo)) * 1e12) / 1e10,
     y10,
-    ...state,
     vix: value("^VIX", 1)[0],
     vix3m: value("^VIX3M", 1)[0],
     move,
     moveRoc,
-    t02: roc(bars.at(-1), bars.at(-29)),
   };
   return {
     day,
     inputs,
-    issues,
+    issues: issues.filter((x) => !/^\^?MOVE MISSING/.test(x)),
     as_of: stamp(now),
     diagnostics: {
       credit,
@@ -193,7 +160,7 @@ function calculate(frames, day, now, events, prior) {
     },
   };
 }
-async function observe(env, day, now, prior, locked) {
+async function observe(env, day, now, prior, locked, manual = false) {
   const [frames, events] = await Promise.all([
     quotes(day, now, providerFor(env)),
     Promise.all(
@@ -207,20 +174,6 @@ async function observe(env, day, now, prior, locked) {
     ).then(Object.fromEntries),
   ]);
   const snapshot = calculate(frames, day, now, events, prior);
-  if (isME(day) && model(snapshot.inputs).near_tie) {
-    try {
-      snapshot.diagnostics.cross_check = await crossCheck(
-        day,
-        snapshot.inputs,
-        events,
-      );
-    } catch {
-      if (locked)
-        throw Error(
-          "NEAR-TIE · VERIFY QUOTE · Independent prices unavailable or conflicting",
-        );
-      snapshot.diagnostics.cross_check = { status: "pending" };
-    }
-  }
+  await confirmPrices(snapshot, events, locked, crossCheck, manual);
   return { ...snapshot, locked };
 }

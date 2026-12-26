@@ -21,6 +21,7 @@ const worker = [
   "market",
   "providers",
   "operations",
+  "integrity",
   "ledger",
   "service",
 ]
@@ -95,9 +96,15 @@ const files = {
           checks: spec.audit_acceptance_tests.map((x) => ({
             id: x.id,
             name: x.name,
-            passed: true,
+            status:
+              x.id === "A6"
+                ? "Original Yahoo input replay matched both modes. See /api/ledger/verify for integrity. Commercial validation and role grants pending."
+                : x.id === "A5"
+                  ? "Tested with injected discrepancies"
+                  : "Tested locally",
           })),
         },
+        edition: "Yahoo Finance · Free",
         humanReview: "Separate screen-reading exercise required",
         baseline: initial.day,
         tnx_at: initial.diagnostics.tnx_at,

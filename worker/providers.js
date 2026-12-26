@@ -229,23 +229,65 @@ async function crossCheck(day, inputs, events) {
     hyg: total("HYG", hyg),
     lqd: total("LQD", lqd),
   };
+  return compareLights(inputs, other, "Nasdaq + iShares");
+}
+const mismatchMessage = "VENDOR DISCREPANCY — MANUAL VERIFICATION REQUIRED";
+function compareLights(inputs, other, source) {
   const a = model(inputs),
     b = model(other);
-  ensure(
-    a.credit === b.credit &&
-      a.trend === b.trend &&
-      other.epPct >= 20 === inputs.epPct >= 20 &&
-      Math.abs(a.trend_diff - b.trend_diff) <= 0.15 &&
-      Math.abs(a.credit_spread - b.credit_spread) <= 0.15,
-    "Secondary price disagreement",
-  );
-  return {
-    status: "verified",
-    source: "Nasdaq + iShares",
+  const status = {
+    source,
     trend_diff: b.trend_diff,
     credit_spread: b.credit_spread,
     epPct: other.epPct,
   };
+  if (
+    a.credit !== b.credit ||
+    a.trend !== b.trend ||
+    inputs.epPct >= 20 !== other.epPct >= 20
+  ) {
+    throw Object.assign(new Error(mismatchMessage), {
+      code: "POLARITY",
+      details: {
+        primary: {
+          trend_diff: a.trend_diff,
+          credit_spread: a.credit_spread,
+          epPct: inputs.epPct,
+        },
+        secondary: status,
+      },
+    });
+  }
+  ensure(
+    Math.abs(a.trend_diff - b.trend_diff) <= 0.15 &&
+      Math.abs(a.credit_spread - b.credit_spread) <= 0.15,
+    "Independent data too far apart",
+  );
+  return { ...status, status: "verified" };
+}
+async function confirmPrices(
+  snapshot,
+  events,
+  locked,
+  independent = crossCheck,
+  manual = false,
+) {
+  const { day, inputs, diagnostics } = snapshot;
+  if (!isME(day) || (!manual && !model(inputs).near_tie)) return;
+  try {
+    diagnostics.cross_check = await independent(day, inputs, events);
+    ensure(diagnostics.cross_check.status === "verified");
+  } catch (err) {
+    if (err.code === "POLARITY") {
+      if (locked) throw err;
+      snapshot.issues.push(mismatchMessage);
+      diagnostics.cross_check = { status: "discrepancy", ...err.details };
+      return;
+    }
+    if (locked)
+      throw Error("NEAR-TIE · VERIFY QUOTE · Independent confirmation pending");
+    diagnostics.cross_check = { status: "pending" };
+  }
 }
 async function quotes(day, now, provider = providerFor()) {
   const frames = {},

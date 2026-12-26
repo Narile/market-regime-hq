@@ -2,6 +2,7 @@ const { JSDOM, VirtualConsole } = require("jsdom");
 const assert = require("node:assert/strict");
 const wait = () => new Promise((done) => setTimeout(done, 45));
 (async () => {
+  Date.now = () => Date.parse("2026-12-25T19:00Z");
   const { setup } = await import("./helpers.mjs");
   const { env, ctx, req, db } = setup();
   const handler = (await import("../dist/server/index.js")).default;
@@ -62,7 +63,12 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("qa");
     assert.match(text("qaResult"), /^10\/10/, text("qaResult"));
     const ban =
-      /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63)\b/i;
+      /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
+    assert.equal(d.querySelectorAll("#radar button").length, 2);
+    assert.match(text("move"), /0\.048/);
+    assert.match(text("gate"), /12:59:00 ET/);
+    assert.match(text("presets"), /Red Core \+ Rate Stress \(T65 >80%\)/);
+    assert.doesNotMatch(text("fields"), ban);
     for (const name of [
       "alerts",
       "settings",
@@ -70,9 +76,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       "credit",
       "move",
       "audit",
-      "vol",
       "gate",
-      "thrust",
     ]) {
       await click(name);
       assert($("sheet").open);
@@ -90,6 +94,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.equal(Number(text("scoreVal")), [59, 64, 100, 78, 67, 11][n++]);
       assert.match(text("warnings"), /SIMULATOR — INVENTED INPUTS/);
       assert.doesNotMatch(d.querySelector("main").textContent, ban);
+      await click("copy");
+      assert.doesNotMatch(clip, ban);
+      assert.match(clip, /^SIMULATOR/);
     }
     await click("moveTest");
     assert.match(text("move"), /MOVE MISSING/);
@@ -100,11 +107,34 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("exitSim");
     assert.equal(text("scoreVal"), "59");
     assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 2);
+    const sample = { trend_diff: 0.08, credit_spread: -0.2, epPct: 60 };
+    db.prepare(
+      "INSERT INTO discrepancies46(day,detected,details) VALUES(?,?,?)",
+    ).run(
+      "2026-12-31",
+      Date.now() / 1000,
+      JSON.stringify({
+        primary: sample,
+        secondary: { ...sample, trend_diff: -0.03 },
+      }),
+    );
+    await click("sync");
+    assert.match(
+      text("warnings"),
+      /VENDOR DISCREPANCY — MANUAL VERIFICATION REQUIRED/,
+    );
+    assert.match(text("sifValue"), /Withdrawn/);
+    await click("copy");
+    assert.match(clip, /^STALE FEED.*\nVENDOR DISCREPANCY/);
+    await click("settings");
+    assert.match(text("dialogBody"), /Yahoo · SPY gap/);
+    assert.equal($("reviewPrices"), null);
+    db.exec("DELETE FROM discrepancies46");
     dom.window.close();
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 9 dialogs, simulator, missing data and clipboard passed",
+      "· modes, dates, 10/10 checks, 7 dialogs, simulator, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

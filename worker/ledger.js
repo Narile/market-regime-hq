@@ -1,6 +1,27 @@
 // All user-facing modes read the same observed inputs. Only locked month ends
 // generate future decisions. No intraday or simulated read may change them.
-const fields = spec.data_hygiene_and_controls.immutable_ledger_columns;
+
+function currentPayload(snap) {
+  const { recorded, ...rest } = snap;
+  const keys = [
+    "day",
+    "spy",
+    "sma",
+    "epPct",
+    "hyg",
+    "lqd",
+    "t65",
+    "y10",
+    "vix",
+    "vix3m",
+    "move",
+    "moveRoc",
+  ];
+  return {
+    ...rest,
+    inputs: Object.fromEntries(keys.map((k) => [k, snap.inputs[k]])),
+  };
+}
 const baseline = spec.tier_1_share_in_force_baseline_2026_12_24;
 function startingDecisions() {
   return Object.fromEntries(
@@ -50,7 +71,7 @@ async function latest(db, before = "9999-12-31") {
     )
     .bind(before)
     .first();
-  return r ? JSON.parse(r.snapshot) : null;
+  return r ? currentPayload(JSON.parse(r.snapshot)) : null;
 }
 function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
   ensure(
@@ -83,21 +104,23 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
     Number(decision),
     reason,
   ];
-  return db
-    .prepare(
-      "INSERT INTO book45(" +
-        fields.slice(1).join(",") +
-        ",snapshot,decision,reason) VALUES(" +
-        args.map(() => "?").join(",") +
-        ")",
-    )
-    .bind(...args);
+  return Object.fromEntries(
+    storedKeys.slice(1).map((key, i) => [key, args[i]]),
+  );
 }
 async function seedClose(db, now) {
-  if (await db.prepare("SELECT row_id FROM book45 LIMIT 1").first()) return;
-  await db.batch(
-    modes.map((m) => bookRow(db, initial, m, startingDecisions()[m], now)),
-  );
+  if (await db.prepare("SELECT row_id FROM book45 LIMIT 1").first())
+    return anchorLegacy(db);
+  try {
+    await db.batch(
+      await appendPair(
+        db,
+        modes.map((m) => bookRow(db, initial, m, startingDecisions()[m], now)),
+      ),
+    );
+  } catch (err) {
+    if ((await tip(db)).row_id < 2) throw err;
+  }
 }
 async function appendCorrection(db, snap, now, reason, expectedRow) {
   // Only fresh verified vendor replay is allowed from the authenticated operator route.
@@ -120,13 +143,14 @@ async function appendCorrection(db, snap, now, reason, expectedRow) {
     );
     changes.push(bookRow(db, snap, mode, row, now, row.row_id, reason.trim()));
   }
-  const results = await db.batch(changes);
+  const results = await db.batch(await appendPair(db, changes));
   ensure(
     results.every((r) => r.meta.changes === 1),
     "Concurrent correction",
   );
 }
-async function ledgerCSV(db) {
+async function ledgerCSV(db, archive = false) {
+  const fields = archive ? baseFields : ledgerFields;
   const extra = [
     "spy_close",
     "sma200",
@@ -139,19 +163,26 @@ async function ledgerCSV(db) {
     "t18_active",
     "t62_h1_active",
     "t11_state",
-    "t74_state",
-    "t02_28d_ret",
+    ...(archive ? ["t74_state", "t02_28d_ret"] : ["previous_sha256"]),
     "tnx_timestamp_utc",
     "correction_reason",
   ];
   const lines = [[...fields, ...extra].join(",")];
-  const max = (await db.prepare("SELECT MAX(row_id) AS id FROM book45").first())
-    .id;
+  const max = (
+    await db
+      .prepare(
+        "SELECT MAX(row_id) AS id FROM book45" +
+          (archive ? " WHERE release_version='4.5.0'" : ""),
+      )
+      .first()
+  ).id;
   let after = 0;
   while (after < max) {
     const q = await db
       .prepare(
-        "SELECT * FROM book45 WHERE row_id>? AND row_id<=? ORDER BY row_id LIMIT 350",
+        "SELECT * FROM ledger46 WHERE row_id>? AND row_id<=? " +
+          (archive ? "AND release_version='4.5.0' " : "") +
+          "ORDER BY row_id LIMIT 350",
       )
       .bind(after, max)
       .all();
@@ -174,8 +205,7 @@ async function ledgerCSV(db) {
         r.t18,
         r.t62,
         r.move_status,
-        s.vt,
-        s.t02,
+        ...(archive ? [s.vt, s.t02] : [row.previous_sha256]),
         snap.diagnostics.tnx_at,
         reason,
       ];
@@ -190,19 +220,33 @@ async function ledgerCSV(db) {
       ...safeHeaders,
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition":
-        'attachment; filename="Market-Regime-Ledger-v4.5.csv"',
+        'attachment; filename="Market-Regime-Ledger-v' +
+        (archive ? "4.5" : "4.6") +
+        '.csv"',
     },
   });
 }
-async function saveReading(db, now, snap, last, prior) {
+async function saveReading(db, now, snap, last, prior, review = null) {
   const i = indexByDay.get(snap.day),
     countdown =
       indexByDay.get(isME(snap.day) ? snap.day : nextME(snap.day)) - i;
   const queries = [];
   if (snap.locked) {
     const confirmed = await decisionsAt(db, sessions[i][1]);
-    for (const m of modes)
-      queries.push(bookRow(db, snap, m, confirmed[m], now));
+    if (review)
+      queries.push(
+        db
+          .prepare(
+            "UPDATE discrepancies46 SET reviewed=?,reason=? WHERE day=? AND reviewed IS NULL",
+          )
+          .bind(now, review, snap.day),
+      );
+    queries.push(
+      ...(await appendPair(
+        db,
+        modes.map((m) => bookRow(db, snap, m, confirmed[m], now)),
+      )),
+    );
   }
   const diffs = changes(last.inputs, snap.inputs).filter(
     (v) => !calendarSignals.includes(v.signal),
@@ -222,7 +266,7 @@ async function saveReading(db, now, snap, last, prior) {
     queries.push(
       noticeQuery(
         db,
-        "state45-" + now,
+        "state46-" + now,
         now,
         snap.day,
         snap.locked ? "Close" : "Intraday",
@@ -251,10 +295,17 @@ async function saveReading(db, now, snap, last, prior) {
   );
   await db.batch(queries);
 }
-async function sync(env, now, prior, info) {
+async function sync(env, now, prior, info, reader = observe) {
   const db = env.DB,
     current = target(now);
   if (prior.day >= current.day) return;
+  if (
+    await db
+      .prepare("SELECT 1 FROM discrepancies46 WHERE day=? AND reviewed IS NULL")
+      .bind(current.day)
+      .first()
+  )
+    return;
   const i = current.i,
     pre = sessions[i][2] - 1800,
     eod = sessions[i][2] + 900;
@@ -273,7 +324,7 @@ async function sync(env, now, prior, info) {
     .run();
   if (!lease.meta.changes) return;
   try {
-    const snap = await observe(
+    const snap = await reader(
       env,
       current.day,
       now,
@@ -283,8 +334,16 @@ async function sync(env, now, prior, info) {
     const last = info?.intraday ? JSON.parse(info.intraday) : prior;
     await saveReading(db, now, snap, last, prior);
   } catch (err) {
+    if (err.code === "POLARITY" && current.locked) {
+      await db
+        .prepare(
+          "INSERT INTO discrepancies46(day,detected,details) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET detected=excluded.detected,details=excluded.details,reviewed=NULL,reason=NULL",
+        )
+        .bind(current.day, now, JSON.stringify(err.details))
+        .run();
+    }
     const reason =
-      /^(?:SPY|HYG|LQD|NEAR-TIE|\^(?:TNX|MOVE|VIX)|Secondary|Dividend)/.test(
+      /^(?:VENDOR DISCREPANCY|SPY|HYG|LQD|NEAR-TIE|\^(?:TNX|MOVE|VIX)|Secondary|Dividend)/.test(
         err.message,
       )
         ? err.message.slice(0, 250)
@@ -318,11 +377,23 @@ async function readBundle(env, now, active = true) {
     !target(now).locked
       ? candidate
       : locked;
-  const issues = [...(snap.issues || [])];
+  const issues = (snap.issues || []).filter((x) => !/^\^?MOVE MISSING/.test(x));
   if (info?.problem) issues.push(info.problem);
+  const hold = await db
+    .prepare(
+      "SELECT day,detected,details FROM discrepancies46 WHERE reviewed IS NULL ORDER BY day LIMIT 1",
+    )
+    .first();
   const decisions = await decisionsAt(db, now);
   return {
-    ...snap,
+    ...currentPayload(snap),
+    hold: hold
+      ? {
+          day: hold.day,
+          message: mismatchMessage,
+          details: JSON.parse(hold.details),
+        }
+      : null,
     issues,
     decisions,
     lastLocked: locked.day,
@@ -338,6 +409,10 @@ function expose(b, mode, now) {
   return {
     ...b,
     inputs: b.inputs,
+    feed_edition:
+      b.diagnostics.sources.HYG === "Yahoo Finance"
+        ? "Yahoo Finance · Free"
+        : b.diagnostics.sources.HYG,
     mode,
     reading_date_et: b.day,
     share_in_force_pct: h.withdraw ? null : d.share_in_force_pct,
@@ -379,7 +454,7 @@ async function marketStatus(env, now) {
     score: s.result.score,
     ledger,
     refreshing: s.refreshing,
-    fault: s.issues.join(" · ") || null,
+    fault: s.hold?.message || s.issues.join(" · ") || null,
     stale: s.stale,
     lastAlert: recent?.token || null,
     pending: pending.n,
@@ -391,13 +466,13 @@ async function checkSource(env, now) {
     day = target(now);
   const lease = await db
     .prepare(
-      "INSERT INTO check45(id,started,status) VALUES(1,?,NULL) ON CONFLICT(id) DO UPDATE SET started=excluded.started,status=NULL WHERE started<=?",
+      "INSERT INTO check45(id,started,status) VALUES(2,?,NULL) ON CONFLICT(id) DO UPDATE SET started=excluded.started,status=NULL WHERE started<=?",
     )
     .bind(now, now - 900)
     .run();
   if (!lease.meta.changes) {
     const row = await db
-      .prepare("SELECT status FROM check45 WHERE id=1")
+      .prepare("SELECT status FROM check45 WHERE id=2")
       .first();
     return row?.status ? JSON.parse(row.status) : { checking: true };
   }
@@ -412,15 +487,19 @@ async function checkSource(env, now) {
       tnx_at: s.diagnostics.tnx_at,
       adjusted_spread: model(s.inputs).credit_spread,
       issuer_verified: true,
+      move_available: s.inputs.move != null && s.inputs.moveRoc != null,
+      cross_check: s.diagnostics.cross_check.status,
       series: s.diagnostics.price_dates,
     };
   } catch (e) {
-    status.reason = /^(SPY|HYG|LQD|NEAR-TIE|\^)/.test(e.message)
+    status.reason = /^(VENDOR DISCREPANCY|SPY|HYG|LQD|NEAR-TIE|\^)/.test(
+      e.message,
+    )
       ? e.message
       : "Incomplete data";
   }
   await db
-    .prepare("UPDATE check45 SET status=? WHERE started=?")
+    .prepare("UPDATE check45 SET status=? WHERE id=2 AND started=?")
     .bind(JSON.stringify(status), now)
     .run();
   return status;

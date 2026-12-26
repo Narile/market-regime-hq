@@ -119,9 +119,23 @@ function channels(env) {
   if (env.HQ_PUSH_BRIDGE && env.HQ_PUSH_SECRET) list.push("Mobile");
   return list;
 }
+function activeNotice(e) {
+  const allowed = new Set([
+    "T65",
+    "T65 · Extra-Patient",
+    "T11",
+    "September",
+    "T62",
+    "Base",
+    "Extra-Patient",
+    "Credit",
+  ]);
+  return { ...e, changes: e.changes.filter((c) => allowed.has(c.signal)) };
+}
 async function sendNotice(env, channel, record) {
-  const event = JSON.parse(record.body),
-    id = "hq45-" + record.token;
+  const event = activeNotice(JSON.parse(record.body));
+  if (!event.changes.length) return;
+  const id = "hq43-" + record.token;
   const title = "Market Regime HQ · " + event.phase + " · " + event.day;
   const text = event.changes
     .map(
