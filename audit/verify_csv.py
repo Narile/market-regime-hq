@@ -1,0 +1,47 @@
+"""Check a full settlement CSV independently, including its handoff and Core links."""
+import argparse
+import csv
+import hashlib
+import io
+from pathlib import Path
+
+
+def verify(stream, head=None):
+    rows = csv.reader(stream, strict=True)
+    fields = next(rows)
+    digest = fields.index("row_sha256")
+    parent = "0" * 64
+    count = 0
+    for values in rows:
+        if len(values) != len(fields):
+            raise ValueError(f"Wrong column count at {count}")
+        row = dict(zip(fields, values))
+        if (row["chainVersion"] != "HQ/ledger/2" or row["row_id"] != str(count)
+                or row["previous_sha256"] != parent):
+            raise ValueError(f"Broken link at {count}")
+        if count == 0 and (row["entryType"], row["reading_date_et"], row["source"],
+                           row["share_in_force_pct"], row["effectiveFrom"]) != (
+                "GENESIS_HANDOFF", "2026-11-30", "manual_genesis_handoff", "0", "2026-12-01"):
+            raise ValueError("Invalid root")
+        if count and (not row["coreRowId"] or len(row["coreSha256"]) != 64):
+            raise ValueError(f"Missing Core reference at {count}")
+        values.pop(digest)
+        canonical = io.StringIO(newline="")
+        csv.writer(canonical).writerow(values)
+        parent = hashlib.sha256(canonical.getvalue()[:-2].encode("utf-8")).hexdigest()
+        if parent != row["row_sha256"]:
+            raise ValueError(f"Digest mismatch at {count}")
+        count += 1
+    if not count or count % 2 == 0 or (head and head != parent):
+        raise ValueError("Missing root, incomplete pair or unexpected head")
+    return count, parent
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("ledger", type=Path)
+    parser.add_argument("--head", help="Expected SHA-256 from a trusted dated export")
+    args = parser.parse_args()
+    with args.ledger.open(encoding="utf-8", newline="") as f:
+        total, digest = verify(f, args.head)
+    print(f"{total}/{total} entries verified · {digest}")

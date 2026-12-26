@@ -1,29 +1,146 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090f1c"><title>Verification &amp; files · v4.6.3</title><style>/*APP_CSS*/</style></head>
-<body><main class="container" style="max-width:820px"><header><a href="/">← Dashboard</a><span class="pill sky">v4.6.3</span></header>
-<section class="card"><h1>Verification &amp; files</h1><p class="sub">The daily ledger separates the confirmed share from the latest projection. Each date has a record for each mode. Corrections link to the original record.</p>
-<a class="primary action" href="/api/ledger.csv" download>Download Regime Ledger (CSV)</a>
-<a class="action" href="/api/ledger/verify">Verify the ledger hash chain</a>
-<a class="action" href="/api/ledger-v4.5.csv" download>Historical v4.5 ledger (CSV)</a>
-<a class="action" href="/api/ledger-v4.3.csv" download>Historical ledger through v4.3 (CSV)</a>
-<a class="action" href="/files/verification.json" download>Automated verification results (JSON)</a>
-<a class="action" href="/review/">Two-person screen-reading exercise</a></section>
-<section class="card"><div class="line"><h2>Core score scenarios</h2><span class="pill green">6/6 passed</span></div>
-<div class="metric">December 24 · Split Core<strong>59 · Amber</strong></div>
-<div class="metric">January 1 · Year 3 Jan–Jun<strong>64 · Amber</strong></div>
-<div class="metric">Both lights on · Year 3 Jan–Jun<strong>100 · Green</strong></div>
-<div class="metric">Both lights on · Rate stress<strong>78 · Green</strong></div>
-<div class="metric">September floor<strong>67 · Green</strong></div>
-<div class="metric">Red Core + Rate Stress (T65 &gt;80%)<strong>11 · Red</strong></div></section>
-<section class="card"><h2>Month-end execution</h2>
-<p>Month-end decisions execute at the next NYSE session’s closing window (T+1 close, 3:45–3:55 PM ET via marketable limit orders). Share in Force changes at the official close. For 1:00 PM ET closes, the window is 12:45–12:55 PM ET. The dashboard does not place orders.</p>
-<p class="sub">C06 compares nine sector ETF closes with their own 50-session averages. A count of zero or one is a washout. A missing price suspends the count. This reading contributes zero points and leaves Share in Force unchanged.</p>
-<p class="sub">T11 checks 63 NYSE sessions using each index’s 756 published closes as of each date. Repeat triggers leave the original countdown in place. Missing MOVE observations affect the informational radar only. September sets the context score to the floor of its tier.</p></section>
-<section class="card"><h2>Backend checks</h2>
-<p><strong>End-of-day ETF check</strong></p><p>When Tiingo is configured, the server checks 12 adjusted closes at 5:30 PM ET and again after 8 PM ET. The warning thresholds are above 10 bps for SPY, HYG and LQD, and above 25 bps for the nine sectors. Ex-dividend dates require the Yahoo adjustment to match. This check leaves Core decisions unchanged.</p>
-<p><strong>A5 · Independent quotes</strong></p><p>For a month-end SPY gap or credit spread within ±0.15 percentage points of zero, the app checks Nasdaq prices and iShares distributions. A simulated disagreement stopped the lock until review.</p>
-<p><strong>A6 · Ledger and calculation</strong></p><p>The independent calculation matched the original December 24 Yahoo prices in both modes. New downloads can differ slightly because vendors revise adjusted closes. The ledger retains the original inputs. Database triggers guard each entry and SHA-256 links it to the preceding entry.</p>
-<p class="sub">This edition uses the free Yahoo feed. Commercial feed validation and separate database role permissions remain pending.</p></section>
-<section class="card"><h2>Data checks</h2><p>December 24, 2026 was a half-day. The v4.6 calculation uses a 12:59 ET Yahoo 10Y reading and dividend-adjusted HYG and LQD returns checked against iShares. The v4.3 and v4.5 archives preserve the original readings. Public exports omit retired feed identifiers and signal fields. Hashes cover the original sealed records.</p>
-<p>The handoff supplies the November 30 confirmed shares. Live credit uses the 63-session adjusted return on HYG minus 0.42 times LQD. The ratio and its average are simulator inputs for the supplied examples.</p>
-<p class="sub">Automated checks cover both decision modes, display language, the first missing close and missing MOVE. Test results do not establish investment performance.</p></section>
-</main></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090f1c" />
+    <title>Verification &amp; files · v4.6.4</title>
+    <style>
+      /*APP_CSS*/
+    </style>
+  </head>
+  <body>
+    <main class="container sheet">
+      <header>
+        <a href="/">Dashboard</a
+        ><a href="/files/methodology/">Methodology &amp; Validation</a
+        ><span class="pill sky">v4.6.4</span>
+      </header>
+      <section class="card">
+        <h1>Verification &amp; files</h1>
+        <p>
+          ETF closes (SPY, HYG, LQD, and 9 legacy sector SPDRs) are cross-checked daily across Yahoo Finance and Tiingo EOD (CRSP adjusted closes). Spot indices (^VIX, ^TNX, ^MOVE) use Yahoo Finance.
+        </p>
+        <!--LEDGER-->
+        <p class="sub">
+          Core locks 15 minutes after the NYSE close. The ledger records each
+          mode at 5:45 PM ET and checks for corrections once at 8:15 PM ET. A
+          changed comparison adds a linked entry. Each row separates the
+          confirmed share from the projection.
+        </p>
+        <a class="primary action" href="/api/ledger.csv" download
+          >Download Regime Ledger (CSV)</a
+        >
+        <a class="action" href="/api/ledger/verify"
+          >Verify the ledger hash chain</a
+        >
+        <a class="action" href="/api/ledger-v4.5.csv" download
+          >Historical v4.5 ledger (CSV)</a
+        >
+        <a class="action" href="/api/ledger-v4.3.csv" download
+          >Historical ledger through v4.3 (CSV)</a
+        >
+        <a class="action" href="/files/verification.json" download
+          >Automated verification results (JSON)</a
+        >
+        <a class="action" href="/review/">Two-person screen-reading exercise</a>
+      </section>
+      <section class="card">
+        <div class="line">
+          <h2>Core score scenarios</h2>
+          <span class="pill green">6/6 passed</span>
+        </div>
+        <div class="metric">
+          December 24 · Split Core<strong>59 · Amber</strong>
+        </div>
+        <div class="metric">
+          January 1 · Year 3 Jan–Jun<strong>64 · Amber</strong>
+        </div>
+        <div class="metric">
+          Both lights on · Year 3 Jan–Jun<strong>100 · Green</strong>
+        </div>
+        <div class="metric">
+          Both lights on · Rate stress<strong>78 · Green</strong>
+        </div>
+        <div class="metric">September floor<strong>67 · Green</strong></div>
+        <div class="metric">
+          Red Core + Rate Stress (T65 &gt;80%)<strong>11 · Red</strong>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Month-end execution</h2>
+        <p>
+          Month-end decisions execute at the next NYSE session’s closing window
+          (T+1 close, 3:45–3:55 PM ET via marketable limit orders). Share in
+          Force changes at the official close. For 1:00 PM ET closes, the window
+          is 12:45–12:55 PM ET. The dashboard does not place orders.
+        </p>
+        <p class="sub">
+          C06 compares nine sector ETF closes with their own 50-session
+          averages. A count of zero or one is a washout. A missing price
+          suspends the count. This reading contributes zero points and leaves
+          Share in Force unchanged.
+        </p>
+        <p class="sub">
+          T11 checks 63 NYSE sessions using each index’s 756 published closes as
+          of each date. Repeat triggers leave the original countdown in place.
+          Missing MOVE observations affect the informational radar only.
+          September sets the context score to the floor of its tier.
+        </p>
+      </section>
+      <section class="card">
+        <h2>Backend checks</h2>
+        <p><strong>End-of-day ETF check</strong></p>
+        <p>
+          When Tiingo is configured, the server checks 12 adjusted closes after
+          5:30 PM ET and again after 8 PM ET. The warning thresholds are above
+          10 bps for SPY, HYG and LQD, and above 25 bps for the nine sectors.
+          Ex-dividend dates require the Yahoo adjustment to match. This check
+          leaves Core decisions unchanged.
+        </p>
+        <p><strong>A5 · Independent quotes</strong></p>
+        <p>
+          For a month-end SPY gap or credit spread within ±0.15 percentage
+          points of zero, the app checks Nasdaq prices and iShares
+          distributions. A simulated disagreement stopped the lock until review.
+        </p>
+        <p><strong>A6 · Ledger and calculation</strong></p>
+        <p>
+          The independent calculation matched the original December 24 Yahoo
+          prices in both modes. New downloads can differ slightly because
+          vendors revise adjusted closes. The ledger retains the original
+          inputs. Database triggers guard each entry and SHA-256 links it to the
+          preceding entry.
+        </p>
+        <p class="sub">
+          Commercial feed validation and separate database role permissions
+          remain pending.
+        </p>
+      </section>
+      <section class="card">
+        <h2>Data checks</h2>
+        <p>
+          December 24, 2026 was a half-day. The v4.6 calculation uses a 12:59 ET
+          Yahoo 10Y reading and dividend-adjusted HYG and LQD returns checked
+          against iShares. The v4.3 and v4.5 archives preserve the original
+          readings. Public exports omit retired feed identifiers and signal
+          fields. Hashes cover the original sealed records.
+        </p>
+        <p>
+          The original Core seals retain the versions and timestamps recorded at
+          lock. The settlement chain records later ETF verification separately.
+          The near-tie check and the ETF cross-check have separate columns. Live
+          credit uses the 63-session adjusted return on HYG minus 0.42 times
+          LQD. The ratio and its average are simulator inputs for the supplied
+          examples.
+        </p>
+        <p class="sub">
+          Automated checks cover both decision modes, display language, the
+          first missing close and missing MOVE. They also compare the latest CSV
+          entry with the header and test the 63-session T11 hold. Test results
+          do not establish investment performance.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

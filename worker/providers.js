@@ -17,7 +17,7 @@ async function fetchVendor(url, headers = {}) {
   const get = (address) =>
     fetch(address, {
       headers: {
-        "User-Agent": "Market-Regime-HQ/4.6.3 (market data verification)",
+        "User-Agent": "Market-Regime-HQ/4.6.4 (market data verification)",
         ...headers,
       },
       signal: AbortSignal.timeout(7200),

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090f1c" />
+    <title>Methodology &amp; Validation · Market Regime HQ v4.6.4</title>
+    <style>
+      /*APP_CSS*/
+    </style>
+  </head>
+  <body>
+    <main class="container sheet">
+      <header>
+        <a href="/">Dashboard</a><a href="/files/">Verification &amp; files</a
+        ><span class="pill sky">v4.6.4</span>
+      </header>
+      <section class="card">
+        <div class="eyebrow sky">Market Regime HQ · Protocol v2.13</div>
+        <h1>Methodology &amp; Validation</h1>
+        <h2>Portfolio architecture and cohort firewall</h2>
+        <p>
+          The two Core lights measure equity trend and credit. At month-end,
+          zero, one or two passing lights set the unlevered equity allocation to
+          <strong>0%, 50% or 100%</strong> at the next NYSE close.
+        </p>
+        <div class="handoff">
+          <strong>Only the 20% Volatility-Sensitive cohort is gated.</strong>
+          <p>
+            Market-Tracker 80/20 uses 100% FDRXX for defensive parking. The
+            static All-Weather (60/10/30) and Tail-Fortress (40/20/40) sleeves
+            remain permanently ungated.
+          </p>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Out-of-sample validation</h2>
+        <p>
+          Protocol v2.13 reports a 14-year historical stress test using
+          total-return closes, T+1 close execution and retail ETF costs of 5 bps
+          per leg.
+        </p>
+        <table class="study">
+          <caption>
+            Full period · 2013–2026
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              <th scope="col">Market-Tracker<br />80/20</th>
+              <th scope="col">60/40<br />SPY/IEF</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">CAGR</th>
+              <td>10.46%</td>
+              <td>9.37%</td>
+            </tr>
+            <tr>
+              <th scope="row">Excess Sharpe</th>
+              <td>0.93</td>
+              <td>0.77</td>
+            </tr>
+            <tr>
+              <th scope="row">Max drawdown</th>
+              <td>−11.88%</td>
+              <td>−21.02%</td>
+            </tr>
+          </tbody>
+        </table>
+        <table class="study">
+          <caption>
+            Nominal overheating · 2021–2022
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              <th scope="col">Market-Tracker<br />80/20</th>
+              <th scope="col">60/40<br />SPY/IEF</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">CAGR</th>
+              <td>+5.75%</td>
+              <td>−1.91%</td>
+            </tr>
+            <tr>
+              <th scope="row">Max drawdown</th>
+              <td>−8.84%</td>
+              <td>−21.02%</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="sub">
+          CAGR measures compound annual growth. Maximum drawdown measures the
+          largest peak-to-trough loss.
+        </p>
+        <p class="caveat">
+          <strong
+            >Historical results do not guarantee future performance.</strong
+          >
+          These supplied backtests are pre-tax. Active switching historically
+          cost US taxable accounts 1.2%–2.4% per year in tax drag relative to
+          SPY.
+        </p>
+        <p>
+          Researchers tested and retired 56+ overlay, leverage and timing
+          candidates that reduced out-of-sample Sharpe or deepened crash losses.
+          Examples include leverage (C17 and C22), removing the 50% neutral step
+          (C23), short-term mean reversion (F7) and four-signal ensembles
+          (P2-04).
+        </p>
+      </section>
+      <section class="card">
+        <h2>Parameter discipline</h2>
+        <p>
+          The fixed 0.42 LQD hedge ratio helps isolate credit deterioration from
+          Treasury duration moves. The engine subtracts 0.42 times LQD’s
+          63-session total return from HYG’s return over the same period.
+        </p>
+        <p>
+          Round windows limit overfitting. Trend uses 200 sessions, credit and
+          the T11 hold use 63, and the three-year volatility baseline uses 756.
+          Rate stress begins above 80% of the 10-year yield range.
+        </p>
+        <p>
+          Tier 2 (T62, T18 and the 10-year range) and Tier 3 (C06, T11 and T65)
+          carry <strong>0% weight on Share in Force</strong>. They provide
+          governance context and informational readings only.
+        </p>
+        <h2>Data independence</h2>
+        <p>
+          Yahoo Finance and Tiingo normally report the same official
+          consolidated NYSE Arca close for these ETFs. A difference near 0.00
+          bps is expected. Separate delivery and adjustment pipelines help flag
+          missing closes, outages and ex-dividend adjustment delays on HYG and
+          LQD.
+        </p>
+        <p class="sub">
+          Yahoo supplies the spot indices. When enabled, the ledger compares the
+          previous session’s Yahoo 10-year yield with FRED DGS10. This
+          comparison cannot replace the live rate or change an allocation.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

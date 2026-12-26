@@ -105,7 +105,7 @@ async function appendPair(db, records) {
   }
   return jobs;
 }
-async function verifyLedger(db) {
+async function verifyCore(db) {
   const guards = (
     await db
       .prepare(

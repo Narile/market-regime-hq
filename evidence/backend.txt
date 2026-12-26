@@ -1,36 +1,36 @@
 
-> market-regime-hq@4.6.3 test
-> node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs
+> market-regime-hq@4.6.4 test
+> node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs && node tests/settlement.test.mjs
 
-HQ 4.6.3 · 6/6 scores, tiers and projections · 941732 bytes
-✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (129.884466ms)
-✔ Six handoff scores, tiers and projections via actual API, no write from simulator (20.292012ms)
-✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (37.419977ms)
-✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (9.915539ms)
-✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.832401ms)
-✔ A4 missing MOVE is isolated from the core (0.842548ms)
-✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (11.201372ms)
-✔ No midmonth switch, both modes take effect only at the T+1 NYSE close (25.142697ms)
-✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (2.215032ms)
-✔ Issuer payment and adjusted price gates fail closed on either missing payment (2.372305ms)
-✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (19.393615ms)
-✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (8.603955ms)
-✔ Missing source returns the last verified close with named fault; simulations cannot clear it (28.424438ms)
-✔ A4 unavailable MOVE leaves a verified decision and alerts active (18.785325ms)
-✔ A2 old snapshots and queued alerts cannot restore removed readings (20.578208ms)
-✔ A5 inclusive near-tie requests independent quotes only on decision days (4.023672ms)
-✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (34.982924ms)
-✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (34.177989ms)
-✔ T11 uses strict gaps, gates the tailwind, and never changes score or projected shares (1.747422ms)
-✔ T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays (1.7504ms)
-✔ Index-specific 756-day averages skip missing observations and never use future values (1.905561ms)
-✔ T+1 calendar honors short sessions, year boundary, and January versus September pills (0.693697ms)
-✔ C06 real close replay, dates, exact ties, and all washout thresholds (11.784108ms)
-✔ C06 never treats a missing sector, incomplete history or data error as washout (1.332508ms)
-✔ C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger (97.510081ms)
-✔ T11 live path matches independent as-of averages for each of 63 NYSE closes (176.834676ms)
-✔ T11 suppresses overlaps past the left edge, clears DANGER, skips gaps and restarts only after expiry (57.815956ms)
-✔ T11 rate override is independent of the split-Core gate and simulation keeps its standalone convention (1.786277ms)
+HQ 4.6.4 · 6/6 scores, tiers and projections · 996031 bytes
+✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (111.003365ms)
+✔ Six handoff scores, tiers and projections via actual API, no write from simulator (25.706767ms)
+✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (52.538034ms)
+✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (7.824741ms)
+✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.661643ms)
+✔ A4 missing MOVE is isolated from the core (1.035366ms)
+✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (8.748905ms)
+✔ No midmonth switch, both modes take effect only at the T+1 NYSE close (87.164578ms)
+✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (2.717809ms)
+✔ Issuer payment and adjusted price gates fail closed on either missing payment (4.358568ms)
+✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (40.306937ms)
+✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (10.832619ms)
+✔ Missing source returns the last verified close with named fault; simulations cannot clear it (23.228795ms)
+✔ A4 unavailable MOVE leaves a verified decision and alerts active (79.732589ms)
+✔ A2 old snapshots and queued alerts cannot restore removed readings (34.277552ms)
+✔ A5 inclusive near-tie requests independent quotes only on decision days (3.375726ms)
+✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (36.581775ms)
+✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (79.849101ms)
+✔ T11 uses strict gaps, gates the tailwind, and never changes score or projected shares (5.264929ms)
+✔ T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays (4.651118ms)
+✔ Index-specific 756-day averages skip missing observations and never use future values (6.940298ms)
+✔ T+1 calendar honors short sessions, year boundary, and January versus September pills (0.938355ms)
+✔ C06 real close replay, dates, exact ties, and all washout thresholds (10.540983ms)
+✔ C06 never treats a missing sector, incomplete history or data error as washout (2.904115ms)
+✔ C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger (117.607628ms)
+✔ T11 live path matches independent as-of averages for each of 63 NYSE closes (198.057115ms)
+✔ T11 suppresses overlaps past the left edge, clears DANGER, skips gaps and restarts only after expiry (25.141659ms)
+✔ T11 rate override is independent of the split-Core gate and simulation keeps its standalone convention (2.017306ms)
 ℹ tests 28
 ℹ suites 0
 ℹ pass 28
@@ -38,15 +38,15 @@ HQ 4.6.3 · 6/6 scores, tiers and projections · 941732 bytes
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 788.158786
-✔ Absent secret spends no quota, including the holiday after an early close (121.715656ms)
-✔ ET slot claims protect all 12 ETFs across visitors, two runs and next-day reads (58.528741ms)
-✔ First activation on a non-trading day verifies the latest close once (30.178992ms)
-✔ Summer check follows daylight saving time and skips the weekend (39.747197ms)
-✔ Strict thresholds on adjusted prices, Core-only maximum and corrected close (14.2083ms)
-✔ All three Core ex-dates require the Yahoo historical factor change even if today's closes agree (18.932367ms)
-✔ Outages, missed closes, malformed adjustments and rate limits degrade without leaking vendor data (23.602435ms)
-✔ Expired interrupted work cannot overspend the same slot (18.508842ms)
+ℹ duration_ms 1024.84979
+✔ Absent secret spends no quota, including the holiday after an early close (79.318235ms)
+✔ ET slot claims protect all 12 ETFs across visitors, two runs and next-day reads (35.260651ms)
+✔ First activation on a non-trading day verifies the latest close once (21.126901ms)
+✔ Summer check follows daylight saving time and skips the weekend (39.399056ms)
+✔ Strict thresholds on adjusted prices, Core-only maximum and corrected close (13.314569ms)
+✔ All three Core ex-dates require the Yahoo historical factor change even if today's closes agree (16.838367ms)
+✔ Outages, missed closes, malformed adjustments and rate limits degrade without leaking vendor data (20.2117ms)
+✔ Expired interrupted work cannot overspend the same slot (19.301696ms)
 ℹ tests 8
 ℹ suites 0
 ℹ pass 8
@@ -54,4 +54,19 @@ HQ 4.6.3 · 6/6 scores, tiers and projections · 941732 bytes
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 348.990973
+ℹ duration_ms 262.827313
+✔ Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:15 ET without duplicating matching results (180.694867ms)
+✔ Correction appends only changed evidence for both modes and never overwrites an earlier seal (116.728075ms)
+✔ Missing ETF, sector divergence, prior-day cache and missing credentials cannot certify two feeds (103.514518ms)
+✔ Optional prior-session DGS10 uses the same Yahoo date, hides credentials and cannot change Core (122.371596ms)
+✔ Root and rows reject updates, deletion, replacement and skipped links. Verification detects dropped guards and tampering (22.955105ms)
+✔ Settlement windows use New York local time through summer, early close, holidays and year crossover (1.062461ms)
+✔ Published templates include continuity, data description, methodology and complete validation figures (130.602473ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 695.04528

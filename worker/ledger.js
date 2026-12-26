@@ -141,7 +141,19 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
     storedKeys.slice(1).map((key, i) => [key, args[i]]),
   );
 }
-async function seedClose(db, now) {
+async function seedClose(db, now, env = { DB: db }, clock = () => now) {
+  await seedCore(db, now);
+  if (await auditTip(db)) return;
+  await anchorAudit(db, clock());
+  const cached = await cachedCheck(
+    db,
+    initial.day,
+    ledgerSlot(initial.day, now),
+  );
+  if (cached || !env.TIINGO_API_KEY?.trim())
+    await settleLedger(env, now, initial.day, cached, clock);
+}
+async function seedCore(db, now) {
   if (await db.prepare("SELECT row_id FROM book45 LIMIT 1").first())
     return anchorLegacy(db);
   try {
@@ -393,9 +405,9 @@ async function sync(env, now, prior, info, reader = observe) {
       .run();
   }
 }
-async function readBundle(env, now, active = true) {
+async function readBundle(env, now, active = true, clock = () => now) {
   const db = env.DB;
-  await seedClose(db, now);
+  await seedClose(db, now, env, clock);
   await checkCalendar(db, now);
   let locked = await latest(db);
   let info = await db.prepare("SELECT * FROM sync45 WHERE id=1").first();
@@ -470,8 +482,8 @@ function expose(b, mode, now) {
     alerts_paused: h.stale,
   };
 }
-async function marketStatus(env, now) {
-  const b = await readBundle(env, now),
+async function marketStatus(env, now, clock = () => now) {
+  const b = await readBundle(env, now, true, clock),
     db = env.DB;
   const s = expose(b, "base_me", now);
   const ledger = await db

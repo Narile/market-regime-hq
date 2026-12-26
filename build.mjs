@@ -25,6 +25,7 @@ const worker = [
   "reconcile",
   "operations",
   "integrity",
+  "audit",
   "ledger",
   "service",
 ]
@@ -92,6 +93,7 @@ const config = "text/html; charset=utf-8";
 const files = {
   "/": [config, html, false],
   "/files/": [config, file("report"), false],
+  "/files/methodology/": [config, file("methodology"), false],
   "/review/": [config, file("review"), false],
   "/files/verification.json": [
     "application/json",
@@ -111,7 +113,8 @@ const files = {
                   : "Tested locally",
           })),
         },
-        edition: "Yahoo Finance · Free",
+        edition: "Yahoo Finance · Tiingo EOD cross-check for 12 ETFs",
+        ledger: "/api/ledger/verify",
         eod_check: "/api/eod-cross-check",
         humanReview: "Separate screen-reading exercise required",
         execution:

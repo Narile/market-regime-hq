@@ -35,7 +35,7 @@ const presets = [
   "Red Core + T65 >80%",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:463:verified";
+const storeKey = "regime:464:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -437,7 +437,8 @@ function renderBreadth() {
             .join(" · ") || "None above average",
         )
       : para(incomplete)) +
-    para(spec.c06.caption);
+    para(spec.c06.caption) +
+    '<span class="continuity">9 legacy SPDRs (1998+ continuity; excludes post-2015 XLRE and post-2018 XLC)</span>';
   $("breadth").disabled = !b;
 }
 function validBreadth(data) {
@@ -902,7 +903,75 @@ $("moveTest").onclick = () => {
   edit();
   $("move").focus();
 };
-$("qa").onclick = () => {
+// Parse the last actual CSV record, including escaped JSON and quoted notes.
+// The tail query uses the same column order and serializer as a full download.
+function ledgerTail(text) {
+  const records = [];
+  let line = [],
+    field = "",
+    quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      if (quoted && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = !quoted;
+    } else if (!quoted && (c === "," || c === "\n")) {
+      line.push(field);
+      field = "";
+      if (c === "\n") {
+        records.push(line);
+        line = [];
+      }
+    } else if (quoted || c !== "\r") field += c;
+  }
+  const [keys, data] = records;
+  ensure(!quoted && records.length === 2 && keys.length === data.length);
+  return Object.fromEntries(keys.map((k, i) => [k, data[i]]));
+}
+async function verifyHeader() {
+  const response = await fetch("/api/ledger.csv?latest=1", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000),
+  });
+  ensure(response.ok);
+  const last = ledgerTail(await response.text());
+  const pill = $("eodStatus").textContent;
+  const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)");
+  const warning = pill.startsWith("Yahoo + Tiingo · Check required");
+  const single =
+    pill.startsWith("1-Feed (Yahoo only)") ||
+    pill.startsWith("Tiingo key not configured");
+  const version = document.querySelector(".brand h1 small").textContent;
+  return (
+    (dual || warning || single) &&
+    !$("eodStatus").hidden &&
+    last.reading_date_et === eod?.day &&
+    last.version === VERSION &&
+    "v" + last.version === version &&
+    last.vendors === (single ? "yahoo" : "yahoo+tiingo") &&
+    last.indexVendor === "yahoo" &&
+    last.crossCheckStatus ===
+      (dual ? "verified" : warning ? "divergence" : "1-feed-degraded") &&
+    (!dual ||
+      (last.maxCrossCheckBps !== "" &&
+        pill.includes("max " + fmt(Number(last.maxCrossCheckBps)) + " bps")))
+  );
+}
+$("qa").onclick = async () => {
+  $("qa").disabled = true;
+  $("qaResult").hidden = false;
+  $("qaResult").textContent = "Checking the latest ledger entry…";
+  let matches = false;
+  try {
+    matches = await verifyHeader();
+  } catch {
+    /* No pass without an actual CSV. */
+  } finally {
+    $("qa").disabled = false;
+  }
+
   const checks = fixture.map((x) => {
     const r = simulation(x, fallback.inputs).result;
     return [
@@ -953,12 +1022,10 @@ $("qa").onclick = () => {
         ),
     ],
     [
-      "A3 · First missed close",
-      stale.health.missed === 1 && summary(stale).startsWith("STALE FEED"),
-    ],
-    [
-      "A4 · Missing MOVE and T11 hold after calm VIX",
-      move.result.move_status === "MOVE MISSING" &&
+      "A3 · First missed close · A4 · Missing MOVE and T11 hold after calm VIX",
+      stale.health.missed === 1 &&
+        summary(stale).startsWith("STALE FEED") &&
+        move.result.move_status === "MOVE MISSING" &&
         hold.vix_gap < 0 &&
         hold.t11SessionsElapsed === 10 &&
         panel.querySelector(".pill")?.textContent === "ACTIVE (63d)" &&
@@ -966,12 +1033,17 @@ $("qa").onclick = () => {
           "53 sessions left (started 2026-12-10 · last re-triggered 2026-12-16)",
         ),
     ],
+    ["Ledger CSV · Version, vendors and status match header", matches],
   );
   const count = checks.filter((c) => c[1]).length;
   $("qaResult").hidden = false;
   $("qaResult").textContent =
     count +
-    "/10 dashboard checks passed. See Verification & files for the two backend checks.\n" +
+    "/10 dashboard checks passed. " +
+    (matches
+      ? "See Verification & files for the two backend checks."
+      : "The latest settlement is unavailable or differs from the live header. Check Verification & files for write times.") +
+    "\n" +
     checks.map((c) => (c[1] ? "✓ " : "× ") + c[0]).join("   ");
 };
 const labels = {

@@ -219,6 +219,7 @@ function calculate(frames, day, now, events, prior) {
       tnx_at: stamp(frames["^TNX"].stamp),
       radar: { vix: vixSeries, move: moveSeries, scan: radar.scan },
       rates_min: lo,
+      tnx_prior: yields.at(-2),
       rates_max: hi,
       sources: Object.fromEntries(
         symbols.map((s) => [s, frames[s]?.source ?? "missing"]),

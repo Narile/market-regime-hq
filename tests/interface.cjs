@@ -65,7 +65,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       $(id).click();
       await wait();
     };
-    await wait();
+    for (let i = 0; i < 30 && $("hero").hidden; i++) await wait();
     assert.equal($("hero").hidden, false);
     assert.match(text("sifValue"), /^0% Equity/);
     assert.equal(text("sifDecided"), "2026-11-30");
@@ -88,6 +88,11 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("breadth"), /C06 · Sector Breadth/);
     assert.match(text("breadth"), /3 \/ 9 > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
+    assert.match(
+      text("breadth"),
+      /9 legacy SPDRs .*excludes post-2015 XLRE and post-2018 XLC/,
+    );
+    assert.match(text("qaResult"), /✓ Ledger CSV/);
     assert.match(text("breadth"), /0 pts/);
     assert.ok(
       text("breadth").includes(
@@ -113,7 +118,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("yearFlag"), /OFF \(Arms Jan 1, 2027\)/);
     assert.match(text("sepFlag"), /OFF/);
     assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
-    assert.equal(d.title.endsWith("v4.6.3"), true);
+    assert.equal(d.title.endsWith("v4.6.4"), true);
     assert.equal(
       text("eodStatus"),
       "Tiingo key not configured — single-feed mode",
@@ -140,6 +145,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3.15 bps/,
     );
     assert.match(text("feedLine"), /^Yahoo \+ Tiingo · Adjusted closes/);
+    await click("qa");
+    assert.match(text("qaResult"), /9\/10.*differs/); // injected verified badge versus a single-feed CSV
     await click("settings");
     assert.match(text("dialogBody"), /LQD3.145 bps/);
     await click("dismiss");

@@ -1,0 +1,647 @@
+// HQ/ledger/1 remains the immutable Core observation book. The settled public
+// chain links its original digests and adds the independent ETF evidence.
+const chainVersion = "HQ/ledger/2";
+const migrationNote =
+  "The November handoff anchors the settlement chain. Original Core rows and HQ/ledger/1 seals are preserved. Later checks never restate a decision.";
+const handoff = {
+  entryType: "GENESIS_HANDOFF",
+  reading_date_et: "2026-11-30",
+  decision_date_et: "2026-11-30",
+  next_decision_date_et: "2026-12-31",
+  effectiveFrom: "2026-12-01",
+  mode: "base_me",
+  share_in_force_pct: 0,
+  allocation: "0% Equity / 100% T-Bills",
+  source: "manual_genesis_handoff",
+  note: "Pre-launch confirmed state carried into Dec 31, 2026 Day Zero",
+  migrationNote,
+};
+const auditFields = [
+  ...ledgerFields,
+  "spy_close",
+  "sma200",
+  "ep_pct_126d",
+  "hyg_63d_tr",
+  "lqd_63d_tr",
+  "credit_spread",
+  "tnx_yield",
+  "t65_range_pct",
+  "t18_active",
+  "t62_h1_active",
+  "t11_state",
+  "previous_sha256",
+  "tnx_timestamp_utc",
+  "correction_reason",
+  "entryType",
+  "version",
+  "vendors",
+  "indexVendor",
+  "crossCheckStatus",
+  "maxCrossCheckBps",
+  "exDivSyncStatus",
+  "maxAllEtfBps",
+  "checkedAt",
+  "etfExceptions",
+  "etfChecks",
+  "fredStatus",
+  "fredDate",
+  "dgs10",
+  "priorTnx",
+  "fredDeltaBps",
+  "source",
+  "effectiveFrom",
+  "allocation",
+  "note",
+  "chainVersion",
+  "migrationNote",
+  "coreRowId",
+  "coreVersion",
+  "coreWriteUtc",
+  "coreSha256",
+  "corePreviousSha256",
+  "nearTieCheck",
+  "checkSlot",
+  "write_timestamp_et",
+];
+const etTime = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+const writtenET = (utc) =>
+  etTime.format(new Date(utc)) + utc.slice(19, 23) + " ET";
+function ledgerSlot(day, now) {
+  if (!indexByDay.has(day) || day > et(now).day) return 0;
+  if (day < et(now).day) return 2;
+  const clock = eodClock.format(new Date(now * 1000));
+  return clock >= "20:15" ? 2 : clock >= "17:45" ? 1 : 0;
+}
+// Compare two observations for the same preceding NYSE session. Never
+// substitute the lagged Treasury series for the decision-day Yahoo quote.
+async function rateComparison(env, day, snap) {
+  const key = env.FRED_API_KEY?.trim();
+  if (!key) return { fredStatus: "disabled" };
+  const fredDate = dates[indexByDay.get(day) - 1];
+  const result = { fredDate, fredStatus: "unavailable" };
+  try {
+    const prior =
+      snap.diagnostics.tnx_prior ??
+      (
+        await env.DB.prepare(
+          "SELECT json_extract(snapshot,'$.inputs.y10') AS rate FROM book45 WHERE mode='base_me' AND reading_date_et=? ORDER BY row_id DESC LIMIT 1",
+        )
+          .bind(fredDate)
+          .first()
+      )?.rate;
+    if (validPrice(prior)) result.priorTnx = prior;
+    const params = new URLSearchParams({
+      series_id: "DGS10",
+      api_key: key,
+      file_type: "json",
+      observation_start: fredDate,
+      observation_end: fredDate,
+    });
+    const res = await fetch(
+      "https://api.stlouisfed.org/fred/series/observations?" + params,
+      { redirect: "error", signal: AbortSignal.timeout(5000) },
+    );
+    if (!res.ok) return result;
+    const obs = (await res.json()).observations?.find(
+      (o) => o.date === fredDate,
+    );
+    if (!validPrice(Number(obs?.value))) return result;
+    result.dgs10 = Number(obs.value);
+    if (result.priorTnx != null) {
+      result.fredDeltaBps = Number(
+        ((result.priorTnx - result.dgs10) * 100).toFixed(6),
+      );
+      result.fredStatus = "compared";
+    } else result.fredStatus = "missing-yahoo-prior";
+  } catch {
+    /* Vendor failures and request URLs stay out of the journal. */
+  }
+  return result;
+}
+function provenance(check) {
+  const quotes = check?.checks || [];
+  const complete = etfs.every((symbol) =>
+    quotes.some(
+      (q) => q.symbol === symbol && q.status === 200 && Number.isFinite(q.bps),
+    ),
+  );
+  const pending = check?.pending?.length > 0;
+  const crossCheckStatus =
+    !complete || check.state === "single"
+      ? "1-feed-degraded"
+      : check.state === "verified" && !pending && !check.divergent?.length
+        ? "verified"
+        : "divergence";
+  return {
+    vendors: crossCheckStatus === "1-feed-degraded" ? "yahoo" : "yahoo+tiingo",
+    indexVendor: "yahoo",
+    crossCheckStatus,
+    maxCrossCheckBps: check?.max_core_bps ?? null,
+    exDivSyncStatus: pending ? "pending" : complete ? "in-sync" : "unverified",
+    maxAllEtfBps: complete ? Math.max(...quotes.map((q) => q.bps)) : null,
+    checkedAt: check?.checked_at,
+    etfChecks: JSON.stringify(
+      Object.fromEntries(quotes.map((q) => [q.symbol, [q.status, q.bps]])),
+    ),
+    etfExceptions: JSON.stringify({
+      missing: check?.missing || [],
+      divergent: check?.divergent || [],
+      pending: check?.pending || [],
+    }),
+  };
+}
+function fromCore(row) {
+  const snap = JSON.parse(row.snapshot),
+    s = snap.inputs,
+    r = snap.recorded;
+  return {
+    reading_date_et: row.reading_date_et,
+    mode: row.mode,
+    share_in_force_pct: row.share_in_force_pct,
+    decision_date_et: row.decision_date_et,
+    next_decision_date_et: row.next_decision_date_et,
+    projected_share_pct: row.projected_share_pct,
+    score_secondary: row.score_secondary,
+    primary_vendor: row.primary_vendor,
+    data_sources: JSON.stringify(activeSources(JSON.parse(row.data_sources))),
+    spy_close: s.spy,
+    sma200: s.sma,
+    ep_pct_126d: s.epPct,
+    hyg_63d_tr: s.hyg,
+    lqd_63d_tr: s.lqd,
+    credit_spread: adjustedSpread(s.hyg, s.lqd),
+    tnx_yield: s.y10,
+    t65_range_pct: s.t65,
+    t18_active: r.t18,
+    t62_h1_active: r.t62,
+    t11_state: r.move_status,
+    tnx_timestamp_utc: snap.diagnostics.tnx_at,
+    correction_reason: (row.reason || "").replace(/^[\s=+\-@]+/, ""),
+    coreRowId: row.row_id,
+    coreVersion: row.release_version,
+    coreWriteUtc: row.write_timestamp_utc,
+    coreSha256: row.row_sha256,
+    corePreviousSha256: row.previous_sha256,
+    nearTieCheck:
+      row.secondary_crosscheck_status === "not required"
+        ? "not-triggered"
+        : row.secondary_crosscheck_status,
+  };
+}
+// Hash exactly the exported UTF-8 CSV record (no CRLF, omit row_sha256).
+// This permits independent verification without exporting private snapshots.
+function auditLine(data, withDigest = true) {
+  return auditFields
+    .filter((k) => withDigest || k !== "row_sha256")
+    .map((k) => {
+      const v = data[k];
+      return v == null || v === "" ? "" : csvCell(v);
+    })
+    .join(",");
+}
+async function auditHash(data) {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    enc.encode(auditLine(data, false)),
+  );
+  return Array.from(new Uint8Array(hash), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+}
+async function auditTip(db) {
+  return db
+    .prepare("SELECT * FROM audit464 ORDER BY audit_id DESC LIMIT 1")
+    .first();
+}
+async function appendAudit(db, head, entries) {
+  let id = head?.audit_id ?? -1,
+    previous = head?.row_sha256 || genesis;
+  const jobs = [];
+  for (const fields of entries) {
+    const record = {
+      ...fields,
+      row_id: ++id,
+      previous_sha256: previous,
+      chainVersion,
+      release_version: fields.version,
+      write_timestamp_et: writtenET(fields.write_timestamp_utc),
+    };
+    const hash = await auditHash(record);
+    jobs.push(
+      db
+        .prepare(
+          "INSERT INTO audit464(audit_id,core_id,slot,payload,previous_sha256,row_sha256) VALUES(?,?,?,?,?,?)",
+        )
+        .bind(
+          id,
+          record.coreRowId ?? null,
+          record.checkSlot ?? 0,
+          JSON.stringify(record),
+          previous,
+          hash,
+        ),
+    );
+    previous = hash;
+  }
+  if (!jobs.length) return;
+  try {
+    await db.batch(jobs);
+  } catch (err) {
+    // A racing isolate may have atomically committed the same pair.
+    const latest = await auditTip(db);
+    if (!latest || latest.audit_id < id) throw err;
+    for (const item of entries) {
+      if (
+        item.coreRowId &&
+        !(await db
+          .prepare("SELECT 1 FROM audit464 WHERE core_id=? AND slot=?")
+          .bind(item.coreRowId, item.checkSlot)
+          .first())
+      )
+        throw err;
+    }
+  }
+}
+async function anchorAudit(db, now) {
+  if (await auditTip(db)) return;
+  const core = await verifyCore(db);
+  ensure(core.verified, "Core seals invalid");
+  const entries = [
+    { ...handoff, version: VERSION, write_timestamp_utc: stamp(now) },
+  ];
+  // Only the original pre-Day-Zero seals are archived. New observations
+  // first enter this chain at settlement, including on shortened days.
+  const old = (
+    await db
+      .prepare(
+        "SELECT * FROM ledger46 WHERE release_version='4.5.0' AND reading_date_et=? ORDER BY row_id",
+      )
+      .bind(initial.day)
+      .all()
+  ).results;
+  for (const row of old)
+    entries.push({
+      ...fromCore(row),
+      entryType: "ARCHIVED_CORE",
+      checkSlot: -1,
+      version: row.release_version,
+      write_timestamp_utc: row.write_timestamp_utc,
+      vendors: "yahoo",
+      indexVendor: "yahoo",
+      crossCheckStatus: "1-feed-degraded",
+      exDivSyncStatus: "unverified",
+      secondary_crosscheck_status: row.secondary_crosscheck_status,
+      source: "sealed_core",
+    });
+  await appendAudit(db, null, entries);
+}
+async function cachedCheck(db, day, slot) {
+  const row = await db
+    .prepare(
+      "SELECT payload FROM eod_checks WHERE day=? AND slot<=? ORDER BY slot DESC LIMIT 1",
+    )
+    .bind(day, slot)
+    .first();
+  if (!row?.payload) return null;
+  const result = JSON.parse(row.payload);
+  return result.day === day ? result : null;
+}
+// The Core observation and its decisions stay locked at close+15. Only
+// verified server-side inputs can reach this separate, paired EOD journal.
+async function settleLedger(env, now, day, check, clock = () => now) {
+  const db = env.DB,
+    due = ledgerSlot(day, now);
+  if (!due) return "waiting";
+  const rows = (
+    await db
+      .prepare(
+        "SELECT * FROM ledger46 WHERE reading_date_et=? ORDER BY row_id DESC LIMIT 2",
+      )
+      .bind(day)
+      .all()
+  ).results.reverse();
+  if (!rows.length) return "missing-close";
+  ensure(
+    rows.length === 2 &&
+      rows[0].mode !== rows[1].mode &&
+      rows.every((r) => r.row_sha256),
+  );
+  await anchorAudit(db, now);
+  if (check?.state === "checking") return "checking";
+  if (check?.slot > due) return "waiting";
+  if (!check || check.day !== day) check = await cachedCheck(db, day, due);
+  const slot = check?.slot ?? (env.TIINGO_API_KEY?.trim() ? due : 0);
+  const prior = await db
+    .prepare(
+      "SELECT slot,payload FROM audit464 WHERE core_id=? ORDER BY slot DESC LIMIT 1",
+    )
+    .bind(rows[1].row_id)
+    .first();
+  if (prior && prior.slot >= slot) return "current";
+  const prev = prior && JSON.parse(prior.payload),
+    meta = provenance(check);
+  if (
+    prev &&
+    prior.slot >= 0 &&
+    Object.keys(meta).every((k) => k === "checkedAt" || prev[k] === meta[k])
+  )
+    return "unchanged";
+  const rates =
+    prior && prev.fredStatus === "compared"
+      ? {
+          fredStatus: prev.fredStatus,
+          fredDate: prev.fredDate,
+          priorTnx: prev.priorTnx,
+          dgs10: prev.dgs10,
+          fredDeltaBps: prev.fredDeltaBps,
+        }
+      : await rateComparison(env, day, JSON.parse(rows[0].snapshot));
+  const head = await auditTip(db);
+  // Read the actual clock at the write, after the provider work, retaining
+  // the injected clock for deterministic historical replays.
+  const entries = [];
+  for (const row of rows) {
+    const parent = await db
+      .prepare(
+        "SELECT audit_id FROM audit464 WHERE core_id=? ORDER BY audit_id DESC LIMIT 1",
+      )
+      .bind(prior ? row.row_id : (row.correction_of_row_id ?? row.row_id))
+      .first();
+    const archived = prior?.slot === -1;
+    const type = archived
+      ? "EOD_VERIFICATION"
+      : prior
+        ? "EOD_CORRECTION"
+        : row.correction_of_row_id
+          ? "CORE_CORRECTION"
+          : "EOD_CLOSE";
+    const coreFields = fromCore(row);
+    if (archived)
+      coreFields.t11_state = t11(
+        currentPayload(JSON.parse(row.snapshot)).inputs,
+      ).move_status;
+    entries.push({
+      ...coreFields,
+      ...meta,
+      ...rates,
+      entryType: type,
+      version: VERSION,
+      secondary_crosscheck_status: meta.crossCheckStatus,
+      source: "locked_core",
+      correction_of_row_id: parent?.audit_id,
+      checkSlot: slot,
+      note: archived
+        ? "Post-lock ETF verification and T11 replay. Original Core inputs and decisions unchanged."
+        : prior
+          ? "Updated ETF comparison only. Core decision unchanged."
+          : "",
+    });
+  }
+  const utc = stamp(clock());
+  await appendAudit(
+    db,
+    head,
+    entries.map((e) => ({ ...e, write_timestamp_utc: utc })),
+  );
+  return entries[0].entryType;
+}
+function recordOf(r) {
+  return { ...JSON.parse(r.payload), row_sha256: r.row_sha256 };
+}
+async function auditCSV(db, latestOnly = false) {
+  const lines = [auditFields.join(",")];
+  const head = await auditTip(db);
+  let after = latestOnly && head ? head.audit_id - 1 : -1;
+  while (head && after < head.audit_id) {
+    const batch = (
+      await db
+        .prepare(
+          "SELECT * FROM audit464 WHERE audit_id>? AND audit_id<=? ORDER BY audit_id LIMIT 250",
+        )
+        .bind(after, head.audit_id)
+        .all()
+    ).results;
+    ensure(batch.length);
+    for (const r of batch) {
+      ensure(r.audit_id === after + 1);
+      lines.push(auditLine(recordOf(r)));
+      after = r.audit_id;
+    }
+  }
+  return new Response(lines.join("\r\n") + "\r\n", {
+    headers: {
+      ...safeHeaders,
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition":
+        'attachment; filename="Market-Regime-Ledger-v' + VERSION + '.csv"',
+    },
+  });
+}
+async function verifyLedger(db) {
+  const core = await verifyCore(db);
+  const guards = (
+    await db
+      .prepare(
+        "SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='audit464'",
+      )
+      .all()
+  ).results;
+  const protectedWrites =
+    core.append_only_triggers &&
+    ["sequence464", "immutable_update464", "immutable_delete464"].every(
+      (name, i) =>
+        guards.some(
+          (g) =>
+            g.name === name &&
+            g.sql.includes(
+              "BEFORE " + ["INSERT", "UPDATE", "DELETE"][i] + " ON audit464",
+            ) &&
+            /RAISE\s*\(/i.test(g.sql),
+        ),
+    );
+  const head = await auditTip(db);
+  const rows = (head?.audit_id ?? -1) + 1;
+  let n = 0,
+    previous = genesis,
+    root = null,
+    latestEntry = null;
+  const result = (problem = null) => ({
+    chainVersion,
+    migrationNote,
+    verified: !problem && protectedWrites && core.verified,
+    rows_verified: n,
+    rows,
+    chain_valid: !problem && core.chain_valid,
+    head_sha256: latestEntry?.row_sha256 ?? null,
+    genesis: root,
+    latest: latestEntry,
+    core,
+    append_only_triggers: protectedWrites,
+    role_grants: false,
+    storage: core.storage,
+    problem:
+      problem ||
+      core.problem ||
+      (!protectedWrites ? "Missing settlement guard" : null),
+    first_invalid_id: core.first_invalid_id ?? (problem ? n : undefined),
+  });
+  if (!rows) return result("Missing handoff");
+  while (n < rows) {
+    const batch = (
+      await db
+        .prepare(
+          "SELECT a.*,s.row_sha256 AS original FROM audit464 a LEFT JOIN seals46 s ON a.core_id=s.row_id WHERE a.audit_id>=? AND a.audit_id<? ORDER BY a.audit_id LIMIT 250",
+        )
+        .bind(n, rows)
+        .all()
+    ).results;
+    if (!batch.length) return result("Missing entry");
+    for (const r of batch) {
+      try {
+        const item = recordOf(r);
+        if (
+          r.audit_id !== n ||
+          item.row_id !== n ||
+          item.chainVersion !== chainVersion ||
+          item.previous_sha256 !== previous ||
+          r.previous_sha256 !== previous ||
+          (n === 0
+            ? Object.keys(handoff).some((k) => item[k] !== handoff[k])
+            : !r.original ||
+              item.coreSha256 !== r.original ||
+              item.coreRowId !== r.core_id ||
+              item.checkSlot !== r.slot) ||
+          (await auditHash(item)) !== r.row_sha256
+        )
+          return result("Settlement link or digest mismatch");
+        if (!n) root = item;
+        latestEntry = item;
+        previous = r.row_sha256;
+        n++;
+      } catch {
+        return result("Invalid settlement record");
+      }
+    }
+  }
+  if (n % 2 !== 1) return result("Incomplete settlement pair");
+  return result();
+}
+async function settlementRun(env, now, ctx, clock) {
+  const status = await marketStatus(env, now, clock),
+    day = sectorDay(now);
+  if (
+    ledgerSlot(day, now) &&
+    status.ledger.last === day &&
+    status.session === day
+  ) {
+    const check = await eodCheck(env, now, ctx);
+    status.etfCheck = {
+      state: check.state,
+      slot: check.slot,
+      checkedAt: check.checked_at,
+      day: check.day,
+    };
+    status.settlement = await settleLedger(env, now, day, check, clock);
+  }
+  const head = await auditTip(env.DB);
+  if (head) {
+    const item = recordOf(head);
+    status.audit = {
+      day: item.reading_date_et,
+      entryType: item.entryType,
+      version: item.version,
+      vendors: item.vendors,
+      crossCheckStatus: item.crossCheckStatus,
+      write_timestamp_utc: item.write_timestamp_utc,
+      head_sha256: item.row_sha256,
+    };
+  }
+  return status;
+}
+function auditReport(report) {
+  const { genesis: root, latest: r, verified } = report;
+  const badge = verified ? "SHA-256 verified" : "Verification incomplete";
+  const item = (name, value) =>
+    "<div><dt>" + name + "</dt><dd>" + escapeText(value) + "</dd></div>";
+  const data =
+    verified && r?.coreRowId
+      ? [
+          item("Reading", r.reading_date_et + " · v" + r.version),
+          item(
+            "ETF cross-check",
+            r.crossCheckStatus +
+              (r.maxCrossCheckBps != null
+                ? " · " + r.maxCrossCheckBps.toFixed(5) + " bps max Core"
+                : ""),
+          ),
+          item("Written in New York", r.write_timestamp_et),
+          item("Written in UTC", r.write_timestamp_utc),
+          item("Ex-dividend sync", r.exDivSyncStatus),
+          item(
+            "Prior-day rate comparison",
+            r.fredStatus === "compared"
+              ? r.fredDate +
+                  " · DGS10 " +
+                  r.dgs10 +
+                  "% · Δ " +
+                  r.fredDeltaBps +
+                  " bps"
+              : r.fredStatus === "disabled"
+                ? "Yahoo only"
+                : "Unavailable",
+          ),
+        ].join("")
+      : "";
+  return (
+    '<div class="line"><h2>Settlement ledger</h2><span class="pill ' +
+    (verified ? "green" : "amber") +
+    '">' +
+    badge +
+    "</span></div>" +
+    (data
+      ? '<dl class="audit-grid">' + data + "</dl>"
+      : '<p class="amber">' +
+        escapeText(report.problem || "Awaiting settlement") +
+        "</p>") +
+    '<p class="sub">' +
+    report.rows_verified +
+    "/" +
+    report.rows +
+    " entries verified · " +
+    chainVersion +
+    " · " +
+    report.core.rows_verified +
+    " original Core seals checked</p>" +
+    (verified
+      ? "<details><summary>Chain head and migration</summary><p>" +
+        migrationNote +
+        "</p><code>" +
+        report.head_sha256 +
+        "</code></details>"
+      : "") +
+    (root
+      ? '<div class="handoff"><div class="line"><strong>' +
+        escapeText(root.reading_date_et) +
+        '</strong><span class="eyebrow sky">GENESIS_HANDOFF</span></div>' +
+        "<p>Base · " +
+        escapeText(root.allocation) +
+        " · Effective " +
+        escapeText(root.effectiveFrom) +
+        '</p><p class="sub">' +
+        escapeText(root.note) +
+        "</p>" +
+        '<p class="sub">Source · ' +
+        escapeText(root.source) +
+        " · Extra-Patient remains a separate decision series.</p></div>"
+      : "")
+  );
+}

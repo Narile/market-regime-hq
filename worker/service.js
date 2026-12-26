@@ -117,11 +117,18 @@ async function accept(db, v, now) {
     return send({ ok: false }, 429);
   return send({ ok: true }, 201);
 }
-async function route(request, env, ctx, now) {
+async function route(request, env, ctx, now, clock = () => now) {
   const db = env.DB,
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if (get && p === "/files/" && publicFiles[p]) {
+    if (!(await auditTip(db))) await seedClose(db, now, env, clock);
+    const report = await verifyLedger(db);
+    return htmlPage(
+      publicFiles[p][1].replace("<!--LEDGER-->", () => auditReport(report)),
+    );
+  }
   if (get && Object.hasOwn(publicFiles, p)) {
     const [type, data, binary] = publicFiles[p];
     return new Response(
@@ -151,8 +158,8 @@ async function route(request, env, ctx, now) {
     return send(report, report.verified ? 200 : 409);
   }
   if (get && p === "/api/ledger.csv") {
-    await seedClose(db, now);
-    return ledgerCSV(db);
+    await seedClose(db, now, env, clock);
+    return auditCSV(db, url.searchParams.get("latest") === "1");
   }
   if (get && p === "/api/half-day") {
     const local = et(now).day,
@@ -161,10 +168,16 @@ async function route(request, env, ctx, now) {
       return send({ day: local, half_day: false });
     return send({ half_day: true, ...(await marketStatus(env, now)) });
   }
-  if (get && p === "/api/operations") return send(await marketStatus(env, now));
+  if (get && p === "/api/operations")
+    return send(await settlementRun(env, now, ctx, clock));
   if (request.method === "GET" && p === "/api/eod-cross-check") {
     try {
-      return send(await eodCheck(env, now, ctx));
+      const check = await eodCheck(env, now, ctx);
+      // Page refresh is a fallback for the two scheduled settlement runs.
+      // A journal outage must never mislabel a successful vendor check.
+      if (ledgerSlot(check.day, now))
+        await settleLedger(env, now, check.day, check, clock).catch(() => {});
+      return send(check);
     } catch {
       return send({ state: "single", day: sectorDay(now) });
     }
@@ -187,7 +200,7 @@ async function route(request, env, ctx, now) {
     } catch {
       return send({ error: "Unknown mode" }, 422);
     }
-    const b = await readBundle(env, now),
+    const b = await readBundle(env, now, true, clock),
       s = expose(b, mode, now);
     if (p === "/api/widget") {
       return send({
@@ -338,7 +351,14 @@ async function route(request, env, ctx, now) {
             .prepare("UPDATE sync45 SET problem=NULL WHERE id=1 AND problem=?")
             .bind(mismatchMessage)
             .run();
-          return send({ verified: true, day: v.day }, 201);
+          const settlement = await settleLedger(
+            env,
+            now,
+            v.day,
+            null,
+            clock,
+          ).catch(() => "pending");
+          return send({ verified: true, day: v.day, settlement }, 201);
         } catch {
           return send(
             {
@@ -374,7 +394,14 @@ async function route(request, env, ctx, now) {
           true,
         );
         await appendCorrection(db, replacement, now, v.reason, v.row_id);
-        return send({ appended: true }, 201);
+        const settlement = await settleLedger(
+          env,
+          now,
+          row.day,
+          null,
+          clock,
+        ).catch(() => "pending");
+        return send({ appended: true, settlement }, 201);
       } catch {
         return send(
           {
@@ -402,7 +429,13 @@ async function route(request, env, ctx, now) {
 export default {
   async fetch(req, env, ctx) {
     try {
-      return await route(req, env, ctx, Math.floor(Date.now() / 1000));
+      return await route(
+        req,
+        env,
+        ctx,
+        Math.floor(Date.now() / 1000),
+        () => Date.now() / 1000,
+      );
     } catch {
       return send({ error: "Service temporarily unavailable" }, 503);
     }

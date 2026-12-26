@@ -294,8 +294,9 @@ test("Append-only ledger, corrections, duplicate saves, full CSV and legacy arch
     ).inputs.spy,
     initial.inputs.spy,
   );
+  await api.settleLedger({ DB }, stamp + 100, initial.day);
   const csv = await (await send("/api/ledger.csv")).text();
-  assert.equal(csv.trim().split("\r\n").length, 5);
+  assert.equal(csv.trim().split("\r\n").length, 6);
   assert(
     csv.startsWith(
       spec.data_hygiene_and_controls.immutable_ledger.columns.join(","),
@@ -498,7 +499,8 @@ test("A6 read-only verifier, linked corrections, protected hashes and deliberate
   const check = async () => await (await send("/api/ledger/verify")).json();
   const v = await check();
   assert.equal(before(), n);
-  assert.equal(v.rows_verified, 2);
+  assert.equal(v.core.rows_verified, 2);
+  assert.equal(v.rows_verified, 3);
   assert.equal(v.verified, true);
   assert.equal(v.role_grants, false);
   for (const sql of [
@@ -519,11 +521,13 @@ test("A6 read-only verifier, linked corrections, protected hashes and deliberate
     "verified revision",
     1,
   );
+  await api.settleLedger(env, stamp + 200, initial.day);
   const after = await check();
   assert(
     after.verified &&
       after.head_sha256 !== v.head_sha256 &&
-      after.rows_verified === 4,
+      after.rows_verified === 5 &&
+      after.core.rows_verified === 4,
   );
   db.exec("DROP TRIGGER no_updates45");
   assert.equal((await check()).verified, false);
