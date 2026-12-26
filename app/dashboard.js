@@ -1164,8 +1164,6 @@ function inspection(key) {
             "The confirmed equity and cash split comes from the last effective month-end decision.",
           ) +
           row(modeName(mode), h.withdraw ? "Withdrawn" : allocationText(d)) +
-          row("Decided", d.decision_date_et) +
-          row("Next decision", d.next_decision_date_et) +
           row(
             sim ? "Scenario projection" : "Projected",
             r.lights + " of 2 lights · " + r.projected_share_pct + "%",
