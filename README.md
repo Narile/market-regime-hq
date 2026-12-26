@@ -1,6 +1,14 @@
-# Market Regime Super-Composite HQ v4.6.6 · Yahoo Finance and Tiingo
+# Market Regime Super-Composite HQ v4.7.0-clarity · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
+
+## v4.7.0-clarity
+
+The dashboard uses reader-facing names while the calculation and ledger version stays at v4.6.6. The month-end model alone controls the 20% volatility-sensitive cohort. The low-turnover sleeve tracks a comparison. The transition line uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
+
+Open the market data pill to inspect exact feed differences and the latest SHA-256 ledger head. Each card's details show its audit references. The Treasury signal tracks the 10-year yield in its 63-session range. The trend signal uses the 200-session average, with a 126-session pass count for the shadow benchmark.
+
+Run `npm test`, `node tests/clarity.test.mjs`, `node tests/themes.cjs` and `npm run test:ui` with the test dependencies installed. A clean checkout of the prior release is available with `git worktree add --detach ../hq-rollback v4.6.6-frozen-baseline`. Deploying the saved Sites version restores the published code while retaining the production ledger.
 
 ## v4.6.6-themes
 

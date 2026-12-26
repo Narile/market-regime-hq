@@ -18,7 +18,7 @@ const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
 const themeHead =
-  '<meta name="application-version" content="v4.6.6-themes">' +
+  '<meta name="application-version" content="v4.7.0-clarity">' +
   "<script>" +
   read("app/themes.js") +
   "</script>";
@@ -27,9 +27,10 @@ const file = (name) => {
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
     return page.replace("/*APP_CSS*/", () => originalCss);
+  const styled = name === "index" ? css + "\n" + read("app/clarity.css") : css;
   return page
     .replace("<style>", () => themeHead + "<style>")
-    .replace("/*APP_CSS*/", () => css);
+    .replace("/*APP_CSS*/", () => styled);
 };
 const worker = [
   "model",
@@ -99,6 +100,8 @@ const pageScript =
   JSON.stringify(sessions.filter((s) => s[0] >= "2025-01-01")) +
   ";\n" +
   shared +
+  "\n" +
+  read("app/clarity.js") +
   "\n" +
   read("app/dashboard.js") +
   "\n})();";

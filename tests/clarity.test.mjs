@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { api, initial, sessions, spec, ts } from "./helpers.mjs";
+
+const { transitionText, settlingClose, displayWarning, readerText } = Function(
+  "spec",
+  "sessions",
+  readFileSync("worker/model.js", "utf8") +
+    "\n" +
+    readFileSync("app/clarity.js", "utf8") +
+    "\nreturn {transitionText,settlingClose,displayWarning,readerText}",
+)(spec, sessions);
+const sample = (lastLocked) => ({
+  ...initial,
+  lastLocked,
+  decisions: api.startingDecisions(),
+  issues: [],
+});
+const clock = (source, time, scenario = null) => {
+  const v = api.viewOf(source, "base_me", time, scenario);
+  return { v, waiting: settlingClose(v, source, time, scenario) };
+};
+
+test("December projection, pending order and activation follow NYSE closes across New Year", () => {
+  const source = sample("2026-12-30");
+  const before = ts("2026-12-31T20:59:59Z");
+  const reading = clock(source, before).v;
+  assert.equal(
+    transitionText(reading, before, null),
+    "In force: 0% Equity until Mon, Jan 4 close (4:00 PM ET) → Projected 50%",
+  );
+  assert.equal(transitionText(reading, before, {}), "");
+  assert.equal(
+    transitionText({ ...reading, mode: "extra_patient_me" }, before, null),
+    "",
+  );
+  assert.equal(
+    transitionText(
+      { ...reading, result: { projected_share_pct: 0 } },
+      before,
+      null,
+    ),
+    "",
+  );
+  const at = api.fillTime("2026-12-31");
+  assert.equal(at, ts("2027-01-04T21:00:00Z"));
+  source.lastLocked = "2026-12-31";
+  source.decisions.base_me.pending = {
+    day: "2026-12-31",
+    share: 50,
+    at,
+    lockedAt: "2026-12-31T21:15:00Z",
+  };
+  const order = clock(source, at - 1).v;
+  assert.equal(order.decision.share_in_force_pct, 0);
+  assert.match(
+    transitionText(order, at - 1, null),
+    /Jan 4 close \(4:00 PM ET\) → Confirmed 50%/,
+  );
+  const active = clock(source, at).v;
+  assert.equal(active.decision.share_in_force_pct, 50);
+  assert.equal(transitionText(active, at, null), "");
+});
+
+test("Only a routine lock delay uses the 16:00–16:30 ET message, in winter and summer", () => {
+  for (const [prior, iso] of [
+    ["2026-12-30", "2026-12-31T21:00:00Z"],
+    ["2026-06-29", "2026-06-30T20:00:00Z"],
+  ]) {
+    const source = sample(prior),
+      at = ts(iso);
+    if (prior === "2026-06-29")
+      source.decisions.base_me = {
+        share_in_force_pct: 0,
+        decision_date_et: "2026-05-29",
+        next_decision_date_et: "2026-06-30",
+      };
+    assert.equal(clock(source, at - 1).waiting, false);
+    for (const t of [at, at + 899, at + 900, at + 1799]) {
+      const { v, waiting } = clock(source, t);
+      assert.equal(waiting, true);
+      assert.match(v.warnings[0], /^STALE/);
+      assert.equal(
+        displayWarning(v.warnings[0], waiting),
+        "Awaiting Market Close Lock — Hold Current Allocation",
+      );
+      assert(v.health.locksSuspended);
+      assert.equal(v.decision.share_in_force_pct, 0);
+      assert.equal(transitionText(v, t, null), "");
+    }
+    const expired = clock(source, at + 1800);
+    assert.equal(expired.waiting, false);
+    assert.match(
+      displayWarning(expired.v.warnings[0], expired.waiting),
+      /^STALE/,
+    );
+    assert.equal(
+      clock({ ...source, lastLocked: iso.slice(0, 10) }, at + 910).waiting,
+      false,
+    );
+  }
+});
+
+test("Stale simulations, outages, older gaps, holds and invalid decisions are never masked", () => {
+  const now = ts("2026-12-31T21:05:00Z"),
+    source = sample("2026-12-30");
+  for (const overrides of [
+    { offline: true },
+    { suspended: true },
+    { issues: ["SPY missing"] },
+    { hold: { message: "Check quotes" } },
+    { lastLocked: "2026-12-29" },
+    { lastLocked: null },
+  ])
+    assert.equal(clock({ ...source, ...overrides }, now).waiting, false);
+  assert.equal(clock(source, now, { stale: true }).waiting, false);
+  assert.equal(
+    clock(sample("2026-12-23"), ts("2026-12-24T18:01:00Z")).waiting,
+    false,
+  );
+  assert.equal(
+    clock(sample("2026-12-23"), ts("2026-12-24T21:10:00Z")).waiting,
+    false,
+  );
+  assert.equal(
+    clock(sample("2026-12-24"), ts("2026-12-26T21:10:00Z")).waiting,
+    false,
+  );
+  const invalid = sample("2026-12-30");
+  invalid.decisions.base_me.share_in_force_pct = NaN;
+  assert(clock(invalid, now).v.health.withdraw);
+  assert.equal(clock(invalid, now).waiting, false);
+  assert.equal(
+    displayWarning("DATA QUARANTINED — INVALID PAYLOAD · C06 XLK date", true),
+    "DATA QUARANTINED — INVALID PAYLOAD · Sector Breadth XLK date",
+  );
+  assert.equal(
+    readerText("ACTIVE (63d) · NEUTRALIZED BY T65"),
+    "ACTIVE (63d) · NEUTRALIZED BY RATES",
+  );
+});

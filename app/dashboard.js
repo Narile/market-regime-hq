@@ -30,7 +30,7 @@ const presets = [
   "Two lights",
   "Rate stress",
   "September",
-  "Red Core + T65 >80%",
+  "Both Fail + Rate Stress",
 ];
 const fixture = spec.qa_parity_test_vectors;
 const storeKey = "regime:465:verified";
@@ -87,16 +87,33 @@ function renderEod() {
   const el = $("eodStatus");
   el.hidden = false;
   const verified = eod?.state === "verified";
-  el.textContent = eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
+  el.dataset.sourceLabel =
+    eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
+  el.textContent = verified
+    ? "Market Data Verified · " + eod.day + " Close"
+    : eodLabel(eod);
+  el.title = "Inspect market data and the latest ledger receipt";
+  if ($("sheet").open && $("verificationFeeds")) {
+    const detailsOpen = $("verificationFeeds").querySelector("details")?.open;
+    $("verificationFeeds").innerHTML = verificationFeeds();
+    const details = $("verificationFeeds").querySelector("details");
+    if (details) details.open = !!detailsOpen;
+  }
   el.className =
     "pill " +
     (verified ? "green" : eod?.state === "checking" ? "sky" : "amber");
 }
+$("eodStatus").onclick = showVerification;
 function eodDetails() {
   return (
     row("ETF cross-check", eodLabel(eod)) +
     (eod?.checked_at
-      ? row("Checked", eod.day + " · " + prettyTime(eod.checked_at))
+      ? row(
+          "Checked",
+          et(Date.parse(eod.checked_at) / 1000).day +
+            " · " +
+            prettyTime(eod.checked_at),
+        )
       : "") +
     (eod?.checks
       ? "<details><summary>Adjusted close differences · 12 ETFs</summary>" +
@@ -117,6 +134,7 @@ function eodDetails() {
       : "")
   );
 }
+let waitingForClose = false;
 function warningBar(v) {
   const w = $("warnings");
   w.hidden = !v.warnings.length;
@@ -126,11 +144,12 @@ function warningBar(v) {
         '<div class="warning' +
         (t.startsWith("SIMULATOR") ||
         t.startsWith("NEAR-TIE") ||
-        t.startsWith("EX-DIV")
+        t.startsWith("EX-DIV") ||
+        (waitingForClose && t.startsWith("STALE —"))
           ? " caution"
           : "") +
         '">' +
-        esc(t) +
+        esc(displayWarning(t, waitingForClose)) +
         (t.startsWith("SIMULATOR")
           ? '<button id="exitSim">Exit simulator</button>'
           : "") +
@@ -143,14 +162,18 @@ function context() {
   const v = current;
   $("dialogContext").innerHTML =
     (v.warnings.length
-      ? '<div class="amber">' + esc(v.warnings.join(" · ")) + "</div>"
+      ? '<div class="amber">' +
+        esc(
+          v.warnings.map((x) => displayWarning(x, waitingForClose)).join(" · "),
+        ) +
+        "</div>"
       : "") +
     "<b>Share in Force · " +
     (v.health.withdraw
       ? "WITHDRAWN"
       : v.decision.share_in_force_pct + "% Equity") +
     "</b> · " +
-    modeName(mode) +
+    readerText(modeName(mode)) +
     "<br>Decided " +
     esc(v.decision.decision_date_et) +
     " · Next decision " +
@@ -158,14 +181,19 @@ function context() {
 }
 // Cards format the current view only. A tap opens the same values and their provenance.
 const infoMark = '<span class="inspect-icon" aria-hidden="true">ⓘ</span>';
-function signalCard(title, status, line, primary = "") {
+function signalCard(title, status, line, primary = "", subtitle = "") {
   return (
     '<span class="signal-head"><span class="signal-title">' +
     esc(title) +
     "</span>" +
-    (primary ? "" : '<span class="weight">0% wt</span>') +
     status +
     infoMark +
+    "</span>" +
+    '<span class="signal-subtitle">' +
+    (primary
+      ? '<span class="core-weight">50% Weight</span>'
+      : '<span class="weight">0% wt</span>') +
+    (subtitle ? " · " + esc(subtitle) : "") +
     "</span>" +
     (primary ? '<span class="primary-value">' + esc(primary) + "</span>" : "") +
     '<span class="signal-data">' +
@@ -184,8 +212,8 @@ function t11Card(s, r) {
         : "sky";
   const remaining = r.t11SessionsRemaining;
   return signalCard(
-    "T11 · VIX / MOVE",
-    badge(r.move_status, tone),
+    signalNames.move,
+    badge(readerText(r.move_status), tone),
     (active
       ? remaining + (remaining === 1 ? " session left · " : " sessions left · ")
       : "") +
@@ -193,6 +221,8 @@ function t11Card(s, r) {
       fmt(s.vix) +
       " / MOVE " +
       fmt(s.move),
+    "",
+    "Equity vs. Bond Vol · 63-Day Window",
   );
 }
 function coreSource() {
@@ -251,7 +281,6 @@ function render() {
   const v = current,
     s = v.inputs,
     r = v.result,
-    d = v.decision,
     h = v.health,
     ep = mode === "extra_patient_me";
   for (const id of ["copy", "settings", "alerts", "feedback"])
@@ -261,41 +290,36 @@ function render() {
   $("hero").hidden = false;
   $("btnBase").setAttribute("aria-pressed", String(!ep));
   $("btnEP").setAttribute("aria-pressed", String(ep));
-  $("ageBadge").textContent =
-    (sim ? "Scenario " : "Reading ") +
-    s.day +
-    " ET · " +
-    h.missed +
-    " missed " +
-    (h.missed === 1 ? "close" : "closes") +
-    (sim ? "" : bundle.locked ? " · Locked close" : " · Intraday");
-  $("ageBadge").className = "sub " + (h.stale ? "red" : "");
+  waitingForClose = settlingClose(v, bundle, now(), sim);
+  $("ageBadge").textContent = waitingForClose
+    ? "Last locked close · " + bundle.lastLocked
+    : (sim ? "Scenario " : "Reading ") +
+      s.day +
+      " ET" +
+      (h.missed
+        ? " · " + h.missed + " missed " + (h.missed === 1 ? "close" : "closes")
+        : "") +
+      (sim ? "" : bundle.locked ? " · Locked close" : " · Intraday");
+  $("ageBadge").className = "sub " + (h.stale && !waitingForClose ? "red" : "");
   warningBar(v);
-  $("sifModeLabel").textContent = ep
-    ? "Extra-Patient (ME) · Parallel only"
-    : "Confirmed · Core Base (ME)";
-  $("sifValue").innerHTML = h.withdraw
-    ? '<span class="red">Withdrawn · Decision missing</span>'
-    : d.share_in_force_pct +
-      "% Equity <span>/ " +
-      (100 - d.share_in_force_pct) +
-      "% FDRXX</span>";
-  $("sifDecided").textContent = d.decision_date_et;
-  $("sifNext").textContent = d.next_decision_date_et;
-  $("projSummary").innerHTML =
-    r.lights + " of 2 lights · <strong>" + r.projected_share_pct + "%</strong>";
+  renderAllocation(v);
   const pass = (v) => badge(v ? "PASS" : "FAIL", v ? "green" : "red");
   $("trend").innerHTML = signalCard(
-    ep ? "Extra-Patient trend" : "SPY Trend",
+    signalNames.trend,
     pass(r.trend),
     "$" + fmt(s.spy) + " / $" + fmt(s.sma) + " · " + passCount(s),
-    ep ? fmt(s.epPct, 1) + "% of 126 days" : pct(r.trend_diff) + " vs. SMA",
+    ep ? fmt(s.epPct, 1) + "% of 126 days" : pct(r.trend_diff) + " vs. avg",
+    ep
+      ? "126-Day Pass Count"
+      : (r.trend_diff === 0 ? "At" : r.trend ? "Above" : "Below") +
+          " 200-Day Avg",
   );
   $("credit").innerHTML = signalCard(
-    "HYG/LQD Credit",
+    signalNames.credit,
     pass(r.credit),
     creditLine(s),
     signed(r.credit_bps, 2) + " bps",
+    s.ratioInput ? "Test Ratio vs. Trend" : "63-Day Hedged Return Spread",
   );
   $("audit").innerHTML = signalCard(
     "Context Score",
@@ -307,22 +331,28 @@ function render() {
       esc(r.tier) +
       "</span>",
     "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 context points",
+    "",
+    "Score out of 100",
   );
   $("calendar").innerHTML = signalCard(
-    "Calendar",
+    signalNames.calendar,
     r.t18
       ? badge("SEPTEMBER FLOOR", "amber")
       : r.t62
         ? badge("YEAR 3 ACTIVE", "green")
         : badge("NEUTRAL", "sky"),
     v.date + " ET · " + r.calPts + "/15 points",
+    "",
+    "Presidential Cycle Window",
   );
   $("gate").innerHTML = signalCard(
-    "T65 · Gated rates",
+    signalNames.gate,
     badge(r.t65_gate ? "ACTIVE" : "CLEAR", r.t65_gate ? "amber" : "sky"),
     fmt(s.t65, 1) +
       "% of range · " +
       (sim ? "Scenario" : "^TNX " + fmt(s.y10, 3) + "%"),
+    "",
+    "Rate Pressure Context",
   );
   $("move").innerHTML = t11Card(s, r);
   renderBreadth();
@@ -355,11 +385,13 @@ function renderBreadth() {
     label === "WASHOUT" ? "amber" : label === "NORMAL" ? "sky" : "inactive";
   const stamp = breadthFromCache ? "Cached · " : sim ? "Observed · " : "";
   $("breadth").innerHTML = signalCard(
-    spec.c06.title,
+    signalNames.breadth,
     badge(label, tone),
     valid
-      ? b.count + " / 9 > 50-DMA · " + stamp + b.day
-      : "— / 9 > 50-DMA · Awaiting closes",
+      ? b.count + " of 9 S&P Sectors Above 50-Day Avg"
+      : "Awaiting nine same-session closes",
+    "",
+    valid ? stamp + b.day : "50-Day Average",
   );
 }
 function sectorTable(b) {
@@ -656,7 +688,10 @@ $("sheet").addEventListener("click", (e) => {
 });
 $("copy").onclick = async () => {
   if (!current) return;
-  const text = summary(current);
+  const text = summary(current)
+    .split("\n")
+    .map((t) => displayWarning(t, waitingForClose))
+    .join("\n");
   try {
     await navigator.clipboard.writeText(text);
     note("Summary copied");
@@ -693,7 +728,7 @@ const definitions = [
   ["date", "ET date", "date"],
   ["spy", "SPY ($)"],
   ["spy_sma200", "200d SMA ($)"],
-  ["epPct", "EP days above (%)"],
+  ["epPct", "126-day pass rate (%)"],
   ["hyg", "63d HYG TR (%)"],
   ["lqd", "63d LQD TR (%)"],
   ["credit", "Test credit ratio"],
@@ -918,13 +953,14 @@ async function verifyHeader() {
   });
   ensure(response.ok);
   const last = ledgerTail(await response.text());
-  const pill = $("eodStatus").textContent;
+  const pill = $("eodStatus").dataset.sourceLabel;
   const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)");
   const warning = pill.startsWith("Yahoo + Tiingo · Check required");
   const single =
     pill.startsWith("1-Feed (Yahoo only)") ||
     pill.startsWith("Tiingo key not configured");
-  const version = document.querySelector(".brand h1 small").textContent;
+  const version =
+    document.querySelector(".brand h1 small").dataset.modelVersion;
   return (
     (dual || warning || single) &&
     !$("eodStatus").hidden &&
@@ -1006,7 +1042,7 @@ $("qa").onclick = async () => {
         ),
     ],
     [
-      "A3 · First missed close · A4 · Missing MOVE and T11 hold after calm VIX",
+      "A3 · First missed close · A4 · Missing MOVE and volatility hold after calm VIX",
       stale.health.missed === 1 &&
         !stale.health.withdraw &&
         summary(stale).startsWith("STALE — NEW LOCKS SUSPENDED") &&
@@ -1087,7 +1123,7 @@ const sectionNames = [
 const firewall =
   "Applies only to the 20% Volatility-Sensitive cohort · Defensive parking: 100% FDRXX · Static All-Weather (60/10/30) and Tail-Fortress (40/20/40) remain ungated.";
 const taxes =
-  "Historical backtests are pre-tax. US taxable accounts historically experienced 1.2%–2.4% annual tax drag vs. SPY from active month-end switching.";
+  "Historical backtests are pre-tax. Historical after-tax return gap vs. SPY: 1.2%–2.4%/yr (primarily cash drag; taxes add under 1.0%/yr).";
 const tieNote =
   "At month-end, a gap within ±15 bp of zero requires both Yahoo and Tiingo prints. A disagreement on pass or fail suspends confirmation.";
 function executionNotes(d, h) {
@@ -1162,6 +1198,9 @@ function inspection(key) {
         measure:
           para(
             "The confirmed equity and cash split comes from the last effective month-end decision.",
+          ) +
+          para(
+            "The two primary signals rank near-term downside risk, not expected return.",
           ) +
           row(modeName(mode), h.withdraw ? "Withdrawn" : allocationText(d)) +
           row(
@@ -1472,7 +1511,23 @@ function inspectionContent(key) {
         "</section>",
     )
     .join("");
-  return { ...detail, html };
+  const reference = {
+    share: modeName(mode),
+    trend: modeName(mode) + " · SPY",
+    credit: "HYG / LQD",
+    move: "T11",
+    gate: "T65",
+    breadth: "C06",
+    calendar: "T62 / T18",
+  }[key];
+  return {
+    ...detail,
+    html:
+      html +
+      (reference
+        ? '<p class="reference-id">Reference ID: ' + esc(reference) + "</p>"
+        : ""),
+  };
 }
 function updateInspection(key) {
   const detail = inspectionContent(key);
@@ -1527,7 +1582,10 @@ $("alerts").onclick = async () => {
           e.changes
             .map(
               (x) =>
-                row(x.signal, x.before + " → " + x.after) + para(x.reading),
+                row(
+                  readerText(x.signal),
+                  readerText(x.before + " → " + x.after),
+                ) + para(readerText(x.reading)),
             )
             .join("") +
           "</div>",
@@ -1541,7 +1599,7 @@ $("alerts").onclick = async () => {
       (f.paused ? badge("Check feed warnings", "red") : "") +
       "<h3>Monitored readings</h3>" +
       Object.entries(f.watch)
-        .map(([k, x]) => row(k, x))
+        .map(([k, x]) => row(readerText(k), readerText(x)))
         .join("") +
       "<h3>Recent changes</h3>" +
       (items || para("No changes recorded yet.")) +
@@ -1562,8 +1620,9 @@ $("alerts").onclick = async () => {
           $("previewOut").innerHTML =
             badge("SIMULATOR — INVENTED INPUTS", "amber") +
             para("No alert sent.") +
-            (test.changes.map((c) => row(c.signal, c.after)).join("") ||
-              "No crossings.");
+            (test.changes
+              .map((c) => row(readerText(c.signal), readerText(c.after)))
+              .join("") || "No crossings.");
       } catch {
         if (dialogId === id) $("previewOut").textContent = "Check connection.";
       }
@@ -1743,6 +1802,9 @@ function boot() {
       render();
       if (status) void refresh();
       status = key;
+    } else if (waitingForClose && !settlingClose(current, bundle, t, sim)) {
+      // End the temporary wording at 16:30 without triggering a feed refresh.
+      render();
     }
   }, 1000);
   if ("serviceWorker" in navigator && location.protocol === "https:")
