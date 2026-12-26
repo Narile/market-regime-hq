@@ -79,3 +79,24 @@ test("Chart history uses full NYSE slots, no forward fill, no future bars", asyn
   assert.deepEqual(rows.at(-2), ["2026-12-28", null]);
   assert.equal(rows.at(-1)[0], d);
 });
+
+test("Pre-scan Dec 24 snapshots show both volatility averages without changing the stored source", async () => {
+  const old = structuredClone(initial);
+  for (const key of ["vixMA", "moveMA", "t11SessionsRemaining"])
+    delete old.inputs[key];
+  const snapshot = JSON.stringify(old);
+  const stub = {
+    prepare: () => ({
+      bind: () => ({ all: () => ({ results: [{ snapshot }] }) }),
+    }),
+  };
+  const history = await api.chartHistory(stub, "T11", old.day, true);
+  assert.deepEqual(history.at(-1), [
+    old.day,
+    old.inputs.move,
+    old.inputs.vix,
+    initial.inputs.moveMA,
+    initial.inputs.vixMA,
+  ]);
+  assert.equal(JSON.stringify(old), snapshot);
+});

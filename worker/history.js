@@ -47,9 +47,13 @@ async function chartHistory(db, key, through, extended) {
       .all();
     for (const row of rows.results) {
       const snap = JSON.parse(row.snapshot);
+      // The original baseline predates the 756-session fields. Use the
+      // dashboard's existing read-only projection for that close only.
+      const source =
+        key === "T11" && snap.day === initial.day ? currentPayload(snap) : snap;
       map.set(
         snap.inputs.day,
-        historyPoint(key, snap.inputs, snap.recorded, snap.diagnostics),
+        historyPoint(key, source.inputs, snap.recorded, snap.diagnostics),
       );
     }
   }
