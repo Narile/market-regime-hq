@@ -21,6 +21,7 @@ const worker = [
   "market",
   "providers",
   "sectors",
+  "reconcile",
   "operations",
   "integrity",
   "ledger",
@@ -107,6 +108,7 @@ const files = {
           })),
         },
         edition: "Yahoo Finance · Free",
+        eod_check: "/api/eod-cross-check",
         humanReview: "Separate screen-reading exercise required",
         execution:
           "T+1 close, 3:45–3:55 PM ET via marketable limit orders. On 1 PM ET half-days the window is 12:45–12:55 PM ET.",

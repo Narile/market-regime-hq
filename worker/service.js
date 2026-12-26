@@ -162,6 +162,13 @@ async function route(request, env, ctx, now) {
     return send({ half_day: true, ...(await marketStatus(env, now)) });
   }
   if (get && p === "/api/operations") return send(await marketStatus(env, now));
+  if (request.method === "GET" && p === "/api/eod-cross-check") {
+    try {
+      return send(await eodCheck(env, now, ctx));
+    } catch {
+      return send({ state: "single", day: sectorDay(now) });
+    }
+  }
   if (get && p === "/api/sector-breadth")
     return send(await sectorReading(env, now));
   if (get && p === "/api/feed-status") return send(await checkSource(env, now));
@@ -246,7 +253,6 @@ async function route(request, env, ctx, now) {
           CORE_CREDIT: r.credit_spread,
           T65: s.t65,
           T11: s.move,
-          curve: s.vix && s.vix3m ? s.vix / s.vix3m : null,
         }[key],
       );
     }

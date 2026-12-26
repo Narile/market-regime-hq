@@ -1,4 +1,4 @@
-const symbols = ["SPY", "HYG", "LQD", "^TNX", "^VIX", "^VIX3M", "^MOVE"];
+const symbols = ["SPY", "HYG", "LQD", "^TNX", "^VIX", "^MOVE"];
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const roc = (a, b) => 100 * (a / b - 1);
 function target(now) {
@@ -154,7 +154,6 @@ function calculate(frames, day, now, events, prior) {
     y10,
     vix: vixSeries.level,
     vixMA: vixSeries.ma,
-    vix3m: frames["^VIX3M"]?.get(day)?.close ?? null,
     move: moveSeries.level,
     moveMA: moveSeries.ma,
     t11Start: prior?.t11Start ?? null,

@@ -355,7 +355,7 @@ function changes(old, s) {
     T65: s.t65.toFixed(2) + "% of 63-day range",
     "T65 · Extra-Patient": s.t65.toFixed(2) + "% of 63-day range",
     September: "September floor",
-    T62: "Year 3 H1",
+    T62: "Year 3 Jan–Jun",
     Base: signed(m.trend_diff) + "% vs 200d SMA",
     "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
     Credit: signed(m.credit_bps) + " bps",

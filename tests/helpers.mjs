@@ -19,6 +19,7 @@ const api = Function(
       "market",
       "providers",
       "sectors",
+      "reconcile",
       "operations",
       "integrity",
       "ledger",
@@ -37,6 +38,7 @@ export function setup() {
   db.exec(read("drizzle/0003_month_end.sql"));
   db.exec(read("drizzle/0004_audit.sql"));
   db.exec(read("drizzle/0005_breadth.sql"));
+  db.exec(read("drizzle/0006_eod_check.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

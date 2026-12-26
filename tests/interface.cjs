@@ -31,7 +31,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.error(e.message.slice(0, 230));
   });
   for (const width of [390, 768, 1200]) {
-    let clip = "";
+    let clip = "",
+      mockEod;
     const dom = new JSDOM(html, {
       url: "https://hq.example.org/",
       runScripts: "dangerously",
@@ -40,7 +41,10 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       beforeParse(w) {
         w.scrollTo = () => {};
         w.innerWidth = width;
-        w.fetch = (p, o) => get(p, o?.body ? JSON.parse(o.body) : null);
+        w.fetch = (p, o) =>
+          mockEod && p === "/api/eod-cross-check"
+            ? Response.json(mockEod)
+            : get(p, o?.body ? JSON.parse(o.body) : null);
         w.AbortSignal = AbortSignal;
         w.navigator.clipboard = { writeText: async (t) => (clip = t) };
         w.Date.now = () => Date.parse("2026-12-25T19:00Z");
@@ -103,9 +107,99 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("yearFlag"), /OFF \(Arms Jan 1, 2027\)/);
     assert.match(text("sepFlag"), /OFF/);
     assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
-    assert.equal(d.title.endsWith("v4.6.1"), true);
+    assert.equal(d.title.endsWith("v4.6.2"), true);
+    assert.equal(
+      text("eodStatus"),
+      "Tiingo key not configured — single-feed mode",
+    );
+    const verified = {
+      state: "verified",
+      day: "2026-12-24",
+      checked_at: "2026-12-24T22:31Z",
+      max_core_bps: 3.145,
+      checks: "SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY"
+        .split(" ")
+        .map((symbol, i) => ({
+          symbol,
+          status: 200,
+          bps: i === 2 ? 3.145 : 0,
+          pending: [],
+          divergent: false,
+        })),
+    };
+    mockEod = verified;
+    await click("sync");
+    assert.match(
+      text("eodStatus"),
+      /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3.15 bps/,
+    );
+    await click("settings");
+    assert.match(text("dialogBody"), /LQD3.145 bps/);
+    await click("dismiss");
+    mockEod = { state: "warning", pending: ["HYG"], divergent: ["XLB", "SPY"] };
+    await click("sync");
+    assert.match(
+      text("warnings"),
+      /DATA DIVERGENCE — VERIFY BEFORE T\+1 · XLB, SPY/,
+    );
+    assert.match(text("warnings"), /EX-DIV SYNC PENDING · HYG/);
+    await click("copy");
+    assert.match(clip, /EX-DIV SYNC PENDING/);
+    assert.match(text("sifValue"), /^0% Equity/);
+    assert.equal(text("scoreVal"), "59");
+    mockEod = { state: "single" };
+    await click("sync");
+    assert.equal(text("eodStatus"), "1-Feed (Yahoo only)");
+    assert.equal(text("warnings"), "");
+    mockEod = null;
     const credit = text("credit");
     await click("edit");
+    const fill = (id, value) => {
+      const input = $(id);
+      input.value = value;
+      input.dispatchEvent(new win.Event("input", { bubbles: true }));
+      input.dispatchEvent(new win.Event("focusout", { bubbles: true }));
+    };
+    const live = () => {
+      assert.equal($("exitSim"), null);
+      assert.doesNotMatch(text("warnings") + text("feedLine"), /SIMULATOR/);
+      assert.match(text("ageBadge"), /Reading .*Locked close/);
+      assert.equal(text("credit"), credit);
+    };
+    live();
+    await click("copy");
+    assert.match(clip, /^Reading date/);
+    await click("sync");
+    live();
+    for (const id of [
+      "in_spy",
+      "in_spy_sma200",
+      "in_epPct",
+      "in_hyg",
+      "in_lqd",
+      "in_t65_pct",
+      "in_move",
+      "in_vix",
+      "in_moveMA",
+      "in_vixMA",
+      "in_date",
+      "basis",
+    ]) {
+      const original = $(id).value;
+      fill(
+        id,
+        id === "basis" ? "ratio" : id === "in_date" ? "2027-01-01" : "45.01",
+      );
+      assert.match(text("warnings"), /SIMULATOR — INVENTED INPUTS/);
+      fill(id, original);
+      live();
+    }
+    fill("in_spy", "740.23001");
+    fill("in_move", "");
+    fill("in_spy", "740.23");
+    assert.match(text("warnings"), /SIMULATOR/);
+    fill("in_move", "82.73");
+    live();
     assert.equal($("in_spy").value, "740.23");
     assert.equal($("in_vixMA").value, "17.74");
     assert.equal($("in_moveMA").value, "90.95");
@@ -118,7 +212,11 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal($("in_spy").value, "720.12");
     await click("exitSim");
     assert.match(text("gate"), /12:59:00 ET/);
-    assert.match(text("presets"), /Red Core \+ Rate Stress \(T65 >80%\)/);
+    assert.equal(
+      win.getComputedStyle(d.querySelector('[data-preset="5"]')).whiteSpace,
+      "nowrap",
+    );
+    assert.match(text("presets"), /Red Core \+ T65 >80%/);
     assert.doesNotMatch(text("fields"), ban);
     for (const name of [
       "alerts",
@@ -204,7 +302,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 8 dialogs, C06 details, Escape, calendar pills, simulator precision, T11 averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, 8 dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

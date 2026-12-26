@@ -1,13 +1,13 @@
 {
   "spec_name": "Market Regime Super-Composite HQ",
-  "version": "4.6.1",
+  "version": "4.6.2",
   "release_date": "2026-12-26",
   "baseline_snapshot_date": "2026-12-24",
   "status": "Protocol v2.13 Institutional Release Specification (Commercial Dual-Vendor & Sealed-Exam Pruned)",
   "changelog_v46": [
-    "Permanently removed T74 (Vol-Target Washout) after sealed 1928-1949 + 14-country exam contradicted the signal (+8.4 to -9.3 pts on 89 cases, p = 1.00); banned from UI, Simulator, Push Alerts, and Copy Summary (anti-sign-flip rule prohibits reversing into a sell signal).",
+    "Permanently removed the volatility washout signal after sealed 1928-1949 + 14-country exam contradicted the signal (+8.4 to -9.3 pts on 89 cases, p = 1.00); banned from UI, Simulator, Push Alerts, and Copy Summary (anti-sign-flip rule prohibits reversing into a sell signal).",
     "Permanently removed T02 (28d +16% Momentum Thrust) after sealed exam failure (+12.2 to -1.6 pts on 102 cases, p = 0.76; domestic/recent-sample artifact); banned from UI, Simulator, Push Alerts, and Copy Summary.",
-    "Updated QA Parity Test Vector V6 from 'Red Core + T74 Armed' to 'Red Core + Rate Stress (T65 >80%)' while preserving all 6 exact Core-Locked parity scores (59, 64, 100, 78, 67, 11).",
+    "Updated QA Parity Test Vector V6 from 'retired radar preset' to 'Red Core + Rate Stress (T65 >80%)' while preserving all 6 exact Core-Locked parity scores (59, 64, 100, 78, 67, 11).",
     "Narrowed Tier 3 Tactical Radar strictly to Gated T65 (1/2 Amber Rate Stress) and T11 (VIX/MOVE), adding single-component ablation note on T11 that calm ^MOVE alone drives most of its validated sealed-data edge (p = 0.048 across 77 tests) while preserving the MOVE MISSING fallback.",
     "Upgraded production market-data architecture from single-vendor Yahoo Finance to a Commercial Dual-Vendor Primary + Secondary feed with automatic +/-0.15% near-tie cross-check and VENDOR DISCREPANCY halt on month-end decision closes.",
     "Added production DB-level append-only immutability enforcement (REVOKE UPDATE/DELETE on ledger table), /api/ledger/verify integrity endpoint, and an independent blind rule-rebuild QA gate against live backend snapshots."
@@ -50,10 +50,8 @@
       "Constructive",
       "TIGHTENING",
       "Static green LIVE badge",
-      "T74",
       "Vol-Target Washout",
       "Volatility washout",
-      "Previous T74 state",
       "Max RV (%)",
       "T02",
       "28d Momentum Thrust",
@@ -110,7 +108,6 @@
     "authority": "Information and shadow-tracking only; never alters Tier 1 Share in Force automatically",
     "retired_signals_permanently_removed": [
       {
-        "id": "T74",
         "name": "Vol-Target Washout",
         "reason": "Contradicted on sealed 1928-1949 + 14-country exam (+8.4 -> -9.3 pts on 89 cases, p = 1.00). Anti-sign-flip rule prohibits reversing into a sell signal."
       },
@@ -140,7 +137,7 @@
     }
   },
   "data_feed_architecture_v46": {
-    "primary_vendor_requirement": "Commercial SLA-backed API (no unauthenticated Yahoo scraping in production) providing dividend/split-adjusted total-return closes for SPY, HYG, LQD and live same-day quotes for ^TNX, ^VIX, ^VIX3M (recommended: EODHD EOD+Intraday or Tiingo Power/Business).",
+    "primary_vendor_requirement": "Commercial SLA-backed API (no unauthenticated Yahoo scraping in production) providing dividend/split-adjusted total-return closes for SPY, HYG, LQD and live same-day quotes for ^TNX, ^VIX, ^MOVE (recommended: EODHD EOD+Intraday or Tiingo Power/Business).",
     "secondary_vendor_crosscheck": {
       "trigger_band_pct": 0.15,
       "applies_to": ["SPY_vs_200d_SMA_pct", "HYG_LQD_63d_TR_spread_pct"],
@@ -180,15 +177,15 @@
   },
   "qa_parity_test_vectors": [
     { "id": "V1", "name": "Dec 24 Baseline (Split Core)", "spy": 601.30, "spy_sma200": 558.40, "credit": 0.7261, "credit_sma200": 0.730064, "date": "2026-12-24", "t65_pct": 48, "expected_score": 59, "expected_tier": "AMBER", "expected_projected_pct": 50 },
-    { "id": "V2", "name": "Jan 1 Yr3 H1 Rollover (Split Core)", "spy": 601.30, "spy_sma200": 558.40, "credit": 0.7261, "credit_sma200": 0.730064, "date": "2027-01-01", "t65_pct": 48, "expected_score": 64, "expected_tier": "AMBER", "expected_projected_pct": 50 },
-    { "id": "V3", "name": "Full Risk-On Yr3 H1", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2027-01-15", "t65_pct": 45, "expected_score": 100, "expected_tier": "GREEN", "expected_projected_pct": 100 },
+    { "id": "V2", "name": "Jan 1 Yr3 Jan–Jun Rollover (Split Core)", "spy": 601.30, "spy_sma200": 558.40, "credit": 0.7261, "credit_sma200": 0.730064, "date": "2027-01-01", "t65_pct": 48, "expected_score": 64, "expected_tier": "AMBER", "expected_projected_pct": 50 },
+    { "id": "V3", "name": "Full Risk-On Yr3 Jan–Jun", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2027-01-15", "t65_pct": 45, "expected_score": 100, "expected_tier": "GREEN", "expected_projected_pct": 100 },
     { "id": "V4", "name": "Green Core + T65 >80%", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2026-11-10", "t65_pct": 88, "expected_score": 78, "expected_tier": "GREEN", "expected_projected_pct": 100 },
     { "id": "V5", "name": "Green Core + Sep T18 Floor", "spy": 615.00, "spy_sma200": 560.00, "credit": 0.7380, "credit_sma200": 0.7300, "date": "2027-09-15", "t65_pct": 40, "expected_score": 67, "expected_tier": "GREEN", "expected_projected_pct": 100 },
     { "id": "V6", "name": "Red Core + Rate Stress (T65 >80%)", "spy": 510.00, "spy_sma200": 560.00, "credit": 0.6900, "credit_sma200": 0.7300, "date": "2026-10-15", "t65_pct": 92, "expected_score": 11, "expected_tier": "RED", "expected_projected_pct": 0 }
   ],
   "audit_acceptance_tests": [
     { "id": "A1", "name": "Share in Force Visibility", "check": "Top hero line prints Share in Force (0% Base / 50% EP on Dec 24), Decision Date (2026-11-30), and Next Decision Date (2026-12-31) above Projected reading." },
-    { "id": "A2", "name": "Zero Forbidden Terms", "check": "None of OPEN, BLOCKED, STANDBY, CARRY MODE, TIGHTENING, Near Full Risk-On, Macro Overlay 100% Equity, T74, Vol-Target Washout, T02, or 28d Momentum Thrust appear anywhere on screen, in Simulator, or in copied summary." },
+    { "id": "A2", "name": "Zero Forbidden Terms", "check": "None of OPEN, BLOCKED, STANDBY, CARRY MODE, TIGHTENING, Near Full Risk-On, Macro Overlay 100% Equity, Vol-Target Washout, T02, or 28d Momentum Thrust appear anywhere on screen, in Simulator, or in copied summary." },
     { "id": "A3", "name": "1st Missed Close Stale Halt", "check": "Advancing clock 1 NYSE close past reading date displays STALE FEED banner, removes live status, and prepends STALE FEED to Copy Summary." },
     { "id": "A4", "name": "Missing MOVE Handling", "check": "Null/missing ^MOVE renders 'MOVE MISSING' badge rather than Calm/Neutral without blocking Tier 1 Share in Force." },
     { "id": "A5", "name": "Dual-Vendor Near-Tie Cross-Check", "check": "When SPY vs. 200d SMA or HYG/LQD spread is within +/-0.15% on a decision day, backend invokes secondary vendor; opposing light polarity raises VENDOR DISCREPANCY banner and pauses auto-lock." },

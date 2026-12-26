@@ -17,7 +17,7 @@ async function fetchVendor(url, headers = {}) {
   const get = (address) =>
     fetch(address, {
       headers: {
-        "User-Agent": "Market-Regime-HQ/4.6.1 (market data verification)",
+        "User-Agent": "Market-Regime-HQ/4.6.2 (market data verification)",
         ...headers,
       },
       signal: AbortSignal.timeout(7200),
@@ -112,51 +112,13 @@ class YahooProvider extends MarketDataProvider {
     return tnxQuote(this.meta || {}, day, now);
   }
 }
-// Optional alternate equity adapter. Index observations stay on Yahoo.
-class TiingoProvider extends YahooProvider {
-  constructor(key) {
-    super();
-    this.key = ensure(key, "Tiingo is not configured");
-  }
-  async getEquityHistory(s, day) {
-    const start = iso(
-      Date.parse(day) / 1000 - 86400 * (s === "SPY" ? 1500 : 183),
-    );
-    const url =
-      "https://api.tiingo.com/tiingo/daily/" +
-      encodeURIComponent(s) +
-      "/prices?startDate=" +
-      start +
-      "&endDate=" +
-      day;
-    const data = await (
-      await fetchVendor(url, { Authorization: "Token " + this.key })
-    ).json();
-    const rows = new Map();
-    rows.source = "Tiingo";
-    for (const v of data) {
-      const key = v.date.slice(0, 10);
-      ensure(!rows.has(key) && v.splitFactor === 1);
-      rows.set(key, {
-        close: v.close,
-        low: v.low,
-        high: v.high,
-        adj: v.adjClose,
-        div: v.divCash,
-      });
-    }
-    return rows;
-  }
-}
+// Secondary validation may never replace the primary feed.
 function providerFor(env = {}) {
-  switch (env.MARKET_DATA_PROVIDER || "yahoo") {
-    case "yahoo":
-      return new YahooProvider();
-    case "tiingo":
-      return new TiingoProvider(env.TIINGO_TOKEN);
-    default:
-      throw Error("Unsupported provider");
-  }
+  ensure(
+    !env.MARKET_DATA_PROVIDER || env.MARKET_DATA_PROVIDER === "yahoo",
+    "Unsupported provider",
+  );
+  return new YahooProvider();
 }
 
 // Free independent prices and issuer distributions for confirmation checks.

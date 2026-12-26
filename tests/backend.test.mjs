@@ -139,7 +139,7 @@ test("A4 missing MOVE is isolated from the core", () => {
     assert.equal(r.score, 59);
     assert.equal(r.projected_share_pct, 50);
   }
-  assert.equal(api.model({ ...s, vix3m: 1 }).move_status, "QUIET");
+  assert.deepEqual(api.symbols, ["SPY", "HYG", "LQD", "^TNX", "^VIX", "^MOVE"]);
 });
 test("Core boundaries remain disjoint across calendar, credit, trend and rate thresholds", () => {
   for (const day of ["2026-12-24", "2027-04-01", "2027-09-02"])

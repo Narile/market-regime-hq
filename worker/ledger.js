@@ -1,6 +1,13 @@
 // All user-facing modes read the same observed inputs. Only locked month ends
 // generate future decisions. No intraday or simulated read may change them.
 
+// Limit public exports of historical metadata to currently supported feeds.
+// Original snapshots and the hash chain are never rewritten.
+function activeSources(sources) {
+  return Object.fromEntries(
+    Object.entries(sources).filter(([s]) => symbols.includes(s)),
+  );
+}
 function currentPayload(snap) {
   const { recorded, ...rest } = snap;
   const keys = [
@@ -13,7 +20,6 @@ function currentPayload(snap) {
     "t65",
     "y10",
     "vix",
-    "vix3m",
     "move",
     "vixMA",
     "moveMA",
@@ -26,9 +32,12 @@ function currentPayload(snap) {
   const inputs = legacy ? { ...initial.inputs, ...snap.inputs } : snap.inputs;
   return {
     ...rest,
-    diagnostics: legacy
-      ? { ...snap.diagnostics, radar: initial.diagnostics.radar }
-      : snap.diagnostics,
+    diagnostics: {
+      ...snap.diagnostics,
+      sources: activeSources(snap.diagnostics.sources),
+      price_dates: activeSources(snap.diagnostics.price_dates || {}),
+      radar: legacy ? initial.diagnostics.radar : snap.diagnostics.radar,
+    },
     inputs: Object.fromEntries(keys.map((k) => [k, inputs[k]])),
   };
 }
@@ -173,7 +182,7 @@ async function ledgerCSV(db, archive = false) {
     "t18_active",
     "t62_h1_active",
     "t11_state",
-    ...(archive ? ["t74_state", "t02_28d_ret"] : ["previous_sha256"]),
+    ...(archive ? ["t02_28d_ret"] : ["previous_sha256"]),
     "tnx_timestamp_utc",
     "correction_reason",
   ];
@@ -203,7 +212,11 @@ async function ledgerCSV(db, archive = false) {
       const r = snap.recorded || model(s, row.mode);
       const reason = (row.reason || "").replace(/^[\s=+\-@]+/, "");
       const values = [
-        ...fields.map((k) => row[k]),
+        ...fields.map((k) =>
+          k === "data_sources"
+            ? JSON.stringify(activeSources(JSON.parse(row[k])))
+            : row[k],
+        ),
         s.spy,
         s.sma,
         s.epPct,
@@ -215,7 +228,7 @@ async function ledgerCSV(db, archive = false) {
         r.t18,
         r.t62,
         r.move_status,
-        ...(archive ? [s.vt, s.t02] : [row.previous_sha256]),
+        ...(archive ? [s.t02] : [row.previous_sha256]),
         snap.diagnostics.tnx_at,
         reason,
       ];
@@ -484,7 +497,9 @@ async function checkSource(env, now) {
     const row = await db
       .prepare("SELECT status FROM check45 WHERE id=3")
       .first();
-    return row?.status ? JSON.parse(row.status) : { checking: true };
+    const cached = row?.status ? JSON.parse(row.status) : { checking: true };
+    if (cached.series) cached.series = activeSources(cached.series);
+    return cached;
   }
   let status = { verified: false, day: day.day, checked: stamp(now) };
   try {

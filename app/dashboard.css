@@ -96,11 +96,25 @@ footer,
 .score {
   justify-content: space-between;
 }
+.brand > div {
+  min-width: 0;
+}
+.freshness {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+#eodStatus {
+  line-height: 1.35;
+}
 header {
   padding: 5px 0;
 }
 .brand {
   flex-wrap: nowrap;
+  flex: 1 1 480px;
+  min-width: 0;
   gap: 13px;
 }
 img {
@@ -462,10 +476,23 @@ textarea {
   background: #0c1527;
   min-height: 44px;
 }
+/* Preserve a single row, including at larger system font sizes. */
+.presets {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 4px;
+  margin: -4px;
+  scrollbar-color: #334155 transparent;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
 .presets button {
   font-size: 0.88rem;
-  flex: 1;
-  min-width: 140px;
+  flex: 1 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  scroll-snap-align: start;
+  padding-inline: 10px;
 }
 .simulator {
   scroll-margin-top: 110px;

@@ -1,6 +1,6 @@
 // The read-only projection uses the recorded result, never today's model or vendor history.
 const columns =
-  "date,spy_close,sma200,ep_pct_126d,hyg_63d_tr,lqd_63d_tr,credit_spread,tnx_yield,t65_range_pct,t18_active,t62_h1_active,t11_state,t63_pct,t74_state,t02_28d_ret,composite_score,regime_stance".split(
+  "date,spy_close,sma200,ep_pct_126d,hyg_63d_tr,lqd_63d_tr,credit_spread,tnx_yield,t65_range_pct,t18_active,t62_h1_active,t11_state,t63_pct,t02_28d_ret,composite_score,regime_stance".split(
     ",",
   );
 function csvCell(v) {
@@ -130,7 +130,14 @@ function activeNotice(e) {
     "Extra-Patient",
     "Credit",
   ]);
-  return { ...e, changes: e.changes.filter((c) => allowed.has(c.signal)) };
+  return {
+    ...e,
+    changes: e.changes
+      .filter((c) => allowed.has(c.signal))
+      .map((c) =>
+        c.signal === "T62" ? { ...c, reading: "Year 3 Jan–Jun" } : c,
+      ),
+  };
 }
 async function sendNotice(env, channel, record) {
   const event = activeNotice(JSON.parse(record.body));

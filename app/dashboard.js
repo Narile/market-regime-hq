@@ -32,15 +32,17 @@ const presets = [
   "Two lights",
   "Rate stress",
   "September",
-  "Red Core + Rate Stress (T65 >80%)",
+  "Red Core + T65 >80%",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:461:verified";
+const storeKey = "regime:462:verified";
 let bundle,
   mode = "base_me",
   sim = null,
   current,
-  editing = false,
+  eod = null,
+  eodBusy = false,
+  eodRetry,
   syncing = false,
   toasting,
   dialogId = 0;
@@ -62,6 +64,96 @@ function note(text) {
   $("toast").hidden = false;
   toasting = setTimeout(() => ($("toast").hidden = true), 3400);
 }
+function eodLabel(data) {
+  switch (data?.state) {
+    case "verified":
+      return (
+        "Dual-Feed Verified (Yahoo + Tiingo) · max " +
+        fmt(data.max_core_bps) +
+        " bps"
+      );
+    case "unconfigured":
+      return "Tiingo key not configured — single-feed mode";
+    case "waiting":
+      return "1-Feed (Yahoo only) · Awaiting EOD check";
+    case "checking":
+      return "Checking EOD prices…";
+    case "warning":
+      return "Yahoo + Tiingo · Check required";
+    case "single":
+      return "1-Feed (Yahoo only)";
+    default:
+      return "EOD check unavailable";
+  }
+}
+function renderEod() {
+  const el = $("eodStatus");
+  el.hidden = false;
+  const verified = eod?.state === "verified";
+  el.textContent = eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
+  el.className =
+    "pill " +
+    (verified ? "green" : eod?.state === "checking" ? "sky" : "amber");
+}
+async function updateEod() {
+  if (eodBusy) return;
+  eodBusy = true;
+  clearTimeout(eodRetry);
+  try {
+    const result = await api("eod-cross-check");
+    if (result.state === "verified") {
+      ensure(
+        result.checks?.length === 12 &&
+          Number.isFinite(result.max_core_bps) &&
+          result.checks.every(
+            (c) =>
+              c.status === 200 &&
+              Number.isFinite(c.bps) &&
+              !c.divergent &&
+              !c.pending.length,
+          ),
+      );
+    }
+    eod = result;
+    if (eod.state === "checking") eodRetry = setTimeout(updateEod, 5000);
+  } catch {
+    eod = {
+      state: "unavailable",
+      divergent: eod?.divergent,
+      pending: eod?.pending,
+    };
+    eodRetry = setTimeout(updateEod, 60000);
+  } finally {
+    eodBusy = false;
+    renderEod();
+    render();
+  }
+}
+function eodDetails() {
+  return (
+    row("ETF cross-check", eodLabel(eod)) +
+    (eod?.checked_at
+      ? row("Checked", eod.day + " · " + prettyTime(eod.checked_at))
+      : "") +
+    (eod?.checks
+      ? "<details><summary>Adjusted close differences · 12 ETFs</summary>" +
+        para(
+          "Absolute difference from Tiingo. Verify Core differences above 10 bps and sector differences above 25 bps.",
+        ) +
+        eod.checks
+          .map((c) =>
+            row(
+              c.symbol + (c.pending.length ? " · Ex-dividend pending" : ""),
+              c.bps == null
+                ? "Unavailable"
+                : fmt(c.bps, 3) + " bps" + (c.divergent ? " · Verify" : ""),
+            ),
+          )
+          .join("") +
+        "</details>"
+      : "")
+  );
+}
 function warningBar(v) {
   const w = $("warnings");
   w.hidden = !v.warnings.length;
@@ -69,7 +161,9 @@ function warningBar(v) {
     .map(
       (t) =>
         '<div class="warning' +
-        (t.startsWith("SIMULATOR") || t.startsWith("NEAR-TIE")
+        (t.startsWith("SIMULATOR") ||
+        t.startsWith("NEAR-TIE") ||
+        t.startsWith("EX-DIV")
           ? " caution"
           : "") +
         '">' +
@@ -102,6 +196,12 @@ function context() {
 function render() {
   if (!bundle) return;
   current = viewOf(bundle, mode, now(), sim);
+  if (eod?.divergent?.length)
+    current.warnings.push(
+      "DATA DIVERGENCE — VERIFY BEFORE T+1 · " + eod.divergent.join(", "),
+    );
+  if (eod?.pending?.length)
+    current.warnings.push("EX-DIV SYNC PENDING · " + eod.pending.join(", "));
   const v = current,
     s = v.inputs,
     r = v.result,
@@ -201,7 +301,7 @@ function render() {
     r.t18
       ? "Score floor only · 0/15"
       : r.t62
-        ? "Year 3 H1 · 15/15"
+        ? "Year 3 Jan–Jun · 15/15"
         : "Neutral · 10/15",
   );
   $("yearFlag").textContent = "T62 · Year 3 · " + cycleLabel(v.date);
@@ -277,7 +377,7 @@ let breadth = null,
   breadthBusy = false,
   breadthRetry,
   breadthFromCache = false;
-const breadthKey = "regime:461:breadth";
+const breadthKey = "regime:462:breadth";
 function renderBreadth() {
   const b = breadth;
   const ok = Number.isInteger(b?.count);
@@ -466,6 +566,7 @@ async function refresh(manual = false) {
   if (syncing) return;
   syncing = true;
   void updateBreadth();
+  void updateEod();
   $("sync").disabled = true;
   try {
     const b = validBundle(await api("regime-snapshot"));
@@ -486,6 +587,12 @@ async function refresh(manual = false) {
   } finally {
     syncing = false;
     $("sync").disabled = false;
+    if (!sim && !$("editor").hidden && !$("simError").textContent)
+      populateLive();
+    if (sim && !sim.stale && matchesLive(sim.inputs)) {
+      sim = null;
+      populateLive();
+    }
     render();
   }
 }
@@ -647,6 +754,31 @@ function populate(s) {
     else formatInput(input, vals[key]);
   }
 }
+function matchesLive(s) {
+  return (
+    !s.ratioInput &&
+    [
+      "day",
+      "spy",
+      "sma",
+      "epPct",
+      "hyg",
+      "lqd",
+      "t65",
+      "vix",
+      "vixMA",
+      "move",
+      "moveMA",
+    ].every((k) => (s[k] ?? null) === (bundle.inputs[k] ?? null))
+  );
+}
+function populateLive() {
+  populate({
+    ...bundle.inputs,
+    credit: fixture[0].credit,
+    credit_sma200: fixture[0].credit_sma200,
+  });
+}
 function edit() {
   const ratio = $("basis").value === "ratio",
     v = { mode };
@@ -660,7 +792,8 @@ function edit() {
   }
   try {
     ensure(["date", "spy_sma200", "t65_pct"].every((k) => v[k] != null));
-    sim = simulation(v, bundle.inputs);
+    const candidate = simulation(v, bundle.inputs);
+    sim = matchesLive(candidate.inputs) ? null : candidate;
     $("simError").textContent = "";
   } catch {
     $("simError").textContent =
@@ -670,14 +803,7 @@ function edit() {
 }
 function begin() {
   if (!bundle) return;
-  if (!sim) {
-    populate({
-      ...bundle.inputs,
-      credit: fixture[0].credit,
-      credit_sma200: fixture[0].credit_sma200,
-    });
-    sim = { inputs: { ...bundle.inputs } };
-  }
+  if (!sim) populateLive();
   $("editor").hidden = false;
   $("edit").textContent = "Hide inputs";
   edit();
@@ -704,7 +830,20 @@ $("edit").onclick = () => {
   }
 };
 $("fields").oninput = (event) => {
-  originals.delete(event.target);
+  const input = event.target;
+  originals.delete(input);
+  // Re-entering a displayed live value must restore its unrounded source.
+  // Keep truly distinct edits at full precision, even after focusout.
+  if (input.type === "number" && input.value !== "") {
+    const key = input.id.slice(3);
+    const real =
+      bundle.inputs[{ spy_sma200: "sma", t65_pct: "t65" }[key] || key];
+    if (
+      Number.isFinite(real) &&
+      Number(input.value) === Number(real.toFixed(2))
+    )
+      originals.set(input, { display: input.value, exact: real });
+  }
   document
     .querySelectorAll("[data-preset]")
     .forEach((b) => b.classList.remove("active"));
@@ -733,6 +872,7 @@ document
   .forEach((b, i) => (b.onclick = () => preset(i)));
 $("staleTest").onclick = () => {
   begin();
+  sim ??= { inputs: { ...bundle.inputs } };
   sim.stale = true;
   render();
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -784,7 +924,7 @@ $("qa").onclick = () => {
     [
       "A2 · Display terms",
       summary(test).includes("T+1 close, 3:45–3:55 PM ET") &&
-        !/\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Constructive|Full Risk-On|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i.test(
+        !/\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Constructive|Full Risk-On|Macro Overlay|T63|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Max RV|SPY 28d)\b/i.test(
           display,
         ),
     ],
@@ -965,6 +1105,7 @@ $("settings").onclick = () => {
     "<h3>Feed status</h3>" +
       row("Reading", bundle.day + " ET") +
       row("Primary", d.sources.HYG + " · Free feed") +
+      eodDetails() +
       row("Independent check", "Nasdaq prices + iShares distributions") +
       row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", prettyTime(d.tnx_at)) +
       row("HYG / LQD", "Adjusted closes · iShares checks") +

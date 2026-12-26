@@ -1,33 +1,33 @@
 
-> market-regime-hq@4.6.1 test
-> node build.mjs && node tests/backend.test.mjs
+> market-regime-hq@4.6.2 test
+> node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs
 
-HQ 4.6.1 · 6/6 scores, tiers and projections · 927476 bytes
-✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (80.78697ms)
-✔ Six handoff scores, tiers and projections via actual API, no write from simulator (16.079004ms)
-✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (42.905377ms)
-✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (6.955512ms)
-✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.715429ms)
-✔ A4 missing MOVE is isolated from the core (0.740606ms)
-✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (11.723571ms)
-✔ No midmonth switch, both modes take effect only at the T+1 NYSE close (20.153834ms)
-✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (2.571391ms)
-✔ Issuer payment and adjusted price gates fail closed on either missing payment (2.976078ms)
-✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (14.245147ms)
-✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (7.045364ms)
-✔ Missing source returns the last verified close with named fault; simulations cannot clear it (17.239488ms)
-✔ A4 unavailable MOVE leaves a verified decision and alerts active (16.539044ms)
-✔ A2 old snapshots and queued alerts cannot restore removed readings (26.762106ms)
-✔ A5 inclusive near-tie requests independent quotes only on decision days (4.224249ms)
-✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (23.13667ms)
-✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (25.79364ms)
-✔ T11 uses strict gaps, gates the tailwind, and never changes score or projected shares (1.83983ms)
-✔ T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays (2.006563ms)
-✔ Index-specific 756-day averages skip missing observations and never use future values (3.919727ms)
-✔ T+1 calendar honors short sessions, year boundary, and January versus September pills (0.514379ms)
-✔ C06 real close replay, dates, exact ties, and all washout thresholds (16.989493ms)
-✔ C06 never treats a missing sector, incomplete history or data error as washout (4.190735ms)
-✔ C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger (61.814771ms)
+HQ 4.6.2 · 6/6 scores, tiers and projections · 934517 bytes
+✔ Feedback stored once, escaped in owner-only inbox, inaccessible to other testers (87.389372ms)
+✔ Six handoff scores, tiers and projections via actual API, no write from simulator (17.413921ms)
+✔ A1 locked baseline and dates for both modes; archived decision is separate from projection (47.219878ms)
+✔ A2 neutral text, persistent warning precedence and exact decision context in clipboard (5.665546ms)
+✔ A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover (2.033631ms)
+✔ A4 missing MOVE is isolated from the core (0.628926ms)
+✔ Core boundaries remain disjoint across calendar, credit, trend and rate thresholds (13.708406ms)
+✔ No midmonth switch, both modes take effect only at the T+1 NYSE close (18.250374ms)
+✔ Normal and half-day rate cutoffs are exclusive and pre-close checks follow NYSE (1.787058ms)
+✔ Issuer payment and adjusted price gates fail closed on either missing payment (2.589492ms)
+✔ Append-only ledger, corrections, duplicate saves, full CSV and legacy archive isolation (16.763535ms)
+✔ Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic (6.112184ms)
+✔ Missing source returns the last verified close with named fault; simulations cannot clear it (15.257092ms)
+✔ A4 unavailable MOVE leaves a verified decision and alerts active (15.062633ms)
+✔ A2 old snapshots and queued alerts cannot restore removed readings (28.692208ms)
+✔ A5 inclusive near-tie requests independent quotes only on decision days (4.961713ms)
+✔ A5 opposing polarity persists on refresh and prevents database lock until verified review (25.981038ms)
+✔ A6 read-only verifier, linked corrections, protected hashes and deliberate corruption in disposable database (21.606477ms)
+✔ T11 uses strict gaps, gates the tailwind, and never changes score or projected shares (1.012659ms)
+✔ T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays (0.968851ms)
+✔ Index-specific 756-day averages skip missing observations and never use future values (4.906477ms)
+✔ T+1 calendar honors short sessions, year boundary, and January versus September pills (0.885424ms)
+✔ C06 real close replay, dates, exact ties, and all washout thresholds (11.337757ms)
+✔ C06 never treats a missing sector, incomplete history or data error as washout (2.926978ms)
+✔ C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger (71.26975ms)
 ℹ tests 25
 ℹ suites 0
 ℹ pass 25
@@ -35,4 +35,20 @@ HQ 4.6.1 · 6/6 scores, tiers and projections · 927476 bytes
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 440.106792
+ℹ duration_ms 443.428514
+✔ Absent secret spends no quota, including the holiday after an early close (83.012844ms)
+✔ ET slot claims protect all 12 ETFs across visitors, two runs and next-day reads (37.103789ms)
+✔ First activation on a non-trading day verifies the latest close once (11.583796ms)
+✔ Summer check follows daylight saving time and skips the weekend (19.282179ms)
+✔ Strict thresholds on adjusted prices, Core-only maximum and corrected close (14.702209ms)
+✔ All three Core ex-dates require the Yahoo historical factor change even if today's closes agree (14.183873ms)
+✔ Outages, missed closes, malformed adjustments and rate limits degrade without leaking vendor data (20.830734ms)
+✔ Expired interrupted work cannot overspend the same slot (10.077436ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 225.184369
