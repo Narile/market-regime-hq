@@ -91,26 +91,77 @@ function auditCredit(symbol, rows, i, events) {
   );
   return record;
 }
-// Each index has its own publication calendar. Use real observations only.
-function radarHistory(rows, day) {
+// Build each average on its own publication calendar before joining on NYSE dates.
+// No forward fills enter a mean. A missing close cannot create a trigger.
+function radarHistory(rows, day, timeline = null) {
   const valid = (x) => Number.isFinite(x) && x > 0;
-  const observations = Array.from(rows || [])
+  const data = Array.from(rows || [])
     .filter(([d, x]) => d <= day && valid(x.close))
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .slice(-756);
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const end = indexByDay.get(day);
   const gaps = dates
     .slice(end - 251, end)
     .filter((d) => !valid(rows?.get(d)?.close));
+  let sum = 0;
+  for (let j = 0; j < data.length; j++) {
+    const [d, { close }] = data[j];
+    sum += close;
+    if (j >= 756) sum -= data[j - 756][1].close;
+    if (timeline && j >= 755 && indexByDay.has(d))
+      timeline.set(d, { level: close, ma: sum / 756 });
+  }
   const latest = rows?.get(day)?.close;
   return {
     level: valid(latest) ? latest : null,
-    ma:
-      observations.length === 756
-        ? mean(observations.map(([, x]) => x.close))
-        : null,
+    ma: data.length >= 756 ? sum / 756 : null,
     gaps,
-    observations: observations.length,
+    observations: Math.min(data.length, 756),
+  };
+}
+function replayRadar(day, vixRows, moveRows, prior = null) {
+  const vs = new Map(),
+    ms = new Map();
+  const vix = radarHistory(vixRows, day, vs),
+    move = radarHistory(moveRows, day, ms);
+  const end = indexByDay.get(day),
+    first = Math.max(0, end - T11_HOLD + 1);
+  // A hold entering the left edge can consume a repeat inside the scan.
+  // Warm up with available older signals when there is no confirmed anchor.
+  // Before the back-scan a stored trigger could itself be a repeat. Recover
+  // its true origin from the histories if both series cover that date.
+  const anchor =
+    prior?.day < day &&
+    prior.t11Start <= prior.day &&
+    (prior.t11SessionsRemaining > 0 ||
+      !vs.has(prior.t11Start) ||
+      !ms.has(prior.t11Start))
+      ? indexByDay.get(prior.t11Start)
+      : undefined;
+  let start = anchor,
+    last = anchor == null ? null : prior.t11LastTrigger || prior.t11Start;
+  const triggers = [];
+  for (const [d, v] of vs) {
+    const i = indexByDay.get(d),
+      m = ms.get(d);
+    if (!m) continue;
+    const signal = t11Signal({
+      vix: v.level,
+      vixMA: v.ma,
+      move: m.level,
+      moveMA: m.ma,
+    });
+    if (i >= first && (signal === T11_ACTIVE || signal === "DANGER"))
+      triggers.push({ day: d, signal });
+    if (signal !== T11_ACTIVE || (anchor != null && i < anchor)) continue;
+    if (start == null || i - start >= T11_HOLD) start = i;
+    if (!last || d > last) last = d;
+  }
+  const window = t11Window(day, dates[start], last);
+  return {
+    vix,
+    move,
+    window,
+    scan: { first: dates[first], through: day, triggers },
   };
 }
 function calculate(frames, day, now, events, prior) {
@@ -143,8 +194,8 @@ function calculate(frames, day, now, events, prior) {
     lo = Math.min(...yields),
     hi = Math.max(...yields);
   ensure(hi > lo, "^TNX range unavailable");
-  const vixSeries = radarHistory(frames["^VIX"], day),
-    moveSeries = radarHistory(frames["^MOVE"], day);
+  const radar = replayRadar(day, frames["^VIX"], frames["^MOVE"], prior);
+  const { vix: vixSeries, move: moveSeries } = radar;
   const inputs = {
     day,
     ...trend(frames.SPY, i),
@@ -156,9 +207,8 @@ function calculate(frames, day, now, events, prior) {
     vixMA: vixSeries.ma,
     move: moveSeries.level,
     moveMA: moveSeries.ma,
-    t11Start: prior?.t11Start ?? null,
+    ...radar.window,
   };
-  inputs.t11Start = t11(inputs).t11_start;
   return {
     day,
     inputs,
@@ -167,7 +217,7 @@ function calculate(frames, day, now, events, prior) {
     diagnostics: {
       credit,
       tnx_at: stamp(frames["^TNX"].stamp),
-      radar: { vix: vixSeries, move: moveSeries },
+      radar: { vix: vixSeries, move: moveSeries, scan: radar.scan },
       rates_min: lo,
       rates_max: hi,
       sources: Object.fromEntries(

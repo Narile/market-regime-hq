@@ -5,6 +5,7 @@ import {
   cpSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
+import { prepareBaseline } from "./baseline.mjs";
 const read = (p) => readFile(p, "utf8"),
   json = (p) => JSON.parse(read(p));
 const manifest = json(".openai/hosting.json");
@@ -30,14 +31,17 @@ const worker = [
   .map((s) => read("worker/" + s + ".js"))
   .join("\n");
 const shared = read("worker/model.js");
-const { startingDecisions, simulation } = Function(
+const { startingDecisions, simulation, replayRadar } = Function(
   "spec",
   "sessions",
   shared +
     "\n" +
+    read("worker/market.js") +
+    "\n" +
     read("worker/ledger.js") +
-    ";return {startingDecisions,simulation}",
+    ";return {startingDecisions,simulation,replayRadar}",
 )(spec, sessions);
+prepareBaseline(initial, json("seed/t11-history.json"), replayRadar);
 const fallback = {
   ...initial,
   version: spec.version,

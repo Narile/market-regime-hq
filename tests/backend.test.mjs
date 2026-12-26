@@ -533,7 +533,7 @@ test("A6 read-only verifier, linked corrections, protected hashes and deliberate
 });
 
 test("T11 uses strict gaps, gates the tailwind, and never changes score or projected shares", () => {
-  const s = { ...initial.inputs, vixMA: 17, moveMA: 90 };
+  const s = { ...initial.inputs, t11Start: null, vixMA: 17, moveMA: 90 };
   for (const [vix, move, expected] of [
     [22, 89, "QUIET"],
     [22, 106, "QUIET"],
@@ -546,7 +546,12 @@ test("T11 uses strict gaps, gates the tailwind, and never changes score or proje
   ]) {
     for (const t65 of [80, 80.001]) {
       const r = api.model({ ...s, vix, move, t65 });
-      assert.equal(r.move_status, expected);
+      assert.equal(
+        r.move_status,
+        expected === "ACTIVE (63d)" && t65 > 80
+          ? "ACTIVE (63d) · NEUTRALIZED BY T65"
+          : expected,
+      );
       assert.equal(r.t11_tailwind, expected === "ACTIVE (63d)" && t65 === 80);
       assert.equal(r.score, api.model({ ...initial.inputs, t65 }).score);
       assert.equal(r.projected_share_pct, 50);
@@ -555,7 +560,13 @@ test("T11 uses strict gaps, gates the tailwind, and never changes score or proje
 });
 test("T11 trigger holds for exactly 63 NYSE sessions, even across gaps and holidays", () => {
   const id = sessions.findIndex(([d]) => d === "2026-12-31");
-  const s = { ...initial.inputs, day: sessions[id][0], vix: 25, move: 70 };
+  const s = {
+    ...initial.inputs,
+    t11Start: null,
+    day: sessions[id][0],
+    vix: 25,
+    move: 70,
+  };
   const start = api.t11(s);
   assert.equal(start.t11_start, s.day);
   for (let i = 1; i <= 63; i++) {
@@ -732,5 +743,138 @@ test("C06 endpoint caches nine reads separately and cannot affect either allocat
     assert.equal(calls, 36);
   } finally {
     globalThis.fetch = saved;
+  }
+});
+
+test("T11 live path matches independent as-of averages for each of 63 NYSE closes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const raw = JSON.parse(readFileSync("seed/t11-history.json", "utf8"));
+  const trace = JSON.parse(readFileSync("evidence/t11-trace.json", "utf8"));
+  const rows = (x) =>
+    new Map(
+      Object.entries(x)
+        .reverse()
+        .map(([day, close]) => [day, { close }]),
+    );
+  const v = rows(raw.VIX),
+    m = rows(raw.MOVE);
+  assert.equal(trace.length, 63);
+  let prior = null;
+  for (const x of trace) {
+    const cold = api.replayRadar(x.day, v, m);
+    const warm = api.replayRadar(x.day, v, m, prior);
+    assert.deepEqual(warm.window, cold.window);
+    assert.equal(cold.vix.level, x.vix);
+    assert.equal(cold.move.level, x.move);
+    assert(Math.abs(cold.vix.ma - x.vixMA) < 1e-10);
+    assert(Math.abs(cold.move.ma - x.moveMA) < 1e-10);
+    assert.equal(cold.scan.through, x.day);
+    const detected = cold.scan.triggers.find((t) => t.day === x.day);
+    assert.equal(
+      detected?.signal ?? null,
+      x.signal === "ACTIVE"
+        ? "ACTIVE (63d)"
+        : x.signal === "DANGER"
+          ? "DANGER"
+          : null,
+    );
+    prior = { ...cold.window, day: x.day };
+  }
+  const old = api.replayRadar("2026-12-24", v, m, {
+    day: "2026-12-23",
+    t11Start: "2026-12-16",
+  });
+  assert.equal(old.window.t11Start, "2026-12-10");
+  assert.deepEqual(prior, {
+    day: "2026-12-24",
+    t11Start: "2026-12-10",
+    t11LastTrigger: "2026-12-16",
+    t11SessionsElapsed: 10,
+    t11SessionsRemaining: 53,
+  });
+  const { send } = setup();
+  for (const mode of ["base_me", "extra_patient_me"]) {
+    const s = await (await send("/api/regime-snapshot?mode=" + mode)).json();
+    for (const [k, val] of Object.entries(prior)) {
+      assert.equal(s[k], val);
+      assert.equal(s.inputs[k], val);
+      if (k !== "day") assert.equal(s.result[k], val);
+    }
+    assert.deepEqual(
+      s.diagnostics.radar.scan.triggers.map((x) => x.day),
+      ["2026-12-10", "2026-12-11", "2026-12-16"],
+    );
+    assert.equal(s.result.move_status, "ACTIVE (63d)");
+    assert.equal(s.result.t11_tailwind, true);
+    assert.equal(s.score_secondary, 59);
+  }
+});
+test("T11 suppresses overlaps past the left edge, clears DANGER, skips gaps and restarts only after expiry", () => {
+  const ds = sessions.slice(0, 960).map(([day]) => day);
+  const v = new Map(ds.map((d) => [d, { close: 15 }]));
+  const m = new Map(ds.map((d) => [d, { close: 90 }]));
+  const signal = (i, level = 70) => {
+    v.set(ds[i], { close: 30 });
+    m.set(ds[i], { close: level });
+  };
+  signal(800);
+  signal(801);
+  signal(824, 120);
+  signal(850);
+  m.delete(ds[850]);
+  signal(862);
+  const sample = (i, prior = null) => {
+    const r = api.replayRadar(ds[i], v, m, prior);
+    const data = {
+      day: ds[i],
+      vix: r.vix.level,
+      vixMA: r.vix.ma,
+      move: r.move.level,
+      moveMA: r.move.ma,
+      t65: 80,
+      ...r.window,
+    };
+    return { ...data, ...api.t11(data) };
+  };
+  assert.equal(sample(799).move_status, "QUIET");
+  assert.equal(sample(800).t11SessionsRemaining, 63);
+  assert.equal(sample(801).t11Start, ds[800]);
+  assert.equal(sample(824).move_status, "DANGER");
+  assert.equal(sample(825).move_status, "ACTIVE (63d)");
+  assert.equal(sample(825).t11SessionsElapsed, 25);
+  assert.equal(sample(850).move_status, "MOVE MISSING");
+  assert.equal(sample(851).t11LastTrigger, ds[801]);
+  assert.equal(sample(862).t11SessionsRemaining, 1);
+  assert.equal(sample(862).t11LastTrigger, ds[862]);
+  const expired = sample(863, sample(862));
+  assert.equal(expired.move_status, "QUIET");
+  assert.equal(expired.t11SessionsRemaining, 0);
+  assert.equal(sample(864, expired).t11Start, null);
+  assert.equal(sample(864).t11LastTrigger, null);
+  signal(863);
+  assert.equal(sample(863, sample(862)).t11Start, ds[863]);
+  assert.equal(sample(863).t11SessionsRemaining, 63);
+});
+test("T11 rate override is independent of the split-Core gate and simulation keeps its standalone convention", () => {
+  for (const [spy, hyg] of [
+    [101, 1],
+    [101, -1],
+    [99, -1],
+  ]) {
+    const s = { ...initial.inputs, spy, sma: 100, hyg, lqd: 0, t65: 80.00001 };
+    const r = api.model(s);
+    const quiet = api.model({ ...s, t11Start: null });
+    assert.equal(r.move_status, "ACTIVE (63d) · NEUTRALIZED BY T65");
+    assert.equal(r.t11_tailwind, false);
+    assert.equal(r.t65_gate, r.lights === 1);
+    assert.equal(r.score, quiet.score);
+    assert.equal(r.projected_share_pct, quiet.projected_share_pct);
+    assert.equal(api.model({ ...s, t65: 80 }).t11_tailwind, true);
+    assert.equal(api.model({ ...s, vix: 30, move: 120 }).move_status, "DANGER");
+    assert.equal(api.simulation(s, initial.inputs).result.move_status, "QUIET");
+    assert.equal(
+      api.simulation({ ...s, vix: 30 }, initial.inputs).result.move_status,
+      "ACTIVE (63d)",
+    );
   }
 });

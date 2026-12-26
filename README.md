@@ -1,4 +1,4 @@
-# Market Regime Super-Composite HQ v4.6.2 · Yahoo Finance edition
+# Market Regime Super-Composite HQ v4.6.3 · Yahoo Finance edition
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
 
@@ -36,11 +36,13 @@ GET /api/ledger/verify checks row order, raw payloads, hashes and protective tri
 
 For an independent closed-session calculation run Python 3.11 or newer with audit/rebuild.py --day YYYY-MM-DD --api SITE_ORIGIN. Use the most recent verified NYSE date. The independent calculation derives the prior confirmed month, both trends, credit, rates and tiered scores directly from Yahoo data before reading the public responses. It requires a session whose intraday yield is available. Use --capture PATH for the original vendor data and --asof YYYY-MM-DD for the New York calendar date of a saved comparison. The comparison flags drift above 0.00000001 basis points. A new download may differ from a stored close because of changes to historical adjustment factors. The independent implementation and original observation replay are separate from a third-party review.
 
-## T11 in v4.6.1
+## T11 in v4.6.3
 
-Four years of Yahoo daily history supply the last 756 valid observations for each index, including the current observation. Dates are aligned by ticker without inserting synthetic closes. A missing reading suppresses the radar and leaves the Core intact. VIX above its mean by more than 5 with MOVE below its mean starts a hold at a confirmed close. The first session counts as day one. Repeated triggers during the hold do not extend it. DANGER takes display precedence when the VIX gap exceeds 5 and the MOVE gap exceeds 15. A tailwind is shown only for ACTIVE with a clear gated T65. These conditions never change the score or Share in Force.
+Four years of Yahoo daily history supply the last 756 valid observations for each index, including the current observation. Dates are aligned by ticker without inserting synthetic closes. A missing reading suppresses the radar and leaves the Core intact. VIX above its mean by more than 5 with MOVE below its mean starts a hold at a confirmed close. The first session counts as day one. Repeated triggers during the hold do not extend it. DANGER takes display precedence when the VIX gap exceeds 5 and the MOVE gap exceeds 15. A live T11 tailwind requires an active window and a 10Y range position at or below 80%. The separate T65 card retains its split-Core rule. These conditions never change the score or Share in Force.
 
-The December 24 reference begins QUIET. The former radar did not track this signal, so holds begin prospectively. Current views enrich that date with the independently recalculated averages. The stored snapshots and hashes are unchanged. The ratio chart remains available as a separate historical API series only.
+The server reconstructs the trailing 63 NYSE sessions on every new reading. Older observations establish each index’s rolling average and whether a hold already occupied the start of that window. Missing observation dates count toward the NYSE clock without producing synthetic triggers. A danger reading takes precedence until a valid close clears it. A missing latest close still shows its missing-data warning. Simulations use only the selected scenario.
+
+The December 24 reference uses four years of Yahoo closes in seed/t11-history.json. The build replays the live calculation. The API enriches pre-scan rows on read, leaving all ledger entries and hashes unchanged. The December 10 trigger was repeated on December 11 and 16. At December 24, ten sessions had elapsed and 53 remained including that close. See evidence/t11-trace.json for an independent day-by-day calculation.
 
 ## C06 sector breadth
 

@@ -35,7 +35,7 @@ const presets = [
   "Red Core + T65 >80%",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:462:verified";
+const storeKey = "regime:463:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -193,6 +193,53 @@ function context() {
     " · Next decision " +
     esc(v.decision.next_decision_date_et);
 }
+function t11Card(s, r, diagnostics, sim) {
+  const missing = r.move_status.endsWith("MISSING");
+  const active =
+    r.move_status === T11_ACTIVE || r.move_status === T11_NEUTRALIZED;
+  const count = diagnostics.radar?.move?.gaps?.length;
+  return (
+    head(
+      "T11 · VIX / MOVE",
+      r.move_status,
+      missing || r.move_status === "DANGER" ? "red" : active ? "amber" : "sky",
+    ) +
+    row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
+    row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
+    (active
+      ? para(
+          sim
+            ? r.t11_days_left +
+                " sessions left including today · " +
+                (r.t11_tailwind
+                  ? "T65 clear · conditional tailwind."
+                  : "Rate stress · no tailwind.")
+            : r.t11SessionsRemaining +
+                (r.t11SessionsRemaining === 1
+                  ? " session left"
+                  : " sessions left") +
+                " (started " +
+                r.t11Start +
+                (r.t11LastTrigger && r.t11LastTrigger !== r.t11Start
+                  ? " · last re-triggered " + r.t11LastTrigger
+                  : "") +
+                ")" +
+                (r.t11_tailwind ? " · T65 clear · conditional tailwind" : ""),
+        )
+      : "") +
+    (!sim && count
+      ? para(
+          count +
+            " MOVE " +
+            (count === 1 ? "gap" : "gaps") +
+            " in 252 sessions · radar only.",
+        )
+      : "") +
+    para(
+      "Informational only. Supplied study attributes most of T11's edge to calm ^MOVE alone.",
+    )
+  );
+}
 function render() {
   if (!bundle) return;
   current = viewOf(bundle, mode, now(), sim);
@@ -288,8 +335,10 @@ function render() {
     ? "SIMULATOR — INVENTED INPUTS"
     : h.stale
       ? "Last verified input set · " + s.day
-      : diagnostics.sources.HYG +
-        " · Free feed · Adjusted closes · iShares ex-dates verified";
+      : eod?.state === "verified" && eod.day === bundle.day
+        ? "Yahoo + Tiingo · Adjusted closes · iShares ex-dates verified"
+        : diagnostics.sources.HYG +
+          " · Free feed · Adjusted closes · iShares ex-dates verified";
   const tier = r.tier.toLowerCase();
   $("scoreVal").className = tier;
   $("scoreVal").textContent = r.score;
@@ -327,37 +376,7 @@ function render() {
     para(
       "Shadow signal only when one light is on and the range position exceeds 80%.",
     );
-  const missing = r.move_status.endsWith("MISSING");
-  const active = r.move_status === "ACTIVE (63d)";
-  const count = diagnostics.radar?.move?.gaps?.length;
-  $("move").innerHTML =
-    head(
-      "T11 · VIX / MOVE",
-      r.move_status,
-      missing || r.move_status === "DANGER" ? "red" : active ? "amber" : "sky",
-    ) +
-    row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
-    row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
-    (active
-      ? para(
-          r.t11_days_left +
-            " sessions left including today · " +
-            (r.t11_tailwind
-              ? "T65 clear · conditional tailwind."
-              : "Rate stress · no tailwind."),
-        )
-      : "") +
-    (!sim && count
-      ? para(
-          count +
-            " MOVE " +
-            (count === 1 ? "gap" : "gaps") +
-            " in 252 sessions · radar only.",
-        )
-      : "") +
-    para(
-      "Informational only. Supplied study attributes most of T11's edge to calm ^MOVE alone.",
-    );
+  $("move").innerHTML = t11Card(s, r, diagnostics, !!sim);
   renderBreadth();
   if ($("sheet").open) context();
 }
@@ -905,6 +924,11 @@ $("qa").onclick = () => {
     modes[0],
     t,
   );
+  // A4 exercises both missing data and the actual card with a calm latest close.
+  const calm = { ...fallback.inputs, vix: 14.82 };
+  const hold = model(calm);
+  const panel = document.createElement("div");
+  panel.innerHTML = t11Card(calm, hold, fallback.diagnostics, false);
   const display =
     [$("hero"), $("dashboard"), $("warnings")]
       .map((e) => e.innerText || e.textContent)
@@ -932,7 +956,16 @@ $("qa").onclick = () => {
       "A3 · First missed close",
       stale.health.missed === 1 && summary(stale).startsWith("STALE FEED"),
     ],
-    ["A4 · Missing MOVE", move.result.move_status === "MOVE MISSING"],
+    [
+      "A4 · Missing MOVE and T11 hold after calm VIX",
+      move.result.move_status === "MOVE MISSING" &&
+        hold.vix_gap < 0 &&
+        hold.t11SessionsElapsed === 10 &&
+        panel.querySelector(".pill")?.textContent === "ACTIVE (63d)" &&
+        panel.textContent.includes(
+          "53 sessions left (started 2026-12-10 · last re-triggered 2026-12-16)",
+        ),
+    ],
   );
   const count = checks.filter((c) => c[1]).length;
   $("qaResult").hidden = false;
@@ -990,7 +1023,7 @@ document.querySelectorAll("[data-chart]").forEach(
     (btn.onclick = async () => {
       const key = btn.dataset.chart;
       const extras = {
-        T11: "Each average uses the index’s latest 756 published closes. A VIX gap above 5 with MOVE below its average starts a 63-session hold. A VIX gap above 5 and MOVE gap above 15 signals danger. Only a clear T65 permits a tailwind. This radar adds zero points and never changes Share in Force.",
+        T11: "Each average uses the index’s latest 756 published closes. A VIX gap above 5 with MOVE below its average starts a 63-session hold. Repeat triggers do not extend it. A VIX gap above 5 and MOVE gap above 15 signals danger. A 10Y range position above 80% neutralizes the live tailwind. This radar adds zero points and never changes Share in Force.",
         T65: "The latest yield must be from the same NYSE session and before that session’s closing bell. Above 80% is stress. Only a split Core triggers the shadow signal.",
         CORE_CREDIT:
           "The calculation uses dividend-adjusted 63-session returns. Credit passes only when HYG minus 0.42 × LQD is positive.",

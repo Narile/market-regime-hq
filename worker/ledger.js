@@ -24,12 +24,26 @@ function currentPayload(snap) {
     "vixMA",
     "moveMA",
     "t11Start",
+    "t11LastTrigger",
+    "t11SessionsElapsed",
+    "t11SessionsRemaining",
   ];
-  // The baseline predates the new radar. Add only the independently replayed
-  // averages to the read model, never to the stored row or its digest.
+  // Project the replay on pre-scan baseline rows, including rows with a
+  // null start. Never rewrite sealed snapshots, closing prices or hashes.
   const legacy =
-    snap.day === initial.day && !Object.hasOwn(snap.inputs, "moveMA");
-  const inputs = legacy ? { ...initial.inputs, ...snap.inputs } : snap.inputs;
+    snap.day === initial.day &&
+    !Object.hasOwn(snap.inputs, "t11SessionsRemaining");
+  const inputs = legacy
+    ? {
+        ...initial.inputs,
+        ...snap.inputs,
+        ...t11Window(
+          snap.day,
+          initial.inputs.t11Start,
+          initial.inputs.t11LastTrigger,
+        ),
+      }
+    : snap.inputs;
   return {
     ...rest,
     diagnostics: {
@@ -432,6 +446,10 @@ function expose(b, mode, now) {
   return {
     ...b,
     inputs: b.inputs,
+    t11Start: v.result.t11Start,
+    t11LastTrigger: v.result.t11LastTrigger,
+    t11SessionsElapsed: v.result.t11SessionsElapsed,
+    t11SessionsRemaining: v.result.t11SessionsRemaining,
     feed_edition:
       b.diagnostics.sources.HYG === "Yahoo Finance"
         ? "Yahoo Finance · Free"

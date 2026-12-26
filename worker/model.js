@@ -94,36 +94,62 @@ function adjustedSpread(a, b) {
   return fraction(100n * x * v - 42n * y * u, 100n * u * v);
 }
 
-// Count the trigger session as day 1. A carry comes from a verified daily close.
-// Missing observations and a current danger signal take precedence over a carry.
+// Count the opening session as day one. Re-triggers update provenance only.
+const T11_HOLD = 63;
+const T11_ACTIVE = "ACTIVE (63d)";
+const T11_NEUTRALIZED = T11_ACTIVE + " · NEUTRALIZED BY T65";
+function t11Signal(s) {
+  const valid = (x) => Number.isFinite(x) && x > 0;
+  if (!valid(s.move) || !valid(s.moveMA)) return "MOVE MISSING";
+  if (!valid(s.vix) || !valid(s.vixMA)) return "VIX MISSING";
+  if (s.vix > s.vixMA + 5) {
+    if (s.move > s.moveMA + 15) return "DANGER";
+    if (s.move < s.moveMA) return T11_ACTIVE;
+  }
+  return "QUIET";
+}
+function t11Window(day, start, last) {
+  const elapsed = indexByDay.get(day) - indexByDay.get(start);
+  if (elapsed >= 0 && elapsed < T11_HOLD) {
+    return {
+      t11Start: start,
+      t11LastTrigger: last >= start && last <= day ? last : start,
+      t11SessionsElapsed: elapsed,
+      t11SessionsRemaining: T11_HOLD - elapsed,
+    };
+  }
+  return {
+    t11Start: null,
+    t11LastTrigger: null,
+    t11SessionsElapsed: 0,
+    t11SessionsRemaining: 0,
+  };
+}
 function t11(s) {
   const valid = (x) => Number.isFinite(x) && x > 0;
   const vix_gap = valid(s.vix) && valid(s.vixMA) ? s.vix - s.vixMA : null;
   const move_gap = valid(s.move) && valid(s.moveMA) ? s.move - s.moveMA : null;
-  const age = indexByDay.get(s.day) - indexByDay.get(s.t11Start);
-  const carried = age >= 0 && age < 63;
-  const triggered =
-    vix_gap !== null &&
-    s.vix > s.vixMA + 5 &&
-    move_gap !== null &&
-    s.move < s.moveMA;
-  const start = carried ? s.t11Start : triggered ? s.day : null;
-  const status =
-    move_gap === null
-      ? "MOVE MISSING"
-      : vix_gap === null
-        ? "VIX MISSING"
-        : s.vix > s.vixMA + 5 && s.move > s.moveMA + 15
-          ? "DANGER"
-          : start
-            ? "ACTIVE (63d)"
-            : "QUIET";
+  const signal = t11Signal(s);
+  const held = t11Window(s.day, s.t11Start, s.t11LastTrigger);
+  const triggered = signal === T11_ACTIVE;
+  const start = held.t11Start ?? (triggered ? s.day : null);
+  const remaining = held.t11SessionsRemaining || (triggered ? T11_HOLD : 0);
+  // A valid, clear close ends a danger override, without resetting the hold.
+  // Preserve the original standalone, single-date simulator convention.
+  let status = signal;
+  if (start && (signal === "QUIET" || triggered)) {
+    status = !s.t11Simulation && s.t65 > 80 ? T11_NEUTRALIZED : T11_ACTIVE;
+  }
   return {
     vix_gap,
     move_gap,
     move_status: status,
     t11_start: start,
-    t11_days_left: carried ? 63 - age : triggered ? 63 : 0,
+    t11_days_left: remaining,
+    t11Start: start,
+    t11LastTrigger: triggered ? s.day : held.t11LastTrigger,
+    t11SessionsElapsed: held.t11SessionsElapsed,
+    t11SessionsRemaining: remaining,
   };
 }
 function model(input, mode = "base_me", date = input.day) {
@@ -180,7 +206,7 @@ function model(input, mode = "base_me", date = input.day) {
     t65_gate: lights === 1 && s.t65 > 80,
     ...radar,
     t11_tailwind:
-      radar.move_status === "ACTIVE (63d)" && !(lights === 1 && s.t65 > 80),
+      radar.move_status === T11_ACTIVE && !(lights === 1 && s.t65 > 80),
   };
 }
 function simulation(v, real) {
@@ -197,7 +223,8 @@ function simulation(v, real) {
     ...real,
     day,
     ratioInput,
-    t11Start: null,
+    t11Simulation: true,
+    ...t11Window(day, null, null),
     spy: v.spy,
     sma: v.spy_sma200 ?? v.sma,
     t65: v.t65_pct ?? v.t65,

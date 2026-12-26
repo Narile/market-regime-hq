@@ -99,7 +99,13 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("dialogBody"), /XLI/);
     assert.match(text("dialogBody"), /166\.3814/);
     await click("dismiss");
-    assert.match(text("move"), /QUIET/);
+    assert.match(text("qaResult"), /T11 hold after calm VIX/);
+    assert.equal($("move").querySelector(".pill").textContent, "ACTIVE (63d)");
+    assert.ok(
+      text("move").includes(
+        "53 sessions left (started 2026-12-10 · last re-triggered 2026-12-16) · T65 clear · conditional tailwind",
+      ),
+    );
     assert.match(text("move"), /14\.82 vs\. 17\.74/);
     assert.match(text("move"), /82\.73 vs\. 90\.95/);
     assert.match(text("move"), /2 MOVE gaps/);
@@ -107,7 +113,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("yearFlag"), /OFF \(Arms Jan 1, 2027\)/);
     assert.match(text("sepFlag"), /OFF/);
     assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
-    assert.equal(d.title.endsWith("v4.6.2"), true);
+    assert.equal(d.title.endsWith("v4.6.3"), true);
     assert.equal(
       text("eodStatus"),
       "Tiingo key not configured — single-feed mode",
@@ -133,6 +139,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       text("eodStatus"),
       /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3.15 bps/,
     );
+    assert.match(text("feedLine"), /^Yahoo \+ Tiingo · Adjusted closes/);
     await click("settings");
     assert.match(text("dialogBody"), /LQD3.145 bps/);
     await click("dismiss");
@@ -150,6 +157,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     mockEod = { state: "single" };
     await click("sync");
     assert.equal(text("eodStatus"), "1-Feed (Yahoo only)");
+    assert.match(text("feedLine"), /^Yahoo Finance · Free feed/);
     assert.equal(text("warnings"), "");
     mockEod = null;
     const credit = text("credit");
@@ -302,7 +310,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, 8 dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, 8 dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

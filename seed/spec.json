@@ -1,6 +1,6 @@
 {
   "spec_name": "Market Regime Super-Composite HQ",
-  "version": "4.6.2",
+  "version": "4.6.3",
   "release_date": "2026-12-26",
   "baseline_snapshot_date": "2026-12-24",
   "status": "Protocol v2.13 Institutional Release Specification (Commercial Dual-Vendor & Sealed-Exam Pruned)",
@@ -131,7 +131,7 @@
         "caption": "Informational cue for waiting/new cash only (up to 25% tranche, 63d) — never overrides Core."
       },
       "t11_vix_move": {
-        "display_format": "VIX and MOVE vs. their own 756 published closes. VIX gap > 5 and MOVE gap < 0 starts a 63-session hold. VIX gap > 5 and MOVE gap > 15 displays DANGER. Missing ^MOVE displays MOVE MISSING. T65 must be clear for a tailwind.",
+        "display_format": "VIX and MOVE vs. their own 756 published closes. VIX gap > 5 and MOVE gap < 0 starts a non-overlapping 63-session hold. Re-scan 63 NYSE sessions with the date-specific averages. Repeats leave the start unchanged. VIX gap > 5 and MOVE gap > 15 displays DANGER. Missing ^MOVE displays MOVE MISSING. Live T65 above 80% neutralizes the tailwind.",
         "ablation_note": "Single-component ablation shows calm ^MOVE alone drives most of T11's validated sealed-data edge (p = 0.048 across 77 tests)."
       }
     }
