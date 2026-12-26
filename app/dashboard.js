@@ -30,7 +30,7 @@ const presets = [
   "Two lights",
   "Rate stress",
   "September",
-  "Both Fail + Rate Stress",
+  "Fail + Rate Stress",
 ];
 const fixture = spec.qa_parity_test_vectors;
 const storeKey = "regime:465:verified";
@@ -90,7 +90,7 @@ function renderEod() {
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? "Market Data Verified · " + eod.day + " Close"
+    ? "Verified · " + shortDate(eod.day) + " Close"
     : eodLabel(eod);
   el.title = "Inspect market data and the latest ledger receipt";
   if ($("sheet").open && $("verificationFeeds")) {
@@ -180,24 +180,17 @@ function context() {
     esc(v.decision.next_decision_date_et);
 }
 // Cards format the current view only. A tap opens the same values and their provenance.
-const infoMark = '<span class="inspect-icon" aria-hidden="true">ⓘ</span>';
-function signalCard(title, status, line, primary = "", subtitle = "") {
+function signalCard(title, status, line, primary = "") {
   return (
     '<span class="signal-head"><span class="signal-title">' +
     esc(title) +
     "</span>" +
     status +
-    infoMark +
-    "</span>" +
-    '<span class="signal-subtitle">' +
-    (primary
-      ? '<span class="core-weight">50% Weight</span>'
-      : '<span class="weight">0% wt</span>') +
-    (subtitle ? " · " + esc(subtitle) : "") +
     "</span>" +
     (primary ? '<span class="primary-value">' + esc(primary) + "</span>" : "") +
     '<span class="signal-data">' +
-    esc(line) +
+    esc(line).replace(/\b\d+-day\b/g, '<span class="lookback">$&</span>') +
+    (primary ? ' · <span class="core-weight">50% wt</span>' : "") +
     "</span>"
   );
 }
@@ -210,19 +203,17 @@ function t11Card(s, r) {
       : active
         ? "amber"
         : "sky";
-  const remaining = r.t11SessionsRemaining;
+  const state =
+    r.move_status === T11_NEUTRALIZED ? "NEUTRALIZED BY RATES" : "ACTIVE";
   return signalCard(
-    signalNames.move,
-    badge(readerText(r.move_status), tone),
-    (active
-      ? remaining + (remaining === 1 ? " session left · " : " sessions left · ")
-      : "") +
-      "VIX " +
-      fmt(s.vix) +
-      " / MOVE " +
-      fmt(s.move),
-    "",
-    "Equity vs. Bond Vol · 63-Day Window",
+    "Volatility Stress",
+    badge(
+      active
+        ? state + " · " + r.t11SessionsRemaining + "d"
+        : readerText(r.move_status),
+      tone,
+    ),
+    "VIX " + fmt(s.vix, 1) + " / MOVE " + fmt(s.move, 1),
   );
 }
 function coreSource() {
@@ -281,45 +272,30 @@ function render() {
   const v = current,
     s = v.inputs,
     r = v.result,
-    h = v.health,
     ep = mode === "extra_patient_me";
   for (const id of ["copy", "settings", "alerts", "feedback"])
     $(id).disabled = false;
   $("loading").hidden = true;
   $("dashboard").hidden = false;
   $("hero").hidden = false;
+  $("simToggle").disabled = false;
   $("btnBase").setAttribute("aria-pressed", String(!ep));
   $("btnEP").setAttribute("aria-pressed", String(ep));
   waitingForClose = settlingClose(v, bundle, now(), sim);
-  $("ageBadge").textContent = waitingForClose
-    ? "Last locked close · " + bundle.lastLocked
-    : (sim ? "Scenario " : "Reading ") +
-      s.day +
-      " ET" +
-      (h.missed
-        ? " · " + h.missed + " missed " + (h.missed === 1 ? "close" : "closes")
-        : "") +
-      (sim ? "" : bundle.locked ? " · Locked close" : " · Intraday");
-  $("ageBadge").className = "sub " + (h.stale && !waitingForClose ? "red" : "");
   warningBar(v);
   renderAllocation(v);
   const pass = (v) => badge(v ? "PASS" : "FAIL", v ? "green" : "red");
   $("trend").innerHTML = signalCard(
-    signalNames.trend,
+    "Equity Trend",
     pass(r.trend),
-    "$" + fmt(s.spy) + " / $" + fmt(s.sma) + " · " + passCount(s),
-    ep ? fmt(s.epPct, 1) + "% of 126 days" : pct(r.trend_diff) + " vs. avg",
-    ep
-      ? "126-Day Pass Count"
-      : (r.trend_diff === 0 ? "At" : r.trend ? "Above" : "Below") +
-          " 200-Day Avg",
+    ep ? "126-day pass rate" : "S&P 500 vs. 200-day avg",
+    ep ? fmt(s.epPct, 1) + "%" : pct(r.trend_diff),
   );
   $("credit").innerHTML = signalCard(
-    signalNames.credit,
+    "Credit Health",
     pass(r.credit),
-    creditLine(s),
-    signed(r.credit_bps, 2) + " bps",
-    s.ratioInput ? "Test Ratio vs. Trend" : "63-Day Hedged Return Spread",
+    s.ratioInput ? "Test ratio vs. trend" : "HYG vs. LQD 63-day spread",
+    signed(r.credit_bps, 0) + " bps",
   );
   $("audit").innerHTML = signalCard(
     "Context Score",
@@ -330,29 +306,26 @@ function render() {
       "</strong> " +
       esc(r.tier) +
       "</span>",
-    "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 context points",
-    "",
-    "Score out of 100",
+    "Composite climate gauge",
   );
+  // Use the same ET or scenario date as the existing calendar model.
+  const cycleYear = Number(v.date.slice(0, 4)) % 4 || 4;
   $("calendar").innerHTML = signalCard(
-    signalNames.calendar,
+    "Election Cycle",
     r.t18
       ? badge("SEPTEMBER FLOOR", "amber")
       : r.t62
         ? badge("YEAR 3 ACTIVE", "green")
         : badge("NEUTRAL", "sky"),
-    v.date + " ET · " + r.calPts + "/15 points",
-    "",
-    "Presidential Cycle Window",
+    "Presidential Year " + cycleYear + " → " + ((cycleYear % 4) + 1),
   );
   $("gate").innerHTML = signalCard(
-    signalNames.gate,
+    "10-Year Yield",
     badge(r.t65_gate ? "ACTIVE" : "CLEAR", r.t65_gate ? "amber" : "sky"),
-    fmt(s.t65, 1) +
-      "% of range · " +
-      (sim ? "Scenario" : "^TNX " + fmt(s.y10, 3) + "%"),
-    "",
-    "Rate Pressure Context",
+    (sim ? "Scenario" : fmt(s.y10, 2) + "%") +
+      " · " +
+      fmt(s.t65, 0) +
+      "% of range",
   );
   $("move").innerHTML = t11Card(s, r);
   renderBreadth();
@@ -388,10 +361,8 @@ function renderBreadth() {
     signalNames.breadth,
     badge(label, tone),
     valid
-      ? b.count + " of 9 S&P Sectors Above 50-Day Avg"
+      ? stamp + b.count + " of 9 sectors > 50-DMA"
       : "Awaiting nine same-session closes",
-    "",
-    valid ? stamp + b.day : "50-Day Average",
   );
 }
 function sectorTable(b) {
@@ -648,6 +619,24 @@ function setMode(m) {
 $("btnBase").onclick = () => setMode("base_me");
 $("btnEP").onclick = () => setMode("extra_patient_me");
 $("sync").onclick = () => refresh(true);
+// The expanded tools can put the dock near the top of a phone screen.
+// Position the menu on the side with room when focus enters it.
+$("themeMenu").addEventListener("focusin", (event) => {
+  const menu = event.currentTarget;
+  if (menu.contains(event.relatedTarget)) return;
+  const { top, bottom } = $("themePicker").getBoundingClientRect();
+  menu.classList.toggle(
+    "open-below",
+    top < menu.offsetHeight + 8 && innerHeight - bottom > top,
+  );
+});
+$("simToggle").onclick = () => setSimulatorExpanded($("sim").hidden);
+$("sim").addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("sheet").open) {
+    event.preventDefault();
+    setSimulatorExpanded(false);
+  }
+});
 function dialog(title, html) {
   inspected = null;
   const box = $("sheet");
@@ -959,8 +948,7 @@ async function verifyHeader() {
   const single =
     pill.startsWith("1-Feed (Yahoo only)") ||
     pill.startsWith("Tiingo key not configured");
-  const version =
-    document.querySelector(".brand h1 small").dataset.modelVersion;
+  const version = document.querySelector(".brand h1").dataset.modelVersion;
   return (
     (dual || warning || single) &&
     !$("eodStatus").hidden &&
@@ -1023,8 +1011,12 @@ $("qa").onclick = async () => {
     [
       "A1 · Share and dates",
       !!$("sifValue").textContent &&
-        $("sifDecided").textContent === current.decision.decision_date_et &&
-        $("sifNext").textContent === current.decision.next_decision_date_et &&
+        $("sifDecided").dateTime === current.decision.decision_date_et &&
+        $("sifDecided").textContent ===
+          shortDate(current.decision.decision_date_et) &&
+        $("sifNext").dateTime === current.decision.next_decision_date_et &&
+        $("sifNext").textContent ===
+          shortDate(current.decision.next_decision_date_et) &&
         (current.health.stale ||
           mode === "extra_patient_me" ||
           inspection("share").run.includes(
@@ -1049,8 +1041,8 @@ $("qa").onclick = async () => {
         move.result.move_status === "MOVE MISSING" &&
         hold.vix_gap < 0 &&
         hold.t11SessionsElapsed === 10 &&
-        panel.querySelector(".pill")?.textContent === "ACTIVE (63d)" &&
-        panel.textContent.includes("53 sessions left · VIX 14.82") &&
+        panel.querySelector(".pill")?.textContent === "ACTIVE · 53d" &&
+        panel.textContent.includes("VIX 14.8 / MOVE 82.7") &&
         windowNote(hold).includes(
           "started 2026-12-10 · last re-triggered 2026-12-16",
         ),

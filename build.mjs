@@ -18,7 +18,7 @@ const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
 const themeHead =
-  '<meta name="application-version" content="v4.7.0-clarity">' +
+  '<meta name="application-version" content="v4.7.1-sleek">' +
   "<script>" +
   read("app/themes.js") +
   "</script>";

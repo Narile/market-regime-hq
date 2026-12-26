@@ -5,8 +5,6 @@ const signalNames = {
   gate: "10-Year Treasury Yield Trend",
   breadth: "Sector Breadth",
   calendar: "Election Cycle Seasonality",
-  trend: "Equity Trend (S&P 500)",
-  credit: "Credit Health (HY vs. IG)",
 };
 function readerText(value) {
   return String(value)
@@ -64,87 +62,83 @@ function displayWarning(message, waiting) {
     ? settlingText
     : readerText(message);
 }
-function transitionText(v, time, scenario) {
+// Formatting applies only to the card. Keep the full dates on semantic time elements.
+const monthDay = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+});
+function shortDate(day) {
+  return day ? monthDay.format(new Date(day + "T00:00:00Z")) : "—";
+}
+function setCardDate(id, day) {
+  const el = $(id);
+  el.dateTime = day || "";
+  el.textContent = shortDate(day);
+}
+function effectiveCloseText(v, time, scenario) {
+  if (scenario) return "Illustration Only · Not Active";
+  if (v.mode !== "base_me") return "Shadow Benchmark · Informational Only";
+  if (v.health.stale || v.health.withdraw) return "New Locks Suspended";
   const d = v.decision;
-  if (v.mode !== "base_me" || scenario || v.health.stale || v.health.withdraw)
-    return "";
-  const target = d.pending?.share ?? v.result.projected_share_pct;
-  const date = d.pending?.day ?? d.next_decision_date_et;
-  const at = fillTime(date);
-  if (
-    target === d.share_in_force_pct ||
-    !at ||
-    time >= at ||
-    (d.pending && d.pending.at !== at)
-  )
-    return "";
-  return (
-    "In force: " +
-    d.share_in_force_pct +
-    "% Equity until " +
-    closeLabel(at) +
-    " → " +
-    (d.pending ? "Confirmed " : "Projected ") +
-    target +
-    "%"
-  );
+  const at = fillTime(d.pending?.day ?? d.next_decision_date_et);
+  if (!at || time >= at || (d.pending && d.pending.at !== at))
+    return "Awaiting confirmation";
+  return "Effective " + closeLabel(at);
 }
 function renderAllocation(v) {
   const { decision: d, result: r, health: h } = v;
   const shadow = v.mode === "extra_patient_me";
   const pending = !sim && d.pending;
-  $("sifModeLabel").textContent = shadow
-    ? "Low-Turnover Sleeve"
-    : h.withdraw
-      ? "Allocation unavailable"
-      : "Active Equity Allocation";
-  $("modelLabel").textContent = shadow
-    ? "Shadow Benchmark · Informational Only"
-    : "Month-End Regime Model";
+  $("sifModeLabel").textContent = h.withdraw
+    ? "Allocation unavailable"
+    : shadow
+      ? "Shadow Equity"
+      : "Active Equity";
   $("modelWeight").textContent = shadow
-    ? "Shadow Benchmark · Informational Only"
-    : "Drives 100% of Portfolio Allocation within the 20% volatility-sensitive cohort";
+    ? "Shadow Benchmark · 0% Live Weight"
+    : "100% Allocation Weight";
+  $("sifValue").dataset.digits = h.withdraw
+    ? ""
+    : String(d.share_in_force_pct).length;
   $("sifValue").innerHTML = h.withdraw
     ? '<span class="red">Withdrawn · Decision missing</span>'
     : d.share_in_force_pct + "%";
-  $("sifValue").dataset.digits = String(d.share_in_force_pct).length;
-  $("equityLabel").hidden = $("cashLabel").hidden = h.withdraw;
-  $("equityLabel").textContent = shadow
-    ? "Benchmark Equity Exposure"
-    : "Current Equity Exposure";
+  $("cashLabel").hidden = h.withdraw;
   $("cashLabel").textContent = h.withdraw
     ? ""
-    : 100 - d.share_in_force_pct + "% Cash Reserves (FDRXX)";
-  $("sifDecided").textContent = d.decision_date_et;
-  $("sifNext").textContent = d.next_decision_date_et;
+    : 100 - d.share_in_force_pct + "% Cash (FDRXX)";
+  setCardDate("sifDecided", d.decision_date_et);
+  setCardDate("sifNext", d.next_decision_date_et);
   $("projectionTitle").textContent = sim
     ? "Scenario Projection"
     : pending
-      ? "Confirmed Month-End Target"
-      : "Next Month-End Projection";
-  $("projSummary").innerHTML = pending
-    ? "<strong>" + pending.share + "%</strong> Equity"
-    : "<strong>" +
-      r.projected_share_pct +
-      "%</strong> Equity · " +
-      r.lights +
-      " of 2 signals";
-  $("projectionNote").textContent = sim
-    ? "Illustration Only · Not Active"
-    : shadow
-      ? "Shadow Benchmark · Informational Only"
-      : h.stale
-        ? "New Locks Suspended"
-        : pending
-          ? "Next Session Close · Not Yet Active"
-          : "Pending Close · Not Yet Active";
-  const line = transitionText(v, now(), sim);
-  $("transitionLine").textContent = line;
-  $("transitionLine").hidden = !line;
-  $("transitionLine").classList.toggle(
-    "order-day",
-    !!pending || d.next_decision_date_et === v.date,
-  );
+      ? "Confirmed Target"
+      : "Next Month-End";
+  $("projectedPct").textContent =
+    (pending ? pending.share : r.projected_share_pct) + "%";
+  $("signalCount").textContent = pending
+    ? "Pending close"
+    : r.lights + " of 2 signals";
+  $("projectionNote").textContent = effectiveCloseText(v, now(), sim);
+}
+
+// Collapsing the tools never changes the selected scenario or resets the editor.
+function setSimulatorExpanded(expanded) {
+  const toggle = $("simToggle"),
+    panel = $("sim");
+  toggle.setAttribute("aria-expanded", String(expanded));
+  panel.hidden = !expanded;
+  if (expanded) {
+    const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)")
+      .matches;
+    panel.scrollIntoView({
+      block: "nearest",
+      behavior: smooth ? "smooth" : "instant",
+    });
+  } else {
+    toggle.focus({ preventScroll: true });
+  }
 }
 
 // The live receipt is optional detail, never a second source of allocation state.

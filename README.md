@@ -1,10 +1,12 @@
-# Market Regime Super-Composite HQ v4.7.0-clarity · Yahoo Finance and Tiingo
+# Market Regime HQ v4.7.1-sleek · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
 
-## v4.7.0-clarity
+## v4.7.1-sleek
 
-The dashboard uses reader-facing names while the calculation and ledger version stays at v4.6.6. The month-end model alone controls the 20% volatility-sensitive cohort. The low-turnover sleeve tracks a comparison. The transition line uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
+Use the model switch in the header to compare the active allocation and the shadow benchmark. The verification pill opens the feed and ledger audit. Select any card for its full breakdown. The footer contains the theme menu, alerts, settings, summary, files and refresh controls. Expand Simulator & Checks for the scenario editor, V1–V6, dashboard checks and feedback. Collapsing the simulator preserves an active scenario and its warning. Reset to live exits the scenario.
+
+The dashboard uses reader-facing names while the calculation and ledger version stays at v4.6.6. The month-end model alone controls the 20% volatility-sensitive cohort. The low-turnover sleeve tracks a comparison. The nested projection uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
 
 Open the market data pill to inspect exact feed differences and the latest SHA-256 ledger head. Each card's details show its audit references. The Treasury signal tracks the 10-year yield in its 63-session range. The trend signal uses the 200-session average, with a 126-session pass count for the shadow benchmark.
 
@@ -12,7 +14,7 @@ Run `npm test`, `node tests/clarity.test.mjs`, `node tests/themes.cjs` and `npm 
 
 ## v4.6.6-themes
 
-The header swatch opens Original, Daylight Brief, Cockpit Focus and Private Wealth. A choice is stored locally under `hq_ui_theme`. Open `?theme=original`, `?theme=daylight`, `?theme=cockpit` or `?theme=private-wealth` to preview that theme without replacing the saved preference. Choosing a theme from the menu updates the preference and any existing theme parameter. The selection also applies to Verification & files and the review exercise. The fixed methodology archive stays script-free.
+The footer swatch opens Original, Daylight Brief, Cockpit Focus and Private Wealth. A choice is stored locally under `hq_ui_theme`. Open `?theme=original`, `?theme=daylight`, `?theme=cockpit` or `?theme=private-wealth` to preview that theme without replacing the saved preference. Choosing a theme from the menu updates the preference and any existing theme parameter. The selection also applies to Verification & files and the review exercise. The fixed methodology archive stays script-free.
 
 The build stamps the presentation in the application-version meta tag. The dashboard, engine and settlement versions retain their independent meanings. Run `node tests/themes.cjs` after building with the UI test dependencies installed to check the switcher, saved choices, query overrides and storage fallback.
 

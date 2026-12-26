@@ -1,13 +1,39 @@
-/* Presentation release v4.7.0-clarity. Palette and mode state remain independent. */
+/* Dashboard layout. All colors follow the existing four palettes. */
 .dashboard-home {
-  --secondary: var(--text-muted);
-  --hairline: var(--border-subtle);
+  --rhythm: 30px;
+  --gutter: 14px;
+  --caption: 0.8125rem;
+  --micro: 0.75rem;
+  max-width: 1020px;
+  padding-top: max(32px, env(safe-area-inset-top));
+  gap: var(--rhythm);
+  font-variant-numeric: tabular-nums;
 }
-.dashboard-home .freshness {
-  gap: 6px 12px;
-  margin-top: 6px;
+.dashboard-home :is(button, input, select, textarea) {
+  font-variant-numeric: tabular-nums;
 }
-.freshness #eodStatus {
+.dashboard-home header {
+  gap: 20px;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+.dashboard-home .brand {
+  flex: 1;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.brand h1 {
+  min-inline-size: min(8.4em, 100%);
+  font-size: 1.6rem;
+  margin: 0;
+  letter-spacing: -0.04em;
+  line-height: 1.17;
+}
+:root[data-theme="private-wealth"] .brand h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  letter-spacing: -0.025em;
+}
+#eodStatus {
   min-height: 30px;
   display: inline-flex;
   align-items: center;
@@ -17,21 +43,17 @@
   max-width: 100%;
   border-radius: 20px;
   padding: 5px 10px;
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--micro);
+  font-weight: 600;
+  letter-spacing: 0;
 }
-#eodStatus::after {
-  content: "ⓘ";
-  font-size: 1rem;
-  line-height: 1;
-}
-#eodStatus.green::before {
+#eodStatus::before {
   content: "";
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
-  flex-shrink: 0;
+  flex: none;
 }
 #eodStatus:hover {
   border-color: currentColor;
@@ -39,185 +61,591 @@
 :root[data-theme="original"] #eodStatus:hover {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
-.dashboard-home #hero {
-  gap: 18px 34px;
-  padding: 22px 54px 22px 24px;
+.dashboard-home #modes {
+  flex: none;
+  align-self: center;
+  border-radius: 24px;
+  gap: 2px;
+  padding: 4px;
 }
-.allocation-heading {
-  display: flex;
+.dashboard-home #modes button {
+  font-size: var(--caption);
+  letter-spacing: -0.01em;
+  padding: 8px 16px;
+  min-height: 34px;
+  border-radius: 20px;
+  font-weight: 620;
+  white-space: nowrap;
 }
-.allocation-heading {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-}
-#modelLabel,
-#projectionNote,
-#cashLabel {
-  color: var(--secondary);
-  font-weight: 460;
-  font-size: 0.88rem;
-}
-#modelLabel {
-  font-size: 0.83rem;
-}
-.exposure {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 3px 14px;
-  align-items: center;
-}
-#equityLabel,
-#cashLabel {
-  grid-column: 2;
-}
-#equityLabel {
-  align-self: end;
-}
-#cashLabel {
-  align-self: start;
-}
-#sifValue {
-  grid-area: 1/1/3/2;
-  min-width: 1.53em;
-}
-#sifValue[data-digits="2"] {
-  min-width: 2.05em;
-}
-#sifValue[data-digits="3"] {
-  min-width: 2.56em;
-}
-#sifValue:has(.red) {
-  grid-column: 1/-1;
+#modes button[aria-pressed="false"]:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-#equityLabel {
-  font-size: 1rem;
-  font-weight: 620;
-  letter-spacing: -0.012em;
+/* Both halves belong to one inspection button. */
+.dashboard-home #hero {
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(318px, 41%);
+  padding: 20px;
+  border-radius: 16px;
+}
+#hero .position {
+  gap: 10px;
+  align-content: center;
+}
+#hero .eyebrow {
+  font-size: var(--micro);
+  letter-spacing: 0.085em;
+  line-height: 1.35;
+  padding: 0;
+}
+.exposure {
+  display: flex;
+  gap: 6px 18px;
+  align-items: baseline;
+  flex-wrap: wrap;
 }
 .position #sifValue {
-  font-size: clamp(2.8rem, 4.5vw, 3.55rem);
-  line-height: 1.05;
+  font-size: 2.75rem;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  font-weight: 710;
+}
+/* Reserve the same room for the serif and sans-serif figures. */
+#sifValue[data-digits="1"] {
+  min-inline-size: 1.47em;
+}
+#sifValue[data-digits="2"] {
+  min-inline-size: 2em;
+}
+#sifValue[data-digits="3"] {
+  min-inline-size: 2.55em;
 }
 #sifValue:has(.red) {
-  font-size: 1.65rem;
-  line-height: 1.3;
+  font-size: 1.45rem;
 }
-.dashboard-home #hero .projection {
-  display: grid;
-  justify-items: start;
-  align-content: center;
-  gap: 6px;
-  min-width: min(100%, 280px);
-  padding: 15px 20px;
-}
-#projectionTitle {
-  font-size: 0.76rem;
-}
-.dashboard-home #projSummary {
-  font-size: 0.96rem;
-  font-weight: 500;
-}
-.dashboard-home #projSummary strong {
-  display: inline-block;
-  vertical-align: baseline;
-  font-size: 1.7rem;
-  letter-spacing: -0.035em;
-  margin-right: 2px;
-}
-#transitionLine {
-  display: block;
-  grid-column: 1/-1;
-  width: 100%;
-  font-size: 0.96rem;
-  line-height: 1.45;
-  font-weight: 620;
-  text-align: left;
-  padding-top: 14px;
-  border-top: 1px solid var(--hairline);
-}
-#transitionLine.order-day {
-  background: var(--sky-bg, #183d5c);
-  color: var(--sky);
-  padding: 12px 15px;
-  border: 0;
-  border-left: 3px solid var(--sky);
-  border-radius: 8px;
-}
-.group-heading {
-  display: flex;
-  gap: 5px 15px;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 0 2px;
-}
-.group-heading::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--hairline);
-}
-.signal-group .group-heading h2 {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.085em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.group-heading span {
-  font-size: 0.86rem;
-  color: var(--secondary);
-}
-.signal-grid .tile {
-  gap: 7px;
-}
-.signal-head {
-  gap: 5px 8px;
-}
-.signal-title {
-  line-height: 1.32;
-  overflow-wrap: break-word;
-}
-.signal-subtitle {
-  font-size: 0.84rem;
+#cashLabel {
+  font-size: 1rem;
+  font-weight: 540;
+  letter-spacing: -0.012em;
   color: var(--muted);
-  font-weight: 450;
-  line-height: 1.45;
-}
-.signal-subtitle .core-weight {
-  color: var(--sky);
-  font-weight: 630;
-}
-.signal-subtitle .weight {
-  font-weight: 560;
-}
-.signal-grid .tile .signal-data {
-  font-size: 0.89rem;
-}
-.core-lights .primary-value {
-  margin-block: 3px 0;
-}
-#radar .signal-title {
-  font-size: 0.94rem;
-}
-#radar .signal-head {
-  align-items: flex-start;
-}
-#radar .signal-head .signal-title {
-  padding-top: 3px;
-}
-#radar .signal-head .pill {
-  margin-left: 0;
-}
-#radar .signal-head .signal-title {
-  margin-right: auto;
-}
-#radar .signal-data {
-  margin-top: auto;
 }
 #hero .dates {
   gap: 5px 9px;
+  color: var(--muted);
+  font-size: var(--caption);
+  font-weight: 470;
+  line-height: 1.5;
+}
+#hero .dates > span {
+  white-space: nowrap;
+}
+.dashboard-home #hero .projection {
+  justify-self: stretch;
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 13px;
+  padding: 17px 20px;
+  min-width: 0;
+}
+.dashboard-home #projSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  font-size: 1.15rem;
+  font-weight: 570;
+  letter-spacing: -0.025em;
+}
+.projected-equity {
+  white-space: nowrap;
+  line-height: 1.22;
+}
+.dashboard-home #projSummary strong {
+  font-size: 1.625rem;
+  letter-spacing: -0.035em;
+  font-weight: 680;
+}
+#signalCount {
+  font-size: var(--micro);
+  font-weight: 560;
+  letter-spacing: 0;
+  border-radius: 16px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+#projectionNote {
+  font-size: var(--caption);
+  color: var(--muted);
+  line-height: 1.5;
+  font-weight: 470;
+  text-wrap: balance;
+}
+
+/* A single weight applies to the entire radar section. */
+#dashboard {
+  gap: var(--rhythm);
+}
+.signal-group {
+  gap: var(--gutter);
+}
+.group-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding-inline: 2px;
+}
+.signal-group .group-heading h2 {
+  color: var(--ink);
+  text-transform: uppercase;
+  font-size: var(--micro);
+  letter-spacing: 0.105em;
+  font-weight: 700;
+}
+.group-heading > span {
+  font-size: var(--caption);
+  color: var(--muted);
+  line-height: 1.4;
+  margin-left: auto;
+  text-align: right;
+}
+.signal-grid {
+  gap: var(--gutter);
+}
+.signal-grid .tile {
+  padding: 20px;
+  gap: 11px;
+  min-width: 0;
+  border-radius: 15px;
+}
+.signal-grid .signal-head {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  gap: 6px 9px;
+  justify-content: space-between;
+  min-height: 26px;
+}
+.signal-grid .signal-title {
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 630;
+  letter-spacing: -0.017em;
+}
+.signal-grid .signal-head .pill {
+  font-size: var(--micro);
+  border-radius: 20px;
+  font-weight: 680;
+  padding: 4px 10px;
+  line-height: 1.3;
+  letter-spacing: 0.012em;
+  text-align: center;
+  text-wrap: balance;
+}
+.signal-grid .primary-value {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-weight: 680;
+}
+.signal-grid .signal-data {
+  font-size: var(--caption);
+  color: var(--muted);
+  font-weight: 470;
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+.core-weight,
+.lookback {
+  white-space: nowrap;
+}
+.dashboard-home :is(#hero, .tile) {
+  transition:
+    transform 150ms ease,
+    filter 150ms ease,
+    border-color 150ms ease;
+}
+@media (hover: hover) {
+  .dashboard-home :is(#hero, .tile):hover {
+    transform: translateY(-2px);
+    filter: drop-shadow(0 4px 5px rgb(10 18 28 / 0.09));
+    border-color: color-mix(in srgb, var(--sky) 56%, var(--line));
+  }
+}
+.dashboard-home :is(#hero, .tile):active {
+  transform: translateY(0);
+}
+:root[data-switching] .dashboard-home :is(#hero, .tile) {
+  transition: none;
+}
+
+/* Bottom dock and disclosure. The menu opens towards the dashboard. */
+.dashboard-home .dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 0 0;
+  gap: 6px 14px;
+  border-top: 1px solid var(--line);
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.dock nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dock nav > :is(button, a),
+.dock #themeToggle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  line-height: 1.4;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  font-weight: 540;
+  text-decoration: none;
+  font-size: inherit;
+  min-height: 40px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.dock nav > :is(button, a):is(:hover, :focus-visible, [aria-expanded="true"]),
+.dock #themeToggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: var(--tile);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.dock #themeToggle .theme-label {
+  display: inline;
+}
+.dock #themeToggle .palette {
+  width: 15px;
+  height: 15px;
+  margin-right: 2px;
+}
+.dock #themeToggle svg,
+#simToggle svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+#simToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.dock #themeMenu {
+  inset: auto auto calc(100% + 6px) 0;
+}
+.dock #themeMenu.open-below {
+  inset: calc(100% + 6px) auto auto 0;
+}
+.release {
+  font-size: var(--micro);
+  margin-inline: 7px 2px;
+}
+#sim {
+  border-radius: 15px;
+  padding: 20px;
+  gap: 15px;
+  scroll-margin: 18px;
+}
+#sim:not([hidden]) {
+  animation: reveal-tools 170ms ease-out;
+}
+@keyframes reveal-tools {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+#sim #feedback {
+  background: transparent;
+  color: var(--muted);
+  min-height: 38px;
+}
+#sim .presets {
+  scroll-padding-inline: 4px;
+}
+#sim .presets button {
+  font-size: var(--caption);
+  padding-inline: 9px;
+}
+#dismiss svg {
+  height: 20px;
+  width: 20px;
+}
+@media (max-width: 1040px) {
+  #radar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #breadth {
+    grid-column: auto;
+  }
+}
+@media (max-width: 940px) {
+  .dock nav {
+    gap: 1px;
+  }
+  .dock nav > :is(button, a),
+  .dock #themeToggle {
+    padding-inline: 6px;
+  }
+  #radar .tile {
+    padding: 16px;
+  }
+  #radar .signal-title {
+    font-size: 0.93rem;
+  }
+  .dashboard-home .brand {
+    gap: 6px 12px;
+  }
+  .brand h1 {
+    font-size: 1.4rem;
+  }
+  #sim .presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 8px;
+    overflow: visible;
+  }
+  #sim .presets button {
+    white-space: normal;
+    min-width: 0;
+  }
+}
+@media (max-width: 800px) {
+  .dashboard-home .dock {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px;
+  }
+  .dock nav {
+    justify-content: space-between;
+    gap: 0;
+  }
+  #radar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #breadth {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 719px) {
+  .dashboard-home {
+    --gutter: 12px;
+    --rhythm: 26px;
+    padding-top: max(20px, env(safe-area-inset-top));
+  }
+  .dashboard-home #hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .dashboard-home .brand {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .dashboard-home header {
+    gap: 8px;
+  }
+  .dashboard-home #modes button {
+    padding-inline: 11px;
+  }
+  .signal-grid,
+  #radar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .signal-grid .tile,
+  #radar .tile {
+    padding: 16px;
+    gap: 9px;
+  }
+  .signal-grid .signal-title {
+    font-size: 0.9375rem;
+  }
+  .signal-grid .signal-head .pill {
+    font-size: var(--micro);
+    padding: 4px 8px;
+  }
+  #sim .line {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .dashboard-home {
+    padding-inline: 16px;
+    --rhythm: 28px;
+    --gutter: 12px;
+  }
+  .dashboard-home .brand {
+    gap: 6px;
+  }
+  .brand h1 {
+    font-size: 1.19rem;
+  }
+  .dashboard-home #modes {
+    padding: 3px;
+    gap: 1px;
+  }
+  .dashboard-home #modes button {
+    font-size: var(--micro);
+    padding: 8px;
+    min-height: 35px;
+  }
+  #eodStatus {
+    padding: 5px 8px;
+    gap: 5px;
+    min-height: 29px;
+    flex: none;
+  }
+  .dashboard-home #hero {
+    padding: 19px;
+  }
+  .dashboard-home #hero .projection {
+    padding: 14px 15px;
+    gap: 7px;
+  }
+  #hero .position {
+    gap: 9px;
+  }
+  .exposure {
+    gap: 6px 14px;
+  }
+  #cashLabel {
+    font-size: 0.9375rem;
+  }
+  .group-heading {
+    padding: 0;
+    gap: 4px 8px;
+  }
+  .group-heading > span {
+    font-size: var(--micro);
+  }
+  .signal-grid:not(.core-lights),
+  #radar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .signal-grid .tile,
+  #radar .tile {
+    padding: 16px 18px;
+  }
+  .core-lights .tile {
+    padding: 15px 13px;
+    gap: 10px;
+  }
+  .core-lights .signal-head {
+    gap: 5px 3px;
+  }
+  .core-lights .signal-title {
+    font-size: 0.875rem;
+  }
+  .core-lights .signal-head .pill {
+    padding: 3px 6px;
+  }
+  .core-lights .signal-data {
+    font-size: var(--micro);
+    text-wrap: balance;
+  }
+  .dashboard-home .dock {
+    font-size: var(--micro);
+    gap: 3px;
+    padding-top: 10px;
+  }
+  .dock nav > :is(button, a),
+  .dock #themeToggle {
+    padding: 7px 2px;
+    gap: 2px;
+    min-height: 42px;
+  }
+  .release {
+    margin: 0;
+  }
+  #sim {
+    padding: 15px;
+  }
+  #sim .presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #sim .presets button {
+    font-size: var(--micro);
+    padding-inline: 3px;
+    letter-spacing: -0.02em;
+  }
+  #sim .line .actions {
+    gap: 5px;
+  }
+  #sim #feedback {
+    font-size: 0.81rem;
+    padding: 7px;
+  }
+}
+@media (max-width: 380px) {
+  .dashboard-home {
+    padding-inline: 12px;
+  }
+  .dashboard-home #modes button {
+    padding-inline: 6px;
+  }
+  .brand h1 {
+    font-size: 1.1rem;
+  }
+  .core-lights .signal-title {
+    font-size: 0.83rem;
+  }
+  .core-lights .tile {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 355px) {
+  .dashboard-home header {
+    flex-wrap: wrap;
+  }
+  .dashboard-home .brand {
+    flex-basis: 100%;
+    flex-flow: row wrap;
+    justify-content: space-between;
+  }
+  .dashboard-home #modes {
+    width: 100%;
+  }
+  .signal-grid.core-lights,
+  #sim .presets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dock nav {
+    justify-content: space-around;
+    row-gap: 2px;
+  }
+  .group-heading {
+    letter-spacing: -0.01em;
+  }
+  .core-lights .tile {
+    padding: 16px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-home :is(#hero, .tile) {
+    transition: none;
+    transform: none;
+  }
+  #sim:not([hidden]) {
+    animation: none;
+  }
 }
 #verificationFeeds,
 .receipt {
@@ -258,145 +686,4 @@
   font-size: 0.82rem;
   color: var(--muted);
   margin-top: 18px;
-}
-@media (min-width: 901px) and (max-width: 1080px) {
-  .dashboard-home #hero {
-    gap: 16px;
-  }
-  .dashboard-home #hero .projection {
-    min-width: 0;
-  }
-}
-@media (max-width: 900px) {
-  .dashboard-home #hero {
-    gap: 14px;
-    padding: 19px 17px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dashboard-home #hero .projection {
-    justify-self: stretch;
-    grid-template-columns: 1fr auto;
-    gap: 5px 9px;
-    padding: 13px 16px;
-    min-width: 0;
-  }
-  #projSummary {
-    grid-column: 2;
-    grid-row: 1/3;
-    align-self: center;
-  }
-  #projectionNote {
-    grid-column: 1;
-  }
-  #hero .allocation-heading {
-    padding-right: 17px;
-  }
-  #hero .position .eyebrow {
-    padding-right: 0;
-  }
-}
-@media (max-width: 719px) {
-  .group-heading {
-    display: grid;
-    gap: 4px;
-    line-height: 1.35;
-  }
-  .group-heading::after {
-    display: none;
-  }
-  .group-heading span {
-    font-size: 0.82rem;
-    text-wrap: balance;
-  }
-  .position #sifValue {
-    font-size: 2.65rem;
-  }
-  #sifValue:has(.red) {
-    font-size: 1.35rem;
-  }
-  .exposure {
-    column-gap: 10px;
-  }
-  #equityLabel {
-    font-size: 0.94rem;
-  }
-  #cashLabel,
-  #modelLabel,
-  #projectionNote {
-    font-size: 0.82rem;
-  }
-  #hero .allocation-heading {
-    flex-direction: column;
-  }
-  .dashboard-home #hero {
-    padding: 16px;
-    gap: 12px;
-  }
-  .dashboard-home #hero .projection {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
-    padding: 12px 14px;
-  }
-  #projSummary {
-    grid-column: auto;
-    grid-row: auto;
-  }
-  #transitionLine {
-    font-size: 0.89rem;
-    padding-top: 11px;
-    text-wrap: balance;
-  }
-  .dashboard-home #projSummary strong {
-    font-size: 1.45rem;
-  }
-  .signal-grid .tile {
-    padding: 14px;
-    gap: 6px;
-  }
-  .signal-grid .tile .signal-data {
-    font-size: 0.86rem;
-  }
-  .signal-subtitle {
-    font-size: 0.81rem;
-  }
-  #hero .dates {
-    font-size: 0.78rem;
-    gap: 5px;
-  }
-  .signal-group .group-heading h2 {
-    font-size: 0.75rem;
-  }
-  .dashboard-home #modes button {
-    white-space: normal;
-    line-height: 1.25;
-    font-size: 0.83rem;
-    padding: 8px 4px;
-  }
-  .dashboard-home #modes #btnBase {
-    flex: 1.18;
-  }
-}
-@media (max-width: 600px) {
-  .freshness #eodStatus {
-    font-size: 0.75rem;
-    min-height: 34px;
-    gap: 6px;
-  }
-  .brand h1 small {
-    font-size: 0.71rem;
-  }
-}
-@media (max-width: 365px) {
-  .brand h1 small {
-    font-size: 0.65rem;
-    padding-inline: 5px;
-    right: 10px;
-  }
-  #hero .dates {
-    font-size: 0.74rem;
-    gap: 3px;
-  }
-  .position #sifValue {
-    font-size: 2.3rem;
-  }
 }

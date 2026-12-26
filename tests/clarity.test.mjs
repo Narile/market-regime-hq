@@ -3,14 +3,15 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { api, initial, sessions, spec, ts } from "./helpers.mjs";
 
-const { transitionText, settlingClose, displayWarning, readerText } = Function(
-  "spec",
-  "sessions",
-  readFileSync("worker/model.js", "utf8") +
-    "\n" +
-    readFileSync("app/clarity.js", "utf8") +
-    "\nreturn {transitionText,settlingClose,displayWarning,readerText}",
-)(spec, sessions);
+const { effectiveCloseText, settlingClose, displayWarning, readerText } =
+  Function(
+    "spec",
+    "sessions",
+    readFileSync("worker/model.js", "utf8") +
+      "\n" +
+      readFileSync("app/clarity.js", "utf8") +
+      "\nreturn {effectiveCloseText,settlingClose,displayWarning,readerText}",
+  )(spec, sessions);
 const sample = (lastLocked) => ({
   ...initial,
   lastLocked,
@@ -27,21 +28,24 @@ test("December projection, pending order and activation follow NYSE closes acros
   const before = ts("2026-12-31T20:59:59Z");
   const reading = clock(source, before).v;
   assert.equal(
-    transitionText(reading, before, null),
-    "In force: 0% Equity until Mon, Jan 4 close (4:00 PM ET) → Projected 50%",
-  );
-  assert.equal(transitionText(reading, before, {}), "");
-  assert.equal(
-    transitionText({ ...reading, mode: "extra_patient_me" }, before, null),
-    "",
+    effectiveCloseText(reading, before, null),
+    "Effective Mon, Jan 4 close (4:00 PM ET)",
   );
   assert.equal(
-    transitionText(
+    effectiveCloseText(reading, before, {}),
+    "Illustration Only · Not Active",
+  );
+  assert.equal(
+    effectiveCloseText({ ...reading, mode: "extra_patient_me" }, before, null),
+    "Shadow Benchmark · Informational Only",
+  );
+  assert.equal(
+    effectiveCloseText(
       { ...reading, result: { projected_share_pct: 0 } },
       before,
       null,
     ),
-    "",
+    "Effective Mon, Jan 4 close (4:00 PM ET)",
   );
   const at = api.fillTime("2026-12-31");
   assert.equal(at, ts("2027-01-04T21:00:00Z"));
@@ -55,12 +59,12 @@ test("December projection, pending order and activation follow NYSE closes acros
   const order = clock(source, at - 1).v;
   assert.equal(order.decision.share_in_force_pct, 0);
   assert.match(
-    transitionText(order, at - 1, null),
-    /Jan 4 close \(4:00 PM ET\) → Confirmed 50%/,
+    effectiveCloseText(order, at - 1, null),
+    /Effective Mon, Jan 4 close \(4:00 PM ET\)/,
   );
   const active = clock(source, at).v;
   assert.equal(active.decision.share_in_force_pct, 50);
-  assert.equal(transitionText(active, at, null), "");
+  assert.equal(effectiveCloseText(active, at, null), "New Locks Suspended");
 });
 
 test("Only a routine lock delay uses the 16:00–16:30 ET message, in winter and summer", () => {
@@ -87,7 +91,7 @@ test("Only a routine lock delay uses the 16:00–16:30 ET message, in winter and
       );
       assert(v.health.locksSuspended);
       assert.equal(v.decision.share_in_force_pct, 0);
-      assert.equal(transitionText(v, t, null), "");
+      assert.equal(effectiveCloseText(v, t, null), "New Locks Suspended");
     }
     const expired = clock(source, at + 1800);
     assert.equal(expired.waiting, false);
