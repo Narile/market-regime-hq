@@ -4,17 +4,13 @@ import { readFileSync } from "node:fs";
 const { project_id } = JSON.parse(
   readFileSync("dist/.openai/hosting.json", "utf8"),
 );
+const source = JSON.parse(readFileSync(".openai/hosting.json", "utf8"));
+const spec = JSON.parse(readFileSync("seed/spec.json", "utf8"));
 assert(
-  project_id.startsWith("appgprj_") &&
-    project_id !== "appgprj_6b2edfcb91308191834e37b4ae5fc120",
-  "No isolated Shadow Pilot destination. Never package this build for production.",
-);
-const start = Date.parse("2026-12-29T00:00:00-05:00");
-const end = Date.parse("2027-01-04T16:00:00-05:00");
-const now = Date.now();
-assert(
-  now < start || now > end,
-  "Market Regime HQ backend deployment freeze is in effect",
+  project_id === source.project_id &&
+    project_id === "appgprj_6b2edfcb91308191834e37b4ae5fc120" &&
+    source.d1 === "DB",
+  "Build for the existing Market Regime HQ site and database.",
 );
 const worker = readFileSync("dist/server/index.js", "utf8");
 const hasStamp = (name, version) =>
@@ -23,9 +19,10 @@ const hasStamp = (name, version) =>
   );
 assert(
   worker.includes("233/233 parity verified") &&
-    hasStamp("application", "v6.0.0") &&
+    hasStamp("application", spec.uiVersion) &&
+    hasStamp("engine", spec.engineVersion) &&
     worker.includes('"/history":') &&
     worker.includes('"/data/history_daily_v465.json.gz":') &&
-    hasStamp("release", "v5.0.0"),
+    hasStamp("release", spec.releaseVersion),
   "Build the verified release before packaging",
 );

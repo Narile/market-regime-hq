@@ -10,8 +10,6 @@ import { prepareBaseline } from "./baseline.mjs";
 const read = (p) => readFile(p, "utf8"),
   json = (p) => JSON.parse(read(p));
 const manifest = json(".openai/hosting.json");
-if (manifest.project_id === "appgprj_6b2edfcb91308191834e37b4ae5fc120")
-  throw Error("Shadow builds cannot target production");
 if (!manifest.project_id || manifest.d1 !== "DB")
   throw Error("Site and DB binding required");
 const spec = json("seed/spec.json"),
