@@ -77,19 +77,18 @@ function preClose(snap, previous, now, confirmed = {}) {
   if (i < 0 || snap.locked || !isME(s.day) || !previous) return [];
   const start = sessions[i][2] - 1800;
   if (now < start || now >= sessions[i][2]) return [];
-  const results = model(s),
+  const daily = snap.daily ?? dailyState(s),
+    results = daily.results.base_me,
     items = [];
   for (const key of ["Base", "Extra-Patient"]) {
     const ep = key === "Extra-Patient";
-    const state = watch(s),
+    const state = daily.watch,
       prev = watch(previous.inputs),
       last = watch(confirmed[key]?.inputs ?? previous.inputs);
     const flipped = (k) => [prev[k], last[k]].some((v) => v !== state[k]);
     const trend =
-      flipped(key) ||
-      Math.abs(results.trend_diff) <= 0.5 ||
-      (ep && Math.abs(s.epPct - 20) <= 0.5);
-    const credit = flipped("Credit") || Math.abs(results.credit_spread) <= 0.5;
+      flipped(key) || daily.preClose.trend || (ep && daily.preClose.ep);
+    const credit = flipped("Credit") || daily.preClose.credit;
     if (!trend && !credit) continue;
     const desc = (v) =>
       [trend && "Trend " + v[key], credit && "Credit " + v.Credit]

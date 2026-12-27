@@ -196,7 +196,7 @@ async function crossCheck(day, inputs, events) {
 }
 const mismatchMessage = "VENDOR DISCREPANCY — MANUAL VERIFICATION REQUIRED";
 function compareLights(inputs, other, source) {
-  const a = model(inputs),
+  const a = dailyState(inputs).results.base_me,
     b = model(other);
   const status = {
     source,
@@ -236,7 +236,8 @@ async function confirmPrices(
   manual = false,
 ) {
   const { day, inputs, diagnostics } = snapshot;
-  if (!isME(day) || (!manual && !model(inputs).near_tie)) return;
+  if (!isME(day) || (!manual && !dailyState(inputs).results.base_me.near_tie))
+    return;
   try {
     diagnostics.cross_check = await independent(day, inputs, events);
     ensure(diagnostics.cross_check.status === "verified");

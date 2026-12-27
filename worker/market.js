@@ -167,6 +167,20 @@ function replayRadar(day, vixRows, moveRows, prior = null) {
 }
 function calculate(frames, day, now, events, prior) {
   const i = indexByDay.get(day);
+  const price_dates = Object.fromEntries(
+    symbols.map((k) => [
+      k,
+      [...(frames[k]?.keys() ?? [])]
+        .filter((date) => date <= day && positive(frames[k].get(date)?.close))
+        .map((date) => frames[k].get(date).bar_at?.slice(0, 10) ?? date)
+        .reduce((latest, d) => (!latest || d > latest ? d : latest), null),
+    ]),
+  );
+  const staleSeries = lagging(price_dates, day);
+  if (staleSeries.length) {
+    const message = staleSeries.map(lagLabel).join(" · ");
+    throw Object.assign(Error(message), { staleSeries, invalidPayload: true });
+  }
   const issues = [...frames.issues];
   const critical = issues.filter((v) => !/^\^(MOVE|VIX)/.test(v));
   if (critical.length) throw Error(issues.join(" · "));
@@ -210,6 +224,15 @@ function calculate(frames, day, now, events, prior) {
     moveMA: moveSeries.ma,
     ...radar.window,
   };
+  // Assert the existing adapters' price basis without substituting either series.
+  check(inputs.spy === frames.SPY.get(day).close, "SPY unadjusted close");
+  for (const k of coreSymbols.slice(1)) {
+    check(
+      credit[k].end_adj === frames[k].get(day).adj &&
+        credit[k].start_adj === frames[k].get(dates[i - 63]).adj,
+      k + " total-return anchors",
+    );
+  }
   return {
     day,
     inputs,
@@ -225,8 +248,12 @@ function calculate(frames, day, now, events, prior) {
       sources: Object.fromEntries(
         symbols.map((s) => [s, frames[s]?.source ?? "missing"]),
       ),
-      price_dates: Object.fromEntries(
-        symbols.map((s) => [s, frames[s]?.has(day) ? day : null]),
+      price_dates,
+      observedAt: Object.fromEntries(
+        symbols.map((k) => [
+          k,
+          k === "^TNX" ? stamp(frames[k].stamp) : frames[k].get(day).bar_at,
+        ]),
       ),
       cross_check: { status: "not required" },
     },
@@ -246,7 +273,11 @@ async function observe(env, day, now, prior, locked, manual = false) {
     ).then(Object.fromEntries),
   ]);
   const snapshot = calculate(frames, day, now, events, prior);
-  if (locked && isME(day) && (manual || model(snapshot.inputs).near_tie)) {
+  if (
+    locked &&
+    isME(day) &&
+    (manual || dailyState(snapshot.inputs).results.base_me.near_tie)
+  ) {
     snapshot.diagnostics.yahoo_prints = Object.fromEntries(
       coreSymbols.map((k) => [
         k,
@@ -273,4 +304,82 @@ async function observe(env, day, now, prior, locked, manual = false) {
     throw err;
   }
   return { ...snapshot, locked };
+}
+
+function watchFromResults(a, b) {
+  return {
+    T65: a.t65_gate ? "ACTIVE" : "CLEAR",
+    "T65 · Extra-Patient": b.t65_gate ? "ACTIVE" : "CLEAR",
+    September: a.t18 ? "FLOOR" : "OFF",
+    T62: a.t62 ? "ON" : "OFF",
+    T11: a.move_status,
+    Base: a.trend ? "PASS" : "FAIL",
+    "Extra-Patient": b.trend ? "PASS" : "FAIL",
+    Credit: a.credit ? "PASS" : "FAIL",
+  };
+}
+// Only the server builds daily states. Simulator fixtures keep using model().
+const dailyCache = new WeakMap();
+function dailyState(s, calendarDate = s.day, recordedRadar) {
+  const key = calendarDate + JSON.stringify(s);
+  const cached = dailyCache.get(s);
+  if (cached?.key === key) return cached.state;
+  const radar = recordedRadar ?? t11(s);
+  const results = Object.fromEntries(
+    modes.map((m) => [m, model(s, m, calendarDate, radar)]),
+  );
+  const a = results.base_me;
+  const state = {
+    day: s.day,
+    calendarDate,
+    results,
+    radar,
+    watch: watchFromResults(a, results.extra_patient_me),
+    previewRate: s.t65 > 80 ? 40 : 92,
+    nearTies: {
+      base_me: Math.abs(a.trend_diff) <= 0.15,
+      extra_patient_me: [25, 26].includes(s.epPassCount),
+      credit: Math.abs(a.credit_spread) <= 0.15,
+    },
+    preClose: {
+      trend: Math.abs(a.trend_diff) <= 0.5,
+      ep: Math.abs(s.epPct - 20) <= 0.5,
+      credit: Math.abs(a.credit_spread) <= 0.5,
+    },
+  };
+  dailyCache.set(s, { key, state });
+  return state;
+}
+function watch(s) {
+  return dailyState(s).watch;
+}
+function changes(old, s, daily = dailyState(s)) {
+  const a = watch(old),
+    b = daily.watch,
+    m = daily.results.base_me;
+  const desc = {
+    T65: s.t65.toFixed(2) + "% of 63-day range",
+    "T65 · Extra-Patient": s.t65.toFixed(2) + "% of 63-day range",
+    September: "September floor",
+    T62: "Year 3 Jan–Jun",
+    Base: signed(m.trend_diff) + "% vs 200d SMA",
+    "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
+    Credit: signed(m.credit_bps) + " bps",
+    T11:
+      m.move_gap == null || m.vix_gap == null
+        ? m.move_status
+        : "756d gaps · VIX " +
+          signed(m.vix_gap) +
+          " · MOVE " +
+          signed(m.move_gap) +
+          " · informational only",
+  };
+  return Object.keys(a)
+    .filter((k) => a[k] !== b[k])
+    .map((signal) => ({
+      signal,
+      before: a[signal],
+      after: b[signal],
+      reading: desc[signal],
+    }));
 }

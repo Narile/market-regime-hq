@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, setup, sessions, initial, spec, charts, ts } from "./helpers.mjs";
+import {
+  datedReading,
+  api,
+  setup,
+  sessions,
+  initial,
+  spec,
+  charts,
+  ts,
+} from "./helpers.mjs";
 const at = ts("2026-12-26T19:00Z");
 const request = async (send, key, time = at) =>
   (
@@ -70,8 +79,7 @@ test("Chart history uses full NYSE slots, no forward fill, no future bars", asyn
   ]);
   const yesterday = await request(send, "C06", ts(d + "T21:14Z"));
   assert.equal(yesterday.at(-1)[0], "2026-12-28");
-  const later = structuredClone(initial);
-  later.day = later.inputs.day = d;
+  const later = datedReading(d);
   await api.seedClose(env.DB, at);
   await api.saveReading(env.DB, ts(d + "T21:15Z"), later, initial, initial);
   const rows = await request(send, "CORE_CREDIT", ts(d + "T22:20Z"));

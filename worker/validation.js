@@ -27,6 +27,193 @@ const inputKeys =
   "day spy sma epPct epPassCount hyg lqd t65 y10 vix move vixMA moveMA t11Start t11LastTrigger t11SessionsElapsed t11SessionsRemaining".split(
     " ",
   );
+const feedNames = {
+  SPY: "SPY",
+  HYG: "HYG",
+  LQD: "LQD",
+  "^VIX": "VIX",
+  "^MOVE": "MOVE",
+  "^TNX": "10Y",
+};
+const conventions = {
+  SPY: { field: "close", adjusted: false, windows: [200, 126] },
+  HYG: { field: "adjclose", distributions: "reinvested", sessions: 63 },
+  LQD: { field: "adjclose", distributions: "reinvested", sessions: 63 },
+};
+function lagging(priceDates, expectedDate) {
+  return Object.entries(feedNames).flatMap(([symbol, ticker]) => {
+    const lastDate = priceDates?.[symbol] ?? null;
+    return lastDate === expectedDate
+      ? []
+      : [{ ticker, lastDate, expectedDate }];
+  });
+}
+function lagLabel(row) {
+  return (
+    row.ticker +
+    " · last " +
+    (row.lastDate || "missing") +
+    " · expected " +
+    row.expectedDate
+  );
+}
+function checkObservation(snap, previous = null) {
+  const d = snap.diagnostics;
+  check(Number.isFinite(instant(snap.as_of)), "observation timestamp");
+  if (previous)
+    check(
+      instant(snap.as_of) >= instant(previous.as_of) &&
+        snap.day >= previous.day,
+      "observation timestamp rollback",
+    );
+  for (const [k, name] of Object.entries(feedNames)) {
+    const time = d.observedAt?.[k] ?? (k === "^TNX" ? d.tnx_at : null);
+    const old =
+      previous?.diagnostics?.observedAt?.[k] ??
+      (k === "^TNX" ? previous?.diagnostics?.tnx_at : null);
+    if (time || d.observedAt || old) {
+      check(
+        instant(time) <= instant(snap.as_of) &&
+          time.slice(0, 10) === snap.day &&
+          (k !== "^TNX" || time === d.tnx_at),
+        name + " observation timestamp",
+      );
+      if (old)
+        check(instant(time) >= instant(old), name + " observation rollback");
+    }
+  }
+}
+function validateAllocation(a, decision, projected) {
+  check(
+    shareValid(a?.activeEquityPct) &&
+      a.activeEquityPct === decision.share_in_force_pct,
+    "activeEquityPct",
+  );
+  check(
+    shareValid(a.targetEquityPct) &&
+      a.targetEquityPct === (decision.pending?.share ?? projected),
+    "targetEquityPct",
+  );
+  check(
+    shareValid(a.equityPct) && a.equityPct === a.activeEquityPct,
+    "equityPct",
+  );
+  check(
+    shareValid(a.tbillsPct) && a.equityPct + a.tbillsPct === 100,
+    "tbillsPct · total must equal 100%",
+  );
+}
+function validateEvidence(e, day, share) {
+  check(e?.day === day, "missing decision inputs · " + day);
+  if (day === "2026-11-30") {
+    check(e.provenance === "manual_handoff", "handoff provenance");
+    return;
+  }
+  check(
+    e.provenance === "locked_core" && e.targetEquityPct === share,
+    "decision targetEquityPct · " + day,
+  );
+  check(
+    positive(e.spy) && positive(e.sma),
+    "SPY decision close or SMA · " + day,
+  );
+  check(
+    Number.isInteger(e.epPassCount) &&
+      e.epPassCount >= 0 &&
+      e.epPassCount <= 126,
+    "decision count · " + day,
+  );
+  for (const k of coreSymbols) {
+    check(Number.isFinite(e[k.toLowerCase()]), k + " decision input · " + day);
+    check(
+      e.dates?.[k] === day,
+      lagLabel({ ticker: k, lastDate: e.dates?.[k], expectedDate: day }),
+    );
+  }
+}
+function validateDaily(b, clock) {
+  const d = b.daily;
+  check(d?.day === b.day && d.calendarDate === et(clock).day, "daily session");
+  check(
+    JSON.stringify(b.inputConventions) === JSON.stringify(conventions),
+    "input conventions",
+  );
+  check(
+    b.engineVersion === spec.engineVersion &&
+      b.releaseVersion === spec.releaseVersion,
+    "engine or release",
+  );
+  check(
+    modes.includes(b.governingPolicy) && typeof b.can_set_policy === "boolean",
+    "governing policy",
+  );
+  check(Array.isArray(b.staleSeries), "staleSeries");
+  for (const l of b.staleSeries) {
+    check(
+      Object.values(feedNames).includes(l?.ticker) &&
+        indexByDay.has(l.expectedDate) &&
+        (l.lastDate === null ||
+          (indexByDay.has(l.lastDate) && l.lastDate !== l.expectedDate)),
+      "staleSeries dates",
+    );
+  }
+  check(
+    !b.staleSeries.length || (b.stale && b.issues.length),
+    "staleSeries health",
+  );
+  fields(d.results, modes, "daily results");
+  fields(b.allocations, modes, "allocations");
+  check(!!b.decisions[b.mode], b.mode + " decision missing");
+  validateAllocation(b, b.decisions[b.mode], b.projections[b.mode]);
+  for (const m of modes) {
+    const r = d.results[m],
+      decision = b.decisions[m],
+      evidence = b.allocations[m]?.evidence;
+    check(!!decision, m + " decision missing");
+    validateEvidence(
+      evidence?.active,
+      decision.decision_date_et,
+      decision.share_in_force_pct,
+    );
+    if (decision.pending)
+      validateEvidence(
+        evidence?.pending,
+        decision.pending.day,
+        decision.pending.share,
+      );
+    validateAllocation(b.allocations[m], b.decisions[m], b.projections[m]);
+    check(
+      typeof r?.trend === "boolean" &&
+        typeof r.credit === "boolean" &&
+        r.lights === Number(r.trend) + Number(r.credit) &&
+        r.projected_share_pct === 50 * r.lights &&
+        Number.isInteger(r.score) &&
+        r.score >= 0 &&
+        r.score <= 100 &&
+        [
+          r.credit_spread,
+          r.trend_diff,
+          r.credit_bps,
+          r.vix_gap,
+          r.move_gap,
+        ].every(Number.isFinite) &&
+        typeof d.nearTies?.[m] === "boolean" &&
+        typeof d.nearTies.credit === "boolean",
+      m + " daily result",
+    );
+    check(
+      r.move_status === d.radar?.move_status &&
+        r.move_status === d.watch?.T11 &&
+        [T11_ACTIVE, T11_NEUTRALIZED, "DANGER", "QUIET"].includes(
+          r.move_status,
+        ) &&
+        d.watch[m === "base_me" ? "Base" : "Extra-Patient"] ===
+          (r.trend ? "PASS" : "FAIL") &&
+        d.watch.Credit === (r.credit ? "PASS" : "FAIL"),
+      m + " alert state",
+    );
+  }
+}
 function validateInputs(s, d, day) {
   fields(s, inputKeys, "Core input fields");
   fields(
@@ -40,6 +227,7 @@ function validateInputs(s, d, day) {
       "rates_max",
       "sources",
       "price_dates",
+      "observedAt",
       "cross_check",
       "yahoo_prints",
       "near_tie_quotes",
@@ -47,6 +235,9 @@ function validateInputs(s, d, day) {
     "diagnostic fields",
   );
   check(s.day === day && indexByDay.has(day), "market session");
+  check(positive(s.spy), "SPY close");
+  const stale = lagging(d.price_dates, day);
+  if (stale.length) check(false, stale.map(lagLabel).join(" · "));
   for (const k of ["spy", "sma", "y10", "vix", "move", "vixMA", "moveMA"])
     check(
       positive(s[k]),
@@ -202,7 +393,7 @@ function validateDecision(d, mode, clock, locked, lockedAt, previous) {
 function validateSnapshot(b, now, previous = null) {
   fields(
     b,
-    "day inputs issues as_of diagnostics locked hold decisions lastLocked lockedAt authority projections refreshing serverTime version t11Start t11LastTrigger t11SessionsElapsed t11SessionsRemaining feed_edition mode reading_date_et share_in_force_pct decision_date_et next_decision_date_et projected_share_pct score_secondary result summary stale missed_closes expires_at warnings alerts_paused can_review".split(
+    "day inputs issues as_of diagnostics locked hold decisions lastLocked lockedAt authority projections refreshing serverTime version t11Start t11LastTrigger t11SessionsElapsed t11SessionsRemaining feed_edition mode reading_date_et share_in_force_pct decision_date_et next_decision_date_et projected_share_pct score_secondary result summary stale missed_closes expires_at warnings alerts_paused can_review engineVersion releaseVersion inputConventions staleSeries governingPolicy can_set_policy daily allocations activeEquityPct targetEquityPct equityPct tbillsPct".split(
       " ",
     ),
     "snapshot fields",
@@ -248,6 +439,8 @@ function validateSnapshot(b, now, previous = null) {
   validateInputs(b.inputs, b.diagnostics, b.day);
   fields(b.decisions, modes, "decision modes");
   fields(b.projections, modes, "projection modes");
+  checkObservation(b, previous);
+  validateDaily(b, clock);
   for (const m of modes) {
     validateDecision(
       b.decisions[m],
@@ -259,7 +452,7 @@ function validateSnapshot(b, now, previous = null) {
     );
     check(
       shareValid(b.projections[m]) &&
-        b.projections[m] === model(b.inputs, m).projected_share_pct,
+        b.projections[m] === b.daily.results[m].projected_share_pct,
       m + " projection",
     );
   }
@@ -293,7 +486,7 @@ function validateSnapshot(b, now, previous = null) {
       b.share_in_force_pct === d.share_in_force_pct,
     "confirmed share or decision date",
   );
-  const r = model(b.inputs, b.mode, et(clock).day);
+  const r = b.daily.results[b.mode];
   fields(b.result, Object.keys(r), "result fields");
   check(
     b.projected_share_pct === r.projected_share_pct &&

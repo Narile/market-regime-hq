@@ -156,6 +156,7 @@ async function recordTie(db, snap, q, now) {
 }
 async function verifyObservation(env, snap, now, review = false) {
   validateInputs(snap.inputs, snap.diagnostics, snap.day);
+  checkObservation(snap);
   check(
     instant(snap.as_of) <= now &&
       instant(snap.as_of) >=
@@ -166,7 +167,7 @@ async function verifyObservation(env, snap, now, review = false) {
   if (
     !snap.locked ||
     !isME(snap.day) ||
-    (!review && !model(snap.inputs).near_tie)
+    (!review && !dailyState(snap.inputs).results.base_me.near_tie)
   )
     return;
   ensure(now < fillTime(snap.day), "NEAR-TIE · Execution window passed");

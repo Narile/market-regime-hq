@@ -33,7 +33,7 @@ const api = Function(
       .map((k) => read("worker/" + k + ".js"))
       .join("\n")
       .split("export default")[0] +
-    ";return {chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts);
 prepareBaseline(initial, data("seed/t11-history"), api.replayRadar);
 export function setup() {
@@ -48,6 +48,7 @@ export function setup() {
   db.exec(read("drizzle/0007_settlement.sql"));
   db.exec(read("drizzle/0008_launch.sql"));
   db.exec(read("drizzle/0009_chart_breadth.sql"));
+  db.exec(read("drizzle/0010_snapshot_guards.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {
@@ -63,10 +64,46 @@ export function setup() {
       headers: { "Content-Type": "application/json", origin: server, ...extra },
     });
   const env = { DB, HQ_FEEDBACK_OWNER: "owner@example.org" };
-  const send = (p, v, headers, now = 1798243200) =>
+  const send = (p, v, headers, now = 1798311600) =>
     api.route(req(p, v, headers), env, ctx, now);
   return { env, send, req, ctx, db, pending };
 }
 const spec = data("seed/spec"),
   ts = (s) => Date.parse(s) / 1000;
 export { api, initial, charts, sessions, spec, ts };
+
+// Roll a synthetic reading to an actual exchange session, including its evidence.
+export function datedReading(day, patch = {}, locked = true) {
+  const value = structuredClone(initial),
+    s = value.inputs,
+    d = value.diagnostics;
+  if (day !== initial.day) {
+    value.day = day;
+    const close = sessions.find((row) => row[0] === day)[2];
+    value.as_of = new Date(
+      (close + (locked ? 900 : -1800)) * 1000,
+    ).toISOString();
+    d.tnx_at = new Date((close - (locked ? 60 : 1860)) * 1000).toISOString();
+    for (const key in d.price_dates) d.price_dates[key] = day;
+    Object.assign(s, {
+      day,
+      t11Start: null,
+      t11LastTrigger: null,
+      t11SessionsElapsed: 0,
+      t11SessionsRemaining: 0,
+    });
+  }
+  Object.assign(s, patch);
+  if (s.epPassCount == null || Object.hasOwn(patch, "epPct")) {
+    s.epPassCount = Math.round((s.epPct * 126) / 100);
+    s.epPct = (100 * s.epPassCount) / 126;
+  }
+  for (const k of ["hyg", "lqd"])
+    if (Object.hasOwn(patch, k)) {
+      const c = d.credit[k.toUpperCase()];
+      c.adjusted_pct = s[k];
+      c.end_adj = c.start_adj * (1 + s[k] / 100);
+    }
+  value.locked = locked;
+  return value;
+}

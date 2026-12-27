@@ -34,7 +34,7 @@ const presets = [
   "Fail + Rate Stress",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:465:verified";
+const storeKey = "regime:482:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -97,7 +97,7 @@ function renderEod() {
     "aria-label",
     el.textContent + " · Inspect market data and ledger",
   );
-  el.title = el.getAttribute("aria-label");
+  el.title = el.getAttribute("aria-label") + " · " + feedScope();
   el.replaceChildren(
     Object.assign(document.createElement("span"), {
       textContent: el.textContent,
@@ -116,8 +116,26 @@ function renderEod() {
     (verified ? "green" : eod?.state === "checking" ? "sky" : "amber");
 }
 $("eodStatus").onclick = showVerification;
+function feedScope() {
+  const scope =
+    eod?.state === "verified"
+      ? "Latest closes dual-verified: SPY, HYG, LQD"
+      : "Dual verification unavailable";
+  const reason =
+    quarantineReason || bundle?.staleSeries?.map(lagLabel).join(" · ");
+  return [scope, "VIX, MOVE, 10Y · Single-Source", reason]
+    .filter(Boolean)
+    .join(" · ");
+}
+function governing(m = mode) {
+  return (bundle?.governingPolicy ?? "base_me") === m;
+}
+function policyName(m) {
+  return m === "base_me" ? "Month-End Model" : "Low-Turnover Sleeve";
+}
 function eodDetails() {
   return (
+    para(feedScope()) +
     row("ETF cross-check", eodLabel(eod)) +
     (eod?.checked_at
       ? row(
@@ -171,6 +189,11 @@ function warningBar(v) {
   if ($("exitSim")) $("exitSim").onclick = reset;
 }
 function context() {
+  if (!current) {
+    $("dialogContext").textContent =
+      "Decision Withheld — Hold Prior Allocation";
+    return;
+  }
   const v = current;
   if (clientView()) return clientContext(v);
   $("dialogContext").innerHTML =
@@ -255,16 +278,40 @@ function allocationText(d) {
   );
 }
 function render() {
-  if (!bundle) return;
+  if (!bundle) {
+    if (quarantineReason) {
+      $("loading").hidden = true;
+      $("hero").hidden = $("dashboard").hidden = true;
+      renderEod();
+      warningBar({
+        warnings: [
+          "Decision Withheld — Hold Prior Allocation · " + quarantineReason,
+        ],
+      });
+    }
+    return;
+  }
   if (breadth && breadth.day !== closingSession()) breadth = null;
   current = viewOf(bundle, mode, now(), sim);
-  if (quarantineReason)
-    current.warnings.unshift(
-      "DATA QUARANTINED — INVALID PAYLOAD · " + quarantineReason,
+  if (quarantineReason || bundle.offline) {
+    current.withheld = quarantineReason || "Live decision unavailable";
+    // One persistent warning, even when the last valid response also missed a lock.
+    current.warnings = current.warnings.filter(
+      (t) => !t.startsWith("STALE —") && !t.startsWith("Decision Withheld"),
     );
+    current.warnings.unshift(
+      "Decision Withheld — Hold Prior Allocation · " +
+        (quarantineReason ? "DATA QUARANTINED — INVALID PAYLOAD · " : "") +
+        current.withheld +
+        (current.health.missed
+          ? " · STALE — NEW LOCKS SUSPENDED"
+          : " · New locks suspended"),
+    );
+  }
   if (
     eod?.state === "verified" &&
-    (bundle.hold ||
+    (bundle.staleSeries.length ||
+      bundle.hold ||
       bundle.issues.length ||
       !breadth ||
       breadthFromCache ||
@@ -292,6 +339,12 @@ function render() {
   $("dashboard").hidden = false;
   $("hero").hidden = false;
   $("simToggle").disabled = false;
+  $("basePolicy").textContent = governing("base_me")
+    ? "Governing Policy"
+    : "Comparison Only";
+  $("epPolicy").textContent = governing("extra_patient_me")
+    ? "Governing Policy"
+    : "Comparison Only";
   $("btnBase").setAttribute("aria-pressed", String(!ep));
   $("btnEP").setAttribute("aria-pressed", String(ep));
   waitingForClose = settlingClose(v, bundle, now(), sim);
@@ -341,6 +394,9 @@ function render() {
       "% of range",
   );
   $("move").innerHTML = t11Card(s, r);
+  $("move").dataset.state = r.move_status;
+  if ($("alertWatch")) $("alertWatch").innerHTML = watchMarkup();
+  if ($("settingsFeed")) $("settingsFeed").innerHTML = eodDetails();
   renderBreadth();
   if ($("sheet").open) {
     context();
@@ -426,7 +482,16 @@ async function api(path, post) {
         }
       : {}),
   });
-  if (!resp.ok) throw Error("Unavailable");
+  if (!resp.ok) {
+    if (path === "regime-snapshot" && resp.status === 422) {
+      const error = await resp.json();
+      check(
+        false,
+        typeof error?.error === "string" ? error.error : "Invalid snapshot",
+      );
+    }
+    throw Error("Unavailable");
+  }
   const primary = [
     "sector-breadth",
     "eod-cross-check",
@@ -468,8 +533,13 @@ async function api(path, post) {
             Object.values(data.watch).every((x) => typeof x === "string"),
           "Regime alerts",
         );
-    } else if (path === "feedback")
-      check(data?.ok === true, "Feedback response");
+    } else if (path === "policy")
+      check(
+        modes.includes(data?.governingPolicy) &&
+          data.governingPolicy === post.mode,
+        "Governing Policy",
+      );
+    else if (path === "feedback") check(data?.ok === true, "Feedback response");
     else
       check(
         path === "vendor-review" &&
@@ -495,7 +565,7 @@ let lastValid = null,
   liveMode = "base_me";
 function quarantine(reason) {
   quarantineReason = reason;
-  bundle = { ...(lastValid || fallback), suspended: true };
+  bundle = lastValid ? { ...lastValid, suspended: true } : null;
   eod = { state: "single" };
 }
 async function refresh(manual = false) {
@@ -525,10 +595,15 @@ async function refresh(manual = false) {
   };
   try {
     candidate = test(live, (b) => {
+      if (Array.isArray(b?.staleSeries) && b.staleSeries.length)
+        check(false, b.staleSeries.map(lagLabel).join(" · "));
       validateSnapshot(b, now(), lastValid);
       check(b.mode === "base_me", "Unexpected authority");
       const issue = b.issues.find((x) => x.startsWith("DATA QUARANTINED"));
-      check(!issue, issue?.split(" · ").at(-1));
+      check(
+        !issue,
+        issue?.replace("DATA QUARANTINED — INVALID PAYLOAD · ", ""),
+      );
       return b;
     });
     verified = test(comparison, (q) => {
@@ -575,9 +650,11 @@ async function refresh(manual = false) {
         bundle = candidate;
         cache(storeKey, JSON.stringify(candidate));
       } else {
-        bundle = { ...(lastValid || fallback), offline: true };
-        if (!lastValid)
-          bundle.issues = ["Reference data only · connection unavailable"];
+        if (!lastValid) {
+          quarantine("Live snapshot unavailable");
+          return;
+        }
+        bundle = { ...lastValid, offline: true, suspended: true };
       }
       if (computed) cache(breadthKey, JSON.stringify(computed));
       eod = verified || { state: "single" };
@@ -600,9 +677,9 @@ async function refresh(manual = false) {
     breadthBusy = false;
     syncing = false;
     $("sync").disabled = false;
-    if (!sim && !$("editor").hidden && !$("simError").textContent)
+    if (bundle && !sim && !$("editor").hidden && !$("simError").textContent)
       populateLive();
-    if (sim && !sim.stale && matchesLive(sim.inputs)) {
+    if (bundle && sim && !sim.stale && matchesLive(sim.inputs)) {
       sim = null;
       populateLive();
     }
@@ -1135,9 +1212,10 @@ function inspection(key) {
   const { inputs: s, result: r, health: h, decision: d, date } = current;
   const ep = mode === "extra_patient_me",
     diagnostics = bundle.diagnostics;
-  const authority = ep
-    ? "Extra-Patient is tracked in parallel only. Base governs live execution."
-    : "Core Base is the sole live authority.";
+  const authority =
+    policyName(bundle.governingPolicy) +
+    " is the Governing Policy." +
+    (governing() ? "" : " This model is Comparison Only.");
   const creditMethod =
     "Each 63-session total return is 100 × (latest adjusted close ÷ adjusted close 63 sessions ago − 1). HYG return − 0.42 × LQD return must be strictly positive.";
   const trendMethod = ep
@@ -1511,6 +1589,19 @@ document.querySelectorAll("[data-inspect]").forEach((btn) => {
     }
   };
 });
+function watchMarkup() {
+  return Object.entries(bundle.daily.watch)
+    .map(([k, x]) =>
+      k === "T11"
+        ? '<div id="alertVolatility" data-state="' +
+          esc(x) +
+          '">' +
+          row("Volatility Stress", readerText(x)) +
+          "</div>"
+        : row(readerText(k), readerText(x)),
+    )
+    .join("");
+}
 $("alerts").onclick = async () => {
   if (!bundle) return;
   const id = dialog("Regime alerts", para("Retrieving server activity…"));
@@ -1542,18 +1633,20 @@ $("alerts").onclick = async () => {
         "Actual readings only. The pre-close watch runs 30 minutes before the final session close of the month for both modes.",
       ) +
       row("Delivery", ["In-app", ...f.channels].join(" · ")) +
-      (f.paused ? badge("Check feed warnings", "red") : "") +
+      (bundle.stale || bundle.suspended
+        ? badge("Check feed warnings", "red")
+        : "") +
       "<h3>Monitored readings</h3>" +
-      Object.entries(f.watch)
-        .map(([k, x]) => row(readerText(k), readerText(x)))
-        .join("") +
+      '<div id="alertWatch">' +
+      watchMarkup() +
+      "</div>" +
       "<h3>Recent changes</h3>" +
       (items || para("No changes recorded yet.")) +
       '<button id="alertPreview">Preview a rate change</button><div id="previewOut" role="status"></div>';
     $("alertPreview").onclick = async () => {
       const x = sim?.inputs ?? {
         ...bundle.inputs,
-        t65: bundle.inputs.t65 > 80 ? 40 : 92,
+        t65: bundle.daily.previewRate,
       };
       const v = { ...x, mode };
       if (!x.ratioInput) {
@@ -1583,10 +1676,33 @@ $("settings").onclick = () => {
   const d = bundle.diagnostics;
   dialog(
     "Settings",
-    "<h3>Feed status</h3>" +
+    "<h3>Governing Policy</h3>" +
+      (bundle.can_set_policy && !bundle.offline && !bundle.suspended
+        ? '<div class="policy-choices">' +
+          modes
+            .map(
+              (m) =>
+                '<button type="button" data-policy="' +
+                m +
+                '" aria-pressed="' +
+                governing(m) +
+                '">' +
+                policyName(m) +
+                "</button>",
+            )
+            .join("") +
+          '</div><button id="savePolicy" disabled>Save policy</button><div role="status" id="policyResult"></div>'
+        : row("Governing Policy", policyName(bundle.governingPolicy)) +
+          '<a href="/signin-with-chatgpt?return_to=%2F%3Fmode%3Dquant" target="_top">Sign in as owner to change</a>') +
+      para(
+        "The other model is for comparison only. This setting changes labels for everyone. It places no orders.",
+      ) +
+      "<h3>Feed status</h3>" +
       row("Reading", bundle.day + " ET") +
       row("Primary", d.sources.HYG + " · Free feed") +
+      '<div id="settingsFeed">' +
       eodDetails() +
+      "</div>" +
       row("Near-tie quotes", "Yahoo Finance + Tiingo EOD") +
       row("Independent check", "Nasdaq prices + iShares distributions") +
       row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", prettyTime(d.tnx_at)) +
@@ -1640,6 +1756,36 @@ $("settings").onclick = () => {
         "Market data can be delayed. Verify important readings with your broker.",
       ),
   );
+  if ($("savePolicy")) {
+    const choices = Array.from(document.querySelectorAll("[data-policy]"));
+    const save = $("savePolicy"),
+      status = $("policyResult");
+    let selected = bundle.governingPolicy;
+    for (const button of choices)
+      button.onclick = () => {
+        selected = button.dataset.policy;
+        choices.forEach((b) =>
+          b.setAttribute("aria-pressed", String(button === b)),
+        );
+        save.disabled = governing(selected);
+      };
+    save.onclick = async () => {
+      save.disabled = true;
+      choices.forEach((b) => (b.disabled = true));
+      try {
+        const answer = await api("policy", { mode: selected });
+        if (answer.governingPolicy !== selected) throw Error();
+        await refresh();
+        if (!governing(selected)) throw Error();
+        $("sheet").close();
+        note("Governing Policy · " + policyName(selected));
+      } catch {
+        status.textContent =
+          "Unable to verify the policy. Refresh and check Settings.";
+        choices.forEach((b) => (b.disabled = false));
+      }
+    };
+  }
   if ($("reviewPrices"))
     $("reviewPrices").onclick = async () => {
       const reason = $("resolution").value.trim(),
@@ -1720,20 +1866,6 @@ function boot() {
   if (saved) {
     try {
       const cached = JSON.parse(saved);
-      // 4.6.6 stamped this identical model with the presentation release.
-      // Normalize that local metadata only. Validate every field before use.
-      if (cached?.version === "4.6.6" && spec.engineVersion === "v4.6.5") {
-        check(
-          typeof cached.summary === "string" &&
-            cached.summary.includes(" · v4.6.6\n"),
-          "Cached release",
-        );
-        cached.version = VERSION;
-        cached.summary = cached.summary.replace(
-          " · v4.6.6\n",
-          " · " + spec.engineVersion + "\n",
-        );
-      }
       lastValid = validateSnapshot(cached, now());
     } catch (e) {
       quarantine(e.invalidPayload ? e.message : "Cached snapshot");

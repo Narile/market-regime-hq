@@ -152,7 +152,7 @@ function t11(s) {
     t11SessionsRemaining: remaining,
   };
 }
-function model(input, mode = "base_me", date = input.day) {
+function model(input, mode = "base_me", date = input.day, radar = t11(input)) {
   const s = input,
     ep = modeOf(mode) === "extra_patient_me";
   const trend_diff = percentChange(s.spy, s.sma);
@@ -187,7 +187,7 @@ function model(input, mode = "base_me", date = input.day) {
         : rates.gt_80_pct_pts;
   const rawCtx = flags.t18 ? 0 : calPts + ratePts;
   const bonus = Math.round((rawCtx * t.span) / 30);
-  const radar = t11(s);
+
   return {
     ...flags,
     score: t.floor + bonus,
@@ -312,8 +312,12 @@ function viewOf(bundle, mode, now, sim = null) {
     health.locksSuspended = true;
   }
   const inputs = sim?.inputs || bundle.inputs;
-  const date = sim ? inputs.day : et(now).day;
-  const result = model(inputs, mode, date);
+  const date = sim ? inputs.day : (bundle.daily?.calendarDate ?? et(now).day);
+  // Live responses have passed validation. Only standalone fixtures and simulations evaluate locally.
+  const result =
+    sim || !bundle.serverTime
+      ? model(inputs, mode, date)
+      : bundle.daily.results[mode];
   const warnings = [];
   if (bundle.hold) {
     health.stale = true;
@@ -343,7 +347,32 @@ function viewOf(bundle, mode, now, sim = null) {
   if (bundle.offline) warnings.push("OFFLINE · Cached reading");
   if (result.near_tie && isME(inputs.day))
     warnings.push("NEAR-TIE · VERIFY QUOTE");
-  return { mode, inputs, date, result, decision, health, warnings };
+  const governingPolicy = bundle.governingPolicy ?? "base_me";
+  const missing =
+    lastME(now) > decision.decision_date_et &&
+    lastME(now) !== decision.pending?.day;
+  const withheld =
+    (bundle.hold ? bundle.hold.message + " · " + bundle.hold.day : "") ||
+    bundle.staleSeries?.map(lagLabel).join(" · ") ||
+    (missing
+      ? health.issues.join(" · ") ||
+        "Missing month-end decision · " + lastME(now)
+      : "");
+  if (withheld) {
+    warnings.push("Decision Withheld — Hold Prior Allocation · " + withheld);
+    if (shareValid(decision.share_in_force_pct)) health.withdraw = false;
+  }
+  return {
+    mode,
+    inputs,
+    date,
+    result,
+    decision,
+    health,
+    warnings,
+    governingPolicy,
+    withheld,
+  };
 }
 function summary(v) {
   const { decision: d, inputs: s, result: r, mode, health: h, warnings } = v;
@@ -361,8 +390,12 @@ function summary(v) {
       (d?.decision_date_et || "unavailable") +
       " · Next decision " +
       (d?.next_decision_date_et || "pending"),
-    ...(mode === "extra_patient_me"
-      ? ["Parallel tracking only. Base governs live execution."]
+    ...(mode !== (v.governingPolicy ?? "base_me")
+      ? [
+          "Comparison Only · " +
+            modeName(v.governingPolicy ?? "base_me") +
+            " governs.",
+        ]
       : []),
     ...(h.stale ? [] : [executionText(d)]),
     "Projected, not in force · " +
@@ -377,48 +410,4 @@ function summary(v) {
       "%)",
     "Secondary score · " + r.score + "/100 · " + r.tier + " · Not a % of stock",
   ].join("\n");
-}
-function watch(s) {
-  const a = model(s),
-    b = model(s, "extra_patient_me");
-  return {
-    T65: a.t65_gate ? "ACTIVE" : "CLEAR",
-    "T65 · Extra-Patient": b.t65_gate ? "ACTIVE" : "CLEAR",
-    September: a.t18 ? "FLOOR" : "OFF",
-    T62: a.t62 ? "ON" : "OFF",
-    T11: a.move_status,
-    Base: a.trend ? "PASS" : "FAIL",
-    "Extra-Patient": b.trend ? "PASS" : "FAIL",
-    Credit: a.credit ? "PASS" : "FAIL",
-  };
-}
-function changes(old, s) {
-  const a = watch(old),
-    b = watch(s),
-    m = model(s);
-  const desc = {
-    T65: s.t65.toFixed(2) + "% of 63-day range",
-    "T65 · Extra-Patient": s.t65.toFixed(2) + "% of 63-day range",
-    September: "September floor",
-    T62: "Year 3 Jan–Jun",
-    Base: signed(m.trend_diff) + "% vs 200d SMA",
-    "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
-    Credit: signed(m.credit_bps) + " bps",
-    T11:
-      m.move_gap == null || m.vix_gap == null
-        ? m.move_status
-        : "756d gaps · VIX " +
-          signed(m.vix_gap) +
-          " · MOVE " +
-          signed(m.move_gap) +
-          " · informational only",
-  };
-  return Object.keys(a)
-    .filter((k) => a[k] !== b[k])
-    .map((signal) => ({
-      signal,
-      before: a[signal],
-      after: b[signal],
-      reading: desc[signal],
-    }));
 }

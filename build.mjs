@@ -14,17 +14,43 @@ if (!manifest.project_id || manifest.d1 !== "DB")
 const spec = json("seed/spec.json"),
   initial = json("seed/close.json"),
   sessions = json("seed/sessions.json");
-const { engineVersion, uiVersion } = spec;
+const { engineVersion, uiVersion, releaseVersion } = spec;
 if (
   engineVersion !== "v" + spec.version ||
   !/^v\d+\.\d+\.\d+(?:-[a-z0-9-]+)?$/.test(uiVersion)
 )
   throw Error("Invalid engine or UI version");
+const release = json("evidence/release482.json");
+const parity = json("evidence/parity482.json");
+if (
+  release.releaseVersion !== releaseVersion ||
+  release.engineVersion !== engineVersion ||
+  release.changes_the_share !== false ||
+  parity.changes_the_share !== false ||
+  parity.rows.length !== 233 ||
+  new Set(parity.rows.map((row) => row.day.slice(0, 7))).size !== 233 ||
+  !parity.rows.every(
+    (row) =>
+      row.before.length === 2 &&
+      JSON.stringify(row.before) === JSON.stringify(row.after),
+  ) ||
+  createHash("sha256")
+    .update(readFile("evidence/parity482.json"))
+    .digest("hex") !== release.parity.sha256
+)
+  throw Error("Release and paired replay evidence do not match");
+const releaseLine = [
+  releaseVersion,
+  release.verifiedUtc,
+  "engineVersion: " + engineVersion,
+  "changes_the_share: no",
+  "233/233 parity verified",
+].join(" | ");
 const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
 const themeHead =
-  `<meta name="application-version" content="${uiVersion}"><meta name="engine-version" content="${engineVersion}">` +
+  `<meta name="release-version" content="${releaseVersion}"><meta name="application-version" content="${uiVersion}"><meta name="engine-version" content="${engineVersion}">` +
   "<script>" +
   read("app/themes.js") +
   "</script>";
@@ -34,6 +60,7 @@ const file = (name) => {
     .replace("{{iconData}}", () =>
       readFile("client/hq-192.png").toString("base64"),
     )
+    .replaceAll("{{releaseLine}}", releaseLine)
     .replaceAll("{{uiVersion}}", uiVersion)
     .replaceAll("{{uiRelease}}", uiVersion.split("-")[0])
     .replaceAll("{{engineVersion}}", engineVersion);
@@ -114,6 +141,7 @@ const tests = spec.qa_parity_test_vectors.map((v) => {
   };
 });
 const clientSpec = {
+  releaseVersion: spec.releaseVersion,
   engineVersion,
   uiVersion,
   c06: spec.tier_3_tactical_radar_info_only.signals.c06,
@@ -235,6 +263,8 @@ const files = {
         version: spec.version,
         engineVersion,
         uiVersion,
+        releaseVersion,
+        release,
         automated: {
           vectors: tests,
           checks: spec.audit_acceptance_tests.map((x) => ({
@@ -317,7 +347,7 @@ cpSync("drizzle", "dist/drizzle", { recursive: true });
 write("dist/server/index.js", code);
 console.log(
   "HQ",
-  uiVersion,
+  releaseVersion,
   "· engine",
   engineVersion,
   "· 6/6 scores, tiers and projections ·",

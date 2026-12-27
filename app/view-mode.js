@@ -55,8 +55,7 @@ function installViewPicker() {
   apply();
 }
 function clientContext(v) {
-  const label =
-    mode === "base_me" ? "Month-End" : "Low-Turnover · Comparison only";
+  const label = policyName(mode) + (governing() ? "" : " · Comparison only");
   $("dialogContext").innerHTML =
     (v.warnings.length
       ? '<div class="amber">' +
@@ -102,10 +101,13 @@ function badgeCount(info) {
   return info.rows_verified + " of " + info.rows + " verified";
 }
 function clientFeedText() {
-  return eod?.state === "verified"
-    ? head("Market close", shortDate(eod.day) + " · Verified", "green") +
+  return (
+    para(feedScope()) +
+    (eod?.state === "verified"
+      ? head("Market close", shortDate(eod.day) + " · Verified", "green") +
         para(
           "Yahoo Finance and Tiingo reported prices for the same trading day across all 12 funds. The price differences were within the allowed limits. Yahoo supplies the market indexes.",
         )
-    : para(eodLabel(eod) + ". The two-source check is incomplete.");
+      : para(eodLabel(eod) + ". The two-source check is incomplete."))
+  );
 }

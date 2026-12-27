@@ -246,7 +246,7 @@ function fromCore(row) {
     ep_pct_126d: s.epPct,
     hyg_63d_tr: s.hyg,
     lqd_63d_tr: s.lqd,
-    credit_spread: adjustedSpread(s.hyg, s.lqd),
+    credit_spread: r.credit_spread ?? adjustedSpread(s.hyg, s.lqd),
     tnx_yield: s.y10,
     t65_range_pct: s.t65,
     t18_active: r.t18,
@@ -438,7 +438,7 @@ async function settleLedger(env, now, day, check, clock = () => now) {
     disputed = false;
   if (
     isME(day) &&
-    model(locked.inputs).near_tie &&
+    (locked.daily ?? dailyState(locked.inputs)).results.base_me.near_tie &&
     check?.slot > locked.diagnostics.near_tie_quotes?.slot &&
     now < fillTime(day)
   ) {
@@ -495,9 +495,9 @@ async function settleLedger(env, now, day, check, clock = () => now) {
     const coreFields = fromCore(row);
     if (correction) coreFields.near_tie_quotes = JSON.stringify(correction);
     if (archived)
-      coreFields.t11_state = t11(
+      coreFields.t11_state = dailyState(
         currentPayload(JSON.parse(row.snapshot)).inputs,
-      ).move_status;
+      ).watch.T11;
     entries.push({
       ...coreFields,
       ...meta,

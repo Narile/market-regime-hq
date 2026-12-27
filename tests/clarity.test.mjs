@@ -64,7 +64,10 @@ test("December projection, pending order and activation follow NYSE closes acros
   );
   const active = clock(source, at).v;
   assert.equal(active.decision.share_in_force_pct, 50);
-  assert.equal(effectiveCloseText(active, at, null), "New Locks Suspended");
+  assert.equal(
+    effectiveCloseText(active, at, null),
+    "Model Target Effective (Assumes Execution)",
+  );
 });
 
 test("Only a routine lock delay uses the 16:00–16:30 ET message, in winter and summer", () => {
@@ -91,7 +94,7 @@ test("Only a routine lock delay uses the 16:00–16:30 ET message, in winter and
       );
       assert(v.health.locksSuspended);
       assert.equal(v.decision.share_in_force_pct, 0);
-      assert.equal(effectiveCloseText(v, t, null), "New Locks Suspended");
+      assert.equal(effectiveCloseText(v, t, null), "Hold prior allocation");
     }
     const expired = clock(source, at + 1800);
     assert.equal(expired.waiting, false);

@@ -1,6 +1,18 @@
-# Market Regime HQ v4.8.1-tearsheet · Yahoo Finance and Tiingo
+# Market Regime HQ v4.8.2-hardened · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
+
+## v4.8.2-hardened
+
+The calculation engine remains v4.6.5. The interface retains v4.8.1-tearsheet. The server stores both modes, their alert states, near-tie flags and the volatility window on one dated observation. The public snapshot separates release, interface and engine versions. Server and browser check the decision evidence and allocation totals. The November 2026 manual handoff remains explicit. The client uses the simulator calculator only for scenarios and self-tests.
+
+The owner can designate a governing policy in Settings in Quant view. This persists in policy482 for all viewers. It changes the policy labels only. Both allocations continue to be recorded. No trade is executed. The default policy is Month-End. The owner endpoint uses the same trusted Sites identity and origin checks as the existing review endpoint. To record a display note, the owner can POST a JSON object with original_sha256 and reason to /api/display-correction. The append-only annotations appear in displayCorrections on /api/ledger/verify and are outside the sealed settlement CSV.
+
+Reproduce the allocation comparison with `node scripts/parity482.mjs <directory>` using the three Yahoo Finance v8 daily responses named SPY.json, HYG.json and LQD.json. The capture uses period1=1104537600, period2=1796083200 and adjusted closes. The report in evidence/parity482.json lists input digests, the pre-hardening commit and both allocation vectors for every eligible month-end. This is a same-input regression across versions. No historical trades are inferred.
+
+Run `npm test`, `npm run test:ui` and `node tests/themes.cjs` before release. Run `node scripts/check-deploy.mjs` before packaging a backend deployment. Hold deployments from December 29, 2026 at midnight Eastern through January 4, 2027 at 4 p.m. Eastern. Data collection, settlement and receipts continue on schedule.
+
+The rollback point is Sites version 20 and the annotated tag v4.8.1-pre-hardening. Restore the exact source with `git worktree add --detach ../hq-481-rollback v4.8.1-pre-hardening`. A matching Git bundle, source archive, production package and checksum manifest are in /workspace/backups. Restore the prior application without rolling back the live database or removing receipts.
 
 ## v4.8.1-tearsheet
 

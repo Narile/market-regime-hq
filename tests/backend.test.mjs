@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setup, api, initial, charts, sessions, spec, ts } from "./helpers.mjs";
+import {
+  datedReading,
+  setup,
+  api,
+  initial,
+  charts,
+  sessions,
+  spec,
+  ts,
+} from "./helpers.mjs";
 test("Feedback stored once, escaped in owner-only inbox, inaccessible to other testers", async () => {
   const { send, db } = setup();
   const f = {
@@ -43,18 +52,13 @@ test("Feedback stored once, escaped in owner-only inbox, inaccessible to other t
   assert.equal((await send("/api/feedback", { ...f, score: "0" })).status, 422);
 });
 
-const stamp = ts("2026-12-25T16:00Z"),
+const stamp = ts("2026-12-26T17:00Z"),
   base = {
     ...initial,
     decisions: api.startingDecisions(),
     lastLocked: initial.day,
   };
-const snap = (day, patch = {}, locked = true) => ({
-  ...initial,
-  day,
-  locked,
-  inputs: { ...initial.inputs, day, ...patch },
-});
+const snap = datedReading;
 const view = (t, mode = "base_me", b = base) => api.viewOf(b, mode, ts(t));
 test("Six handoff scores, tiers and projections via actual API, no write from simulator", async () => {
   const { send, db } = setup();
@@ -117,15 +121,15 @@ test("A2 neutral text, persistent warning precedence and exact decision context 
     );
   }
 });
-test("A3 first missed NYSE close, holiday, missing decision withdrawal and offline rollover", () => {
+test("A3 first missed NYSE close, holiday, missing decision prior hold and offline rollover", () => {
   assert.equal(view("2026-12-28T20:59:59Z").health.stale, false);
   const v = view("2026-12-28T21:00Z");
   assert.equal(v.health.missed, 1);
   assert(v.health.stale);
   assert.match(api.summary(v), /^STALE — NEW LOCKS SUSPENDED/);
   const late = view("2026-12-31T21:00Z");
-  assert(late.health.withdraw);
-  assert.match(api.summary(late), /WITHDRAWN/);
+  assert(!late.health.withdraw);
+  assert.match(api.summary(late), /Decision Withheld — Hold Prior Allocation/);
   assert.equal(view("2027-01-01T04:59:59Z").result.score, 59);
   assert.equal(view("2027-01-01T05:00Z").result.score, 64);
   assert.equal(view("2027-07-01T03:59:59Z").result.t62, 1);
@@ -343,22 +347,18 @@ test("Missing source returns the last verified close with named fault; simulatio
   }
 });
 
-test("A4 unavailable MOVE leaves a verified decision and alerts active", async () => {
+test("Missing MOVE fails the observation guard without modifying either prior allocation", async () => {
   const {
-    send,
     env: { DB },
   } = setup();
   await api.seedClose(DB, stamp);
-  const day = "2026-12-31",
-    close = ts(day + "T21:15Z");
-  const s = snap(day, { move: null, moveMA: null });
-  s.issues = ["^MOVE MISSING"];
-  await api.saveReading(DB, close, s, initial, initial);
-  const v = await (await send("/api/regime-snapshot", null, {}, close)).json();
-  assert(!v.stale && !v.alerts_paused);
-  assert.equal(v.share_in_force_pct, 0);
-  assert.equal(v.decisions.base_me.pending.share, 50);
-  assert.deepEqual(v.warnings, ["MOVE MISSING"]);
+  const close = ts("2026-12-31T21:15Z");
+  const s = snap("2026-12-31", { move: null, moveMA: null });
+  await assert.rejects(
+    api.saveReading(DB, close, s, initial, initial),
+    /MOVE price/,
+  );
+  assert.deepEqual(await api.decisionsAt(DB, close), api.startingDecisions());
 });
 test("A2 old snapshots and queued alerts cannot restore removed readings", async () => {
   const { db, send, env } = setup();

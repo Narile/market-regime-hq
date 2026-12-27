@@ -76,10 +76,10 @@ function startingDecisions() {
     ]),
   );
 }
-async function decisionsAt(db, t) {
+async function decisionsAt(db, t, evidence = {}) {
   const q = await db
     .prepare(
-      "SELECT mode,reading_date_et AS day,projected_share_pct AS share, write_timestamp_utc AS lockedAt FROM book45 WHERE decision=1 AND NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=reading_date_et AND reviewed IS NULL) AND reading_date_et<=? ORDER BY reading_date_et DESC,row_id DESC LIMIT 100",
+      "SELECT mode,snapshot,reading_date_et AS day,projected_share_pct AS share, write_timestamp_utc AS lockedAt FROM book45 WHERE decision=1 AND NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=reading_date_et AND reviewed IS NULL) AND reading_date_et<=? ORDER BY reading_date_et DESC,row_id DESC LIMIT 100",
     )
     .bind(et(t).day)
     .all();
@@ -89,6 +89,43 @@ async function decisionsAt(db, t) {
       (row) => row.mode === m && sessions[indexByDay.get(row.day)][2] <= t,
     );
     const active = rows.find((row) => fillTime(row.day) <= t);
+    evidence[m] = {
+      active: { day: "2026-11-30", provenance: "manual_handoff" },
+    };
+    // Only the audited manual November handoff predates the stored input snapshots.
+    for (const row of new Set([active, rows[0]]))
+      if (row) {
+        const snap = JSON.parse(row.snapshot);
+        check(
+          snap.locked &&
+            snap.day === row.day &&
+            isME(row.day) &&
+            instant(row.lockedAt) >=
+              sessions[indexByDay.get(row.day)][2] + 900 &&
+            instant(row.lockedAt) < fillTime(row.day),
+          "decision date or lock",
+        );
+        validateInputs(snap.inputs, snap.diagnostics, row.day);
+        check(
+          shareValid(row.share) &&
+            row.share === snap.recorded?.projected_share_pct,
+          "decision targetEquityPct",
+        );
+        const { spy, sma, hyg, lqd, epPassCount } = snap.inputs;
+        evidence[m][row === active ? "active" : "pending"] = {
+          day: row.day,
+          provenance: "locked_core",
+          spy,
+          sma,
+          hyg,
+          lqd,
+          epPassCount,
+          dates: Object.fromEntries(
+            coreSymbols.map((k) => [k, snap.diagnostics.price_dates[k]]),
+          ),
+          targetEquityPct: row.share,
+        };
+      }
     if (active)
       out[m] = {
         share_in_force_pct: active.share,
@@ -122,7 +159,13 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
   );
   const i = indexByDay.get(snap.day);
   ensure(now >= sessions[i][2] + 900);
-  const r = model(snap.inputs, mode);
+  const daily = dailyState(snap.inputs);
+  const r = daily.results[mode];
+  check(
+    shareValid(d.share_in_force_pct) && shareValid(r.projected_share_pct),
+    "decision allocation",
+  );
+  if (isME(snap.day)) validateInputs(snap.inputs, snap.diagnostics, snap.day);
   const decision = isME(snap.day);
   if (decision)
     ensure(now < fillTime(snap.day), "Decision activation deadline");
@@ -147,7 +190,7 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
     VERSION,
     JSON.stringify(snap.diagnostics.sources),
     parent,
-    JSON.stringify({ ...snap, recorded: r }),
+    JSON.stringify({ ...snap, daily, recorded: r }),
     Number(decision),
     reason,
   ];
@@ -209,6 +252,7 @@ async function appendCorrection(
       row && (mode !== "base_me" || row.row_id === expectedRow),
       "Outdated correction request",
     );
+    checkObservation(snap, JSON.parse(row.snapshot));
     changes.push(bookRow(db, snap, mode, row, now, row.row_id, reason.trim()));
   }
   const jobs = await appendPair(db, changes);
@@ -311,7 +355,18 @@ async function saveReading(db, now, snap, last, prior, review = null) {
   const i = indexByDay.get(snap.day),
     countdown =
       indexByDay.get(isME(snap.day) ? snap.day : nextME(snap.day)) - i;
-  const queries = [];
+  checkObservation(snap, last);
+  snap = { ...snap, daily: dailyState(snap.inputs) };
+  const queries = symbols.map((k) => {
+    const at =
+      snap.diagnostics.observedAt?.[k] ??
+      (k === "^TNX" ? snap.diagnostics.tnx_at : snap.day + "T00:00:00Z");
+    return db
+      .prepare(
+        "INSERT INTO feed_clock482(ticker,observed,fetched) VALUES(?,?,?) ON CONFLICT(ticker) DO UPDATE SET observed=excluded.observed,fetched=excluded.fetched",
+      )
+      .bind(k, Date.parse(at), Date.parse(snap.as_of));
+  });
   if (snap.locked) {
     const confirmed = await decisionsAt(db, sessions[i][2]);
     if (review)
@@ -329,7 +384,7 @@ async function saveReading(db, now, snap, last, prior, review = null) {
       )),
     );
   }
-  const diffs = changes(last.inputs, snap.inputs).filter(
+  const diffs = changes(last.inputs, snap.inputs, snap.daily).filter(
     (v) => !calendarSignals.includes(v.signal),
   );
   const confirm = await db
@@ -370,7 +425,7 @@ async function saveReading(db, now, snap, last, prior, review = null) {
   queries.push(
     db
       .prepare(
-        "UPDATE sync45 SET finished=1,problem=NULL,intraday=? WHERE id=1 AND started=?",
+        "UPDATE sync45 SET finished=1,problem=NULL,stale_series=NULL,intraday=? WHERE id=1 AND started=?",
       )
       .bind(snap.locked ? null : JSON.stringify(snap), now),
   );
@@ -412,6 +467,7 @@ async function sync(env, now, prior, info, reader = observe) {
     .bind(now, info?.started ?? -1, now)
     .run();
   if (!lease.meta.changes) return;
+  let staleSeries = [];
   try {
     const staged =
       current.locked &&
@@ -429,8 +485,10 @@ async function sync(env, now, prior, info, reader = observe) {
       snap.day === current.day && snap.locked === current.locked,
       "observation session",
     );
-    await verifyObservation(env, snap, now);
+    staleSeries = lagging(snap.diagnostics?.price_dates, current.day);
     const last = info?.intraday ? JSON.parse(info.intraday) : prior;
+    checkObservation(snap, last);
+    await verifyObservation(env, snap, now);
     await saveReading(db, now, snap, last, prior);
   } catch (err) {
     if (err.code === "POLARITY" && current.locked) {
@@ -450,9 +508,9 @@ async function sync(env, now, prior, info, reader = observe) {
         : "Market data verification pending";
     await db
       .prepare(
-        "UPDATE sync45 SET finished=1,problem=? WHERE id=1 AND started=?",
+        "UPDATE sync45 SET finished=1,problem=?,stale_series=? WHERE id=1 AND started=?",
       )
-      .bind(reason, now)
+      .bind(reason, JSON.stringify(err.staleSeries ?? staleSeries), now)
       .run();
   }
 }
@@ -484,20 +542,75 @@ async function readBundle(env, now, active = true, clock = () => now) {
       "SELECT day,detected,details FROM discrepancies46 WHERE reviewed IS NULL ORDER BY day LIMIT 1",
     )
     .first();
-  const decisions = await decisionsAt(db, now);
+  const details = hold && JSON.parse(hold.details);
+  const disputed = details
+    ? [
+        details.primary.trend_diff >= 0 !== details.secondary.trend_diff >= 0 &&
+          "SPY trend",
+        details.primary.epPct >= 20 !== details.secondary.epPct >= 20 &&
+          "SPY low-turnover count",
+        details.primary.credit_spread > 0 !==
+          details.secondary.credit_spread > 0 && "HYG/LQD credit",
+      ].filter(Boolean)
+    : [];
+  const evidence = {};
+  const decisions = await decisionsAt(db, now, evidence);
   const lastLock = await db
     .prepare(
       "SELECT write_timestamp_utc AS at FROM book45 WHERE reading_date_et=? AND mode='base_me' ORDER BY row_id DESC LIMIT 1",
     )
     .bind(locked.day)
     .first();
+  const payload = currentPayload(snap);
+  const stale = lagging(payload.diagnostics.price_dates, payload.day);
+  if (stale.length)
+    throw Object.assign(Error(stale.map(lagLabel).join(" · ")), {
+      invalidPayload: true,
+      staleSeries: stale,
+    });
+  validateInputs(payload.inputs, payload.diagnostics, payload.day);
+  // Calendar points can change at midnight ET. The risk window belongs to the observation.
+  const daily =
+    payload.daily?.calendarDate === et(now).day
+      ? payload.daily
+      : dailyState(payload.inputs, et(now).day, payload.daily?.radar);
+  const policy = await db
+    .prepare("SELECT mode FROM policy482 WHERE id=1")
+    .first();
+  const projections = Object.fromEntries(
+    modes.map((m) => [m, daily.results[m].projected_share_pct]),
+  );
+  const allocations = Object.fromEntries(
+    modes.map((m) => {
+      const d = decisions[m],
+        activeEquityPct = d.share_in_force_pct;
+      return [
+        m,
+        {
+          evidence: evidence[m],
+          activeEquityPct,
+          targetEquityPct: d.pending?.share ?? projections[m],
+          equityPct: activeEquityPct,
+          tbillsPct: 100 - activeEquityPct,
+        },
+      ];
+    }),
+  );
   return {
-    ...currentPayload(snap),
+    ...payload,
+    engineVersion: spec.engineVersion,
+    releaseVersion: spec.releaseVersion,
+    inputConventions: conventions,
+    staleSeries: JSON.parse(info?.stale_series ?? "[]"),
+    governingPolicy: policy.mode,
+    can_set_policy: false,
+    daily,
+    allocations,
     hold: hold
       ? {
           day: hold.day,
-          message: mismatchMessage,
-          details: JSON.parse(hold.details),
+          message: [mismatchMessage, ...disputed].join(" · "),
+          details,
         }
       : null,
     issues,
@@ -505,9 +618,7 @@ async function readBundle(env, now, active = true, clock = () => now) {
     lastLocked: locked.day,
     lockedAt: lastLock.at,
     authority: "base_me",
-    projections: Object.fromEntries(
-      modes.map((m) => [m, model(snap.inputs, m).projected_share_pct]),
-    ),
+    projections,
     refreshing: !!info && !info.finished && now - info.started < 60,
     serverTime: stamp(now),
     version: VERSION,
@@ -519,6 +630,10 @@ function expose(b, mode, now) {
     h = v.health;
   return {
     ...b,
+    activeEquityPct: b.allocations[mode].activeEquityPct,
+    targetEquityPct: b.allocations[mode].targetEquityPct,
+    equityPct: b.allocations[mode].equityPct,
+    tbillsPct: b.allocations[mode].tbillsPct,
     inputs: b.inputs,
     t11Start: v.result.t11Start,
     t11LastTrigger: v.result.t11LastTrigger,
@@ -602,10 +717,10 @@ async function checkSource(env, now) {
       issues: s.issues,
       source: s.diagnostics.sources.HYG,
       tnx_at: s.diagnostics.tnx_at,
-      adjusted_spread: model(s.inputs).credit_spread,
+      adjusted_spread: dailyState(s.inputs).results.base_me.credit_spread,
       issuer_verified: true,
       radar: s.diagnostics.radar,
-      t11_state: t11(s.inputs).move_status,
+      t11_state: dailyState(s.inputs).watch.T11,
       move_available: s.inputs.move != null && s.inputs.moveMA != null,
       cross_check: s.diagnostics.cross_check.status,
       series: s.diagnostics.price_dates,

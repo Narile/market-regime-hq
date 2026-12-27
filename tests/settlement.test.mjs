@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { api, setup, initial, ts } from "./helpers.mjs";
+import { datedReading, api, setup, initial, ts } from "./helpers.mjs";
 const day = "2026-12-31",
   close = ts("2026-12-31T21:15Z"),
   first = ts("2026-12-31T22:45Z"),
@@ -33,9 +33,7 @@ async function staged() {
   const ctx = setup(),
     { env, db, send } = ctx;
   await api.seedClose(env.DB, ts("2026-12-26T18:00Z"));
-  const s = structuredClone(initial);
-  s.day = s.inputs.day = day;
-  s.inputs.hyg = 1.2;
+  const s = datedReading(day, { hyg: 1.2 });
   s.diagnostics.tnx_prior = 4.12;
   await api.saveReading(env.DB, close, s, initial, initial);
   env.TIINGO_API_KEY = "offline-test";

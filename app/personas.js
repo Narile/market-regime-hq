@@ -87,8 +87,12 @@ function meaning(key) {
         return "The confirmed allocation is unavailable. Wait for a verified decision.";
       if (h.stale || bundle.suspended || bundle.hold)
         return "New decisions are paused. The confirmed mix remains in effect.";
-      if (ep)
-        return "This is a comparison. Only the Month-End model sets the live allocation.";
+      if (!governing())
+        return (
+          "Comparison only. " +
+          policyName(bundle.governingPolicy) +
+          " is the governing policy."
+        );
       if (!sim && d.pending)
         return (
           "The confirmed " +
@@ -104,7 +108,7 @@ function meaning(key) {
     case "trend":
       return ep
         ? passCount(s) +
-            " closes met the trend test. The comparison needs at least 26."
+            " closes met the trend test. Low-Turnover needs at least 26."
         : "SPY is " +
             (r.trend_diff === 0
               ? "at"
@@ -186,7 +190,7 @@ function overviewContent(key, item) {
   const { decision: d, result: r, inputs: s, health: h } = current;
   const ep = mode === "extra_patient_me",
     core = key === "trend" || key === "credit";
-  const weight = ep
+  const weight = !governing()
     ? "Comparison only · 0% live weight"
     : key === "share"
       ? "Applies to 20% of the portfolio"
@@ -364,6 +368,24 @@ function researchContent(key, item, detail) {
     '<p class="source-note">Source · Supplied Protocol v2.14 research summary. Historical results do not guarantee future performance.</p>'
   );
 }
+function inputConvention(key) {
+  if (!["trend", "credit"].includes(key)) return "";
+  const s = current.inputs,
+    r = current.result;
+  const ties = sim
+    ? {
+        base_me: Math.abs(r.trend_diff) <= 0.15,
+        extra_patient_me: [25, 26].includes(s.epPassCount),
+        credit: Math.abs(r.credit_spread) <= 0.15,
+      }
+    : bundle.daily.nearTies;
+  const near = ties[key === "trend" ? mode : "credit"];
+  return (
+    '<div class="convention">' +
+    (near ? badge("Near-Tie", "amber") + " " : "") +
+    "Input convention: SPY closes ex-dividends; HYG/LQD total return with distributions reinvested.</div>"
+  );
+}
 function personaCard(key, detail) {
   const item = research[key];
   const title =
@@ -374,7 +396,10 @@ function personaCard(key, detail) {
     title,
     chart: detail.chart || (mode === "extra_patient_me" ? "EP" : "CORE_TREND"),
     html:
-      panel("overview", overviewContent(key, item)) +
-      panel("research", researchContent(key, item, detail)),
+      panel("overview", inputConvention(key) + overviewContent(key, item)) +
+      panel(
+        "research",
+        inputConvention(key) + researchContent(key, item, detail),
+      ),
   };
 }

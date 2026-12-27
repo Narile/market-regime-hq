@@ -248,8 +248,8 @@ function tearSheet(key) {
     '<dl class="study-kpis">' +
     tiles +
     "</dl>" +
-    (mode === "extra_patient_me" && ["share", "credit", "trend"].includes(key)
-      ? '<p class="study-scope">Weights refer to the Month-End model. Low-Turnover is a parallel comparison with 0% live weight.</p>'
+    (!governing() && ["share", "credit", "trend"].includes(key)
+      ? '<p class="study-scope">Weights refer to the governing policy. This comparison has 0% live weight.</p>'
       : "") +
     '<table class="study-comparison"><caption>' +
     esc(study.caption) +

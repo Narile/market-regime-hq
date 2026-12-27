@@ -172,7 +172,15 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && p === "/api/ledger/verify") {
     await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
-    return send(report, report.verified ? 200 : 409);
+    const notes = await db
+      .prepare(
+        "SELECT entry_type,original_sha256,reason,recorded_at FROM display_notes482 ORDER BY id",
+      )
+      .all();
+    return send(
+      { ...report, displayCorrections: notes.results },
+      report.verified ? 200 : 409,
+    );
   }
   if (get && p === "/api/ledger.csv") {
     await seedClose(db, now, env, clock);
@@ -217,8 +225,25 @@ async function route(request, env, ctx, now, clock = () => now) {
     } catch {
       return send({ error: "Unknown mode" }, 422);
     }
-    const b = await readBundle(env, now, true, clock),
-      s = expose(b, mode, now);
+    let b, s;
+    try {
+      b = await readBundle(env, now, true, clock);
+      b.can_set_policy =
+        !!env.HQ_FEEDBACK_OWNER &&
+        request.headers.get("oai-authenticated-user-email")?.toLowerCase() ===
+          env.HQ_FEEDBACK_OWNER.toLowerCase();
+      s = validateSnapshot(expose(b, mode, now), now);
+    } catch (error) {
+      if (!error.invalidPayload) throw error;
+      return send(
+        {
+          withheld: true,
+          error: error.message,
+          staleSeries: error.staleSeries ?? b?.staleSeries ?? [],
+        },
+        422,
+      );
+    }
     if (p === "/api/widget") {
       return send({
         version: VERSION,
@@ -247,7 +272,8 @@ async function route(request, env, ctx, now, clock = () => now) {
           .map((r) => ({ id: r.id, ...activeNotice(JSON.parse(r.body)) }))
           .filter((e) => e.changes.length),
         day: b.day,
-        watch: watch({ ...b.inputs, day: et(now).day }),
+        watch: b.daily.watch,
+        as_of: b.as_of,
         channels: channels(env),
         paused: s.stale,
       });
@@ -279,6 +305,8 @@ async function route(request, env, ctx, now, clock = () => now) {
       "/api/alert-preview",
       "/api/correction",
       "/api/vendor-review",
+      "/api/policy",
+      "/api/display-correction",
     ].includes(p)
   ) {
     if (
@@ -311,13 +339,47 @@ async function route(request, env, ctx, now, clock = () => now) {
     }
     if (p === "/api/feedback") return accept(db, v, now);
 
-    if (p === "/api/correction" || p === "/api/vendor-review") {
+    if (
+      [
+        "/api/correction",
+        "/api/vendor-review",
+        "/api/policy",
+        "/api/display-correction",
+      ].includes(p)
+    ) {
       const email = request.headers.get("oai-authenticated-user-email");
       if (
         !email ||
         email.toLowerCase() !== env.HQ_FEEDBACK_OWNER?.toLowerCase()
       )
         return send({ error: "Owner required" }, 403);
+      if (p === "/api/policy") {
+        if (!modes.includes(v?.mode))
+          return send({ error: "Unknown policy" }, 422);
+        await db
+          .prepare("UPDATE policy482 SET mode=?,changed_at=? WHERE id=1")
+          .bind(v.mode, now)
+          .run();
+        return send({ governingPolicy: v.mode });
+      }
+      if (p === "/api/display-correction") {
+        if (
+          typeof v?.reason !== "string" ||
+          v.reason.trim().length < 3 ||
+          v.reason.length > 220 ||
+          !/^[a-f0-9]{64}$/.test(v.original_sha256)
+        )
+          return send({ error: "Invalid reference or note" }, 422);
+        const result = await db
+          .prepare(
+            "INSERT INTO display_notes482(original_sha256,reason,recorded_at) SELECT row_sha256,?,? FROM journal465 WHERE row_sha256=?",
+          )
+          .bind(v.reason.trim(), stamp(now), v.original_sha256)
+          .run();
+        return result.meta.changes
+          ? send({ entry_type: "correction" }, 201)
+          : send({ error: "Unknown seal" }, 404);
+      }
       if (p === "/api/vendor-review") {
         if (
           !indexByDay.has(v?.day) ||

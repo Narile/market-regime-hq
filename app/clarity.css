@@ -84,7 +84,8 @@
 .dashboard-home #modes button {
   font-size: var(--caption);
   letter-spacing: -0.01em;
-  padding: 8px 16px;
+  display: block;
+  padding: 5px 16px;
   min-height: 34px;
   border-radius: 20px;
   font-weight: 620;
@@ -1010,4 +1011,26 @@
     opacity: 1;
     translate: 0 0;
   }
+}
+
+#modes button small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.policy-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.policy-choices [aria-pressed="true"] {
+  border-color: currentColor;
+}
+.convention {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 10px 0;
 }

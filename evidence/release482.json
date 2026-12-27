@@ -1,0 +1,20 @@
+{
+  "releaseVersion": "v4.8.2-hardened",
+  "verifiedUtc": "2026-12-27T00:28:40Z",
+  "engineVersion": "v4.6.5",
+  "changes_the_share": false,
+  "parity": {
+    "months": 233,
+    "modes": [
+      "base_me",
+      "extra_patient_me"
+    ],
+    "baseline": "e684d36bc39fd5ec5fc59fc8ed509128e6dcc402",
+    "sha256": "c0fd4f707031a6acb26812378388089bda6ead816c983536d5de17335c7cfe23"
+  },
+  "ledger": {
+    "seals": 8,
+    "head": "1515645d4e86a9d8a3746adaeba636b9660a582644da32a362543f56a8bf49b0"
+  },
+  "dashboard": "10/10"
+}

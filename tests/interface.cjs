@@ -23,7 +23,19 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     JSON.stringify(sampleBreadth),
   );
   const handler = (await import("../dist/server/index.js")).default;
-  const get = async (path, v) => handler.fetch(req(path, v), env, ctx);
+  let ownerSession = false;
+  const get = async (path, v) =>
+    handler.fetch(
+      req(
+        path,
+        v,
+        ownerSession
+          ? { "oai-authenticated-user-email": "owner@example.org" }
+          : {},
+      ),
+      env,
+      ctx,
+    );
   const html = await (await get("/")).text();
   const errors = [];
   const log = new VirtualConsole();
@@ -81,21 +93,54 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       text = (k) => $(k).textContent;
     const click = async (id) => {
       $(id).click();
-      await wait();
+      for (let i = 0; i < 70; i++) {
+        await wait();
+        if (id === "qa" && text("qaResult").startsWith("Checking")) continue;
+        if (id === "sync" && $("sync").disabled) continue;
+        if (id === "alerts" && !$("alertWatch")) continue;
+        if (id === "savePolicy" && $("sheet").open) continue;
+        break;
+      }
     };
     for (let i = 0; i < 30 && $("hero").hidden; i++) await wait();
     assert.equal($("hero").hidden, false);
+    if (width === 390) {
+      ownerSession = true;
+      await click("sync");
+      for (const policy of ["extra_patient_me", "base_me"]) {
+        await click("settings");
+        d.querySelector('[data-policy="' + policy + '"]').click();
+        await click("savePolicy");
+        assert(!$("sheet").open);
+        await click("sync");
+        assert.equal(
+          text(policy === "base_me" ? "basePolicy" : "epPolicy"),
+          "Governing Policy",
+        );
+        assert.equal(
+          text(policy !== "base_me" ? "basePolicy" : "epPolicy"),
+          "Comparison Only",
+        );
+        assert.equal(text("sifValue"), "0%");
+        assert.equal($("btnBase").getAttribute("aria-pressed"), "true");
+      }
+      ownerSession = false;
+      await click("sync");
+      await click("settings");
+      assert.equal($("savePolicy"), null);
+      await click("dismiss");
+    }
     assert.match(text("sifValue"), /^0%$/);
     assert.equal(text("sifDecided"), "Nov 30");
     assert.equal(text("sifNext"), "Dec 31");
     assert.equal($("sifDecided").dateTime, "2026-11-30");
     assert.equal($("sifNext").dateTime, "2026-12-31");
     assert.equal(d.querySelector("header h1").textContent, "Market Regime HQ");
-    assert.equal(d.querySelector("header small"), null);
+    assert.equal(d.querySelectorAll("#modes small").length, 2);
     assert.equal($("ageBadge"), null);
     assert.equal($("transitionLine"), null);
-    assert.equal(text("btnBase"), "Month-End");
-    assert.equal(text("btnEP"), "Low-Turnover");
+    assert.equal(text("btnBase"), "Month-EndGoverning Policy");
+    assert.equal(text("btnEP"), "Low-TurnoverComparison Only");
     assert($("modes").closest("header"));
     for (const id of [
       "themeToggle",
@@ -471,9 +516,39 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         })),
     };
     mockEod = verified;
-    const key = "regime:465:verified",
+    const key = "regime:482:verified",
       saved = win.localStorage.getItem(key);
     assert(saved);
+    for (const [mutate, expected] of [
+      [(b) => (b.activeEquityPct = 150), "activeEquityPct"],
+      [
+        (b) => (b.diagnostics.price_dates.HYG = "2026-12-23"),
+        "HYG · last 2026-12-23 · expected 2026-12-24",
+      ],
+      [(b) => delete b.inputs.spy, "SPY close"],
+    ]) {
+      mockLive = JSON.parse(saved);
+      mutate(mockLive);
+      await click("sync");
+      assert(
+        text("warnings").includes("Decision Withheld — Hold Prior Allocation"),
+      );
+      assert(text("warnings").includes(expected));
+      assert.doesNotMatch(text("eodStatus"), /Verified/);
+      assert.equal(text("sifModeLabel"), "Prior allocation");
+      assert.equal(text("sifValue"), "0%");
+      assert.doesNotMatch(text("hero"), /Confirmed|150%/i);
+      assert.equal(win.localStorage.getItem(key), saved);
+      await click("eodStatus");
+      assert(text("verificationFeeds").includes(expected));
+      await click("dismiss");
+    }
+    mockLive = null;
+    await click("sync");
+    await click("alerts");
+    assert.equal($("alertVolatility").dataset.state, $("move").dataset.state);
+    assert.equal($("move").dataset.state, JSON.parse(saved).result.move_status);
+    await click("dismiss");
     assert.equal(text("cashLabel"), "100%");
     for (const mutate of [
       (b) => (b.decisions.extra_patient_me.share_in_force_pct = 75),

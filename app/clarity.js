@@ -82,7 +82,12 @@ function setCardDate(id, day) {
 }
 function effectiveCloseText(v, time, scenario) {
   if (scenario) return "Illustration Only · Not Active";
-  if (v.mode !== "base_me") return "Shadow Benchmark · Informational Only";
+  if (v.withheld) return "Hold prior allocation";
+  if (v.mode !== (v.governingPolicy ?? "base_me"))
+    return "Shadow Benchmark · Informational Only";
+  const effective = fillTime(v.decision.decision_date_et);
+  if (effective && time >= effective && et(time).day === et(effective).day)
+    return "Model Target Effective (Assumes Execution)";
   if (v.health.stale || v.health.withdraw) return "New Locks Suspended";
   const d = v.decision;
   const at = fillTime(d.pending?.day ?? d.next_decision_date_et);
@@ -92,14 +97,16 @@ function effectiveCloseText(v, time, scenario) {
 }
 function renderAllocation(v) {
   const { decision: d, result: r, health: h } = v;
-  const shadow = v.mode === "extra_patient_me";
+  const shadow = v.mode !== (v.governingPolicy ?? "base_me");
   const pending = !sim && d.pending;
   const share = d.share_in_force_pct;
   $("sifModeLabel").textContent = h.withdraw
     ? "Allocation unavailable"
-    : shadow
-      ? "Parallel allocation"
-      : "Current allocation";
+    : v.withheld
+      ? "Prior allocation"
+      : shadow
+        ? "Parallel allocation"
+        : "Current allocation";
   $("modelWeight").textContent = shadow
     ? "Shadow Benchmark · 0% Live Weight"
     : "100% Allocation Weight";
@@ -123,9 +130,11 @@ function renderAllocation(v) {
   setCardDate("sifNext", d.next_decision_date_et);
   $("projectionTitle").textContent = sim
     ? "Scenario Projection"
-    : pending
-      ? "Confirmed Target"
-      : "Next Month-End";
+    : v.withheld
+      ? "Decision withheld"
+      : pending
+        ? "Confirmed Target"
+        : "Next Month-End";
   const projected = pending ? pending.share : r.projected_share_pct;
   $("projectedPct").textContent = projected + "%";
   $("projectedCash").textContent = 100 - projected + "%";
@@ -155,7 +164,7 @@ function setSimulatorExpanded(expanded) {
 
 // The live receipt is optional detail, never a second source of allocation state.
 async function showVerification() {
-  if (!current) return;
+  if (!current) return dialog("Market data verification", para(feedScope()));
   if (clientView()) return clientVerification();
   const selected = eod;
   const id = dialog(

@@ -35,7 +35,7 @@
   "trend": {
     "title": "Equity Trend",
     "definition": "This compares SPY, a fund tracking the S&P 500, with its average closing price over the past 200 trading days.",
-    "rule": "The month-end model passes when SPY closes at or above its average. The low-turnover comparison needs at least 26 qualifying closes in the last 126 trading days. They can be spread across the window.",
+    "rule": "The month-end model passes when SPY closes at or above its average. The low-turnover sleeve needs at least 26 qualifying closes in the last 126 trading days. They can be spread across the window.",
     "history": "The long-term trend filter helped identify extended market declines. Nearby lookback periods produced similar results, so the finding did not depend on choosing exactly 200 days.",
     "governance": "The trend signal controls half the active allocation. It can reduce stock exposure during prolonged declines, but can also miss the start of a recovery."
   },
