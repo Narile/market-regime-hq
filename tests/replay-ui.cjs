@@ -71,7 +71,7 @@ async function run() {
       for (const button of d.querySelectorAll("[data-proof]")) {
         button.click();
         const panel = d.querySelector(".proof-sheet");
-        assert.match(panel.textContent, /REPLAY\/2026-11-20/);
+        assert.match(panel.textContent, mode==="client"?/Historical close · Nov 20, 2026/:/REPLAY\/2026-11-20/);
         assert.match(panel.textContent, /v4\.6\.5/);
         panel.dispatchEvent(
           new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
@@ -97,7 +97,7 @@ async function run() {
       d.title,
       "Historical Snapshot · " +
         $("asOfDate").value +
-        " · Market Regime HQ · v6.2.2",
+        " · Market Regime HQ · v6.4.0",
     );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
@@ -138,8 +138,9 @@ async function run() {
     assert.equal(text("sifValue"), "—");
     assert($("prevDay").disabled && $("prevMonth").disabled);
     click("trend");
-    assert.equal($("plot").dataset.sessions, "1");
+    if(mode==="client")assert.match(text("sheet"),/See the underlying numbers/);else assert.equal($("plot").dataset.sessions, "1");
     click("dismiss");
+    click("viewQuant");
     jump("2010-10-11");
     assert(
       text("gate").includes("Data unavailable") &&
@@ -174,7 +175,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.2.2", "Engine v4.6.5"],
+      ["UI v6.4.0", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -184,9 +185,9 @@ async function run() {
     jump("2020-03-23");
     checkDrivers(d, false, false);
     click("btnEP");
-    checkDrivers(d, true, false); // The selected model supplies the signal.
+    checkDrivers(d, false, false); // The governing policy remains active for Client readers.
     jump("2023-02-17");
-    checkDrivers(d, false, true);
+    checkDrivers(d, true, true);
     click("btnBase");
     jump("2026-12-24");
     click("viewQuant");

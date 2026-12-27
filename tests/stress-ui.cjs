@@ -44,6 +44,21 @@ async function check() {
     assert.equal($("windowError").hidden, true);
     assert(!$("results").hidden);
     assert.equal(requests.length, 1);
+    const events=()=>d.querySelectorAll("#eventTable tr:not(.members) th").length;
+    const set=(group,value)=>d.querySelector('[data-set="'+group+'"][data-value="'+value+'"]').click();
+    assert.equal(events(),38);
+    assert.match($("eventTable").querySelector("a").href,/history\?date=\d{4}-\d\d-\d\d&mode=quant/);
+    set("cluster",true);
+    assert.equal(events(),17);
+    assert.equal($("eventTable").querySelectorAll("a").length,38);
+    set("cluster",false);
+    set("filter","base");const nBase=events();
+    set("filter","shadow");assert.equal(nBase+events(),38);
+    set("filter","bw");const won=events();
+    set("filter","sw");assert(won && events() && events()+won<=38);
+    set("horizon",6);assert.match($("eventTotal").textContent,/6M summary/);
+    set("filter","all");set("horizon",1);
+    assert.equal(requests.length,1);
     const first = new URL(requests[0], w.location.origin).searchParams;
     assert.equal(first.get("start"), "2007-07-11");
     const growth = $("growth");
@@ -82,7 +97,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.2.2", "Engine v4.6.5"],
+      ["UI v6.4.0", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.

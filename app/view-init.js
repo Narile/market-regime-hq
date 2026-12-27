@@ -36,8 +36,8 @@ if (!location.pathname.startsWith("/stress-test")) {
   });
 }
 
-// Dashboard and History detach the entire Advisor surface in Client view.
-// Anchors preserve the order and event handlers on a switch back to Advisor.
+// Dashboard and History detach the entire Quant surface in Client view.
+// Anchors preserve the order and event handlers on a switch back to Quant.
 function createHqDeskToggle(detached = document.createDocumentFragment()) {
   const slots = Array.from(
     document.querySelectorAll("[data-quant-only]"),
@@ -57,6 +57,7 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
 
 // Keep actual link destinations ready for middle-click and long-press menus.
 function syncHqLinks() {
+  setHomeLinks();
   const { viewMode, theme } = document.documentElement.dataset;
   for (const link of document.querySelectorAll(
     "a#replayLink, a#stressLink, a#labLive, a#returnLive, a#timeMachine, a#auditFiles",
@@ -69,3 +70,49 @@ function syncHqLinks() {
 }
 document.addEventListener("DOMContentLoaded", syncHqLinks, { once: true });
 document.addEventListener("hq-theme-change", syncHqLinks);
+
+// Explicit destination keeps URL overrides without changing saved preferences.
+function hqHome(){
+  const q=new URLSearchParams({mode:document.documentElement.dataset.viewMode,theme:document.documentElement.dataset.theme});
+  return "/?"+q;
+}
+function setHomeLinks(){
+  for(const a of document.querySelectorAll("[data-home],#auditHome"))a.href=hqHome();
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  setHomeLinks();
+  const audit=document.querySelector(".audit-mast");
+  if(audit)for(const button of audit.querySelectorAll("[data-view]")){
+    const view=button.dataset.view;
+    button.setAttribute("aria-pressed",String(document.documentElement.dataset.viewMode===view));
+    button.onclick=()=>{
+      document.documentElement.dataset.viewMode=view;
+      try{localStorage.setItem("hq_view_mode",view)}catch{}
+      rememberHqView(view);
+      location.assign(hqHome());
+    };
+  }
+});
+document.addEventListener("hq-theme-change",setHomeLinks);
+document.addEventListener("click",e=>{
+  const link=e.target.closest?.("[data-home]");
+  if(!link)return;
+  link.href=hqHome();
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  // Reloading also clears simulations, historical dates and all local edits.
+  document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+  if("scrollRestoration" in history)history.scrollRestoration="manual";
+  window.scrollTo(0,0);
+},true);
+
+// Native dialogs make the backdrop inert. Keep Home available inside them.
+function dialogHome(slot){
+  const mast=document.querySelector(".mast a.identity");
+  if(!mast||!slot||slot.querySelector("[data-home]"))return;
+  const link=mast.cloneNode(true);
+  link.className="dialog-home";
+  link.href=hqHome();
+  link.querySelector("h1").replaceWith("Market Regime HQ");
+  slot.prepend(link);
+}
+document.addEventListener("DOMContentLoaded",()=>dialogHome(document.querySelector("#sheet .dialogHeader")));

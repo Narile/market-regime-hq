@@ -213,7 +213,6 @@ function context() {
   const v = current;
   if (clientView()) {
     clientContext(v);
-    prependContext(v);
     return;
   }
   $("dialogContext").innerHTML =
@@ -409,6 +408,8 @@ function render() {
   renderBreadth();
   decorateContext(v);
   renderPilot(v);
+  $("translator").hidden=!!sim;
+  if(!sim)applyExperience(activeBrief,clientView());
   if ($("sheet").open) {
     context();
     if (inspected) updateInspection(inspected);
@@ -579,6 +580,7 @@ let lastValid = null,
   quarantineReason = "",
   liveMode = "base_me";
 function quarantine(reason) {
+  $("translator").hidden=true;
   quarantineReason = reason;
   bundle = lastValid ? { ...lastValid, suspended: true } : null;
   eod = { state: "single" };
@@ -1646,6 +1648,12 @@ function inspectionContent(key) {
   return { ...detail, html };
 }
 function updateInspection(key) {
+  if(clientView()){
+    const body=$("dialogBody"),keep=body.querySelector("details")?.open;
+    body.innerHTML=plainDetail(activeBrief,key);
+    if(keep)body.querySelector("details").open=true;
+    return;
+  }
   const detail = inspectionContent(key);
   const body = $("dialogBody"),
     opened = Array.from(body.querySelectorAll("details"), (el) => el.open);
@@ -1669,6 +1677,10 @@ function updateInspection(key) {
 document.querySelectorAll("[data-inspect]").forEach((btn) => {
   btn.onclick = async () => {
     const key = btn.dataset.inspect;
+    if(clientView()){
+      dialog(plainNames[key],plainDetail(activeBrief,key));
+      inspected=key;return;
+    }
     const detail = inspectionContent(key);
     const id = dialog(detail.title, detail.html);
     inspected = key;

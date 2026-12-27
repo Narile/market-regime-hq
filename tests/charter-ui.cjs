@@ -72,6 +72,32 @@ async function run() {
           assert.equal(el(ready).hidden, false, path);
           assert.equal(doc.documentElement.dataset.theme, theme);
           assert.equal(doc.documentElement.dataset.viewMode, mode);
+          const home=new URL(doc.querySelector("a.identity").href);
+          assert.equal(home.pathname,"/");
+          assert.equal(home.searchParams.get("mode"),mode);
+          assert.equal(home.searchParams.get("theme"),theme);
+          if(route==="/"){
+            const memory=JSON.stringify(dom.window.localStorage);
+            const slider=el("sleeve");
+            assert.equal(slider.value,"20");
+            for(let n=5;n<=100;n+=5){
+              slider.value=n;
+              slider.dispatchEvent(new dom.window.Event("input"));
+              assert.equal(el("sleeveAmount").textContent,n+"%");
+              if(mode==="client"){
+                const bars=[...doc.querySelectorAll(".impact-key b")].map(b=>parseFloat(b.textContent));
+                assert.equal(bars.length,3);
+                assert.equal(bars[0]+bars[1],n);
+                assert.equal(bars[2],100-n);
+              }else{
+                assert.equal(el("impactNumbers").querySelectorAll("tbody tr").length,3);
+                assert.match(el("impactNumbers").textContent,new RegExp("±"+(n/2).toFixed(1)+" pp"));
+              }
+            }
+            doc.querySelector('[data-weight="10"]').click();
+            assert.equal(slider.value,"10");
+            assert.equal(JSON.stringify(dom.window.localStorage),memory);
+          }
           assert.deepEqual(
             Array.from(
               doc.querySelectorAll("footer .release span"),
@@ -117,7 +143,7 @@ async function run() {
           if (route === "/stress-test") {
             assert.match(
               doc.querySelector(".research-scope").textContent,
-              /Advisor Research Only.*Hypothetical/,
+              /Quant Research Only.*Hypothetical/,
             );
             assert.match(
               el("studyDisclosure").textContent,

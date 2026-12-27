@@ -242,6 +242,7 @@ function snapshotBrief(v, b, feed, time) {
     obs,
     review,
     execution,
+    effective: replay ? v.effective : nextClose,
     execution_verified: null,
     proofTimes,
     pending,
@@ -550,6 +551,16 @@ function openProof(s, key, trigger, plain) {
       (s.replay ? "Historical replay · " : "") + "Snapshot ID · " + s.id,
     );
   }
+  if(plain){
+    const k=({target:"share",context:"score"})[key]||key;
+    modal.querySelector("h2").textContent=plainNames[k];
+    modal.querySelector("header strong").textContent=plainShare(s)+" · "+briefDate(s.day);
+    body.innerHTML=plainDetail(s,k);
+    if(s.old)block("p","Corrected reading · Earlier preview "+s.old.projection+"% stocks.");
+    block("h3","Sources");
+    block("p",s.replay?"Historical market data. Earlier values can reflect later corrections.":"Yahoo Finance · "+eastern(s.asOf)+" · Tiingo check · "+(s.agree?eastern(s.checked):"Not confirmed"));
+    block("small","Model "+spec.engineVersion);
+  }
   const close = () => {
     if (modal.open) modal.close();
     modal.remove();
@@ -577,7 +588,7 @@ function openProof(s, key, trigger, plain) {
       close();
     }
     if (e.key === "Tab") {
-      const focus = [...modal.querySelectorAll("button,summary")];
+      const focus = [...modal.querySelectorAll("a[href],button,summary")];
       const edge = e.shiftKey ? 0 : focus.length - 1;
       if (document.activeElement === focus[edge]) {
         e.preventDefault();
@@ -585,6 +596,7 @@ function openProof(s, key, trigger, plain) {
       }
     }
   };
+  dialogHome(modal.querySelector("header > div"));
   document.body.append(modal);
   modal.showModal();
   modal.querySelector("button").focus();
@@ -592,8 +604,12 @@ function openProof(s, key, trigger, plain) {
 let activeBrief;
 function renderLiving(s, plain) {
   activeBrief = s;
+  if(plain && !s.replay && !s.old && typeof priorReading==="function"){
+    const earlier=priorReading();
+    if(earlier?.verified)s={...s,prev:earlier};
+  }
   const text = $("livingText");
-  const parts = [
+  const parts = plain?plainBrief(s):[
     [
       s.replay
         ? s.shadow
@@ -638,10 +654,10 @@ function renderLiving(s, plain) {
     if (!btn) {
       btn = document.createElement("button");
       btn.type = "button";
-      btn.dataset.proof = key;
       btn.setAttribute("aria-haspopup", "dialog");
       text.append("", btn);
     }
+    btn.dataset.proof = key;
     btn.previousSibling.data = prefix;
     btn.textContent = value;
     btn.setAttribute(
@@ -651,7 +667,7 @@ function renderLiving(s, plain) {
     btn.onclick = () => openProof(s, key, btn, plain);
   });
   if (text.lastChild.nodeType === 1) text.append(".");
-  // Only bind the memo while its Advisor control is mounted.
+  // Only bind the memo while its Quant control is mounted.
   const memo = document.getElementById("committee");
   if (memo) {
     memo.disabled = false;
@@ -663,7 +679,7 @@ function renderLiving(s, plain) {
     : plain
       ? s.calendarOnly
         ? "Only the calendar changed. The target is unchanged."
-        : "The projection changed. The target stays in place until month-end."
+        : "The preview changed. The official target stays in place until the next decision takes effect."
       : s.market;
   $("living").dataset.id = s.id;
 }

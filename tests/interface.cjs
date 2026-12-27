@@ -144,7 +144,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.2.2Engine v4.6.5",
+      "UI v6.4.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -469,7 +469,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.2.2Engine v4.6.5",
+      "UI v6.4.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -478,31 +478,33 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.ok(
       text("credit").includes(
-        "High-yield vs. investment-grade credit (3-month)",
+        "Riskier company bonds compared with safer ones over three months",
       ),
     );
-    assert.ok(text("credit").includes("Below threshold"));
+    assert.ok(text("credit").includes("Doesn’t support stocks"));
     assert.doesNotMatch(
       text("dashboard"),
       /HYG|LQD|\b(?:pp|bp|bps)\b|Record #|Tier |of range|VIX 14|MOVE 82/,
     );
-    assert.match(text("move"), /Equity and bond volatility diverged/);
-    assert.match(text("audit"), /Mixed market conditions/);
-    assert.match(text("gate"), /10-year yields within normal range/);
+    assert.match(text("move"), /Stocks and bonds showed different levels/);
+    assert.match(text("audit"), /Background Market ConditionsMixed/);
+    assert.match(text("gate"), /10-year interest rate/);
     assert.equal($("traceSeal"), null);
     assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
     for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "committee", "qa"])
       assert.equal($(k), null);
     for (const btn of cards.filter((b) => b.id !== "simHelp")) {
       await click(btn.id);
-      assert.equal($("overviewPanel").hidden, false);
-      assert.equal(text("researchTab"), "Research & History");
-      assert.equal($("plot").dataset.sessions, "252");
-      await click("researchTab");
-      assert.equal($("overviewPanel").hidden, true);
+      assert.equal($("drawerTabs").hidden,true);
+      assert.equal($("researchTab"),null);
+      const numbers=$("dialogBody").querySelector("details");
+      assert(numbers&&!numbers.open);
+      numbers.querySelector("summary").click();
+      assert(numbers.open);
+      assert.doesNotMatch(text("sheet"),/\b(bp|bps|DMA|HYG|LQD|VIX|MOVE|T11|T65|C06)\b/);
       assert.doesNotMatch(text("sheet"), labCodes);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
-      assert.match(text("sheet"), /What the research found/);
+      assert.match(text("sheet"), /How this works.*See the underlying numbers/s);
       await click("dismiss");
     }
     await toggleView("quant");
@@ -524,7 +526,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.2.2"), true);
+    assert.equal(d.title.endsWith("v6.4.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

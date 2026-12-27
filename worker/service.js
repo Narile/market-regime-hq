@@ -124,11 +124,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
   const lab = p.replace(/\/+$/, "");
-  // Advisor-only, read-only extension of the embedded v6.0.2 lookbacks.
+  // Quant-only, read-only extension of the embedded v6.0.2 lookbacks.
   // Send only captures after the seed. No market requests or settlement.
   if (p === "/api/projection-history") {
     if (!get) return send({ error: "Read only." }, 405);
-    if (stressClient(request, url)) return send({ error: "Advisor view required." }, 403);
+    if (stressClient(request, url)) return send({ error: "Quant view required." }, 403);
     const { through, archive } = await archivedFile(db);
     const stream = new Response(archive).body.pipeThrough(new DecompressionStream("gzip"));
     const data = await new Response(stream).json();
@@ -140,14 +140,14 @@ async function route(request, env, ctx, now, clock = () => now) {
     const api = lab.startsWith("/api/");
     const headers = { ...safeHeaders, Vary: "Cookie" };
     if (stressClient(request, url)) {
-      if (api) return send({ error: "Advisor view required." }, 403);
+      if (api) return send({ error: "Quant view required." }, 403);
       return new Response(null, {
         status: 302,
         headers: { ...headers, Location: "/" },
       });
     }
     if (!get) return send({ error: "Read only." }, 405);
-    if (api) return stressResponse(db, url);
+    if (api) return stressResponse(db, url, now);
     const [type, body] = publicFiles[lab];
     return new Response(request.method === "HEAD" ? null : body, {
       headers: { ...headers, "Content-Type": type },

@@ -1,4 +1,4 @@
-// Advisor-only scenario. This window is independent of activeDecision and model.
+// Quant-only scenario. This window is independent of activeDecision and model.
 // Each later capture records 63-session total returns, rather than raw fund prices.
 // Chain them to the archived adjusted observations on the same return basis.
 function forwardWindow(seed, captures, i) {

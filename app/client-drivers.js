@@ -14,17 +14,17 @@ function driverGauge(s, r, credit, ep, count) {
 
 function clientDriverCard(button, pass, position, spark = "", warning = "") {
   const credit = button.id === "credit";
-  const title = credit ? "Credit Spread" : "Equity Trend";
+  const title = credit ? "Corporate Lending Mood" : "Stock Market Trend";
   const word = credit
     ? pass
       ? "Healthy"
       : "Cautious"
     : pass
-      ? "Uptrend"
-      : "Downtrend";
+      ? "Healthy"
+      : "Weak";
   const subtitle = credit
-    ? "High-yield vs. investment-grade credit (3-month)"
-    : "S&P 500 vs. long-term average";
+    ? "Riskier company bonds compared with safer ones over three months"
+    : (position===50?"At":pass?"Above":"Below")+" its 200-day average";
   const tone = pass ? "green" : "red";
   button.dataset.tone = tone;
   button.innerHTML = `
@@ -39,8 +39,8 @@ function clientDriverCard(button, pass, position, spark = "", warning = "") {
     <span class="market-label">${esc(subtitle)}</span>
     <span class="needle" style="--pin:${position}%" aria-hidden="true"><i></i></span>
     <span class="boundary">
-      <span>${pass ? "Above threshold" : "Below threshold"}</span>
-      <span>50% weight</span>
+      <span>${pass ? "Supports stocks" : "Doesn’t support stocks"}</span>
+      <span>Half the decision</span>
     </span>
-    ${warning ? '<span class="distance driver-warning">Review · ' + esc(warning) + "</span>" : ""}`;
+    ${warning ? '<span class="distance driver-warning">Review · ' + "Check the latest prices" + "</span>" : ""}`;
 }

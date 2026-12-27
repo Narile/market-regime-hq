@@ -5,17 +5,17 @@ module.exports = function checkDrivers(document, trendOn, creditOn) {
   for (const [id, title, pass, word, subtitle] of [
     [
       "trend",
-      "Equity Trend",
+      "Stock Market Trend",
       trendOn,
-      trendOn ? "Uptrend" : "Downtrend",
-      "S&P 500 vs. long-term average",
+      trendOn ? "Healthy" : "Weak",
+      (trendOn?"Above":"Below")+" its 200-day average",
     ],
     [
       "credit",
-      "Credit Spread",
+      "Corporate Lending Mood",
       creditOn,
       creditOn ? "Healthy" : "Cautious",
-      "High-yield vs. investment-grade credit (3-month)",
+      "Riskier company bonds compared with safer ones over three months",
     ],
   ]) {
     const card = document.getElementById(id);
@@ -43,12 +43,12 @@ module.exports = function checkDrivers(document, trendOn, creditOn) {
     assert.equal(get(".market-label").textContent, subtitle);
     assert.equal(
       get(".boundary span:first-child").textContent,
-      pass ? "Above threshold" : "Below threshold",
+      pass ? "Supports stocks" : "Doesn’t support stocks",
     );
-    assert.equal(get(".boundary span:last-child").textContent, "50% weight");
+    assert.equal(get(".boundary span:last-child").textContent, "Half the decision");
     assert.doesNotMatch(
-      card.textContent.replace("50% weight", ""),
-      /%|200[- ]|DMA|Near-Tie|\$|Supportive/,
+      card.textContent.replace("Half the decision", ""),
+      /%|DMA|Near-Tie|\$|Supportive/,
     );
     const pin = parseFloat(get(".needle").style.getPropertyValue("--pin"));
     assert.ok(pin >= 0 && pin <= 100);

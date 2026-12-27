@@ -12,10 +12,10 @@
 <main class="container dashboard-home">
 
  <header class="mast">
-  <div class="identity">
+  <a class="identity" href="/" data-home aria-label="Market Regime HQ · Return home">
    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M3 28h8v-8h8v-8h8V4"/><path opacity=".55" d="M3 18h7V10h8V3"/><path d="M18 33v-5h9v-8h6"/></svg>
    <h1>Market Regime HQ</h1>
-  </div>
+  </a>
   <div class="model-chooser">
   <button id="policyToggle" disabled type="button" aria-expanded="false" aria-controls="modes">Checking policy…</button>
   <div id="modes" hidden role="group" aria-label="Decision mode">
@@ -29,7 +29,7 @@
    <div class="view-picker" role="group" aria-label="View mode">
     <span class="view-label" aria-hidden="true">View</span>
     <button type="button" id="viewClient" data-view="client" aria-pressed="false">Client</button>
-    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Advisor</button>
+    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Quant</button>
    </div>
  </header>
  <div id="sandboxBanner" role="status" data-quant-only hidden><strong>SCENARIO SANDBOX ACTIVE · LIVE RECORDS UNCHANGED</strong><button id="exitSandbox" type="button">Return to Verified View</button></div>
@@ -119,6 +119,7 @@
   </section>
  </div>
  </div>
+ <section id="translator" aria-labelledby="impactTitle" hidden></section>
  <p id="briefEvidence"></p>
  <footer class="dock">
   <button id="brief" disabled type="button" aria-pressed="false">{{dock:print}}<span>Print view</span></button>

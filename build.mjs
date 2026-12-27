@@ -80,20 +80,20 @@ const file = (name) => {
       "\n" +
       read("app/quick-view.css") +
       "\n" +
-      read("app/desk.css") +
+      read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
     : name === "report"
-      ? css + "\n" + read("app/file-audit.css")
+      ? css + "\n" + read("app/file-audit.css") + "\n" + read("app/experience.css")
       : css;
   return page
     .replace("<style>", versionMeta + "<style>")
     .replace("/*APP_CSS*/", () => styled)
     .replace("</style>", () =>
       "</style><script>" + read("app/themes.js") + "</script>" +
-      (["index", "replay", "stress"].includes(name)
+      (["index", "replay", "stress","report"].includes(name)
         ? "<script>" + read("app/view-init.js") + "</script>"
         : ""),
     );
@@ -115,6 +115,7 @@ const worker = [
   "decision-reference",
   "replay",
   "stress",
+  "disagreement",
   "service",
 ]
   .map((s) => read("worker/" + s + ".js"))
@@ -222,7 +223,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  read("app/workbench.js") +
+  read("app/plain.js") + "\n" + read("app/portfolio.js") + "\n" + read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +
   "\n" +
@@ -331,7 +332,7 @@ const pure = Function(
     read("worker/history.js") +
     "\nreturn {roc,rateBand,historyPoint}",
 )(spec, sessions);
-const replayScript = [
+const replayShared = [
   "(()=>{'use strict';",
   "const spec=" + JSON.stringify(replaySpec) + ";",
   "const sessions=" +
@@ -348,7 +349,11 @@ const replayScript = [
   read("app/chart-tools.js"),
   read("app/charts.js"),
   read("app/replay-core.js"),
+].join("\n");
+const replayScript = [
+  replayShared,
   read("app/briefing.js"),
+  read("app/plain.js"),
   read("app/replay.js"),
   "})();",
 ].join("\n");
@@ -361,7 +366,7 @@ function component(from, to) {
 }
 const replayPage = file("replay")
   .replace("{{identity}}", () =>
-    component('<div class="identity">', '<div class="model-chooser">'),
+    component('<a class="identity"', '<div class="model-chooser">'),
   )
   .replace("{{views}}", () =>
     component('<div class="view-picker"', "</header>"),
@@ -370,7 +375,7 @@ const replayPage = file("replay")
     component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("{{workspace}}", () =>
-    component('<div class="desk-grid"', '<p id="briefEvidence">')
+    component('<div class="desk-grid"', '<section id="translator"')
       .replace(
         /<button id="compareDates".*?<\/button>/,
         '<span id="previousDay"></span>',
@@ -391,7 +396,7 @@ const replayPage = file("replay")
   );
 const stressPage = file("stress")
   .replace("{{identity}}", () =>
-    component('<div class="identity">', '<div class="model-chooser">'),
+    component('<a class="identity"', '<div class="model-chooser">'),
   )
   .replace("{{views}}", () =>
     component('<div class="view-picker"', "</header>"),
@@ -400,7 +405,7 @@ const stressPage = file("stress")
     component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("/*STRESS_JS*/", () =>
-    read("app/stress.js").replace("/*PROTECTION_JS*/", () => read("app/protection.js")).replaceAll("</script", "<\\/script"),
+    read("app/stress.js").replace("/*STUDY_JS*/",()=>read("app/disagreement.js")).replace("/*PROTECTION_JS*/", () => read("app/protection.js")).replaceAll("</script", "<\\/script"),
   );
 const stress = read("seed/stress_daily_v465.json");
 const stressProof = json("evidence/stress520.json");
@@ -430,7 +435,7 @@ const files = {
   "/": [config, html, false],
   "/files/": [
     config,
-    file("report").replace("/*AUDIT_JS*/", () =>
+    file("report").replace("{{identity}}",()=>component('<a class="identity"', '<div class="model-chooser">')).replace("{{views}}",()=>component('<div class="view-picker"', "</header>")).replace("/*AUDIT_JS*/", () =>
       read("app/file-audit.js").replace(
         /\/\*EXPECTED_VECTORS\*\/\s*\[\]/,
         JSON.stringify(tests),
@@ -509,6 +514,16 @@ files["/beta-sw.js"] = [
   false,
 ];
 files["/robots.txt"] = ["text/plain", "User-agent: *\nDisallow: /", false];
+// Read exact decision-day inputs from the same audited historical replay as Time Machine.
+const pairedReplay=Function("data","return "+replayShared+"\nreturn createReplay(data);})();")(daily);
+const studyInputs={};
+for(const d of JSON.parse(stress).decisions){
+  const event=pairedReplay.snapshot(d.signal_date,"base_me");
+  const shadow=pairedReplay.snapshot(d.signal_date,"extra_patient_me");
+  if(event.result.projected_share_pct!==100*d.base || shadow.result.projected_share_pct!==100*d.shadow)
+    throw Error("Disagreement source mismatch on "+d.signal_date);
+  studyInputs[d.signal_date]={trend:event.result.trend_diff,count:event.inputs.epPassCount,credit:event.result.credit_bps};
+}
 const code =
   "const publicFiles=" +
   JSON.stringify(files) +
@@ -522,6 +537,7 @@ const code =
   JSON.stringify(sessions) +
   ",stressSeed=" +
   stress +
+  ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
   worker;
 mkdirSync("dist/server", { recursive: true });

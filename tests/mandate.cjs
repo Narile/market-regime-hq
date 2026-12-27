@@ -131,7 +131,7 @@ async function run() {
         assert($("sheet").open);
         const proof = txt(audience === "Client" ? "clientFeeds" : "verificationFeeds");
         assert.match(proof, /Yahoo .*Tiingo/);
-        assert.match(proof, /0\.00036 bps/);
+        assert.match(proof, audience==="Client"?/0\.0000036%/:/0\.00036 bps/);
         for (let i = 0; i < 20 && txt("receipt").startsWith("Checking"); i++)
           await sleep(10);
         if (audience === "Client") {
@@ -155,7 +155,7 @@ async function run() {
         for (const audience of ["Client", "Quant"]) {
           $("view" + audience).click();
           const plain = audience === "Client";
-          assert.equal(txt("eodStatus"), "Feeds Healthy");
+          assert.equal(txt("eodStatus"), plain?"Prices checked":"Feeds Healthy");
           assert.match($("eodStatus").getAttribute("aria-label"), /Yahoo .*Tiingo/);
           assert.equal(!!$("workbench"), !plain);
           assert.equal(!!$("sandboxShortcut"), !plain);
@@ -176,7 +176,7 @@ async function run() {
             $("exitSandbox").click();
             assert.equal(txt("rolloff"), "");
           }
-          if (plain) assert.doesNotMatch(txt("livingText"), /%|bp|DMA|T11|C06/);
+          if (plain) {assert.match(txt("livingText"),/0% stocks/);assert.doesNotMatch(txt("livingText"), /bp|DMA|T11|C06/);}
           const buttons = d.querySelectorAll("[data-proof]");
           assert.equal(buttons.length, 5);
           for (const btn of buttons) {
@@ -184,11 +184,11 @@ async function run() {
             const dlg = d.querySelector(".proof-sheet");
             assert(dlg.open);
             assert.match(dlg.textContent, /v4\.6\.5/);
-            assert.match(dlg.textContent, /Yahoo capture/);
+            assert.match(dlg.textContent, plain?/Yahoo Finance/:/Yahoo capture/);
             assert.match(dlg.textContent, /Tiingo check/);
             assert.match(
               dlg.querySelector("header strong").textContent,
-              plain ? /out of stocks/ : /0%/,
+              plain ? /0% stocks/ : /0%/,
             );
             press(d.activeElement, "Tab");
             assert(dlg.contains(d.activeElement));

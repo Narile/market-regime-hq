@@ -38,7 +38,7 @@ const modelQuery = () =>
   new URL(location.href).searchParams.get("model") === "low-turnover"
     ? "extra_patient_me"
     : "base_me";
-let mode = modelQuery();
+let mode = client()?"base_me":modelQuery();
 const ep = () => mode === "extra_patient_me";
 const modelLabel = () => (ep() ? "Low-Turnover" : "Month-End");
 const labels = {
@@ -444,6 +444,12 @@ bases.TARGET =
   "Target in force at the close · Month-end decisions apply at the following close";
 function inspect(key) {
   if (!view) return;
+  if(client()){
+    tag("dialogTitle",plainNames[key]);
+    tag("dialogContext","Historical close · "+briefDate(view.day));
+    $("dialogBody").innerHTML=plainDetail(activeBrief,key);
+    $("sheet").showModal();$("dialogBody").scrollTop=0;return;
+  }
   const chart = {
     trend: ep() ? "EP" : "CORE_TREND",
     credit: "CORE_CREDIT",
@@ -480,6 +486,7 @@ function show(request) {
   try {
     const day = replay.snap(request);
     $("asOfDate").value = day;
+    if(client())mode="base_me";
     drawHeader(day);
     const url = urlFor(day);
     history.replaceState(null, "", url);
@@ -500,9 +507,12 @@ function show(request) {
     if (!client()) changesAtClose();
     renderLiving(snapshotBrief(view), client());
     contextCards();
+    sharedLabels(client());
+    if(client())plainSurface(activeBrief,view.breadth);
+    else {tag("nextLabel","Earliest T+1");$("sifNext").previousElementSibling.textContent="Review";}
     tag(
       "sourceLine",
-      view.captured
+      client()?(view.captured?"Saved market close.":"Rebuilt from past prices. Historical values can reflect later corrections."):view.captured
         ? "Captured close · Yahoo Finance with ETF cross-checks by Tiingo."
         : "Reconstructed from Yahoo Finance history. Yields use daily closes. Historical data may reflect vendor revisions.",
     );

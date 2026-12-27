@@ -75,7 +75,13 @@ async function loadReference(candidate) {
   } catch {}
   if (seq !== requestNumber || bundle !== candidate) return;
   comparisonBook = next;
-  if (current) paintCompare(current);
+  if (current) {
+    paintCompare(current);
+    if(clientView()&&!sim&&activeBrief?.day===bundle.day){
+      const prior=priorReading();
+      if(prior?.verified&&!activeBrief.old)renderLiving({...activeBrief,prev:prior},true);
+    }
+  }
 }
 function savedRows() {
   return (comparisonBook?.ledger?.records || []).filter(
@@ -100,6 +106,7 @@ function priorReading() {
   if (prior)
     return {
       day: prior.reading_date_et,
+      share: prior.share_in_force_pct,
       verified: true,
       trend: isEP()
         ? prior.ep_pct_126d

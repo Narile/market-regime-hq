@@ -8,9 +8,10 @@
     generation++;
     request?.abort();
     $("lab").hidden = true;
+    document.querySelectorAll("[data-quant-only]").forEach(node=>node.remove());
     root.dataset.viewMode = "client";
     rememberHqView("client");
-    location.replace("/?mode=client");
+    location.replace("/?mode=client&theme="+root.dataset.theme);
   }
   function restricted() {
     if (root.dataset.viewMode === "client") return true;
@@ -138,6 +139,7 @@
     const query = new URLSearchParams({
       start: from,
       include_shadow: "true",
+      analysis: "disagreements",
     });
     // On first load the API resolves the latest close in the same response.
     if (to != null) query.set("end", to);
@@ -190,6 +192,7 @@
       )
         throw Error();
       replay = data;
+      showDisagreements(data.disagreement);
       latest = m.latest_date;
       markPeriod(preset);
       $("fromDay").max = $("toDay").max = latest;
@@ -215,7 +218,10 @@
       showProtection(data, windowText);
       $("results").hidden = false;
       render();
-      if (focusReport) {
+      if(token===1&&location.hash==="#disagreements"){
+        $("disagreements").focus({preventScroll:true});
+        $("disagreements").scrollIntoView?.({block:"start"});
+      }else if (focusReport) {
         $("protection").focus({ preventScroll: true });
         $("protection").scrollIntoView?.({ block: "start" });
       }
@@ -598,5 +604,6 @@
   };
   if (window.ResizeObserver) new ResizeObserver(draw).observe($("plots"));
   else window.addEventListener("resize", draw);
+  /*STUDY_JS*/
   load(...range(fullStudy), fullStudy);
 })();

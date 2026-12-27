@@ -214,7 +214,7 @@ async function readStressBook(db) {
   stressMemory.set(db, entry);
   return entry;
 }
-async function stressResponse(db, url) {
+async function stressResponse(db, url, now) {
   const q = url.searchParams;
   const { book } = await readStressBook(db);
   const start = q.get("start") ?? stressFloor,
@@ -234,7 +234,14 @@ async function stressResponse(db, url) {
       422,
     );
   }
-  return send(stressWindow(book, start, end, shadow === "true"));
+  const result=stressWindow(book, start, end, shadow === "true");
+  if(shadow==="true" && q.get("analysis")==="disagreements"){
+    try {
+      const live=await liveStudy(db,sectorDay(now)).catch(()=>null);
+      result.disagreement=disagreementReport(book,studyInputs,live);
+    } catch {result.disagreement=null}
+  }
+  return send(result);
 }
 // Run only after the normal verified replay job. Fetch no data from a lab GET.
 async function refreshStress(env, day, revision, provider = providerFor(env)) {

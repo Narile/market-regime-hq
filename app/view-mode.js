@@ -24,6 +24,8 @@ function installViewPicker() {
       // Never present a simulated allocation in the client briefing.
       if (choice === "client") {
         if (sim || !$("editor").hidden) reset();
+        mode=liveMode="base_me";
+        closePolicy();
         $("sim").hidden = true;
         $("simToggle").setAttribute("aria-expanded", "false");
       }
@@ -49,23 +51,8 @@ function installViewPicker() {
   apply();
 }
 function clientContext(v) {
-  const label = policyName(mode) + (governing() ? "" : " · Comparison only");
-  $("dialogContext").innerHTML =
-    (v.warnings.length
-      ? '<div class="amber">' +
-        esc(
-          v.warnings.map((x) => displayWarning(x, waitingForClose)).join(" · "),
-        ) +
-        "</div>"
-      : "") +
-    "<b>" +
-    esc(label) +
-    "</b> · " +
-    (v.health.withdraw
-      ? "Allocation unavailable"
-      : v.decision.share_in_force_pct + "% equity") +
-    " · " +
-    esc(shortDate(v.inputs.day));
+  $("dialogContext").textContent = (v.health.withdraw?"Target unavailable":v.decision.share_in_force_pct+"% stocks")+
+    " · "+briefDate(v.inputs.day)+" · Model only";
 }
 async function clientVerification() {
   const id = dialog(
@@ -95,15 +82,10 @@ function badgeCount(info) {
   return info.rows_verified + " of " + info.rows + " verified";
 }
 function clientFeedText() {
-  return (
-    para(feedScope()) +
-    (eod?.state === "verified"
-      ? head("Market close", shortDate(eod.day) + " · Verified", "green") +
-        para(
-          "Yahoo Finance and Tiingo reported prices for the same trading day across all 12 funds. The price differences were within the allowed limits. The largest difference for SPY, HYG and LQD was " +
-            feedBps(eod.max_core_bps) +
-            ". Yahoo supplies the market indexes.",
-        )
-      : para(eodLabel(eod) + ". The two-source check is incomplete."))
-  );
+  const verified=eod?.state==="verified"&&eod.day===bundle?.day&&!current?.withheld;
+  return para("Yahoo Finance reports prices. Tiingo checks them against a second source.")+
+    (verified?head("Market close",shortDate(eod.day)+" · Checked","green")+
+    para("Prices for the same day were within the allowed limits. The largest difference among the three funds used for the stock target was "+plainNum(eod.max_core_bps/100,7)+"."):
+    para(eod?.state==="warning"||bundle?.hold?"The two sources disagree. The latest reading is being checked.":"The second price check is incomplete."))+
+    para("Interest rates and measures of market nervousness each come from one source.");
 }
