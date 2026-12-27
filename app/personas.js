@@ -322,20 +322,11 @@ function researchContent(key, item, detail) {
       '<p class="source-note">Source · Market Regime HQ research summary. Historical results do not guarantee future performance.</p>'
     );
   }
-  const reference = {
-    share: modeName(mode),
-    trend: modeName(mode) + " · SPY",
-    credit: "HYG / LQD",
-    move: "T11",
-    gate: "T65",
-    breadth: "C06",
-    calendar: "T62 / T18",
-  }[key];
   const extra = {
     share:
       "Two equal 50% signals determine the month-end target. Execute at T+1 close, 3:45–3:55 PM ET on regular sessions, with the defensive allocation in T-Bills.",
     trend:
-      "The study uses total-return closes. Live SPY trend uses the closing price, including equality. The comparison counts qualifying sessions without requiring a streak.",
+      "The study uses total-return closes. Live SPY trend uses the closing price, including equality. Low-Turnover counts qualifying sessions without requiring a streak.",
     gate: "The rate warning requires exactly one passing signal and a position above 80%.",
     move: "A yield above 80% of its range neutralizes the tailwind.",
   }[key];
@@ -353,19 +344,17 @@ function researchContent(key, item, detail) {
         '<details class="study-notes"><summary>' +
         name +
         "</summary><div>" +
-        body +
+        readerText(body) +
         "</div></details>",
     )
     .join("");
   return (
+    quickView(key) +
     tearSheet(key) +
     '<div class="research-notes">' +
     notes +
     "</div>" +
-    (reference
-      ? '<p class="reference-id">Reference ID: ' + esc(reference) + "</p>"
-      : "") +
-    '<p class="source-note">Source · Supplied Protocol v2.14 research summary. Historical results do not guarantee future performance.</p>'
+    '<p class="source-note">The main tear-sheet uses the Protocol v2.14 summary. The quick view identifies its own study and test period. Historical results do not guarantee future performance.</p>'
   );
 }
 function inputConvention(key) {

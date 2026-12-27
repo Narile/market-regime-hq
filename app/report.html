@@ -16,35 +16,35 @@
         ><a href="/files/methodology/">Methodology &amp; Validation</a
         ><span class="pill sky">UI {{uiRelease}} · Engine {{engineVersion}}</span>
       </header>
-      <section class="card">
-        <h1>Verification &amp; files</h1>
-        <p>
-          ETF closes (SPY, HYG, LQD, and 9 legacy sector SPDRs) are cross-checked daily across Yahoo Finance and Tiingo EOD (CRSP adjusted closes). Spot indices (^VIX, ^TNX, ^MOVE) use Yahoo Finance.
-        </p>
+      <section class="card audit-front">
+        <div>
+          <h1>Verification &amp; files</h1>
+          <p class="sub">Download the full settlement history or check its SHA-256 seals and rerun the six model scenarios.</p>
+        </div>
+        <div class="audit-actions">
+          <a class="action primary" href="/api/ledger.csv" download="Regime-Ledger.csv">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+            Download Ledger (CSV)
+          </a>
+          <button type="button" id="runAudit" aria-expanded="false" aria-controls="auditResult">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+            Run Audit &amp; Hash Check
+          </button>
+        </div>
+        <div id="auditResult" role="status" aria-live="polite" aria-atomic="true" hidden>
+          <div class="line"><strong id="auditStatus"></strong><span id="auditTime" class="sub"></span></div>
+          <div id="auditChecks"></div>
+          <a id="exportAudit" download="Regime-Audit.json" hidden>Export raw JSON</a>
+        </div>
+        <noscript>Enable JavaScript to run the audit. You can still download the ledger.</noscript>
         <p class="sub" id="releaseEntry">{{releaseLine}}</p>
+      </section>
+      <section class="card ledger-record">
+        <p class="sub">Ledger status at page load</p>
         <!--LEDGER-->
         <p class="sub">
-          Core checks run 15 minutes after the NYSE close. Month-end readings within 15 bp of either threshold wait for both vendors. Opposite signals suspend confirmation. The ledger records each
-          mode at 5:45 PM ET and checks for corrections once at 8:15 PM ET. A
-          changed comparison adds a linked entry. Each row separates the
-          confirmed share from the projection.
+          Each entry records the allocation in force and the projection separately. The ledger settles at 5:45 PM ET and checks for corrections at 8:15 PM ET. A revised comparison adds a linked entry.
         </p>
-        <a class="primary action" href="/api/ledger.csv" download
-          >Download Regime Ledger (CSV)</a
-        >
-        <a class="action" href="/api/ledger/verify"
-          >Verify the ledger hash chain</a
-        >
-        <a class="action" href="/api/ledger-v4.5.csv" download
-          >Historical v4.5 ledger (CSV)</a
-        >
-        <a class="action" href="/api/ledger-v4.3.csv" download
-          >Historical ledger through v4.3 (CSV)</a
-        >
-        <a class="action" href="/files/verification.json" download
-          >Automated verification results (JSON)</a
-        >
-        <a class="action" href="/review/">Two-person screen-reading exercise</a>
       </section>
       <section class="card">
         <h2>Research &amp; history</h2>
@@ -53,12 +53,12 @@
           the eight card drawers. The underlying trade records are unavailable here.
           SHA-256 verification covers the settlement ledger only.
         </p>
-        <a class="action" href="/files/research-v2.14.csv" download>Download research summary (CSV)</a>
+        <a class="reference-link" href="/files/research-v2.14.csv" download>Research summary (CSV)</a>
       </section>
       <section class="card">
         <div class="line">
           <h2>Core score scenarios</h2>
-          <span class="pill green">6/6 passed</span>
+          <span class="sub">Reference scores</span>
         </div>
         <div class="metric">
           December 24 · Split Core<strong>59 · Amber</strong>
@@ -74,7 +74,7 @@
         </div>
         <div class="metric">September floor<strong>67 · Green</strong></div>
         <div class="metric">
-          Red Core + Rate Stress (T65 &gt;80%)<strong>11 · Red</strong>
+          Red Core + Rate Stress (&gt;80%)<strong>11 · Red</strong>
         </div>
       </section>
       <section class="card">
@@ -86,15 +86,15 @@
           is 12:45–12:55 PM ET. The dashboard does not place orders.
         </p>
         <p class="sub">
-          C06 compares nine sector ETF closes with their own 50-session
+          Sector breadth compares nine sector ETF closes with their own 50-session
           averages. A count of zero or one is a washout. A missing price
           suspends the count. This reading contributes zero points and leaves
           Share in Force unchanged.
         </p>
         <p class="sub">
-          T11 checks 63 NYSE sessions using each index’s 756 published closes as
+          Volatility stress checks 63 NYSE sessions using each index’s 756 published closes as
           of each date. Repeat triggers leave the original countdown in place.
-          Missing MOVE observations affect the informational radar only.
+          Missing index closes suspend verification.
           September sets the context score to the floor of its tier.
         </p>
       </section>
@@ -102,19 +102,20 @@
         <h2>Backend checks</h2>
         <p><strong>End-of-day ETF check</strong></p>
         <p>
-          When Tiingo is configured, the server checks 12 adjusted closes after
+          The server checks SPY, HYG, LQD and nine sector funds across Yahoo Finance and Tiingo EOD (CRSP adjusted closes). VIX, MOVE and the 10-year yield use Yahoo alone.
+          The comparisons run after
           5:30 PM ET and again after 8 PM ET. The warning thresholds are above
           10 bps for SPY, HYG and LQD, and above 25 bps for the nine sectors.
           Ex-dividend dates require the Yahoo adjustment to match. This check
           leaves Core decisions unchanged.
         </p>
-        <p><strong>A5 · Independent quotes</strong></p>
+        <p><strong>Independent quotes</strong></p>
         <p>
           For a month-end SPY gap or credit spread within ±0.15 percentage
           points of zero, the app checks Nasdaq prices and iShares
           distributions. A simulated disagreement stopped the lock until review.
         </p>
-        <p><strong>A6 · Ledger and calculation</strong></p>
+        <p><strong>Ledger and calculation</strong></p>
         <p>
           The independent calculation matched the original December 24 Yahoo
           prices in both modes. New downloads can differ slightly because
@@ -147,10 +148,16 @@
         <p class="sub">
           Automated checks cover both decision modes, display language, the
           first missing close and missing MOVE. They also compare the latest CSV
-          entry with the header and test the 63-session T11 hold. Test results
+          entry with the header and test the 63-session volatility hold. Test results
           do not establish investment performance.
         </p>
       </section>
+      <details class="legacy-links">
+        <summary>Legacy Archives <span aria-hidden="true">▸</span></summary>
+        <a href="/api/ledger-v4.5.csv" download>Historical v4.5 ledger (CSV)</a>
+        <a href="/api/ledger-v4.3.csv" download>Historical ledger through v4.3 (CSV)</a>
+      </details>
     </main>
+    <script>/*AUDIT_JS*/</script>
   </body>
 </html>

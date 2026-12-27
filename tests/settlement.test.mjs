@@ -248,11 +248,10 @@ test("Published templates include continuity, data description, methodology and 
   for (const label of [
     "Protocol v2.13",
     "T-Bills",
-    "C17",
-    "C22",
-    "C23",
-    "F7",
-    "P2-04",
+    "leverage",
+    "removing the 50% neutral step",
+    "short-term mean reversion",
+    "four-signal ensembles",
     "10.46%",
     "0.93",
     "−11.88%",
@@ -272,6 +271,11 @@ test("Published templates include continuity, data description, methodology and 
   ])
     assert(sheet.includes(label), label);
   assert(!sheet.includes("<script"));
-  assert.doesNotMatch(report + sheet + (await html("/review/")), /FDRXX/);
+  assert.doesNotMatch(report + sheet, /FDRXX|screen-reading exercise/);
+  assert.doesNotMatch(
+    sheet,
+    /\b(?:T11|T65|R65|T74|C06|C17|C22|C23|F7|P2-04)\b/,
+  );
+  assert.equal((await handler.fetch(req("/review/"), env, ctx)).status, 404);
   assert(!/FRED_API_KEY|TIINGO_API_KEY/.test(await html("/")));
 });

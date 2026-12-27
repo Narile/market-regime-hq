@@ -83,7 +83,7 @@ async function load(path, saved, blocked = false, view = null) {
   }
   w.close();
   for (const value of themes) {
-    for (const path of ["", "files/", "review/"]) {
+    for (const path of ["", "files/"]) {
       const a = await load(path, value);
       assert.equal(a.current(), value);
       a.w.close();

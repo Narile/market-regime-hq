@@ -75,8 +75,12 @@ const file = (name) => {
         "\n" +
         read("app/personas.css") +
         "\n" +
-        read("app/tearsheets.css")
-      : css;
+        read("app/tearsheets.css") +
+        "\n" +
+        read("app/quick-view.css")
+      : name === "report"
+        ? css + "\n" + read("app/file-audit.css")
+        : css;
   return page
     .replace(
       "<style>",
@@ -174,6 +178,8 @@ const pageScript =
   "\n" +
   read("app/tearsheets.js") +
   "\n" +
+  read("app/quick-view.js") +
+  "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/dashboard.js") +
@@ -253,9 +259,17 @@ const summary =
 const files = {
   "/files/research-v2.14.csv": ["text/csv; charset=utf-8", summary, false],
   "/": [config, html, false],
-  "/files/": [config, file("report"), false],
+  "/files/": [
+    config,
+    file("report").replace("/*AUDIT_JS*/", () =>
+      read("app/file-audit.js").replace(
+        /\/\*EXPECTED_VECTORS\*\/\s*\[\]/,
+        JSON.stringify(tests),
+      ),
+    ),
+    false,
+  ],
   "/files/methodology/": [config, file("methodology"), false],
-  "/review/": [config, file("review"), false],
   "/files/verification.json": [
     "application/json",
     JSON.stringify(
@@ -281,7 +295,6 @@ const files = {
         edition: "Yahoo Finance · Tiingo EOD cross-check for 12 ETFs",
         ledger: "/api/ledger/verify",
         eod_check: "/api/eod-cross-check",
-        humanReview: "Separate screen-reading exercise required",
         execution:
           "T+1 close, 3:45–3:55 PM ET via marketable limit orders. On 1 PM ET half-days the window is 12:45–12:55 PM ET.",
         radar_baseline: initial.diagnostics.radar,

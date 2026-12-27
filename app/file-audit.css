@@ -1,0 +1,136 @@
+.audit-front,
+.audit-front > div,
+.ledger-record,
+.ledger-record > * {
+  min-width: 0;
+}
+.audit-front h1 {
+  margin: 0 0 6px;
+}
+.audit-front p {
+  margin: 0;
+}
+.audit-front #releaseEntry {
+  font-size: 0.77rem;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.audit-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.audit-actions :is(.action, button) {
+  justify-content: center;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border-radius: 12px;
+  min-height: 50px;
+  margin: 0;
+  font-size: 0.93rem;
+  font-weight: 650;
+}
+.audit-actions svg {
+  height: 19px;
+  width: 19px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#runAudit:disabled {
+  cursor: wait;
+}
+#auditResult:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 13px;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#auditResult .sub,
+.reference-link,
+.legacy-links {
+  font-size: 0.84rem;
+}
+.audit-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  gap: 10px;
+  font-size: 0.91rem;
+  border-top: 1px solid var(--line);
+}
+.audit-check:last-child {
+  padding-bottom: 0;
+}
+.audit-check .sub {
+  display: block;
+  margin-top: 2px;
+}
+#auditTime {
+  font-size: 0.78rem;
+}
+#exportAudit,
+.reference-link,
+.legacy-links a {
+  color: var(--sky);
+  width: fit-content;
+  text-underline-offset: 0.2em;
+  font-size: 0.86rem;
+}
+.legacy-links {
+  padding: 4px 2px 18px;
+}
+.sheet .legacy-links summary {
+  list-style: none;
+  color: var(--muted);
+  width: fit-content;
+  padding: 8px 2px;
+}
+.legacy-links summary::-webkit-details-marker {
+  display: none;
+}
+.legacy-links span {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.legacy-links[open] span {
+  transform: rotate(90deg);
+}
+.legacy-links a {
+  display: block;
+  padding: 7px 2px;
+}
+.sheet :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 3px;
+}
+@media (max-width: 610px) {
+  .audit-actions {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  #auditResult:not([hidden]) {
+    padding: 12px;
+  }
+  .audit-front .line {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .audit-actions :is(.action, button) {
+    font-size: 0.87rem;
+    padding-inline: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .legacy-links span {
+    transition: none;
+  }
+}

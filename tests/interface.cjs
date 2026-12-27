@@ -179,7 +179,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert(!text("projectionNote").startsWith("Effective"));
     await click("hero");
-    assert.match(text("dialogBody"), /Reference ID: Extra-Patient/);
+    assert.match(text("dialogBody"), /Low-Turnover Sleeve/);
     await click("dismiss");
     assert.match(text("sifValue"), /^50%$/);
     await click("copy");
@@ -217,7 +217,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       shortHistory = false;
     }
     const ban =
-      /\b(OPEN|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
+      /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
     assert.equal(d.querySelectorAll("#radar button").length, 3);
     assert.match(text("breadth"), /Sector Breadth/);
     assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
@@ -379,13 +379,19 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         text("dialogBody"),
         /1\.2%–2\.4%\/yr .*taxes add under 1\.0%\/yr/,
       );
-      const ref = {
-        hero: "Core Base (ME)",
-        move: "T11",
-        gate: "T65",
-        breadth: "C06",
-      }[button.id];
-      if (ref) assert(text("dialogBody").includes("Reference ID: " + ref));
+      assert.doesNotMatch(text("sheet"), /\b(?:T11|T65|R65|C06|T74)\b/);
+      if (button.id !== "simHelp") {
+        const quick = $("researchPanel").querySelector(".quick-view");
+        assert(quick && !quick.open);
+        const count = networkCalls;
+        quick.querySelector("summary").click();
+        assert(quick.open);
+        assert.equal(quick.querySelectorAll(".ref-kpis dt").length, 4);
+        assert(quick.querySelectorAll(".ref-table tbody tr").length >= 2);
+        assert(quick.querySelector(".ref-verdict"));
+        assert.equal(networkCalls, count);
+        quick.querySelector("summary").click();
+      }
       if (button.id === "hero")
         assert(
           text("dialogBody").includes(
@@ -395,7 +401,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       if (button.id === "move") {
         assert.match(
           text("dialogBody"),
-          /53 sessions left \(started 2026-12-10 · last re-triggered 2026-12-16\) · T65 clear · conditional tailwind/,
+          /53 sessions left \(started 2026-12-10 · last re-triggered 2026-12-16\) · Rates clear · conditional tailwind/,
         );
         assert.match(text("dialogBody"), /14\.82 vs\. 17\.74/);
         assert.match(text("dialogBody"), /82\.73 vs\. 90\.95/);
@@ -709,7 +715,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("move"), /NEUTRALIZED BY RATES/);
     fill("in_t65_pct", "80");
     await click("move");
-    assert.match(text("dialogBody"), /T65 clear/);
+    assert.match(text("dialogBody"), /Rates clear/);
     await click("dismiss");
     fill("in_t65_pct", rate);
     fill("in_move", "");

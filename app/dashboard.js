@@ -1202,7 +1202,7 @@ function windowNote(r) {
       : "") +
     ")" +
     (r.t11_tailwind
-      ? " · T65 clear · conditional tailwind"
+      ? " · Rates clear · conditional tailwind"
       : r.move_status === T11_NEUTRALIZED
         ? " · Rate stress · no tailwind"
         : "")
@@ -1369,8 +1369,8 @@ function inspection(key) {
           ) +
           row(dateSource, date + " ET") +
           row("Calendar points", r.calPts + "/15") +
-          row("T62 · Year 3", cycleLabel(date)) +
-          row("T18 · September", r.t18 ? "VETO · Tier floor" : "OFF"),
+          row("Presidential Year 3", cycleLabel(date)) +
+          row("September", r.t18 ? "VETO · Tier floor" : "OFF"),
         calculation:
           para(calendar) +
           para(
@@ -1385,7 +1385,7 @@ function inspection(key) {
       };
     case "move":
       return {
-        title: "T11 · VIX / MOVE",
+        title: "Volatility Stress",
         measure:
           head(
             values,
@@ -1395,7 +1395,7 @@ function inspection(key) {
               : "sky",
           ) +
           para(
-            "T11 compares equity and bond volatility to their own baselines.",
+            "The signal compares equity and bond volatility to their own baselines.",
           ) +
           row("VIX vs. 756d MA", fmt(s.vix) + " vs. " + fmt(s.vixMA)) +
           row("MOVE vs. 756d MA", fmt(s.move) + " vs. " + fmt(s.moveMA)) +
@@ -1427,13 +1427,13 @@ function inspection(key) {
           "Shadow-Tracked Radar · 0% Live Weight. No change to Share in Force.",
         ),
         run: para(
-          "T65 above 80% neutralizes the tailwind. The study attributes most of the historical effect to calm MOVE alone.",
+          "A yield range position above 80% neutralizes the tailwind. The study attributes most of the historical effect to calm MOVE alone.",
         ),
         chart: "T11",
       };
     case "gate":
       return {
-        title: "T65 · Gated rates",
+        title: "10-Year Yield",
         measure:
           head(
             "10-year Treasury yield",
@@ -1462,7 +1462,7 @@ function inspection(key) {
           "Non-binding context · 0% weight. Not an operational crash alarm.",
         ),
         run: para(
-          "The shadow warning requires exactly one passing Core light and a range position above 80%. Above 80%, the T11 tailwind is neutralized regardless of the light count.",
+          "The shadow warning requires exactly one passing Core light and a range position above 80%. Above 80%, the volatility tailwind is neutralized regardless of the light count.",
         ),
         chart: "T65",
       };
@@ -1472,7 +1472,7 @@ function inspection(key) {
         chart: "C06",
         measure:
           para(
-            "C06 counts sectors trading above their own 50-session averages.",
+            "Breadth counts sectors trading above their own 50-session averages.",
           ) +
           (breadth
             ? row(

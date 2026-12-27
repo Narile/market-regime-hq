@@ -7,13 +7,14 @@ const safeHeaders = {
 };
 const send = (object, code = 200) =>
   Response.json(object, { status: code, headers: safeHeaders });
-const htmlPage = (body) =>
+const htmlPage = (body, nonce) =>
   new Response(body, {
     headers: {
       ...safeHeaders,
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy":
-        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+        "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" +
+        (nonce ? "; connect-src 'self'; script-src 'nonce-" + nonce + "'" : ""),
     },
   });
 const escapeText = (str) =>
@@ -129,20 +130,46 @@ async function route(request, env, ctx, now, clock = () => now) {
       return send({ error: "Job authentication required" }, 403);
     return send(await runScheduled(env, now, ctx, clock, name));
   }
+  if (get && p === "/files/verification.json" && publicFiles[p]) {
+    // Re-run only the signed-off fixtures. No live quote calls or ledger writes.
+    const report = JSON.parse(publicFiles[p][1]);
+    const expected = report.automated.vectors;
+    report.automated.vectors = spec.qa_parity_test_vectors.map((input, i) => {
+      const result = simulation(input, initial.inputs).result;
+      const ref = expected[i];
+      const { score, tier, projected_share_pct: projected } = result;
+      const passed =
+        ref?.id === input.id &&
+        ref.passed === true &&
+        score === ref.score &&
+        tier === ref.tier &&
+        projected === ref.projected;
+      return { id: input.id, score, tier, projected, passed };
+    });
+    report.checked_at = stamp(now);
+    const pass =
+      report.automated.vectors.length === 6 &&
+      report.automated.vectors.every((v) => v.passed);
+    return send(report, pass ? 200 : 409);
+  }
   if (get && p === "/files/" && publicFiles[p]) {
     await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
     const panel = receiptPanel(await receipts(db));
+    const nonce = crypto.randomUUID();
     return htmlPage(
-      publicFiles[p][1].replace(
-        "<!--LEDGER-->",
-        // Change only the HTML caption. Signed records and CSVs retain their original text.
-        () =>
-          auditReport(report).replace(
-            /\bFDRXX\b(?: \(Fidelity Government Cash Reserves\))?/g,
-            "T-Bills",
-          ) + panel,
-      ),
+      publicFiles[p][1]
+        .replaceAll("<script>", '<script nonce="' + nonce + '">')
+        .replace(
+          "<!--LEDGER-->",
+          // Change only the HTML caption. Signed records and CSVs retain their original text.
+          () =>
+            auditReport(report).replace(
+              /\bFDRXX\b(?: \(Fidelity Government Cash Reserves\))?/g,
+              "T-Bills",
+            ) + panel,
+        ),
+      nonce,
     );
   }
   if (get && Object.hasOwn(publicFiles, p)) {

@@ -62,7 +62,13 @@ The build stamps the presentation in the application-version meta tag. The dashb
 
 Use Node 24. Run npm test to build and verify the service with disposable SQLite databases. Run npm install and npm run test:ui for the DOM interaction checks. npm start serves the built app on port 8787 with a separate local ledger and no external alert recipients. Use the same-origin HTTPS service on iPhone and iPad. In Safari choose Share and Add to Home Screen.
 
-The automated suite checks the six JSON scenarios, dashboard tests A1–A4, A5 with controlled vendor disagreements, and the ledger portion of A6. See audit/rebuild.py for the separate calculation check. Commercial data certification and SQL role grants remain pending. The screen-reading study is separate. Two reviewers should each visit /review/, read 12 scenarios and choose the confirmed equity share for three starting allocations per screen. Save each anonymized result before leaving. Target fewer than four misses per set of 36, ideally zero. Automated checks cannot certify these human results.
+The automated suite checks the six JSON scenarios, dashboard tests A1–A4, A5 with controlled vendor disagreements, and the ledger portion of A6. See audit/rebuild.py for the separate calculation check. Commercial data certification and SQL role grants remain pending.
+
+## Audit and research
+
+The Files page requests a current ledger verification and a fresh replay of the six scenario fixtures. Export raw JSON includes both responses and their separate outcomes. The two historical CSVs remain under Legacy Archives. The ledger verification covers sealed entries only.
+
+The Quant tab loads app/quick-view.js with the dashboard. Opening the research panel makes no external requests. Performance figures belong to the study identified in each panel. The allocation panel uses the two-signal execution audit, and the context panel shows the current score components. The supplied links open Google Drive only on request.
 
 ## Calculation and data
 

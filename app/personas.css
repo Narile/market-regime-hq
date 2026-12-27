@@ -304,16 +304,11 @@
   line-height: 1.4;
   min-width: 0;
 }
-.card-panel .source-note,
-.card-panel .reference-id {
+.card-panel .source-note {
   margin: 2px 0 0;
   font-size: 0.77rem;
   line-height: 1.5;
   color: var(--muted);
-}
-.card-panel .reference-id {
-  padding: 0;
-  border: 0;
 }
 .card-panel .study-box {
   display: grid;
