@@ -389,7 +389,7 @@
   height: 14px;
   display: block;
 }
-#simToggle[aria-expanded="true"] svg {
+#simToggle[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
 .dock #themeMenu {

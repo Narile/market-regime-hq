@@ -1443,6 +1443,10 @@ body.briefing #briefEvidence {
     size: landscape;
     margin: 10mm;
   }
+  /* Keep Chromium's printable margins white even in the two dark themes. */
+  :root[data-theme] {
+    color-scheme: light;
+  }
   :root[data-theme] body,
   :root[data-theme] {
     background: white !important;
@@ -1691,5 +1695,81 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 @media screen and (min-width: 960px) and (max-width: 1030px) {
   :root[data-view-mode="client"] #workspace .core-lights .tile {
     padding-inline: 10px;
+  }
+}
+
+/* Text stays visible alongside the inline dock icons, even before hydration. */
+.dashboard-home .dock :is(nav > button, nav > a, #themeToggle, #brief, #printPage, #sync) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.dock .dock-icon {
+  stroke-width: 1.5;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  opacity: 0.78;
+}
+.dock :is(:hover, :focus-visible, [aria-current="page"]) > .dock-icon {
+  opacity: 1;
+}
+@media screen {
+  .dashboard-home .dock nav {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .dashboard-home .dock nav > :is(button, a) {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+  }
+}
+/* Align dashboard navigation and Advisor actions without orphaning controls. */
+@media screen and (min-width: 960px) {
+  body:not(.briefing) .dashboard-home footer.dock:has(#brief) {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .dashboard-home .dock #sync {
+    grid-area: 1 / 3;
+  }
+  .dashboard-home .dock:has(#brief) .release {
+    grid-area: 1 / 4;
+    margin: 0;
+  }
+  .dashboard-home .dock .desk-tools {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .dashboard-home .dock .desk-links {
+    grid-area: 2 / 3 / 3 / 5;
+    justify-content: end;
+  }
+}
+@media screen and (max-width: 959px) {
+  .dashboard-home .dock nav {
+    flex-basis: 100%;
+    gap: 4px 10px;
+  }
+  .dashboard-home .dock :is(#sync, #brief, #printPage) {
+    order: -1;
+  }
+}
+@media screen and (max-width: 560px) {
+  .dashboard-home footer.dock nav:is(:first-of-type, .desk-tools, .desk-links) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 6px;
+  }
+  .dashboard-home .dock nav > :is(button, a),
+  .dashboard-home .dock #themeToggle {
+    justify-content: start;
+    text-align: left;
+    font-size: 0.8125rem;
+    padding-inline: 4px;
+  }
+  .dashboard-home .dock nav > :only-child,
+  .dashboard-home .dock nav > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }

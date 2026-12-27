@@ -564,7 +564,7 @@ function installDesk() {
     if (!$("sandboxBanner").hidden) $("exitSandbox").click();
     const on = document.body.classList.toggle("briefing");
     $("brief").setAttribute("aria-pressed", String(on));
-    $("brief").textContent = on ? "Exit print view" : "Print view";
+    $("brief").querySelector("span").textContent = on ? "Exit print view" : "Print view";
     $("printPage").hidden = !on;
     for (const b of document.querySelectorAll("#workspace button,.mast button"))
       b.disabled = on;

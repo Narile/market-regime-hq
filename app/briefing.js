@@ -273,7 +273,7 @@ function committeeText(s, plain = false) {
     s.r.score == null ? "Unavailable" : plain ? s.r.tier : s.r.score + "/100";
   const lines = [
     "Market Regime HQ · " +
-      (s.replay ? "Historical replay" : "Committee briefing"),
+      (s.replay ? "Historical replay" : plain ? "Client briefing" : "Committee briefing"),
     "Snapshot ID · " + s.id,
     "Observation date & session · " + s.obs,
     "Mode · " +
@@ -651,8 +651,12 @@ function renderLiving(s, plain) {
     btn.onclick = () => openProof(s, key, btn, plain);
   });
   if (text.lastChild.nodeType === 1) text.append(".");
-  const c = $("committee");
-  c.onclick = () => openProof(s, "committee", c, plain);
+  // Only bind the memo while its Advisor control is mounted.
+  const memo = document.getElementById("committee");
+  if (memo) {
+    memo.disabled = false;
+    memo.onclick = () => openProof(s, "committee", memo, false);
+  }
   $("marketNotice").hidden = !s.market;
   $("marketNotice").textContent = !s.market
     ? ""

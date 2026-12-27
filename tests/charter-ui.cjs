@@ -4,43 +4,9 @@ const assert = require("node:assert/strict");
 const { setTimeout: wait } = require("node:timers/promises");
 
 async function run() {
-  const { setup, spec, api } = await import("./helpers.mjs");
-  const { default: worker } = await import("../dist/server/index.js");
   const { themes, viewports, screens } =
     await import("../scripts/release-policy.mjs");
-  const { req, env, ctx, db } = setup();
-  // Use the archived close in an isolated database. No network or credentials.
-  Date.now = () => Date.parse("2026-12-26T19:00:00Z");
-  const faults = [];
-  global.fetch = async () => {
-    faults.push("Unexpected external request");
-    throw Error("Network disabled");
-  };
-  const archive = require("../evidence/sectors.json");
-  const series = Object.fromEntries(
-    archive.sectors.map((s) => [
-      s.symbol,
-      new Map(archive.dates.map((date, i) => [date, { close: s.values[i] }])),
-    ]),
-  );
-  for (const rows of Object.values(series)) rows.source = "Yahoo Finance";
-  const sectors = {
-    ...api.sectorResult(archive.dates.at(-1), series),
-    source: "Yahoo Finance",
-  };
-  const get = (path, mode) => {
-    if (path === "/api/sector-breadth") return Response.json(sectors);
-    if (path === "/api/eod-cross-check")
-      return Response.json({
-        state: "single",
-        day: spec.baseline_snapshot_date,
-      });
-    return worker.fetch(
-      req(path, null, { Cookie: "hq_view_mode=" + mode }),
-      env,
-      ctx,
-    );
-  };
+  const { spec, get, faults, db } = await require("./ui-fixture.cjs")();
   for (const [width, height] of viewports)
     for (const theme of themes) {
       for (const [route, mode] of screens) {
@@ -126,6 +92,28 @@ async function run() {
               [],
               path,
             );
+          // Icons ship with each control even on the first render.
+          const dock = doc.querySelector("footer.dock");
+          assert(dock.querySelector("#themeToggle .palette"));
+          for (const control of dock.querySelectorAll(
+            ":scope > button, nav > a, nav > button",
+          )) {
+            const icon = control.querySelector("svg.dock-icon");
+            assert(icon?.querySelector("path"), control.textContent + " " + path);
+            assert.equal(icon.getAttribute("width"), "14");
+            assert.equal(icon.getAttribute("height"), "14");
+            assert.equal(icon.getAttribute("viewBox"), "0 0 16 16");
+            assert.equal(icon.getAttribute("stroke"), "currentColor");
+            assert.equal(icon.getAttribute("stroke-width"), "1.5");
+            assert.equal(icon.getAttribute("aria-hidden"), "true");
+            assert(control.textContent.trim());
+          }
+          assert.equal(doc.querySelector("#living #committee"), null);
+          const memo = mode === "quant" && route !== "/stress-test";
+          assert.equal(Boolean(dock.querySelector("#committee")), memo, path);
+          if (!memo) assert.equal(el("committee"), null);
+          if (mode === "client")
+            assert.doesNotMatch(doc.querySelector("main").textContent, /committee briefing/i);
           if (route === "/stress-test") {
             assert.match(
               doc.querySelector(".research-scope").textContent,

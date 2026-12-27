@@ -70,7 +70,7 @@
   <div class="steps"><div><span>Review</span><time id="sifNext"></time></div><div><span id="nextLabel">Order window</span><span id="nextWindow"></span></div></div>
   </section>
   <section class="living" id="living" aria-label="Snapshot briefing">
-    <div class="brief-line"><div id="livingText"></div><button type="button" id="committee" aria-haspopup="dialog">Committee briefing <span aria-hidden="true">↗</span></button></div>
+    <div id="livingText"></div>
     <div id="marketNotice" role="status" hidden></div>
   </section>
   <div id="dashboard" hidden>
@@ -121,8 +121,8 @@
  </div>
  <p id="briefEvidence"></p>
  <footer class="dock">
-  <button id="brief" disabled type="button" aria-pressed="false">Print view</button>
-  <button id="printPage" type="button" hidden>Print</button>
+  <button id="brief" disabled type="button" aria-pressed="false">{{dock:print}}<span>Print view</span></button>
+  <button id="printPage" type="button" hidden>{{dock:print}}Print</button>
   <nav aria-label="Dashboard tools">
    <div id="themePicker">
     <button type="button" id="themeToggle" aria-label="Theme: Original" aria-haspopup="menu" aria-controls="themeMenu" aria-expanded="false">
@@ -136,20 +136,21 @@
      <button type="button" role="menuitemradio" tabindex="-1" data-choice="obsidian-gold"><span class="palette" aria-hidden="true"></span>Obsidian Gold</button>
     </div>
    </div>
-   <a aria-current="page">Live</a>
-   <a id="replayLink" href="/history">Time Machine</a>
-   <a data-quant-only id="stressLink" href="/stress-test">Stress Test</a>
+   <a aria-current="page">{{dock:live}}Live</a>
+   <a id="replayLink" href="/history">{{dock:history}}Time Machine</a>
+   <a data-quant-only id="stressLink" href="/stress-test">{{dock:stress}}Stress Test</a>
   </nav>
   <nav class="desk-tools" data-quant-only aria-label="Desk tools">
-   <button type="button" id="alerts">Alerts</button>
-   <button type="button" id="settings">Settings</button>
-   <button type="button" id="copy">Copy Summary</button>
+   <button type="button" id="alerts">{{dock:alerts}}Alerts</button>
+   <button type="button" id="settings">{{dock:settings}}Settings</button>
+   <button type="button" id="copy">{{dock:copy}}Copy Summary</button>
+   <button type="button" id="committee" disabled aria-haspopup="dialog">{{dock:memo}}Committee briefing</button>
   </nav>
   <nav class="desk-links" data-quant-only aria-label="Checks and resources">
-   <button type="button" id="simToggle" aria-expanded="false" aria-controls="sim" disabled>Simulator &amp; Checks<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
-   <a id="auditFiles" href="/files/">Audit &amp; Files</a>
+   <button type="button" id="simToggle" aria-expanded="false" aria-controls="sim" disabled>{{dock:simulator}}Simulator &amp; Checks<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+   <a id="auditFiles" href="/files/">{{dock:audit}}Audit &amp; Files</a>
   </nav>
-  <button type="button" id="sync">Refresh</button>
+  <button type="button" id="sync">{{dock:refresh}}Refresh</button>
   <span class="release"><span>UI {{uiRelease}}</span><span>Engine {{engineVersion}}</span></span>
  </footer>
   <section data-quant-only class="card simulator" id="sim" hidden aria-label="Simulator and checks"><div class="line"><h2>What-if simulator</h2>

@@ -157,6 +157,7 @@ async function run() {
     click("viewClient");
     assert.equal($("stressLink"), null);
     assert.equal($("auditFiles"), null);
+    assert.equal($("committee"), null);
     assert.equal(d.querySelector("[data-quant-only]"), null);
     assert(d.cookie.includes("hq_view_mode=client"));
     assert.deepEqual(
@@ -189,6 +190,12 @@ async function run() {
     assert(text("credit").includes("−54.18 bp"));
     jump("2020-03-23");
     assert(text("move").includes("DANGER"));
+    assert($("committee").closest("footer"));
+    click("committee");
+    const memo = d.querySelector(".committee-sheet");
+    assert.match(memo.querySelector("pre").textContent, /REPLAY\/2020-03-23/);
+    memo.querySelector("header button").click();
+    assert.equal(d.activeElement, $("committee"));
     click("copyDate");
     await pause();
     assert.equal(copied, "https://hq.local/history?date=2020-03-23&mode=quant");

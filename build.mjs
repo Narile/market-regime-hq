@@ -6,6 +6,7 @@ import {
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
+import { dockIcon } from "./app/dock-icons.mjs";
 import { prepareBaseline } from "./baseline.mjs";
 const read = (p) => readFile(p, "utf8"),
   json = (p) => JSON.parse(read(p));
@@ -58,6 +59,7 @@ const file = (name) => {
     .replace("{{iconData}}", () =>
       readFile("client/hq-192.png").toString("base64"),
     )
+    .replace(/{{dock:(\w+)}}/g, dockIcon)
     .replaceAll("{{releaseLine}}", releaseLine)
     .replaceAll("{{uiVersion}}", uiVersion)
     .replaceAll("{{uiRelease}}", uiVersion.split("-")[0])

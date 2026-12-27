@@ -52,7 +52,7 @@
 </section>
 {{workspace}}
 <footer class="dock">
- <nav aria-label="Display">{{themePicker}}<a href="/" id="labLive">Live</a><a aria-current="page">Time Machine</a><a data-quant-only id="stressLink" href="/stress-test">Stress Test</a><a id="auditFiles" data-quant-only href="/files/">Audit &amp; Files</a></nav>
+ <nav aria-label="Display">{{themePicker}}<a href="/" id="labLive">{{dock:live}}Live</a><a aria-current="page">{{dock:history}}Time Machine</a><a data-quant-only id="stressLink" href="/stress-test">{{dock:stress}}Stress Test</a><a id="auditFiles" data-quant-only href="/files/">{{dock:audit}}Audit &amp; Files</a><button data-quant-only type="button" id="committee" disabled aria-haspopup="dialog">{{dock:memo}}Committee briefing</button></nav>
  <p id="sourceLine"></p>
  <span class="release"><span>UI {{uiRelease}}</span><span>Engine {{engineVersion}}</span></span>
 </footer>

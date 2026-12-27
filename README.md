@@ -4,13 +4,15 @@
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
 
-## v6.2.1 · Candidate
+## v6.2.1 · Footer and briefing update
+
+Committee briefing now opens from the Advisor footer beside Copy Summary. On a historical date, the briefing identifies the selected replay. Client mode keeps its own printable summary and removes the Advisor action. Inline icons make the footer tools easier to distinguish across the three views. The change collects no personal information and leaves Engine v4.6.5 unchanged.
 
 The Advisor Stress Test now opens on the full ETF era, July 11, 2007 through the latest available replay close. The 2007–09 crisis is one preset away. The full sample helps readers interpret the cost of protection outside a single crisis. Printed studies include the charts, performance summary, rolling comparisons, drawdown depths, one-year extremes and disclosure. Excess Sharpe uses three decimals. History, the methodology archive and Audit & Files now share current version or theme information.
 
 This is a presentation update. Engine v4.6.5, both models, all historical decisions, feed checks and ledger storage are unchanged. No client or account data is collected. The local preview forwards only the view preference cookie for the same Advisor restrictions as production.
 
-The recovery point is [Sites version 37](EXECUTIVE-MANDATE.md#recovery-point-at-charter-adoption), Git tag `v6.2.0`. Keep the live database, schedules and secrets in place. Finish the browser review and run `npm run release:check` before tagging or publishing.
+The recovery point for the footer update is Sites version 38, local Git tag `v6.2.1-sites-38` at `210bb51`. [Sites version 37](EXECUTIVE-MANDATE.md#recovery-point-at-charter-adoption) retains v6.2.0. Keep the live database, schedules and secrets in place. Finish the browser review and run `npm run release:check` before tagging or publishing.
 
 ## Engineering update · December 27, 2026
 

@@ -10,6 +10,8 @@ The command removes a previous automated pass before it starts. On success it wr
 
 The protected fingerprints in `evidence/core-v465.json` originate from the v6.2.0 tag. Investigate differences against that baseline. Never refresh a fingerprint just to make a test pass. If the audited archive grows, preserve its existing decisions and compare the extension with independent evidence. Leave sealed production rows intact.
 
+After building, run `npm run test:layout` with Playwright and Chromium installed. Set `HQ_TEST_CHROMIUM` to choose a local browser binary. The suite uses an isolated in-memory Worker, blocks external requests and writes screenshots and PDFs under `.tmp/layout/<artifact>/`. The temporary dual-source response exercises Sandbox controls only. It provides no evidence of current vendor agreement. The suite never completes the review worksheet or updates a live ledger.
+
 ## 2. Review the actual build
 
 Use an isolated preview of the candidate. Keep production credentials out of fixtures. Use the browser console to record actual error counts. Open the same routes in Original, Daylight Brief, Financial Paper and Obsidian Gold at **390 × 844** and **1280 × 800** CSS pixels. Test each route at normal zoom, then check keyboard focus and text enlargement. Use the query options `?mode=client` and `?mode=quant` for the two audiences.

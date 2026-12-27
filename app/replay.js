@@ -508,6 +508,7 @@ function show(request) {
     $("notice").hidden = true;
   } catch (err) {
     $("workspace").hidden = true;
+    if ($("committee")) $("committee").disabled = true;
     $("notice").hidden = false;
     tag("sourceLine", "");
     tag(

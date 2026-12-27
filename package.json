@@ -10,11 +10,13 @@
     "test:ui": "node tests/interface.cjs && node tests/file-audit.cjs && node tests/replay-ui.cjs && node tests/stress-ui.cjs",
     "dev": "node build.mjs && node serve.mjs",
     "start": "node serve.mjs",
+    "test:layout": "node --test tests/dock-layout.cjs",
     "test:charter": "node tests/charter.test.mjs && node tests/charter-ui.cjs",
     "release:prepare": "node scripts/release-qa.mjs prepare",
     "release:check": "node scripts/release-qa.mjs check"
   },
   "devDependencies": {
-    "jsdom": "20.0.3"
+    "jsdom": "20.0.3",
+    "playwright": "1.62.1"
   }
 }

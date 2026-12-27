@@ -1,0 +1,253 @@
+// Headless component regression suite. All resources come from the test
+// fixture. No preview server, shared browser, user profile, or external traffic.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const { mkdirSync, existsSync } = require("node:fs");
+const fixture = require("./ui-fixture.cjs");
+
+test("Rendered dock, memo, view boundaries and print layout", async (t) => {
+  const { themes, viewports, screens, buildIdentity } =
+    await import("../scripts/release-policy.mjs");
+  const { get, faults, db, spec } = await fixture();
+  t.after(() => db.close());
+  const output = ".tmp/layout/" + buildIdentity().artifact;
+  mkdirSync(output, { recursive: true });
+  const binary =
+    process.env.HQ_TEST_CHROMIUM ||
+    (!existsSync(chromium.executablePath()) && existsSync("/usr/bin/chromium")
+      ? "/usr/bin/chromium"
+      : undefined);
+  const browser = await chromium.launch({
+    executablePath: binary,
+    headless: true,
+  });
+  t.after(() => browser.close());
+  const origin = "https://dashboard.test";
+  for (const [width, height] of viewports) {
+    for (const theme of themes) {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        serviceWorkers: "block",
+        offline: true,
+        reducedMotion: "reduce",
+        hasTouch: width === 390,
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(8500);
+      await page.clock.setFixedTime(new Date(Date.now()));
+      page.on("pageerror", (e) => faults.push(e.message));
+      page.on("console", (m) => {
+        if (m.type() === "error" || m.type() === "assert")
+          faults.push(m.text());
+      });
+      let mode, verified;
+      await context.route("**/*", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin !== origin || request.method() !== "GET") {
+          faults.push("Unexpected request " + url.pathname);
+          return route.abort();
+        }
+        const res =
+          verified && url.pathname === "/api/eod-cross-check"
+            ? Response.json(require("./verified-close.cjs")())
+            : await get(url.pathname + url.search, mode);
+        return route.fulfill({
+          status: res.status,
+          headers: Object.fromEntries(res.headers),
+          body: Buffer.from(await res.arrayBuffer()),
+        });
+      });
+      for (const [path, view] of screens) {
+        mode = view;
+        verified = false;
+        const label = [width, theme, path.slice(1) || "home", view].join("-");
+        const dest = output + "/" + label;
+        await page.goto(origin + path + "?mode=" + mode + "&theme=" + theme);
+        await page
+          .locator(path === "/stress-test" ? "#results" : "#workspace")
+          .waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const dock = page.locator("footer.dock");
+        await page.screenshot({
+          path: dest + ".png",
+          fullPage: true,
+          animations: "disabled",
+        });
+        await dock.screenshot({
+          path: dest + "-dock.png",
+          animations: "disabled",
+        });
+        const layout = await page.evaluate(() => {
+          const visible = (el) => el.getBoundingClientRect().height > 0;
+          const controls = [
+            ...document.querySelectorAll(
+              ".dock nav > a, .dock nav > button, .dock > button, #themeToggle",
+            ),
+          ].filter(visible);
+          const clipped = controls.filter((el, i) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.left < -0.5 ||
+              r.right > innerWidth + 0.5 ||
+              el.scrollWidth > el.clientWidth + 1 ||
+              controls.slice(i + 1).some((other) => {
+                const b = other.getBoundingClientRect();
+                return (
+                  Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 &&
+                  Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1
+                );
+              })
+            );
+          });
+          return {
+            overflow: document.documentElement.scrollWidth - innerWidth,
+            clipped: clipped.map((el) => el.innerText),
+            misaligned: controls
+              .filter((el) => el.id !== "themeToggle")
+              .flatMap((el) => {
+                const icon = el.querySelector("svg.dock-icon");
+                const a = icon?.getBoundingClientRect(),
+                  b = el.getBoundingClientRect();
+                return getComputedStyle(icon).strokeWidth === "1.5px" &&
+                  a?.width === 14 &&
+                  a.height === 14 &&
+                  Math.abs(a.y + a.height / 2 - (b.y + b.height / 2)) <= 1
+                  ? []
+                  : [
+                      [
+                        el.innerText,
+                        a?.width,
+                        a?.height,
+                        a?.y + 7,
+                        b.y + b.height / 2,
+                      ],
+                    ];
+              }),
+            theme: document.documentElement.dataset.theme,
+          };
+        });
+        assert.deepEqual(layout.clipped, [], label);
+        assert(
+          layout.overflow <= 1 &&
+            layout.misaligned.length === 0 &&
+            layout.theme === theme,
+          label + " " + JSON.stringify(layout),
+        );
+        assert.match(await dock.innerText(), /UI v6\.2\.1\s+Engine v4\.6\.5/);
+        assert.equal(await page.locator("#living #committee").count(), 0);
+        if (view === "client") {
+          assert.equal(
+            await page.locator("[data-quant-only], #committee").count(),
+            0,
+          );
+        } else if (path !== "/stress-test") {
+          const btn = dock.locator("#committee");
+          await btn.focus();
+          await page.keyboard.press("Enter");
+          const memo = page.locator(".committee-sheet");
+          await memo.waitFor();
+          assert(
+            (await memo.locator("pre").innerText()).includes(
+              spec.engineVersion,
+            ),
+          );
+          assert(
+            await memo.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          );
+          await page.keyboard.press("Escape");
+          assert(await btn.evaluate((el) => document.activeElement === el));
+        }
+        if (path === "/") {
+          assert.equal(await page.locator("#sifValue").innerText(), "0%");
+          assert.equal(await page.locator("#projectedPct").innerText(), "50%");
+          assert.match(await page.locator("#sifNext").innerText(), /Dec 31/);
+          if (view === "client") {
+            await page.locator("#brief").click();
+            assert(await page.locator("#printPage").isVisible());
+            assert.doesNotMatch(
+              await page.locator("body").innerText(),
+              /Committee briefing|Stress Test|Sandbox|hypothetical replay/i,
+            );
+            await page.locator("#brief").click();
+          } else {
+            await page.locator("#eodStatus").click();
+            await page.locator("#receipt code").waitFor();
+            assert.match(
+              await page.locator("#receipt").innerText(),
+              /SHA-256 verified/,
+            );
+            await page.keyboard.press("Escape");
+            await page.locator("#simToggle").click();
+            await page.locator("#qa").click();
+            await page
+              .locator("#qaResult")
+              .filter({ hasText: "10/10" })
+              .waitFor();
+            // The seeded ledger is single-source. Only exercise Sandbox after
+            // loading the separate, synthetic dual-source test case.
+            verified = true;
+            await page.reload();
+            await page.locator("#sandboxShortcut").click();
+            await page.locator("#sandboxBanner").waitFor();
+            await page.screenshot({ path: dest + "-sandbox.png" });
+            await page.locator("#exitSandbox").click();
+            assert.equal(await page.locator("#sifValue").innerText(), "0%");
+            assert(await page.locator("#sandboxBanner").isHidden());
+          }
+        }
+        if (path === "/history") {
+          await page.locator("#prevDay").click();
+          await page.waitForFunction(() =>
+            document.title.includes("2026-12-23"),
+          );
+          assert.match(await page.title(), /Market Regime HQ · v6\.2\.1$/);
+          await page.locator("#returnLive").click();
+          await page.locator("#workspace").waitFor();
+          assert.equal(new URL(page.url()).pathname, "/");
+        }
+        if (path === "/stress-test") {
+          assert.match(
+            await page.locator("#windowLabel").innerText(),
+            /4,897 sessions/,
+          );
+          assert.equal(await page.locator("#behindRate").innerText(), "70.1%");
+          await page.locator("#baseOn").check();
+          await page.locator("#shadowOn").check();
+          const stats = await page.locator("#stats").innerText();
+          for (const value of ["0.796", "0.540", "0.860"])
+            assert(stats.includes(value));
+          if (width === 1280)
+            await page.pdf({
+              path: dest + ".pdf",
+              preferCSSPageSize: true,
+              printBackground: true,
+            });
+          await page.locator("#periods button").first().click();
+          await page
+            .locator("#windowLabel")
+            .filter({ hasText: "356 sessions" })
+            .waitFor();
+          await page.locator("#studyAll").click();
+          await page
+            .locator("#windowLabel")
+            .filter({ hasText: "4,897 sessions" })
+            .waitFor();
+        }
+        await page.addStyleTag({
+          content: "html { font-size: 125% !important; }",
+        });
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+          label + " at 125%",
+        );
+        assert.deepEqual(faults, [], label);
+        console.log(label, "OK");
+      }
+      await context.close();
+    }
+  }
+});

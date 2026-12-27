@@ -156,6 +156,13 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal($("simToggle").getAttribute("aria-expanded"), "false");
     assert($("sifValue").compareDocumentPosition($("projSummary")) & 4);
     assert.equal(text("scoreVal"), "59");
+    assert.equal($("copy").nextElementSibling, $("committee"));
+    assert($("simToggle").querySelector("svg.dock-icon + svg"));
+    for (const label of ["Exit print view", "Print view"]) {
+      await click("brief");
+      assert.equal(text("brief"), label);
+      assert($("brief").querySelector("svg.dock-icon"));
+    }
     await click("btnEP");
     assert.equal(text("sifModeLabel"), "Comparison Only");
     assert.equal(text("posture"), "NON-BINDING");
@@ -484,7 +491,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("gate"), /10-year yields within normal range/);
     assert.equal($("traceSeal"), null);
     assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
-    for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "qa"])
+    for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "committee", "qa"])
       assert.equal($(k), null);
     for (const btn of cards.filter((b) => b.id !== "simHelp")) {
       await click(btn.id);
@@ -522,29 +529,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
     );
-    const verified = {
-      state: "verified",
-      day: "2026-12-24",
-      checked_at: "2026-12-24T22:31:00.000Z",
-      pending: [],
-      missing: [],
-      divergent: [],
-      max_core_bps: 3.145,
-      checks: "SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY"
-        .split(" ")
-        .map((symbol, i) => ({
-          symbol,
-          day: "2026-12-24",
-          yahooDate: "2026-12-24",
-          tiingoDate: "2026-12-24",
-          yahooSource: "Yahoo Finance",
-          tiingoSource: "Tiingo EOD",
-          status: 200,
-          bps: i === 2 ? 3.145 : 0,
-          pending: [],
-          divergent: false,
-        })),
-    };
+    const verified = require("./verified-close.cjs")();
     mockEod = verified;
     const key = "regime:600:verified",
       saved = win.localStorage.getItem(key);

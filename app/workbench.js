@@ -258,6 +258,7 @@ const workbench = (() => {
 
 function renderPilot(v) {
   $("living").hidden = !!sim;
+  $("committee").hidden = !!sim;
   if (sim) {
     workbench.update(null);
     return;
