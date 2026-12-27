@@ -2,7 +2,11 @@
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
-Publish completed owner-requested changes directly to the existing site. Record a recovery point before each release. The standing release policy in EXECUTIVE-MANDATE.md supersedes release holds in historical notes.
+See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## Engineering update · December 27, 2026
+
+Release checks now link historical parity, fixture tests and browser review to the exact build being considered. This makes missed or stale checks visible before publication. The new tools operate locally on fixtures, collect no personal or account data and leave the v6.2.0 application, Engine v4.6.5 and live ledger unchanged.
 
 ## v6.2.0
 
@@ -95,7 +99,7 @@ The source branch is `redesign/v5.0.0`. The starting release was Sites version 2
 
 Use Node 24. Run `npm run dev` and open `http://localhost:8787/?mode=quant` or `/?mode=client`. The preview creates an isolated SQLite database with its own seals. Production history stays on the hosted site. Use an empty environment for offline checks. Optional live provider credentials belong exclusively in the server environment. No key is required to build or run fixture tests.
 
-Run `npm install --ignore-scripts` to install the test-only DOM dependency, then `npm test`, `npm run test:ui` and `node tests/themes.cjs`. The historical input signatures, baseline commit and allocation pairs are in `evidence/parity482.json`. Check the package and hosting destination with `node scripts/check-deploy.mjs`. To restore the tagged source in a separate directory use `git worktree add --detach ../hq-rollback v4.8.1-pre-redesign`. Restore the site version separately, preserving the live ledger and receipts.
+Run `npm install --ignore-scripts` to install the test-only DOM dependency, then `npm test`, `npm run test:ui` and `node tests/themes.cjs`. The historical input signatures, baseline commit and allocation pairs are in `evidence/parity482.json`. For UI releases, use `npm run release:prepare`, complete the browser review, then run `npm run release:check`. The original package inspector alone only checks the bundle and destination. To restore the tagged source in a separate directory use `git worktree add --detach ../hq-rollback v4.8.1-pre-redesign`. Restore the site version separately, preserving the live ledger and receipts.
 
 ## Data boundaries
 

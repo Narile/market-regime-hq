@@ -9,7 +9,10 @@
     "test:mandate": "node tests/mandate.cjs && node tests/pilot-contrast.cjs",
     "test:ui": "node tests/interface.cjs && node tests/file-audit.cjs && node tests/replay-ui.cjs && node tests/stress-ui.cjs",
     "dev": "node build.mjs && node serve.mjs",
-    "start": "node serve.mjs"
+    "start": "node serve.mjs",
+    "test:charter": "node tests/charter.test.mjs && node tests/charter-ui.cjs",
+    "release:prepare": "node scripts/release-qa.mjs prepare",
+    "release:check": "node scripts/release-qa.mjs check"
   },
   "devDependencies": {
     "jsdom": "20.0.3"

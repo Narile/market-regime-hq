@@ -1,0 +1,161 @@
+// Local QA only. Nothing here is imported by the dashboard or the worker.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+
+const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+export const json = (path) => JSON.parse(readFileSync(path, "utf8"));
+
+export function verifyCore(spec, read = readFileSync) {
+  const lock = json("evidence/core-v465.json");
+  assert.equal(lock.engine, "v4.6.5");
+  assert.equal(
+    spec.engineVersion,
+    lock.engine,
+    "Frozen engine version changed",
+  );
+  assert.equal("v" + spec.version, lock.engine);
+  assert.equal(
+    sha(JSON.stringify([spec.core_governance, spec.qa_parity_test_vectors])),
+    lock.governanceAndVectors,
+    "Allocation policy or validation fixtures changed",
+  );
+  for (const [file, digest] of Object.entries(lock.files))
+    assert.equal(sha(read(file)), digest, "Protected input changed: " + file);
+  const proof = json("evidence/parity482.json");
+  assert.equal(proof.engineVersion, lock.engine);
+  assert.equal(proof.changes_the_share, false);
+  assert(
+    proof.rows.length >= 233 &&
+      proof.rows.every(
+        (row) =>
+          row.before.length === 2 &&
+          row.after.length === 2 &&
+          row.before.every(
+            (share, i) =>
+              [0, 50, 100].includes(share) && share === row.after[i],
+          ),
+      ),
+    "Paired month-end evidence failed",
+  );
+  return proof.rows.length;
+}
+
+// Only files that ship. A different worker, migration, or binding needs new evidence.
+export function buildIdentity() {
+  const spec = json("seed/spec.json");
+  const months = verifyCore(spec);
+  assert.equal(spec.uiVersion, "v" + json("package.json").version);
+  const migrations = readdirSync("drizzle")
+    .filter((p) => p.endsWith(".sql"))
+    .sort();
+  assert.deepEqual(
+    readdirSync("dist/drizzle")
+      .filter((p) => p.endsWith(".sql"))
+      .sort(),
+    migrations,
+  );
+  const hashes = {};
+  for (const path of [
+    ".openai/hosting.json",
+    ...migrations.map((p) => "drizzle/" + p),
+  ]) {
+    hashes[path] = sha(readFileSync(path));
+    assert.equal(
+      hashes[path],
+      sha(readFileSync("dist/" + path)),
+      "Stale build: " + path,
+    );
+  }
+  const worker = sha(readFileSync("dist/server/index.js"));
+  return {
+    ui: spec.uiVersion,
+    engine: spec.engineVersion,
+    months,
+    worker,
+    artifact: sha(JSON.stringify({ worker, hashes })),
+  };
+}
+
+// The exchange calendar stores session opens and closes as UTC seconds, including
+// early closes. Use consecutive sessions to distinguish a Friday from month-end.
+export function sessionNotice(calendar, now) {
+  assert(Number.isFinite(now));
+  const i = calendar.findIndex(([, , close]) => now < close);
+  assert(
+    i >= 0 && i + 1 < calendar.length,
+    "Renew NYSE calendar before release review",
+  );
+  const [day, open] = calendar[i];
+  return day >= "2026-12-31" &&
+    now >= open &&
+    day.slice(0, 7) !== calendar[i + 1][0].slice(0, 7)
+    ? "NYSE month-end session " +
+        day +
+        " is open. Only verified builds are eligible."
+    : "";
+}
+
+export const themes = ["original", "daylight", "ft-paper", "obsidian-gold"];
+export const viewports = [
+  [390, 844],
+  [1280, 800],
+];
+export const screens = [
+  ["/", "client"],
+  ["/", "quant"],
+  ["/history", "client"],
+  ["/history", "quant"],
+  ["/stress-test", "quant"],
+];
+export function worksheet(build) {
+  const views = {};
+  for (const [width, height] of viewports)
+    for (const theme of themes) {
+      const key = width + "x" + height + " " + theme;
+      views[key] = Object.fromEntries(
+        screens.map(([path, mode]) => [path + " " + mode, null]),
+      );
+    }
+  return {
+    build,
+    views,
+    consoleErrors: null,
+    runtimeErrors: null,
+    comprehensionWithin15s: null,
+    clientSeparation: null,
+    privacyReviewed: null,
+    changeNote: null,
+  };
+}
+
+export function requireReview(record, build) {
+  assert.deepEqual(
+    record.build,
+    build,
+    "Browser review belongs to a different build",
+  );
+  const pending = [];
+  for (const [group, checks] of Object.entries(worksheet(build).views)) {
+    for (const view of Object.keys(checks))
+      if (record.views?.[group]?.[view] !== true)
+        pending.push(group + " " + view);
+  }
+  assert.equal(
+    pending.length,
+    0,
+    pending.length + " browser checks pending or failed. First: " + pending[0],
+  );
+  for (const field of ["consoleErrors", "runtimeErrors"])
+    assert.equal(record[field], 0, field + " must be measured and zero");
+  for (const field of [
+    "comprehensionWithin15s",
+    "clientSeparation",
+    "privacyReviewed",
+  ])
+    assert.equal(record[field], true, field + " review required");
+  assert(
+    typeof record.changeNote === "string" && record.changeNote.trim(),
+    "Release note required",
+  );
+}

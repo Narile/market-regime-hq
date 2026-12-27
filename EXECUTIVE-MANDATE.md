@@ -6,7 +6,17 @@
 
 Publish completed, requested Market Regime HQ developments directly to the existing public site when ready, unless the owner specifies a different rollout for that change. This is standing authorization to release completed work. Unfinished branches remain unpublished.
 
-This amendment replaces the prior release sequence, including the mandatory shadow pilot, the December 29 through January 4 deployment hold, the month-end observation period, the requirement to complete all 20 fixtures before publication, and separate release approval. Independent QA, accessibility reviews and comparisons can continue after deployment. Record any open checks accurately.
+The former shadow-pilot and December 29 through January 4 release holds remain retired. The [December 27 innovation charter](docs/INNOVATION-CHARTER.md) sets the quality standard for subsequent UI work. The earlier allowance to defer release checks until after publication is superseded for new UI candidates. Existing production versions retain their original release records.
+
+## Engineering scope and pre-release checks
+
+Product, design and engineering can improve readability, accessible interaction, performance, historical research and briefing quality within the boundaries below. Keep each change small enough to evaluate independently. State the user problem, show how the change helps and document the rollback point. A research idea alone does not change policy or authorize deployment to a different destination.
+
+- Keep Engine v4.6.5 fixed pending a future policy decision informed by live 2027 out-of-sample evidence. Equity Trend and Credit each carry 50%. Context carries 0%. Month-End Base alone governs. Low-Turnover remains a research comparison. Calendar passage alone cannot lift the freeze.
+- Keep the product research-only. Exclude personally identifiable information, client and account records, broker connections, trade imports, confirmations and execution. Use public market history or synthetic fixtures for QA.
+- Preserve a calm Client View and printable briefing. Keep scenario controls, hypothetical results and backtests in Advisor research. Label historical and hypothetical contexts prominently and keep a clear path back to the verified live target. Avoid flashing prices, news clutter and prompts to act between reviews.
+- Before publishing a UI change, run [the release checks](docs/RELEASE-REVIEW.md) on the exact candidate. Verify both modes across all historical month-ends, current fixtures, error-free browser operation and both required sizes in all four themes. Test whether a reader can identify the active target, next review and hypothetical state within 15 seconds.
+- From December 31, 2026, check the actual final NYSE session each month, including early closes. Keep unverified work out of production during market hours. The quality checks apply at other times as well. Keep servicing feeds, settlement, verification and ledger jobs normally.
 
 ## Safeguards that continue
 
@@ -15,8 +25,12 @@ Preserve the calculation rules, vendor verification, credential boundaries, sche
 ## Release and rollback procedure
 
 1. Record the current Sites version, its version ID and matching source commit. Retain the deployable archive and the Git version tag.
-2. Build the completed request, publish it to the existing site and record the resulting deployment and source revision. Confirm the deployed version at the live URL. Report incomplete checks and keep the prior version available.
+2. Run the release checks, then publish the verified candidate to the existing site and record the deployment and source revision. Confirm the deployed version at the live URL. Report incomplete checks and keep the prior version available.
 3. On owner request, or if a release breaks access or misreports allocations, redeploy the previous saved Sites version to the same project. Preserve the live database, newer records, hashes, secrets and schedules. Verify the restored version and record the rollback. If a future schema change makes code rollback unsafe, preserve the data and resolve compatibility first.
+
+## Recovery point at charter adoption
+
+UI v6.2.0, Engine v4.6.5, Sites version 37, commit `089618e5d7df5d8d9607472bab2d97741531af58`. Saved version `appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_b4aeb68ed224819198cb166fd19b6188`. This is the baseline for subsequent work. Always capture the then-current production version before promotion.
 
 ## v6.0.0 recovery point
 

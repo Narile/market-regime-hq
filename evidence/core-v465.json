@@ -1,0 +1,15 @@
+{
+  "baseline": "089618e5d7df5d8d9607472bab2d97741531af58",
+  "engine": "v4.6.5",
+  "governanceAndVectors": "08d6134f4f080609d4029bc2bd03618e2265c30ad940627cbf60691f400a7fde",
+  "files": {
+    "worker/model.js": "cf26e6942359b2a53e52ef914aaa36a7d409efaf1273ea94261abebc539e5a00",
+    "worker/validation.js": "8451e5e6d0079eb22ef6f425531c08a32be624032cf519eeff4a7a7a258d1356",
+    "worker/reconcile.js": "987fe9a3e8343d0184daff4f0054de69676e6bd95c7c4725215d0f0ac3f7c0b3",
+    "worker/providers.js": "5f81f1815ce6cf121852c8425af267400210c6bc55136655232f0490f1081a9d",
+    "worker/ledger.js": "0995f4ff4db5302353ec8af896257b76135123c0fd536bd9e99fc484349ba26e",
+    "worker/integrity.js": "75d5cbe675e761a2066d8fb1dcfb877bf056aa0877b617fb1a43af107d1010c1",
+    "worker/operations.js": "bb788b1272015547f41aa42d6e5bdcd008e798043ff9bc184bd553e08e7ad5a7",
+    "evidence/parity482.json": "c0fd4f707031a6acb26812378388089bda6ead816c983536d5de17335c7cfe23"
+  }
+}
