@@ -159,13 +159,13 @@
   --sandbox-fg: #6032a0;
   --sandbox-border: #764bb9;
 }
-:root[data-theme="kyoto-jade"] {
-  --sandbox-fg: #f5c451;
-  --sandbox-border: #f5c451;
+:root[data-theme="ft-paper"] {
+  --sandbox-fg: #8c3b1c;
+  --sandbox-border: #b85d38;
 }
-:root[data-theme="ultraviolet"] {
-  --sandbox-fg: #d5bcff;
-  --sandbox-border: #bd93ff;
+:root[data-theme="obsidian-gold"] {
+  --sandbox-fg: #e5b85c;
+  --sandbox-border: #e5b85c;
 }
 #sandboxBanner {
   color: var(--sandbox-fg, var(--amber));

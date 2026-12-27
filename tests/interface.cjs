@@ -144,7 +144,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.0.1Engine v4.6.5",
+      "UI v6.0.2Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -462,7 +462,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.0.1Engine v4.6.5",
+      "UI v6.0.2Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -517,7 +517,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.0.1"), true);
+    assert.equal(d.title.endsWith("v6.0.2"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -564,7 +564,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         text("warnings").includes("Decision Withheld — Hold Prior Allocation"),
       );
       assert(text("warnings").includes(expected));
-      assert.doesNotMatch(text("eodStatus"), /Verified/);
+      assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
       assert.equal(text("sifModeLabel"), "Prior model target");
       assert.equal(text("sifValue"), "0%");
       assert.doesNotMatch(text("hero"), /Confirmed|150%/i);
@@ -602,7 +602,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert(!text("projectionNote").startsWith("Effective"));
       assert.match(text("warnings"), /locks suspended/i);
       assert.equal(win.localStorage.getItem(key), saved);
-      assert.doesNotMatch(text("eodStatus"), /Verified/);
+      assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
     }
     mockLive = null;
     mockSector = structuredClone(sampleBreadth);
@@ -620,14 +620,15 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     assert.match(text("warnings"), /XLY ETF/);
     assert.match(text("breadth"), /UNAVAILABLE/);
-    assert.doesNotMatch(text("eodStatus"), /Verified/);
+    assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
     mockEod = verified;
     await click("sync");
     assert.match(
       $("eodStatus").dataset.sourceLabel,
       /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3\.14500 bps/,
     );
-    assert.match(text("eodStatus"), /^Verified · Yahoo \+ Tiingo/);
+    assert.equal(text("eodStatus"), "Feeds Healthy");
+    assert.match($("eodStatus").getAttribute("aria-label"), /Yahoo \+ Tiingo.*3\.145/);
     await click("eodStatus");
     for (let i = 0; i < 10 && !$("receipt").querySelector("code"); i++)
       await wait();
@@ -909,7 +910,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.equal(text("sifValue"), "0%");
     assert(!text("projectionNote").startsWith("Effective"));
-    assert.doesNotMatch(text("eodStatus"), /Verified/);
+    assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
     await click("staleTest");
     assert.match(text("warnings"), /STALE — NEW LOCKS SUSPENDED/);
     await click("exitSim");

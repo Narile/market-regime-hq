@@ -110,7 +110,9 @@ function clientFeedText() {
     (eod?.state === "verified"
       ? head("Market close", shortDate(eod.day) + " · Verified", "green") +
         para(
-          "Yahoo Finance and Tiingo reported prices for the same trading day across all 12 funds. The price differences were within the allowed limits. Yahoo supplies the market indexes.",
+          "Yahoo Finance and Tiingo reported prices for the same trading day across all 12 funds. The price differences were within the allowed limits. The largest difference for SPY, HYG and LQD was " +
+            feedBps(eod.max_core_bps) +
+            ". Yahoo supplies the market indexes.",
         )
       : para(eodLabel(eod) + ". The two-source check is incomplete."))
   );

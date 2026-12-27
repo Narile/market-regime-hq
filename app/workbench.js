@@ -272,11 +272,12 @@ function renderPilot(v) {
       " · Select a briefing figure to compare revisions.";
   if (s.agree && s.market && !s.calendarOnly && !plain) {
     const pill = $("eodStatus");
-    pill.firstElementChild.textContent =
-      "Feeds Healthy · Yahoo + Tiingo (" + s.max.toFixed(4) + " bp max Δ)";
+    pill.firstElementChild.textContent = "Feeds Healthy";
     pill.setAttribute(
       "aria-label",
-      pill.textContent + " · Inspect market data and ledger",
+      "Feeds Healthy · Yahoo + Tiingo (" +
+        s.max.toFixed(4) +
+        " bp max Δ) · Inspect market data and ledger",
     );
   }
   const alert = $("disputeNotice");

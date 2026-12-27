@@ -92,11 +92,7 @@ function renderEod() {
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? clientView()
-      ? "Feeds Healthy"
-      : "Verified · Yahoo + Tiingo (" +
-        eod.max_core_bps.toFixed(4) +
-        " bp max Δ)"
+    ? "Feeds Healthy"
     : eod?.state === "checking"
       ? "Checking"
       : eod?.state === "warning"

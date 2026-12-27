@@ -1,8 +1,14 @@
-# Market Regime HQ · UI v6.0.1
+# Market Regime HQ · UI v6.0.2
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 Publish completed owner-requested changes directly to the existing site. Record a recovery point before each release. The standing release policy in EXECUTIVE-MANDATE.md supersedes release holds in historical notes.
+
+## v6.0.2
+
+Client and Advisor show “Feeds Healthy” for verified data. Select the status to inspect the price comparison and ledger. Financial Paper replaces Kyoto Jade and Obsidian Gold replaces Ultraviolet Noir. Saved preferences and bookmarked themes migrate automatically.
+
+To revert v6.0.2, redeploy saved Sites version 34 (`appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_9b1cc97091c08191a927d0d7c384c976`), Git tag `v6.0.1` at `d54c62c5c100b57e4f771da2b437af0889715e9b`. Retain the live database and schedules.
 
 ## v6.0.1
 

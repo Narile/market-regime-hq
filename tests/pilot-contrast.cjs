@@ -33,11 +33,18 @@ async function check() {
   const html = await (await api.fetch(req("/"), env, ctx)).text();
   const dom = new JSDOM(html);
   const d = dom.window.document;
-  for (const name of ["original", "daylight", "kyoto-jade", "ultraviolet"]) {
+  for (const name of ["original", "daylight", "ft-paper", "obsidian-gold"]) {
     d.documentElement.dataset.theme = name;
     const style = dom.window.getComputedStyle(d.documentElement);
     const token = (k) => style.getPropertyValue("--" + k).trim();
     const samples = [];
+    const swatches = [token("bg-page"), token("sky"), token("accent-green")];
+    assert.deepEqual(token("swatches").match(/#[0-9a-f]{6}/gi), swatches);
+    const choice = d.querySelector('[data-choice="' + name + '"]');
+    assert.equal(
+      dom.window.getComputedStyle(choice).getPropertyValue("--swatches").trim(),
+      token("swatches"),
+    );
     for (const [bg, inks] of [
       ["bg-page", ["text-primary", "text-muted", "sky", "accent-green"]],
       [
@@ -49,6 +56,8 @@ async function check() {
         ["text-primary", "text-muted", "sky", "accent-green", "accent-amber"],
       ],
       ["sky", ["on-selected"]],
+      ["benchmark", ["on-selected"]],
+      ["accent-amber", ["on-selected"]],
     ])
       for (const fg of inks)
         samples.push([bg, fg, ratio(token(bg), token(fg))]);

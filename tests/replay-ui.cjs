@@ -66,7 +66,7 @@ async function run() {
     assert.equal(text("projectedPct"), "0%");
     assert.equal(d.querySelectorAll("[data-proof]").length, 5);
     assert(!d.querySelector("#caseTab"));
-    for (const theme of ["original", "kyoto-jade", "ultraviolet", "daylight"]) {
+    for (const theme of ["original", "ft-paper", "obsidian-gold", "daylight"]) {
       d.documentElement.dataset.theme = theme;
       for (const button of d.querySelectorAll("[data-proof]")) {
         button.click();
@@ -155,7 +155,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.0.1", "Engine v4.6.5"],
+      ["UI v6.0.2", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -182,7 +182,7 @@ async function run() {
     click("copyDate");
     await pause();
     assert.equal(copied, "https://hq.local/history?date=2020-03-23&mode=quant");
-    for (const theme of ["daylight", "kyoto-jade", "ultraviolet", "original"]) {
+    for (const theme of ["daylight", "ft-paper", "obsidian-gold", "original"]) {
       click("themeToggle");
       d.querySelector('[data-choice="' + theme + '"]').click();
       assert.equal(d.documentElement.dataset.theme, theme);

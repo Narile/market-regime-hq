@@ -6,7 +6,7 @@ const source = readFileSync("dist/server/index.js", "utf8");
 const files = JSON.parse(
   source.slice("const publicFiles=".length, source.indexOf(",spec=")),
 );
-const themes = ["original", "daylight", "kyoto-jade", "ultraviolet"];
+const themes = ["original", "daylight", "ft-paper", "obsidian-gold"];
 const url = "https://dashboard.test/";
 const key = "hq_ui_theme";
 async function load(path, saved, blocked = false, view = null) {
@@ -56,11 +56,15 @@ async function load(path, saved, blocked = false, view = null) {
     Array.from(menu.children, (b) => b.dataset.choice),
     themes,
   );
+  assert.deepEqual(
+    Array.from(menu.children, (b) => b.textContent.trim()),
+    ["Original", "Daylight Brief", "Financial Paper", "Obsidian Gold"],
+  );
   const startup = requests.slice();
   toggle.click();
   assert.equal(doc.activeElement, select("original"));
   keyboard("ArrowUp");
-  assert.equal(doc.activeElement, select("ultraviolet"));
+  assert.equal(doc.activeElement, select("obsidian-gold"));
   keyboard("Home");
   keyboard("ArrowDown");
   assert.equal(doc.activeElement, select("daylight"));
@@ -88,8 +92,10 @@ async function load(path, saved, blocked = false, view = null) {
   }
   w.close();
   for (const [old, theme] of [
-    ["cockpit", "kyoto-jade"],
-    ["private-wealth", "ultraviolet"],
+    ["cockpit", "obsidian-gold"],
+    ["private-wealth", "ft-paper"],
+    ["kyoto-jade", "ft-paper"],
+    ["ultraviolet", "obsidian-gold"],
   ]) {
     for (const path of ["", "history", "stress-test"]) {
       const saved = await load(path, old);
@@ -115,10 +121,10 @@ async function load(path, saved, blocked = false, view = null) {
     }
     const link = await load(
       "?view=latest&theme=" + value + "#test",
-      "kyoto-jade",
+      "ft-paper",
     );
     assert.equal(link.current(), value);
-    assert.equal(link.w.localStorage.getItem(key), "kyoto-jade");
+    assert.equal(link.w.localStorage.getItem(key), "ft-paper");
     link.doc.querySelector("#themeToggle").click();
     link.doc.querySelector("[data-choice=daylight]").click();
     assert.equal(
@@ -131,14 +137,14 @@ async function load(path, saved, blocked = false, view = null) {
   for (const [path, saved, blocked, expected] of [
     ["?theme=invalid", "daylight", false, "daylight"],
     ["?theme=untrusted", "not-a-theme", false, "original"],
-    ["?theme=private-wealth", null, true, "ultraviolet"],
+    ["?theme=private-wealth", null, true, "ft-paper"],
     ["", null, true, "original"],
   ]) {
     const a = await load(path, saved, blocked);
     assert.equal(a.current(), expected);
     a.doc.querySelector("#themeToggle").click();
-    a.doc.querySelector("[data-choice=kyoto-jade]").click();
-    assert.equal(a.current(), "kyoto-jade");
+    a.doc.querySelector("[data-choice=ft-paper]").click();
+    assert.equal(a.current(), "ft-paper");
     a.w.close();
   }
   for (const [path, stored, blocked, expected] of [
@@ -151,7 +157,7 @@ async function load(path, saved, blocked = false, view = null) {
     ["", null, true, "quant"],
   ]) {
     const a = await load(
-      path + (path ? "&" : "?") + "theme=kyoto-jade#home",
+      path + (path ? "&" : "?") + "theme=ft-paper#home",
       null,
       blocked,
       stored,
@@ -167,7 +173,7 @@ async function load(path, saved, blocked = false, view = null) {
     const next = expected === "client" ? "quant" : "client";
     a.doc.querySelector('[data-view="' + next + '"]').click();
     assert.equal(a.doc.documentElement.dataset.viewMode, next);
-    assert.equal(a.current(), "kyoto-jade");
+    assert.equal(a.current(), "ft-paper");
     assert.equal(a.w.location.hash, "#home");
     assert.equal(new URL(a.w.location.href).searchParams.get("mode"), next);
     assert.deepEqual(a.requests, calls);

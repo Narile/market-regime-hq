@@ -5,7 +5,7 @@ const { JSDOM, VirtualConsole } = require("jsdom");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const themes = ["original", "daylight", "kyoto-jade", "ultraviolet"];
+const themes = ["original", "daylight", "ft-paper", "obsidian-gold"];
 const symbols = "SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY".split(" ");
 const date = "2026-12-24",
   time = Date.parse("2026-12-26T19:00Z") / 1000;
@@ -88,6 +88,7 @@ async function run() {
           requests++;
           assert(!opts?.body);
           if (!online) throw Error("offline");
+          if (path === "/api/ledger/verify") return get(path);
           if (path === "/api/decision-history") return Response.json(history);
           if (path === "/api/regime-snapshot") return Response.json(live);
           if (path === "/api/eod-cross-check") return Response.json(dual);
@@ -119,7 +120,26 @@ async function run() {
       online = true;
       await bridge.refresh();
       await sleep(30);
-      assert.match(txt("eodStatus"), /0.0004 bp/);
+      assert.equal(txt("eodStatus"), "Feeds Healthy");
+      assert.match(
+        $("eodStatus").getAttribute("aria-label"),
+        /Yahoo \+ Tiingo.*max 0\.00036 bps.*Inspect market data and ledger/,
+      );
+      for (const audience of ["Client", "Quant"]) {
+        $("view" + audience).click();
+        $("eodStatus").click();
+        assert($("sheet").open);
+        const proof = txt(audience === "Client" ? "clientFeeds" : "verificationFeeds");
+        assert.match(proof, /Yahoo .*Tiingo/);
+        assert.match(proof, /0\.00036 bps/);
+        for (let i = 0; i < 20 && txt("receipt").startsWith("Checking"); i++)
+          await sleep(10);
+        if (audience === "Client") {
+          assert(receipts() > 0);
+          assert(txt("receipt").includes(receipts() + " of " + receipts() + " verified"));
+        } else assert.match(txt("receipt"), /SHA-256 verified/);
+        $("dismiss").click();
+      }
       assert.equal(d.querySelectorAll("#diff tbody tr").length, 4);
       assert.match(txt("diff"), /Chart.*Dec 23/);
       assert.match(txt("breadth"), /UNAVAILABLE/);
@@ -135,6 +155,8 @@ async function run() {
         for (const audience of ["Client", "Quant"]) {
           $("view" + audience).click();
           const plain = audience === "Client";
+          assert.equal(txt("eodStatus"), "Feeds Healthy");
+          assert.match($("eodStatus").getAttribute("aria-label"), /Yahoo .*Tiingo/);
           assert.equal(!!$("workbench"), !plain);
           assert.equal(!!$("sandboxShortcut"), !plain);
           if (plain) assert.doesNotMatch(txt("livingText"), /%|bp|DMA|T11|C06/);
@@ -199,6 +221,11 @@ async function run() {
       bridge.set(shock, bs, dual);
       assert.match(txt("marketNotice"), /updated to 0%.*remains 50%/);
       assert($("eodStatus").classList.contains("green"));
+      assert.equal(txt("eodStatus"), "Feeds Healthy");
+      assert.equal(
+        $("eodStatus").getAttribute("aria-label"),
+        "Feeds Healthy · Yahoo + Tiingo (0.0004 bp max Δ) · Inspect market data and ledger",
+      );
       done(9, "Separate market shock and healthy feed");
       bridge.set(v, b, dual);
       assert($("marketNotice").hidden);
@@ -344,7 +371,7 @@ async function run() {
       assert.match(txt("disputeNotice"), /Cached · \d+h/);
       online = true;
       await bridge.refresh();
-      assert.match(txt("eodStatus"), /Verified/);
+      assert.equal(txt("eodStatus"), "Feeds Healthy");
       assert($("disputeNotice").hidden);
       done(17, "Offline age and verified recovery");
       assert.deepEqual(errors, []);

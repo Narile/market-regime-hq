@@ -3,8 +3,13 @@
   "use strict";
   const key = "hq_ui_theme";
   const root = document.documentElement;
-  const themes = ["original", "daylight", "kyoto-jade", "ultraviolet"];
-  const legacyMap = { cockpit: "kyoto-jade", "private-wealth": "ultraviolet" };
+  const themes = ["original", "daylight", "ft-paper", "obsidian-gold"];
+  const legacyMap = {
+    cockpit: "obsidian-gold",
+    "private-wealth": "ft-paper",
+    "kyoto-jade": "ft-paper",
+    ultraviolet: "obsidian-gold",
+  };
   const resolve = (value) =>
     Object.hasOwn(legacyMap, value) ? legacyMap[value] : value;
   const requested = new URLSearchParams(location.search).get("theme");
