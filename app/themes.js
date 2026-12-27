@@ -3,16 +3,29 @@
   "use strict";
   const key = "hq_ui_theme";
   const root = document.documentElement;
-  const themes = ["original", "daylight", "cockpit", "private-wealth"];
+  const themes = ["original", "daylight", "kyoto-jade", "ultraviolet"];
+  const legacyMap = { cockpit: "kyoto-jade", "private-wealth": "ultraviolet" };
+  const resolve = (value) =>
+    Object.hasOwn(legacyMap, value) ? legacyMap[value] : value;
   const requested = new URLSearchParams(location.search).get("theme");
   let saved;
   try {
-    saved = localStorage.getItem(key);
+    const stored = localStorage.getItem(key);
+    saved = resolve(stored);
+    if (saved !== stored) localStorage.setItem(key, saved);
   } catch {
     /* Private browsing may deny storage. */
   }
   root.dataset.theme =
-    [requested, saved].find((value) => themes.includes(value)) || "original";
+    [resolve(requested), saved].find((value) => themes.includes(value)) ||
+    "original";
+
+  // Canonicalize legacy bookmarks without replacing an independent saved choice.
+  if (requested !== resolve(requested)) {
+    const url = new URL(location.href);
+    url.searchParams.set("theme", root.dataset.theme);
+    history.replaceState(history.state, "", url);
+  }
 
   document.addEventListener(
     "DOMContentLoaded",
@@ -64,6 +77,7 @@
           // Suppress the existing hover transitions for this style change only.
           root.setAttribute("data-switching", "");
           root.dataset.theme = value;
+          document.dispatchEvent(new Event("hq-theme-change"));
           syncSelection();
           close(true);
           tint();
@@ -112,18 +126,6 @@
         )
           close();
       });
-
-      // Cockpit's stripe follows the confirmed figure already printed on screen.
-      // Never derive it from a preset, projection, context score, or feed.
-      const figure = document.getElementById("sifValue");
-      const hero = document.getElementById("hero");
-      if (!figure || !hero) return;
-      const colors = { "0%": "red", "50%": "amber", "100%": "green" };
-      function paintStripe() {
-        hero.dataset.stripe = colors[figure.textContent.split(" ")[0]] || "red";
-      }
-      new MutationObserver(paintStripe).observe(figure, { childList: true });
-      paintStripe();
     },
     { once: true },
   );

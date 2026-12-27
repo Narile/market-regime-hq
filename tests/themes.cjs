@@ -6,7 +6,7 @@ const source = readFileSync("dist/server/index.js", "utf8");
 const files = JSON.parse(
   source.slice("const publicFiles=".length, source.indexOf(",spec=")),
 );
-const themes = ["original", "daylight", "cockpit", "private-wealth"];
+const themes = ["original", "daylight", "kyoto-jade", "ultraviolet"];
 const url = "https://dashboard.test/";
 const key = "hq_ui_theme";
 async function load(path, saved, blocked = false, view = null) {
@@ -60,7 +60,7 @@ async function load(path, saved, blocked = false, view = null) {
   toggle.click();
   assert.equal(doc.activeElement, select("original"));
   keyboard("ArrowUp");
-  assert.equal(doc.activeElement, select("private-wealth"));
+  assert.equal(doc.activeElement, select("ultraviolet"));
   keyboard("Home");
   keyboard("ArrowDown");
   assert.equal(doc.activeElement, select("daylight"));
@@ -79,18 +79,46 @@ async function load(path, saved, blocked = false, view = null) {
     assert.equal(select(theme).getAttribute("aria-checked"), "true");
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
     assert.equal(w.location.href, url);
+    for (const id of ["replayLink", "stressLink"]) {
+      const target = new URL(doc.getElementById(id).href);
+      assert.equal(target.searchParams.get("theme"), theme);
+      assert.equal(target.searchParams.get("mode"), "quant");
+    }
     assert.deepEqual(requests, startup);
   }
   w.close();
+  for (const [old, theme] of [
+    ["cockpit", "kyoto-jade"],
+    ["private-wealth", "ultraviolet"],
+  ]) {
+    for (const path of ["", "history", "stress-test"]) {
+      const saved = await load(path, old);
+      assert.equal(saved.current(), theme);
+      assert.equal(saved.w.localStorage.getItem(key), theme);
+      saved.w.close();
+      const link = await load(
+        path + "?mode=quant&theme=" + old + "#example",
+        "daylight",
+      );
+      assert.equal(link.current(), theme);
+      assert.equal(link.w.localStorage.getItem(key), "daylight");
+      assert.equal(link.w.location.search, "?mode=quant&theme=" + theme);
+      assert.equal(link.w.location.hash, "#example");
+      link.w.close();
+    }
+  }
   for (const value of themes) {
     for (const path of ["", "files/"]) {
       const a = await load(path, value);
       assert.equal(a.current(), value);
       a.w.close();
     }
-    const link = await load("?view=latest&theme=" + value + "#test", "cockpit");
+    const link = await load(
+      "?view=latest&theme=" + value + "#test",
+      "kyoto-jade",
+    );
     assert.equal(link.current(), value);
-    assert.equal(link.w.localStorage.getItem(key), "cockpit");
+    assert.equal(link.w.localStorage.getItem(key), "kyoto-jade");
     link.doc.querySelector("#themeToggle").click();
     link.doc.querySelector("[data-choice=daylight]").click();
     assert.equal(
@@ -103,14 +131,14 @@ async function load(path, saved, blocked = false, view = null) {
   for (const [path, saved, blocked, expected] of [
     ["?theme=invalid", "daylight", false, "daylight"],
     ["?theme=untrusted", "not-a-theme", false, "original"],
-    ["?theme=private-wealth", null, true, "private-wealth"],
+    ["?theme=private-wealth", null, true, "ultraviolet"],
     ["", null, true, "original"],
   ]) {
     const a = await load(path, saved, blocked);
     assert.equal(a.current(), expected);
     a.doc.querySelector("#themeToggle").click();
-    a.doc.querySelector("[data-choice=cockpit]").click();
-    assert.equal(a.current(), "cockpit");
+    a.doc.querySelector("[data-choice=kyoto-jade]").click();
+    assert.equal(a.current(), "kyoto-jade");
     a.w.close();
   }
   for (const [path, stored, blocked, expected] of [
@@ -123,7 +151,7 @@ async function load(path, saved, blocked = false, view = null) {
     ["", null, true, "quant"],
   ]) {
     const a = await load(
-      path + (path ? "&" : "?") + "theme=cockpit#home",
+      path + (path ? "&" : "?") + "theme=kyoto-jade#home",
       null,
       blocked,
       stored,
@@ -139,7 +167,7 @@ async function load(path, saved, blocked = false, view = null) {
     const next = expected === "client" ? "quant" : "client";
     a.doc.querySelector('[data-view="' + next + '"]').click();
     assert.equal(a.doc.documentElement.dataset.viewMode, next);
-    assert.equal(a.current(), "cockpit");
+    assert.equal(a.current(), "kyoto-jade");
     assert.equal(a.w.location.hash, "#home");
     assert.equal(new URL(a.w.location.href).searchParams.get("mode"), next);
     assert.deepEqual(a.requests, calls);

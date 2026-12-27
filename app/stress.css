@@ -1,11 +1,4 @@
 /* The lab inherits the live desk's type, surfaces, theme picker and dock. */
-.research {
-  --benchmark: #b1abff;
-}
-[data-theme="daylight"] .research,
-[data-theme="private-wealth"] .research {
-  --benchmark: #6043ac;
-}
 [data-view-mode="client"] .research #lab {
   display: none !important;
 }
@@ -213,30 +206,42 @@
   font-size: 0.69rem;
   font-weight: 560;
 }
-:root[data-theme] .series-select input {
+/* A native checkbox remains the focus and tap target, even on iOS. */
+:root[data-theme] .series-select input[type="checkbox"] {
+  -webkit-appearance: none;
   appearance: none;
   min-height: 0;
+  width: 18px;
+  height: 18px;
   padding: 0;
   margin: 0;
-  width: 16px;
-  height: 16px;
   border-radius: 5px;
-  background: transparent;
+  background-color: transparent;
   border: 1.5px solid var(--curve);
+  display: inline-grid;
+  place-content: center;
   cursor: inherit;
   opacity: 1;
 }
-:root[data-theme] .series-select input:checked {
-  background: var(--curve);
+:root[data-theme] .series-select input[type="checkbox"]:checked {
+  background-color: var(--curve);
+  border-color: var(--curve);
 }
-.series-select input:checked::after {
+:root[data-theme] .series-select input[type="checkbox"]:checked::after {
   content: "";
-  display: block;
-  width: 4px;
-  height: 8px;
-  border: solid var(--panel);
-  border-width: 0 2px 2px 0;
-  transform: translate(4px, 1px) rotate(43deg);
+  width: 5px;
+  height: 9px;
+  border: solid var(--on-selected, #090b0e);
+  border-width: 0 2.2px 2.2px 0;
+  transform: translateY(-1px) rotate(42deg);
+}
+@media (forced-colors: active) {
+  :root[data-theme] .series-select input[type="checkbox"] {
+    appearance: auto;
+  }
+  :root[data-theme] .series-select input[type="checkbox"]:checked::after {
+    content: none;
+  }
 }
 #plots {
   position: relative;
@@ -498,7 +503,7 @@
   }
   .series-select label {
     grid-template-columns: auto auto 1fr auto;
-    min-height: 38px;
+    min-height: 44px;
     font-size: 0.79rem;
     gap: 6px;
   }

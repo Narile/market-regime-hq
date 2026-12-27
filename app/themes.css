@@ -9,6 +9,7 @@
   --accent-amber: #ffc066;
   --accent-red: #ff8d95;
   --menu-shadow: 0 12px 32px #02071188;
+  --benchmark: #b1abff;
 }
 :root[data-theme="daylight"] {
   color-scheme: light;
@@ -24,6 +25,7 @@
   --amber-bg: #fef3c7;
   --red-bg: #fee2e2;
   --sky: #175987;
+  --benchmark: #6043ac;
   --sky-bg: #e8f2fb;
   --tile: #f4f6f8;
   --on-selected: white;
@@ -31,48 +33,49 @@
   --menu-shadow: 0 12px 32px #12293920;
   --veil: #0f21384f;
 }
-:root[data-theme="cockpit"] {
+:root[data-theme="kyoto-jade"] {
   color-scheme: dark;
-  --bg-page: #090b0e;
-  --bg-card: #13171e;
-  --text-primary: #f3f6fa;
-  --text-muted: #a6b2c2;
-  --border-subtle: #2a3444;
-  --accent-green: #5ce4a6;
-  --accent-amber: #ffbf61;
-  --accent-red: #ff8282;
-  --green-bg: #102e24;
-  --amber-bg: #302518;
-  --red-bg: #381d25;
-  --sky: #86caff;
-  --sky-bg: #182a3d;
-  --tile: #1b212b;
-  --on-selected: #090b0e;
+  --bg-page: #071613;
+  --bg-card: #0e241f;
+  --tile: #15322b;
+  --border-subtle: #244a41;
+  --text-primary: #edf6f3;
+  --text-muted: #91b3a9;
+  --sky: #f29a6b;
+  --benchmark: #7fd4ff;
+  --accent-green: #4ce0a8;
+  --accent-amber: #f5c451;
+  --accent-red: #ff7380;
+  --on-selected: #071613;
+  --green-bg: #0c362a;
+  --amber-bg: #342d18;
+  --red-bg: #381e24;
+  --sky-bg: #35271f;
   --shadow: none;
-  --veil: #030609c9;
+  --menu-shadow: 0 12px 32px #02090799;
+  --veil: #02100dd1;
 }
-:root[data-theme="private-wealth"] {
-  color-scheme: light;
-  --bg-page: #f3efe8;
-  --bg-card: #fcfbf8;
-  --text-primary: #1b2a38;
-  --text-muted: #5f6b76;
-  --border-subtle: #ddd6c8;
-  --accent-green: #2e6b4e;
-  --accent-amber: #9a6518;
-  /* 4.62:1 on ochre cream. The original accent stays on the outline. */
-  --amber-ink: #946016;
-  --accent-red: #8f2d2d;
-  --green-bg: #e4f0ea;
-  --amber-bg: #f7eedb;
-  --red-bg: #f6e4e4;
-  --sky: #354f62;
-  --sky-bg: #e4ebee;
-  --tile: #f1ede5;
-  --on-selected: #fcfbf8;
-  --shadow: 0 2px 5px #58442908;
-  --menu-shadow: 0 12px 32px #45332124;
-  --veil: #26251e52;
+:root[data-theme="ultraviolet"] {
+  color-scheme: dark;
+  --bg-page: #0f0a1a;
+  --bg-card: #181129;
+  --tile: #23193a;
+  --border-subtle: #392a5c;
+  --text-primary: #f4f0fc;
+  --text-muted: #a79ac4;
+  --sky: #f5c451;
+  --benchmark: #b892ff;
+  --accent-green: #42e3b4;
+  --accent-amber: #ff9f5a;
+  --accent-red: #ff5e8a;
+  --on-selected: #0f0a1a;
+  --green-bg: #112b2c;
+  --amber-bg: #382028;
+  --red-bg: #330f28;
+  --sky-bg: #352939;
+  --shadow: none;
+  --menu-shadow: 0 12px 32px #08040fb3;
+  --veil: #080410d1;
 }
 
 /* Fixed-size control. Only the swatch changes, never the toolbar width. */
@@ -150,13 +153,13 @@
 [data-choice="daylight"] {
   --swatches: #fff 45%, #2981b3 45% 73%, #15803d 73%;
 }
-:root[data-theme="cockpit"],
-[data-choice="cockpit"] {
-  --swatches: #090b0e 45%, #4f5e72 45% 73%, #ffbf61 73%;
+:root[data-theme="kyoto-jade"],
+[data-choice="kyoto-jade"] {
+  --swatches: #071613 45%, #f29a6b 45% 73%, #4ce0a8 73%;
 }
-:root[data-theme="private-wealth"],
-[data-choice="private-wealth"] {
-  --swatches: #f3efe8 45%, #2e6b4e 45% 73%, #b88539 73%;
+:root[data-theme="ultraviolet"],
+[data-choice="ultraviolet"] {
+  --swatches: #0f0a1a 45%, #f5c451 45% 73%, #b892ff 73%;
 }
 @media (max-width: 600px) {
   header .actions {
@@ -210,19 +213,14 @@
 }
 /* Scope the surface overrides so Original continues to use dashboard.css. */
 [data-theme]:not([data-theme="original"])
-  :is(
-    h1 span,
-    .metric strong,
-    .allocation,
-    .dates strong,
-    #hero h2,
-    #projSummary strong,
-    #dialogContext b
-  ) {
+  :where(h1 span, .metric strong, .allocation, .dates strong),
+[data-theme]:not([data-theme="original"]) #hero h2,
+[data-theme]:not([data-theme="original"]) #projSummary strong,
+[data-theme]:not([data-theme="original"]) #dialogContext b {
   color: var(--ink);
 }
 [data-theme]:not([data-theme="original"])
-  :is(
+  :where(
     .allocation span:not(.red),
     .dates,
     .dates [aria-hidden],
@@ -244,46 +242,41 @@
 [data-theme]:not([data-theme="original"]) .signal-group > h2::after {
   background: var(--line);
 }
-[data-theme]:not([data-theme="original"]) :is(.card, .tile),
+[data-theme]:not([data-theme="original"]) :where(.card, .tile),
 [data-theme]:not([data-theme="original"]) #hero {
   background: var(--bg-card);
   border-color: var(--border-subtle);
   box-shadow: var(--shadow);
 }
 [data-theme]:not([data-theme="original"])
-  :is(
-    .projection,
-    #modes,
-    #qaResult,
-    .notice,
-    .tag,
-    .inspect-section details,
-    #dialogBody svg.chart,
-    #dismiss
-  ) {
+  :where(.projection, .notice, .tag, .inspect-section details),
+[data-theme]:not([data-theme="original"]) #modes,
+[data-theme]:not([data-theme="original"]) #qaResult,
+[data-theme]:not([data-theme="original"]) #dialogBody svg.chart,
+[data-theme]:not([data-theme="original"]) #dismiss {
   background: var(--tile);
   border-color: var(--line);
 }
-[data-theme]:not([data-theme="original"]) :is(input, select, textarea, #basis) {
+[data-theme]:not([data-theme="original"])
+  :where(input:not([type="checkbox"]), select, textarea),
+[data-theme]:not([data-theme="original"]) #basis {
   background-color: var(--bg-card);
 }
-[data-theme]:is([data-theme="daylight"], [data-theme="private-wealth"]) #basis {
+[data-theme="daylight"] #basis {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%234b5563' stroke-width='1.6'/%3E%3C/svg%3E");
 }
-[data-theme]:not([data-theme="original"])
-  :is(
-    #projSummary,
-    #modes button[aria-pressed="false"],
-    #sim > .actions button:not(.primary)
-  ) {
+[data-theme]:not([data-theme="original"]) #projSummary,
+[data-theme]:not([data-theme="original"]) #modes button[aria-pressed="false"],
+[data-theme]:not([data-theme="original"]) #sim > .actions button:not(.primary) {
   color: var(--ink);
 }
-[data-theme]:not([data-theme="original"]) :is(.primary, .pill.sky, #toast) {
+[data-theme]:not([data-theme="original"]) :where(.primary, .pill.sky),
+[data-theme]:not([data-theme="original"]) #toast {
   background: var(--sky-bg);
   color: var(--sky);
   border-color: color-mix(in srgb, var(--sky) 22%, var(--line));
 }
-[data-theme]:not([data-theme="original"]) :is(button, .action):hover {
+[data-theme]:not([data-theme="original"]) :where(button, .action):hover {
   border-color: var(--sky);
   background-color: var(--sky-bg);
 }
@@ -296,10 +289,13 @@
   .inspect-icon {
   color: var(--sky);
 }
-[data-theme]:not([data-theme="original"])
-  :is(#modes button[aria-pressed="true"], .presets button.active) {
+/* Keep selected controls legible during hover. */
+.dashboard-home #modes button[aria-pressed="true"],
+#sheet .policy-choices button[aria-pressed="true"],
+#sim .presets button.active {
   color: var(--on-selected);
   background: var(--sky);
+  border-color: var(--sky);
 }
 [data-theme]:not([data-theme="original"]) .pill.green {
   background: var(--green-bg);
@@ -347,81 +343,11 @@
 /* Extend the white surface into existing gutters. Content and hit boxes stay fixed. */
 @media (max-width: 1040px) {
   :root[data-theme="daylight"]
-    :is(.tile, #hero, .card):not(:hover, :focus-visible) {
+    :where(.tile, #hero, .card):not(:hover, :focus-visible) {
     border-color: var(--bg-card);
     box-shadow:
       0 0 0 1px var(--bg-card),
       0 0 0 2px var(--line),
       0 1px 3px 2px rgba(0, 0, 0, 0.06);
   }
-}
-:root[data-theme="cockpit"] :is(.core-lights .tile, #hero) {
-  --stripe: var(--red);
-  background: var(--bg-card);
-  border-color: #2a3444;
-  box-shadow: inset 3px 0 var(--stripe);
-}
-:root[data-theme="cockpit"]
-  :is(.core-lights .tile:has(.pill.green), #hero[data-stripe="green"]) {
-  --stripe: var(--green);
-}
-:root[data-theme="cockpit"] #hero[data-stripe="amber"] {
-  --stripe: var(--amber);
-}
-:root[data-theme="cockpit"]
-  :is(
-    .core-lights .signal-data,
-    .position .allocation span:not(.red),
-    .position .dates
-  ) {
-  color: var(--ink);
-}
-:root[data-theme="cockpit"] .signal-grid:not(.core-lights) .tile {
-  --muted: #7c8798;
-  background: #0e1116;
-  border-color: #1c222d;
-  color: #c6cfdb;
-  box-shadow: none;
-}
-:root[data-theme="cockpit"] [data-inspect]:is(:hover, :focus-visible) {
-  border-color: var(--sky);
-}
-:root[data-theme="cockpit"] :is(.position .eyebrow, .signal-group > h2) {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-/* An inline slot keeps the release badge anchored to its original type metrics. */
-.title-slot,
-.title-slot strong {
-  font-weight: inherit;
-}
-@media (min-width: 601px) {
-  :root[data-theme="private-wealth"] .title-slot {
-    display: inline-block;
-    position: relative;
-    white-space: nowrap;
-  }
-  :root[data-theme="private-wealth"] .title-slot::before {
-    content: "Market Regime ";
-    visibility: hidden;
-  }
-  :root[data-theme="private-wealth"] .title-slot::after {
-    content: "Super-Composite HQ";
-    font-weight: 500;
-    visibility: hidden;
-  }
-  :root[data-theme="private-wealth"] .title-slot strong {
-    position: absolute;
-    top: 0;
-    left: 0;
-  }
-}
-:root[data-theme="private-wealth"]
-  :is(.title-slot strong, .sheet h1, .position .allocation) {
-  font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: -0.025em;
-}
-:root[data-theme="private-wealth"] .position .allocation span {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
 }

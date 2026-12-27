@@ -52,8 +52,82 @@ async function check() {
     assert.equal($("switchLog").open, false);
     assert.equal($("growth").querySelectorAll(".curve").length, 2);
     assert($("growth").querySelector(".shade"));
+    // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
+    // declarations too, so a shared ID cannot silently hide the checkmark.
+    const css = d.querySelector("style").textContent;
+    assert.doesNotMatch(css, /:is\([^)]*(?:input|select)[^)]*#basis/);
+    const rules = Array.from(d.styleSheets[0].cssRules);
+    const seriesRule = (suffix) =>
+      rules.find(
+        (rule) =>
+          rule.selectorText ===
+          ':root[data-theme] .series-select input[type="checkbox"]' + suffix,
+      ).style;
+    assert.equal(
+      seriesRule("").getPropertyValue("background-color"),
+      "transparent",
+    );
+    assert.equal(seriesRule("").getPropertyValue("-webkit-appearance"), "none");
+    assert.equal(
+      seriesRule(":checked").getPropertyValue("background-color"),
+      "var(--curve)",
+    );
+    assert.match(
+      seriesRule(":checked::after").getPropertyValue("border"),
+      /var\(--on-selected/,
+    );
+    const base = d.querySelector('[data-key="base"] input');
+    assert(base.checked && base.disabled);
+    assert.match(base.parentElement.textContent, /Locked/);
+    assert($("spyOn").checked && !$("shadowOn").checked);
+    const verifyLinks = () => {
+      for (const id of ["returnLive", "timeMachine"]) {
+        const target = new URL($(id).href);
+        assert.equal(
+          target.searchParams.get("theme"),
+          d.documentElement.dataset.theme,
+        );
+        assert.equal(target.searchParams.get("mode"), "quant");
+      }
+    };
+    verifyLinks();
+    const normalFetch = w.fetch,
+      firstChart = $("growth").innerHTML;
+    let finish;
+    w.fetch = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    const firstLabel = $("windowLabel").textContent;
     $("shadowOn").click();
+    assert.equal($("shadowBalance").textContent, "Loading…");
+    assert(!$("results").hidden);
+    assert.equal($("windowLabel").textContent, firstLabel);
+    assert.equal($("growth").innerHTML, firstChart);
+    // Cancel a slow request, then deliver the response late.
+    $("shadowOn").click();
+    finish(new Response("{}", { status: 503 }));
     await wait();
+    assert.equal($("shadowBalance").textContent, "");
+    assert(!$("results").hidden);
+    // A failure during an in-place upgrade must preserve the original window.
+    $("shadowOn").click();
+    finish(new Response("{}", { status: 503 }));
+    await wait();
+    assert.equal($("shadowBalance").textContent, "Unavailable");
+    assert(!$("shadowOn").checked && !$("results").hidden);
+    assert.equal($("growth").innerHTML, firstChart);
+    w.fetch = normalFetch;
+    $("scales").lastElementChild.click();
+    $("shadowOn").click();
+    assert.equal($("shadowBalance").textContent, "Loading…");
+    assert(!$("results").hidden);
+    await wait();
+    assert.equal(
+      $("scales").lastElementChild.getAttribute("aria-pressed"),
+      "true",
+    );
+    $("scales").firstElementChild.click();
     assert.equal($("stats").rows[0].cells.length, 4);
     assert($("shadowBalance").textContent.startsWith("$"));
     assert.match($("changes").textContent, /Shadow Only/);
@@ -71,11 +145,30 @@ async function check() {
     assert.match($("cursorNote").textContent, /Mar 9, 2009/);
     keyboard("Escape");
     assert($("cursorNote").hidden);
+    for (const id of ["growth", "underwater"]) {
+      const grid = $(id).querySelector(".gridline").getAttribute("d");
+      assert(grid.startsWith(width < 560 ? "M56 18H" : "M66 12H"), grid);
+    }
+    const touch = (node, type = "pointerdown") => {
+      const e = new w.MouseEvent(type, { bubbles: true, clientX: 102 });
+      Object.defineProperty(e, "pointerType", { value: "touch" });
+      node.dispatchEvent(e);
+    };
+    touch($("growth"));
+    touch($("plots"), "pointerleave");
+    assert(!$("cursorNote").hidden);
+    touch($("windowLabel"));
+    assert($("cursorNote").hidden);
+    assert.equal(d.querySelectorAll('g[visibility="visible"]').length, 0);
     const before = requests.length;
-    for (const name of ["daylight", "cockpit", "private-wealth", "original"]) {
+    for (const name of ["daylight", "kyoto-jade", "ultraviolet", "original"]) {
       $("themeToggle").click();
       d.querySelector('[data-choice="' + name + '"]').click();
       assert.equal(d.documentElement.dataset.theme, name);
+      verifyLinks();
+      assert.equal(w.getComputedStyle(base).width, "18px");
+      assert.equal(w.getComputedStyle(base).getPropertyValue("opacity"), "1");
+      assert(base.checked && base.disabled);
       const path = () => $("growth").querySelector(".curve").getAttribute("d");
       const linear = path();
       $("scales").lastElementChild.click();

@@ -16,7 +16,9 @@
 // preference, never an identity credential or an owner permission.
 function rememberHqView(view) {
   try {
-    document.cookie = "hq_view_mode=" + view +
+    document.cookie =
+      "hq_view_mode=" +
+      view +
       "; Path=/; SameSite=Lax; Max-Age=31536000" +
       (location.protocol === "https:" ? "; Secure" : "");
   } catch {}
@@ -31,6 +33,20 @@ if (!location.pathname.startsWith("/stress-test")) {
       return;
     }
     rememberHqView("quant");
-    link.href = "/stress-test?mode=quant&theme=" + document.documentElement.dataset.theme;
   });
 }
+
+// Keep actual link destinations ready for middle-click and long-press menus.
+function syncHqLinks() {
+  const { viewMode, theme } = document.documentElement.dataset;
+  for (const link of document.querySelectorAll(
+    "a#replayLink, a#stressLink, a#labLive, a#returnLive, a#timeMachine",
+  )) {
+    const url = new URL(link.href);
+    url.searchParams.set("mode", viewMode);
+    url.searchParams.set("theme", theme);
+    link.href = url;
+  }
+}
+document.addEventListener("DOMContentLoaded", syncHqLinks, { once: true });
+document.addEventListener("hq-theme-change", syncHqLinks);

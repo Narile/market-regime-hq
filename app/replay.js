@@ -77,7 +77,7 @@ function showResearchLink() {
 showResearchLink();
 function drawHeader(day) {
   showResearchLink();
-  $("labLive").href = client() ? "/?mode=client" : "/?mode=quant";
+  syncHqLinks();
   for (const b of document.querySelectorAll("[data-view]"))
     b.setAttribute(
       "aria-pressed",
@@ -585,10 +585,6 @@ async function bootReplay() {
         e.target.close();
     }
   };
-  new MutationObserver(() => ($("returnLive").href = urlFor())).observe(
-    document.documentElement,
-    { attributes: true, attributeFilter: ["data-theme"] },
-  );
   $("timeControls").hidden = false;
   const requested =
     new URL(location.href).searchParams.get("date") || replay.last;

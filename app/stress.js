@@ -44,11 +44,6 @@
   };
   $("viewQuant").setAttribute("aria-pressed", "true");
   $("lab").hidden = false;
-  for (const id of ["returnLive", "timeMachine"])
-    $(id).onclick = () => {
-      $(id).href = $(id).pathname + "?mode=quant&theme=" + root.dataset.theme;
-    };
-
   const money = new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -81,6 +76,7 @@
     replay,
     scale = "linear",
     guides = [],
+    inspectPointer,
     point = null;
   const keys = () =>
     Object.keys(names).filter(
@@ -120,10 +116,18 @@
     const token = ++generation;
     request?.abort();
     request = new AbortController();
+    const overlay =
+      keepScale &&
+      replay?.meta.requested_start === from &&
+      replay.meta.requested_end === to;
     markPeriod(preset);
-    $("results").hidden = true;
     $("windowError").hidden = true;
-    $("windowLabel").textContent = "Replaying market sessions…";
+    if (overlay) {
+      $("shadowBalance").textContent = "Loading…";
+    } else {
+      $("results").hidden = true;
+      $("windowLabel").textContent = "Replaying market sessions…";
+    }
     const query = new URLSearchParams({
       start: from,
       end: to,
@@ -137,7 +141,7 @@
       if (token !== generation) return;
       if (response.status === 403 || restricted()) return leave();
       if (!response.ok) {
-        if (response.status === 422) {
+        if (!overlay && response.status === 422) {
           const issue = await response.json();
           if (token !== generation) return;
           $("windowError").textContent = issue.error;
@@ -152,6 +156,10 @@
       const m = data.meta;
       if (
         !m.hypothetical ||
+        (overlay &&
+          (!data.metrics.shadow ||
+            data.series.shadow_equity?.length !== m.trading_days ||
+            data.series.shadow_drawdown?.length !== m.trading_days)) ||
         m.engine_version !== "4.6.5" ||
         m.trading_days !== data.series.dates.length ||
         m.requested_start !== from ||
@@ -188,6 +196,11 @@
       render();
     } catch (e) {
       if (token !== generation) return;
+      if (overlay) {
+        $("shadowOn").checked = false;
+        $("shadowBalance").textContent = "Unavailable";
+        return;
+      }
       $("results").hidden = true;
       $("windowLabel").textContent = "";
       $("windowError").hidden = false;
@@ -209,7 +222,14 @@
       $("windowLabel").textContent = "Choose at least 21 trading sessions.";
     };
   $("shadowOn").onchange = () => {
-    if (!$("shadowOn").checked || replay.metrics.shadow) return render();
+    if (!$("shadowOn").checked && !replay.metrics.shadow) {
+      // Ignore even a late response if the user cancels the in-place overlay.
+      generation++;
+      request?.abort();
+      $("shadowBalance").textContent = "";
+      return;
+    }
+    if (replay.metrics.shadow) return render();
     const i = [...$("periods").children].findIndex(
       (b) => b.getAttribute("aria-pressed") === "true",
     );
@@ -237,7 +257,9 @@
     for (const key in names)
       $(key + "Balance").textContent = selected.includes(key)
         ? money.format(replay.series[key + "_equity"].at(-1))
-        : "";
+        : key === "shadow" && $("shadowOn").checked
+          ? "Loading…"
+          : "";
     const table = $("stats");
     table.replaceChildren();
     row(
@@ -321,7 +343,7 @@
     const w =
       $("plots").clientWidth || Math.max(230, Math.min(1040, innerWidth - 64));
     const compact = w < 560;
-    const left = compact ? 46 : 66,
+    const left = compact ? 56 : 66,
       right = w - 9;
     const { dates, base_weight: weights } = replay.series,
       n = dates.length;
@@ -342,7 +364,7 @@
     });
     function plot(id, field, h, log) {
       const svg = $(id),
-        top = 12,
+        top = compact ? 18 : 12,
         bottom = h - 28;
       const moneyAxis = field === "equity",
         transform = (v) => (log ? Math.log(v) : v);
@@ -455,7 +477,7 @@
       plot("growth", "equity", compact ? 225 : 278, scale === "log"),
       plot("underwater", "drawdown", compact ? 154 : 175, false),
     ];
-    $("plots").onpointermove = $("plots").onpointerdown = (e) => {
+    inspectPointer = (e) => {
       const bounds = $("growth").getBoundingClientRect();
       const i = Math.round(
         ((((e.clientX - bounds.left) * w) / (bounds.width || w) - left) /
@@ -496,9 +518,18 @@
     box.style.right = i < s.dates.length / 2 ? "0" : "auto";
     box.style.top = compact ? "124px" : "16px";
   }
-  $("plots").onpointerleave = (e) => {
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (point !== null && !$("plots").contains(event.target)) inspect(null);
+    },
+    true,
+  );
+  for (const event of ["pointermove", "pointerdown"])
+    $("plots").addEventListener(event, (e) => inspectPointer?.(e));
+  $("plots").addEventListener("pointerleave", (e) => {
     if (e.pointerType !== "touch") inspect(null);
-  };
+  });
   $("plots").onblur = () => inspect(null);
   $("plots").onkeydown = (e) => {
     const end = replay.series.dates.length - 1;

@@ -25,14 +25,6 @@
   --sky: #06647b;
   --accent-green: #09643f;
 }
-:root[data-theme="private-wealth"] {
-  --accent-amber: #855310;
-  --text-muted: #55616b;
-}
-:root[data-theme="cockpit"] {
-  --text-muted: #a6b4c4;
-  --border-subtle: #283342;
-}
 :root[data-theme] {
   --panel: var(--bg-card);
   --bg: var(--bg-page);
@@ -131,11 +123,6 @@
   margin: 0;
   font-weight: 660;
   flex-shrink: 0;
-}
-[data-theme="private-wealth"] .identity h1 {
-  font-family: Georgia, serif;
-  font-size: 1.44rem;
-  letter-spacing: -0.035em;
 }
 .model-chooser {
   position: relative;
@@ -246,7 +233,9 @@
 #workspace #dashboard {
   display: contents;
 }
-#workspace :is(#hero, .projection, .core-lights .tile, .shift-body) {
+#workspace #hero,
+#workspace .projection,
+#workspace :where(.core-lights .tile, .shift-body) {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--panel);
@@ -690,7 +679,8 @@
   border-right: 1px solid var(--line);
   border-radius: 0 12px 12px 0;
 }
-#workspace :is(#hero, button.tile):enabled:hover {
+#workspace #hero:enabled:hover,
+#workspace button.tile:enabled:hover {
   background: var(--raised);
   border-color: var(--sky);
   outline: 1px solid var(--sky);
@@ -934,7 +924,7 @@ body[data-scenario="active"] .desk-grid {
 }
 body.briefing
   .dashboard-home
-  :is(.view-picker, .dock nav, .dock #sync, #sim, .why-row, #compareDates) {
+  :where(.view-picker, .dock nav, .dock #sync, #sim, .why-row, #compareDates) {
   display: none !important;
 }
 body.briefing .dashboard-home .mast .model-chooser {
@@ -1119,8 +1109,7 @@ body.briefing .dashboard-home .dock {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 5px;
   }
-  .identity h1,
-  [data-theme="private-wealth"] .identity h1 {
+  .identity h1 {
     font-size: 1.08rem;
     letter-spacing: -0.046em;
     min-width: 0;
@@ -1173,7 +1162,8 @@ body.briefing .dashboard-home .dock {
     flex-direction: column;
     gap: 15px;
   }
-  #workspace :is(#hero, .projection) {
+  #workspace #hero,
+  #workspace .projection {
     padding: 17px 18px;
   }
   #workspace .projection {
@@ -1313,8 +1303,7 @@ body.briefing .dashboard-home .dock {
   .identity svg {
     display: none;
   }
-  .identity h1,
-  [data-theme="private-wealth"] .identity h1 {
+  .identity h1 {
     font-size: 0.975rem;
   }
   .mast .view-picker button {
@@ -1429,7 +1418,7 @@ body.briefing #briefEvidence {
   }
   body
     .dashboard-home
-    :is(
+    :where(
       .dock,
       .view-picker,
       #sim,
@@ -1505,7 +1494,7 @@ body.briefing #briefEvidence {
     margin-bottom: 8px;
   }
 }
-body[data-scenario="active"] :is(.dock, #sim) button:disabled {
+body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   color: var(--muted);
   opacity: 1;
   cursor: not-allowed;

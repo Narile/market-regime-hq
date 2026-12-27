@@ -17,10 +17,10 @@
   border: 1px solid transparent;
   border-radius: 9px;
 }
-.time-machine .history-model [aria-pressed="true"] {
-  background: var(--tile);
-  color: var(--ink);
-  border-color: var(--line);
+.time-machine .history-model button[aria-pressed="true"] {
+  background: var(--sky);
+  color: var(--on-selected);
+  border-color: var(--sky);
 }
 .time-machine .mast {
   padding-bottom: 0;

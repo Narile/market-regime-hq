@@ -134,7 +134,7 @@ async function run() {
     assert(d.cookie.includes("hq_view_mode=client"));
     assert.match(
       d.querySelector("footer").textContent,
-      /UI v5\.2\.0 · Engine v4\.6\.5/,
+      /UI v5\.2\.1 · Engine v4\.6\.5/,
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -161,10 +161,13 @@ async function run() {
     click("copyDate");
     await pause();
     assert.equal(copied, "https://hq.local/history?date=2020-03-23&mode=quant");
-    for (const theme of ["daylight", "cockpit", "private-wealth", "original"]) {
+    for (const theme of ["daylight", "kyoto-jade", "ultraviolet", "original"]) {
       click("themeToggle");
       d.querySelector('[data-choice="' + theme + '"]').click();
       assert.equal(d.documentElement.dataset.theme, theme);
+      for (const id of ["returnLive", "labLive", "stressLink"]) {
+        assert.equal(new URL($(id).href).searchParams.get("theme"), theme);
+      }
     }
     for (const id of [
       "trend",

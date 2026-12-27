@@ -41,10 +41,6 @@
   letter-spacing: -0.04em;
   line-height: 1.17;
 }
-:root[data-theme="private-wealth"] .brand h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: -0.025em;
-}
 #eodStatus {
   white-space: nowrap;
   min-height: 30px;
@@ -316,23 +312,23 @@
 .lookback {
   white-space: nowrap;
 }
-.dashboard-home :is(#hero, .tile) {
+.dashboard-home :where(#hero, .tile) {
   transition:
     transform 150ms ease,
     filter 150ms ease,
     border-color 150ms ease;
 }
 @media (hover: hover) {
-  .dashboard-home :is(#hero, .tile):hover {
+  .dashboard-home :where(#hero, .tile):hover {
     transform: translateY(-2px);
     filter: drop-shadow(0 4px 5px rgb(10 18 28 / 0.09));
     border-color: color-mix(in srgb, var(--sky) 56%, var(--line));
   }
 }
-.dashboard-home :is(#hero, .tile):active {
+.dashboard-home :where(#hero, .tile):active {
   transform: translateY(0);
 }
-:root[data-switching] .dashboard-home :is(#hero, .tile) {
+:root[data-switching] .dashboard-home :where(#hero, .tile) {
   transition: none;
 }
 
@@ -686,7 +682,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-home :is(#hero, .tile) {
+  .dashboard-home :where(#hero, .tile) {
     transition: none;
     transform: none;
   }

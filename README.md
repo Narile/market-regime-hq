@@ -1,4 +1,10 @@
-# Market Regime HQ · UI v5.2.0
+# Market Regime HQ · UI v5.2.1
+
+Original and Daylight Brief remain available. Old Cockpit links and preferences now select Kyoto Jade. Private Wealth maps to Ultraviolet Noir. Theme changes update navigation destinations immediately, including new-tab links.
+
+The Stress Test Lab keeps the current window and chart scale visible while adding Extra-Patient. Its color-coded checkboxes, touch inspection and compact chart gutters are covered by the UI tests. Engine v4.6.5 and the replay data are unchanged.
+
+## v5.2.0
 
 The Quant (Advisor) dock links to the hypothetical Stress Test Lab at `/stress-test`. Client View hides the link, redirects direct visits, and blocks `GET /api/stress-test` through the view cookie. This is a view preference. Anyone who can select Quant can use the lab.
 

@@ -36,9 +36,9 @@
     </div>
    </div>
    <div class="series-select" role="group" aria-label="Series and ending balances">
-    <label data-key="base"><input type="checkbox" checked disabled>Base Core<strong id="baseBalance"></strong></label>
+    <label data-key="base"><input type="checkbox" checked disabled>Base Core <small>Locked</small><strong id="baseBalance"></strong></label>
     <label data-key="spy"><input type="checkbox" id="spyOn" checked>S&amp;P 500 Buy &amp; Hold<strong id="spyBalance"></strong></label>
-    <label data-key="shadow"><input type="checkbox" id="shadowOn">Extra-Patient <small>Shadow Only</small><strong id="shadowBalance"></strong></label>
+    <label data-key="shadow"><input type="checkbox" id="shadowOn">Extra-Patient <small>Shadow Only</small><strong id="shadowBalance" aria-live="polite"></strong></label>
    </div>
    <div id="plots" tabindex="0" role="group" aria-label="Inspect both charts with left and right arrows. Home and End jump to the first and last sessions. Escape clears the crosshair.">
     <svg id="growth" role="img" aria-label="Daily portfolio value in dollars"></svg>
