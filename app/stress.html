@@ -36,8 +36,8 @@
     </div>
    </div>
    <div class="series-select" role="group" aria-label="Series and ending balances">
-    <label data-key="base"><input type="checkbox" checked disabled>Base Core <small>Locked</small><strong id="baseBalance"></strong></label>
     <label data-key="spy"><input type="checkbox" id="spyOn" checked>S&amp;P 500 Buy &amp; Hold<strong id="spyBalance"></strong></label>
+    <label data-key="base"><input type="checkbox" id="baseOn">Base Core<strong id="baseBalance"></strong></label>
     <label data-key="shadow"><input type="checkbox" id="shadowOn">Extra-Patient <small>Shadow Only</small><strong id="shadowBalance" aria-live="polite"></strong></label>
    </div>
    <div id="plots" tabindex="0" role="group" aria-label="Inspect both charts with left and right arrows. Home and End jump to the first and last sessions. Escape clears the crosshair.">
@@ -46,7 +46,7 @@
     <svg id="underwater" role="img" aria-label="Daily percentage decline from the running peak"></svg>
     <div id="cursorNote" role="status" hidden></div>
    </div>
-   <div class="regime-key"><span>Base allocation</span><span>100% equity</span><span>50 / 50</span><span>100% cash</span></div>
+   <div class="regime-key" id="regimeKey" hidden><span id="regimeLabel"></span><span>100% equity</span><span>50 / 50</span><span>100% cash</span></div>
    <p id="inception" hidden>Both models start at 50% equity using the July 11, 2007 close. Returns start July 12. The first regular month-end decision takes effect at the Aug 1 close.</p>
   </section>
   <section class="lab-panel lab-stats">
@@ -59,7 +59,7 @@
   <details class="lab-panel" id="rules">
    <summary>Replay assumptions &amp; benchmark checks</summary>
    <p>Both models inherit the last executed allocation. Each month-end, trend and credit each control 50%. Trend passes when the unadjusted SPY close is at or above its 200-day average. Extra-Patient needs 26 or more such closes in 126 sessions. Credit passes when the 63-session HYG total return exceeds 0.42 × the LQD total return.</p>
-   <p>A change at the next trading close (T+1) first affects the following session’s return. Shading shows the weight held into each return. Switches count executed changes, excluding first initialization. Average equity uses known closing weights only.</p>
+   <p>A change at the next trading close (T+1) first affects the following session’s return. Shading shows the equity weight held into each return. It follows Base Core when selected, or Extra-Patient when it is the only model shown. Switches count executed changes, excluding first initialization. Average equity uses known closing weights only.</p>
    <p>SPY returns use Yahoo Finance dividend-adjusted prices. Cash earns the daily equivalent of the ^IRX annual yield less 0.37% per year, floored at zero. No taxes, trading costs or slippage are modeled. Historical vendor adjustments may change. <span id="rateGaps"></span></p>
    <p>Each window starts at $100,000. Drawdowns reset at the start. CAGR uses 252 trading days per year and elapsed return intervals. Volatility and excess Sharpe use sample standard deviation. Sharpe uses cash as the benchmark.</p>
    <p>All 233 month-end decisions match the frozen engine for both models through Dec 24, 2026. Average equity was 74.20% for Base and 80.99% for Shadow, compared with 74.4% and 81.2% in the reference. Maximum drawdowns were −18.23% and −19.15%, compared with −18.50% and −19.51%. Excess Sharpe was 0.796 and 0.860, compared with 0.78 and 0.84. Both 2020 and 2022 crisis windows reproduced reference drawdowns within 0.15 percentage points.</p>

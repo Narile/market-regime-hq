@@ -1,4 +1,8 @@
-# Market Regime HQ · UI v5.2.1
+# Market Regime HQ · UI v5.2.2
+
+The Stress Test Lab opens with S&P 500 Buy & Hold alone. Each date request includes both models so all seven nonempty combinations are available locally. If Base Core is visible, both charts and the crosshair use its allocation. Otherwise they follow Extra-Patient when selected. The benchmark alone has no model shading or switches. The v4.6.5 engine and replay API are unchanged.
+
+## v5.2.1
 
 Original and Daylight Brief remain available. Old Cockpit links and preferences now select Kyoto Jade. Private Wealth maps to Ultraviolet Noir. Theme changes update navigation destinations immediately, including new-tab links.
 

@@ -78,14 +78,15 @@
     guides = [],
     inspectPointer,
     point = null;
-  const keys = () =>
-    Object.keys(names).filter(
-      (key) =>
-        key === "base" ||
-        (key === "spy"
-          ? $("spyOn").checked
-          : $("shadowOn").checked && replay.metrics.shadow),
-    );
+  const seriesKeys = Object.keys(names);
+  const keys = () => seriesKeys.filter((key) => $(key + "On").checked);
+  const modelLabels = { base: "Base", shadow: "Extra-Patient" };
+  const activeShadeKey = (selected) =>
+    selected.includes("base")
+      ? "base"
+      : selected.includes("shadow")
+        ? "shadow"
+        : null;
   const range = (i) => {
     let [, start, end] = presets[i];
     if (typeof start === "number") {
@@ -112,26 +113,18 @@
     };
     $("periods").append(b);
   });
-  async function load(from, to, preset, keepScale = false) {
+  async function load(from, to, preset) {
     const token = ++generation;
     request?.abort();
     request = new AbortController();
-    const overlay =
-      keepScale &&
-      replay?.meta.requested_start === from &&
-      replay.meta.requested_end === to;
     markPeriod(preset);
     $("windowError").hidden = true;
-    if (overlay) {
-      $("shadowBalance").textContent = "Loading…";
-    } else {
-      $("results").hidden = true;
-      $("windowLabel").textContent = "Replaying market sessions…";
-    }
+    $("results").hidden = true;
+    $("windowLabel").textContent = "Replaying market sessions…";
     const query = new URLSearchParams({
       start: from,
       end: to,
-      include_shadow: String($("shadowOn").checked),
+      include_shadow: "true",
     });
     try {
       const response = await fetch("/api/stress-test?" + query, {
@@ -141,7 +134,7 @@
       if (token !== generation) return;
       if (response.status === 403 || restricted()) return leave();
       if (!response.ok) {
-        if (!overlay && response.status === 422) {
+        if (response.status === 422) {
           const issue = await response.json();
           if (token !== generation) return;
           $("windowError").textContent = issue.error;
@@ -156,10 +149,14 @@
       const m = data.meta;
       if (
         !m.hypothetical ||
-        (overlay &&
-          (!data.metrics.shadow ||
-            data.series.shadow_equity?.length !== m.trading_days ||
-            data.series.shadow_drawdown?.length !== m.trading_days)) ||
+        seriesKeys.some(
+          (key) =>
+            !data.metrics[key] ||
+            data.series[key + "_equity"]?.length !== m.trading_days ||
+            data.series[key + "_drawdown"]?.length !== m.trading_days ||
+            (key !== "spy" &&
+              data.series[key + "_weight"]?.length !== m.trading_days),
+        ) ||
         m.engine_version !== "4.6.5" ||
         m.trading_days !== data.series.dates.length ||
         m.requested_start !== from ||
@@ -184,23 +181,16 @@
         " · " +
         m.trading_days.toLocaleString("en-US") +
         " sessions";
-      $("inception").hidden = m.effective_start >= m.first_execution;
-      $("benchmarkFlag").hidden = m.effective_start !== m.data_floor;
       $("rateGaps").textContent = m.carried_rates.length
         ? "Previous bill yield used on " +
           m.carried_rates.map((row) => date(row.day)).join(" and ") +
           "."
         : "";
-      if (!keepScale) scale = m.trading_days >= 1260 ? "log" : "linear";
+      scale = m.trading_days >= 1260 ? "log" : "linear";
       $("results").hidden = false;
       render();
     } catch (e) {
       if (token !== generation) return;
-      if (overlay) {
-        $("shadowOn").checked = false;
-        $("shadowBalance").textContent = "Unavailable";
-        return;
-      }
       $("results").hidden = true;
       $("windowLabel").textContent = "";
       $("windowError").hidden = false;
@@ -221,21 +211,15 @@
       $("windowError").hidden = true;
       $("windowLabel").textContent = "Choose at least 21 trading sessions.";
     };
-  $("shadowOn").onchange = () => {
-    if (!$("shadowOn").checked && !replay.metrics.shadow) {
-      // Ignore even a late response if the user cancels the in-place overlay.
-      generation++;
-      request?.abort();
-      $("shadowBalance").textContent = "";
-      return;
-    }
-    if (replay.metrics.shadow) return render();
-    const i = [...$("periods").children].findIndex(
-      (b) => b.getAttribute("aria-pressed") === "true",
-    );
-    load(replay.meta.requested_start, replay.meta.requested_end, i, true);
-  };
-  $("spyOn").onchange = () => render();
+  // Changing visibility never requests a new replay or resets its scale.
+  for (const key of seriesKeys)
+    $(key + "On").onchange = (event) => {
+      if (!keys().length) {
+        event.target.checked = true;
+        return;
+      }
+      render();
+    };
   for (const b of $("scales").children)
     b.onclick = () => {
       scale = b.dataset.scale;
@@ -254,12 +238,18 @@
   }
   function render() {
     const selected = keys();
-    for (const key in names)
+    const shade = activeShadeKey(selected);
+    const { effective_start, data_floor, first_execution } = replay.meta;
+    $("regimeKey").hidden = !shade;
+    $("regimeLabel").textContent = shade
+      ? modelLabels[shade] + " allocation"
+      : "";
+    $("benchmarkFlag").hidden = !shade || effective_start !== data_floor;
+    $("inception").hidden = !shade || effective_start >= first_execution;
+    for (const key of seriesKeys)
       $(key + "Balance").textContent = selected.includes(key)
         ? money.format(replay.series[key + "_equity"].at(-1))
-        : key === "shadow" && $("shadowOn").checked
-          ? "Loading…"
-          : "";
+        : "";
     const table = $("stats");
     table.replaceChildren();
     row(
@@ -303,7 +293,10 @@
       selected.includes(item.model),
     );
     $("logCount").textContent = String(events.length);
-    if (!events.length)
+    if (!shade)
+      log.textContent =
+        "Buy & Hold has no regime switches. Check Base Core or Extra-Patient above to inspect allocation changes.";
+    else if (!events.length)
       log.textContent = "No allocation changes executed in this window.";
     else {
       const list = document.createElement("table");
@@ -345,11 +338,13 @@
     const compact = w < 560;
     const left = compact ? 56 : 66,
       right = w - 9;
-    const { dates, base_weight: weights } = replay.series,
+    const { dates } = replay.series,
       n = dates.length;
     const x = (i) => left + (i * (right - left)) / (n - 1);
     const xs = Array.from({ length: n }, (_, i) => x(i).toFixed(2));
     const selected = keys();
+    const shade = activeShadeKey(selected);
+    const weights = shade && replay.series[shade + "_weight"];
     const ticks = Math.min(
       n,
       Math.max(2, Math.floor((right - left) / (compact ? 82 : 128)) + 1),
@@ -382,7 +377,7 @@
       const hi = transform(moneyAxis ? max + padding : 0);
       const y = (v) => top + ((hi - transform(v)) / (hi - lo)) * (bottom - top);
       let html = "";
-      for (let i = 0, j; i < n - 1; i = j) {
+      for (let i = 0, j; weights && i < n - 1; i = j) {
         j = i + 1;
         while (j < n - 1 && weights[j] === weights[i]) j++;
 
@@ -492,14 +487,20 @@
     for (const guide of guides) guide(i);
     const box = $("cursorNote");
     box.hidden = i === null;
-    if (i === null) return;
-    const s = replay.series,
-      weight = s.base_weight[i];
+    if (i === null) return box.replaceChildren();
+    const s = replay.series;
+    const selected = keys();
+    const shade = activeShadeKey(selected);
     box.replaceChildren(date(s.dates[i]));
-    const desc = document.createElement("small");
-    desc.textContent = "Base equity at close · " + percent(weight, 0);
-    box.append(desc);
-    for (const key of keys()) {
+    if (shade) {
+      const desc = document.createElement("small");
+      desc.textContent =
+        modelLabels[shade] +
+        " equity at close · " +
+        percent(s[shade + "_weight"][i], 0);
+      box.append(desc);
+    }
+    for (const key of selected) {
       const line = document.createElement("div");
       line.dataset.key = key;
       for (const value of [

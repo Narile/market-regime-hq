@@ -189,9 +189,6 @@
   color: var(--muted);
   cursor: pointer;
 }
-.series-select label:first-child {
-  cursor: default;
-}
 .series-select label:has(:checked) {
   color: var(--ink);
 }

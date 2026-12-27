@@ -134,7 +134,7 @@ async function run() {
     assert(d.cookie.includes("hq_view_mode=client"));
     assert.match(
       d.querySelector("footer").textContent,
-      /UI v5\.2\.1 · Engine v4\.6\.5/,
+      /UI v5\.2\.2 · Engine v4\.6\.5/,
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");

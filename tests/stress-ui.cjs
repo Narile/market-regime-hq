@@ -48,10 +48,11 @@ async function check() {
     assert.equal($("toDay").max, "2026-12-24");
     assert.equal($("periods").children.length, 7);
     assert.equal($("stats").rows.length, 8);
-    assert.equal($("stats").rows[0].cells.length, 3);
     assert.equal($("switchLog").open, false);
-    assert.equal($("growth").querySelectorAll(".curve").length, 2);
-    assert($("growth").querySelector(".shade"));
+    assert.match(
+      d.querySelector("footer").textContent,
+      /UI v5\.2\.2 · Engine v4\.6\.5/,
+    );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
     const css = d.querySelector("style").textContent;
@@ -76,10 +77,18 @@ async function check() {
       seriesRule(":checked::after").getPropertyValue("border"),
       /var\(--on-selected/,
     );
-    const base = d.querySelector('[data-key="base"] input');
-    assert(base.checked && base.disabled);
-    assert.match(base.parentElement.textContent, /Locked/);
-    assert($("spyOn").checked && !$("shadowOn").checked);
+    const base = $("baseOn");
+    const inputs = Array.from(d.querySelectorAll(".series-select input"));
+    assert.deepEqual(
+      inputs.map((x) => x.id),
+      ["spyOn", "baseOn", "shadowOn"],
+    );
+    assert.deepEqual(
+      inputs.map((x) => x.checked),
+      [true, false, false],
+    );
+    assert(inputs.every((x) => !x.disabled));
+    assert(!d.querySelector(".series-select").textContent.includes("Locked"));
     const verifyLinks = () => {
       for (const id of ["returnLive", "timeMachine"]) {
         const target = new URL($(id).href);
@@ -91,48 +100,96 @@ async function check() {
       }
     };
     verifyLinks();
-    const normalFetch = w.fetch,
-      firstChart = $("growth").innerHTML;
-    let finish;
-    w.fetch = () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      });
-    const firstLabel = $("windowLabel").textContent;
-    $("shadowOn").click();
-    assert.equal($("shadowBalance").textContent, "Loading…");
-    assert(!$("results").hidden);
-    assert.equal($("windowLabel").textContent, firstLabel);
-    assert.equal($("growth").innerHTML, firstChart);
-    // Cancel a slow request, then deliver the response late.
-    $("shadowOn").click();
-    finish(new Response("{}", { status: 503 }));
-    await wait();
-    assert.equal($("shadowBalance").textContent, "");
-    assert(!$("results").hidden);
-    // A failure during an in-place upgrade must preserve the original window.
-    $("shadowOn").click();
-    finish(new Response("{}", { status: 503 }));
-    await wait();
-    assert.equal($("shadowBalance").textContent, "Unavailable");
-    assert(!$("shadowOn").checked && !$("results").hidden);
-    assert.equal($("growth").innerHTML, firstChart);
-    w.fetch = normalFetch;
+    const keyboard = (key) =>
+      $("plots").dispatchEvent(new w.KeyboardEvent("keydown", { key }));
+    const dataKeys = (selector) =>
+      Array.from(d.querySelectorAll(selector), (el) => el.dataset.key);
+    const gfcBands = {
+      base: ["fully", "defensive", "half", "defensive", "half"],
+      shadow: ["fully", "half", "defensive", "half"],
+    };
+    const verifySelection = (expected, shade) => {
+      assert.equal(requests.length, 1, "overlays must use the first response");
+      assert(!$("results").hidden && $("windowError").hidden);
+      assert.deepEqual(dataKeys("#stats th[data-key]"), expected);
+      assert($("benchmarkFlag").hidden);
+      for (const k of ["base", "spy", "shadow"]) {
+        assert.equal($(k + "On").checked, expected.includes(k));
+        assert.equal(
+          $(k + "Balance").textContent.startsWith("$"),
+          expected.includes(k),
+        );
+      }
+      for (const id of ["growth", "underwater"]) {
+        assert.deepEqual(
+          dataKeys("#" + id + " .curve").sort(),
+          expected.slice().sort(),
+        );
+        assert(!/Infinity|NaN/.test($(id).innerHTML));
+        assert.deepEqual(
+          Array.from($(id).querySelectorAll(".shade"), (el) => el.classList[1]),
+          gfcBands[shade] || [],
+        );
+      }
+      const title =
+        shade === "base" ? "Base" : shade === "shadow" ? "Extra-Patient" : null;
+      assert.equal($("regimeKey").hidden, !title);
+      assert.equal(
+        $("regimeLabel").textContent,
+        title ? title + " allocation" : "",
+      );
+      const changes =
+        (expected.includes("base") ? 4 : 0) +
+        (expected.includes("shadow") ? 3 : 0);
+      assert.equal($("logCount").textContent, String(changes));
+      assert.equal($("changes").querySelectorAll("tbody tr").length, changes);
+      if (!title)
+        assert.equal(
+          $("changes").textContent,
+          "Buy & Hold has no regime switches. Check Base Core or Extra-Patient above to inspect allocation changes.",
+        );
+      // On Feb 1, 2008 the two closing weights differ. Test actual displayed weights.
+      keyboard("Home");
+      for (let i = 0; i < 79; i++) keyboard("ArrowRight");
+      assert.match($("cursorNote").textContent, /Feb 1, 2008/);
+      assert.deepEqual(dataKeys("#cursorNote div"), expected);
+      const line = $("cursorNote").querySelector("small");
+      assert.equal(
+        line?.textContent,
+        title
+          ? title + " equity at close · " + (shade === "base" ? "0%" : "50%")
+          : undefined,
+      );
+      keyboard("Escape");
+      if (expected.length === 1) {
+        const remaining = $(expected[0] + "On");
+        const content = $("growth").innerHTML;
+        remaining.click();
+        assert(remaining.checked);
+        assert.equal($("growth").innerHTML, content);
+        assert.equal($("stats").rows[0].cells.length, 2);
+      }
+    };
+    verifySelection(["spy"], null);
     $("scales").lastElementChild.click();
+    base.click();
+    verifySelection(["base", "spy"], "base");
+    $("spyOn").click();
+    verifySelection(["base"], "base");
     $("shadowOn").click();
-    assert.equal($("shadowBalance").textContent, "Loading…");
-    assert(!$("results").hidden);
-    await wait();
+    verifySelection(["base", "shadow"], "base");
+    base.click();
+    verifySelection(["shadow"], "shadow");
+    $("spyOn").click();
+    verifySelection(["spy", "shadow"], "shadow");
+    base.click();
+    verifySelection(["base", "spy", "shadow"], "base");
     assert.equal(
       $("scales").lastElementChild.getAttribute("aria-pressed"),
       "true",
     );
     $("scales").firstElementChild.click();
-    assert.equal($("stats").rows[0].cells.length, 4);
-    assert($("shadowBalance").textContent.startsWith("$"));
     assert.match($("changes").textContent, /Shadow Only/);
-    const keyboard = (key) =>
-      $("plots").dispatchEvent(new w.KeyboardEvent("keydown", { key }));
     keyboard("Home");
     assert.match($("cursorNote").textContent, /Oct 9, 2007/);
     assert.equal(
@@ -168,7 +225,7 @@ async function check() {
       verifyLinks();
       assert.equal(w.getComputedStyle(base).width, "18px");
       assert.equal(w.getComputedStyle(base).getPropertyValue("opacity"), "1");
-      assert(base.checked && base.disabled);
+      assert(base.checked && !base.disabled);
       const path = () => $("growth").querySelector(".curve").getAttribute("d");
       const linear = path();
       $("scales").lastElementChild.click();
@@ -200,8 +257,17 @@ async function check() {
         assert(!/NaN|Infinity/.test($(id).innerHTML));
       }
     }
-    assert(!$("inception").hidden);
+    assert(!$("inception").hidden && !$("benchmarkFlag").hidden);
+    const fullRequests = requests.length;
+    base.click();
+    assert(!$("benchmarkFlag").hidden);
     $("shadowOn").click();
+    assert($("inception").hidden && $("benchmarkFlag").hidden);
+    assert($("regimeKey").hidden);
+    assert.equal($("growth").querySelector(".shade"), null);
+    base.click();
+    assert(!$("inception").hidden && !$("benchmarkFlag").hidden);
+    assert.equal(requests.length, fullRequests);
     assert(!/Shadow Only/.test($("changes").textContent));
     async function custom(a, b) {
       $("fromDay").value = a;
@@ -220,14 +286,34 @@ async function check() {
     $("periods").children[3].click();
     await wait();
     assert.match($("windowLabel").textContent, /196 sessions/);
-    assert(requests.every((p) => p.startsWith("/api/stress-test?")));
+    assert(
+      requests.every(
+        (p) =>
+          p.startsWith("/api/stress-test?") &&
+          new URL(p, w.location.origin).searchParams.get("include_shadow") ===
+            "true",
+      ),
+    );
+    const fetchWindow = w.fetch;
+    w.fetch = async (url) => {
+      const payload = await (await fetchWindow(url)).json();
+      delete payload.series.shadow_weight;
+      return Response.json(payload);
+    };
+    $("periods").children[1].click();
+    await wait();
+    assert($("results").hidden && !$("windowError").hidden);
+    w.fetch = fetchWindow;
+    $("periods").children[1].click();
+    await wait();
+    assert(!$("results").hidden && $("windowError").hidden);
     $("viewClient").click();
     assert($("lab").hidden);
     assert(w.document.cookie.includes("hq_view_mode=client"));
     assert.deepEqual(issues, []);
     console.log(
       width,
-      "px DOM, themes, windows, quotes, synchronized inspection, switch log, Client guard passed",
+      "px DOM, 7 overlays, 3 last-series guards, no refetch, shading, tooltip weights, metrics, switches, 4 themes and Client guard passed",
     );
     w.close();
   }
