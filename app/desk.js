@@ -123,13 +123,50 @@ function renderDriver(key, v) {
   const t = threshold(v, key),
     warning = riskText(v, key),
     button = $(key);
-  const price = t.credit
-    ? v.inputs.ratioInput
-      ? "Test ratio"
-      : "HYG − 0.42 × LQD · 63 sessions"
-    : t.ep
-      ? "SPY closes at or above average"
-      : "SPY $" + fmt(v.inputs.spy) + " / $" + fmt(v.inputs.sma);
+  const client = clientView();
+  const price = client
+    ? t.credit
+      ? "High-yield vs. investment-grade credit (3-month)"
+      : t.ep
+        ? "Days the S&P 500 held its long-term trend"
+        : "S&P 500 vs. its 200-day average"
+    : t.credit
+      ? v.inputs.ratioInput
+        ? "Test ratio"
+        : "HYG − 0.42 × LQD · 63 sessions"
+      : t.ep
+        ? "SPY closes at or above average"
+        : "SPY $" + fmt(v.inputs.spy) + " / $" + fmt(v.inputs.sma);
+  let value = t.value,
+    boundary = t.note,
+    direction = t.need;
+  if (client) {
+    if (t.credit) {
+      value = warning ? "On hold" : t.pass ? "Supportive" : "Cautious";
+      boundary =
+        t.diff === 0
+          ? "At threshold"
+          : t.pass
+            ? "Above threshold"
+            : "Below threshold";
+      direction = t.pass
+        ? "Credit supports equities"
+        : "Credit must turn positive to pass";
+    } else {
+      boundary = t.ep
+        ? "26 days required"
+        : t.diff === 0
+          ? "At average"
+          : t.pass
+            ? "Above average"
+            : "Below average";
+      direction = t.ep
+        ? "Based on the last 126 trading days"
+        : t.pass
+          ? "Price must stay at or above average"
+          : "Price must reach its average to pass";
+    }
+  }
   button.dataset.tone = warning ? "amber" : t.pass ? "green" : "red";
   button.innerHTML =
     '<span class="driver-header"><strong>' +
@@ -139,7 +176,7 @@ function renderDriver(key, v) {
     badge(warning ? "REVIEW" : t.pass ? "PASS" : "FAIL", button.dataset.tone) +
     "</span>" +
     '<span class="driver-metric"><b>' +
-    esc(t.value) +
+    esc(value) +
     '</b><span class="spark" id="' +
     key +
     'Trace"></span></span>' +
@@ -150,10 +187,10 @@ function renderDriver(key, v) {
     t.position +
     '%" aria-hidden="true"><i></i></span>' +
     '<span class="boundary"><span>' +
-    t.note +
+    boundary +
     "</span><span>50% weight</span></span>" +
     '<span class="distance">' +
-    esc(warning || t.need) +
+    esc(warning || direction) +
     arrowIcon +
     "</span>";
 }
@@ -296,7 +333,13 @@ function renderDesk(v) {
       "</strong> " +
       esc(r.tier) +
       "</span>",
-    "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 pts",
+    clientView()
+      ? {
+          RED: "Unfavorable market conditions",
+          AMBER: "Mixed market conditions",
+          GREEN: "Favorable market conditions",
+        }[r.tier]
+      : "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 pts",
   );
   const year = Number(v.date.slice(0, 4)) % 4 || 4;
   $("calendar").innerHTML = signalCard(
@@ -306,15 +349,27 @@ function renderDesk(v) {
       : r.t62
         ? badge("YEAR 3", "green")
         : badge("NEUTRAL", "sky"),
-    "Cycle year " + year + " · " + r.calPts + "/15 pts",
+    clientView()
+      ? r.t18
+        ? "September caution"
+        : r.t62
+          ? "Favorable seasonal window"
+          : "No seasonal effect"
+      : "Cycle year " + year + " · " + r.calPts + "/15 pts",
   );
   $("gate").innerHTML = signalCard(
     signalNames.gate,
     badge(r.t65_gate ? "ACTIVE" : "CLEAR", r.t65_gate ? "amber" : "sky"),
-    (sim ? "Scenario" : fmt(s.y10, 3) + "%") +
-      " · " +
-      fmt(s.t65, 1) +
-      "% of range",
+    clientView()
+      ? r.t65_gate
+        ? "High yields add pressure"
+        : r.ratePts === 0
+          ? "Yields are high in their range"
+          : "10-year yields within normal range"
+      : (sim ? "Scenario" : fmt(s.y10, 3) + "%") +
+          " · " +
+          fmt(s.t65, 1) +
+          "% of range",
   );
   $("move").innerHTML = t11Card(s, r);
   $("move").dataset.state = r.move_status;

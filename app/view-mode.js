@@ -43,6 +43,8 @@ function installViewPicker() {
       $("dialogContext").textContent = "";
       document.documentElement.dataset.viewMode = choice;
       apply();
+      // Repaint from the validated snapshot without a fetch or policy change.
+      if (bundle) render();
       try {
         localStorage.setItem("hq_view_mode", choice);
       } catch {}

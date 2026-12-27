@@ -61,7 +61,7 @@ function tearSheetData(key) {
       return {
         kpis: [
           historical,
-          ["Horizon", "30-Yr", "2007–26 ETFs"],
+          ["Horizon", "30-Yr (1996–2026)", "Live ETFs: 2007–2026"],
           ["30-Yr Core MaxDD", crash[0][1]],
           ["Parameter Plateau", "Flat", "Pass"],
         ],

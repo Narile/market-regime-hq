@@ -156,7 +156,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v5.0.0Engine v4.6.5",
+      "UI v5.0.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -458,14 +458,35 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.equal(new URL(win.location.href).searchParams.get("mode"), view);
     };
     assert.equal(d.documentElement.dataset.viewMode, "quant");
+    const beforeMode = ["sifValue", "projectedPct", "scoreVal"].map(text);
     await click("trend");
     assert.equal($("researchPanel").hidden, false);
+    assert.ok(text("researchPanel").includes("30-Yr (1996–2026)"));
+    assert.ok(text("researchPanel").includes("Live ETFs: 2007–2026"));
     await click("overviewTab");
     await click("dismiss");
     await click("credit");
-    assert.equal($("overviewPanel").hidden, false);
+    assert.equal($("researchPanel").hidden, false);
     await click("dismiss");
     await toggleView("client");
+    assert.deepEqual(
+      ["sifValue", "projectedPct", "scoreVal"].map(text),
+      beforeMode,
+    );
+    assert.ok(
+      text("credit").includes(
+        "High-yield vs. investment-grade credit (3-month)",
+      ),
+    );
+    assert.ok(text("credit").includes("Below threshold"));
+    assert.doesNotMatch(
+      text("dashboard"),
+      /HYG|LQD|\b(?:pp|bp|bps)\b|Record #|Tier |of range|VIX 14|MOVE 82/,
+    );
+    assert.match(text("move"), /Equity and bond volatility diverged/);
+    assert.match(text("audit"), /Mixed market conditions/);
+    assert.match(text("gate"), /10-year yields within normal range/);
+    assert.equal($("traceSeal"), null);
     assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
     for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "qa"])
       assert.equal($(k), null);
@@ -483,8 +504,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     await toggleView("quant");
     checkLabTags();
+    assert.deepEqual(
+      ["sifValue", "projectedPct", "scoreVal"].map(text),
+      beforeMode,
+    );
+    assert.ok(text("credit").includes("HYG − 0.42 × LQD · 63 sessions"));
+    assert.ok(text("move").includes("VIX 14.8 / MOVE 82.7"));
     await click("hero");
-    assert.equal($("overviewPanel").hidden, false);
+    assert.equal($("researchPanel").hidden, false);
     await click("researchTab");
     assert.match(text("researchPanel"), /23 defensive trips.*\$337,663/);
     assert.equal(
@@ -493,7 +520,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v5.0.0"), true);
+    assert.equal(d.title.endsWith("v5.0.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -601,13 +628,16 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     assert.match(
       $("eodStatus").dataset.sourceLabel,
-      /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3.15 bps/,
+      /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3\.14500 bps/,
     );
     assert.equal(text("eodStatus"), "Verified");
     await click("eodStatus");
     for (let i = 0; i < 10 && !$("receipt").querySelector("code"); i++)
       await wait();
-    assert.match(text("verificationFeeds"), /3\.145 bps/);
+    assert.match(
+      text("verificationFeeds"),
+      /Maximum difference · SPY, HYG, LQD3\.14500 bps/,
+    );
     assert.match(text("receipt"), /SHA-256 verified/);
     assert.match(
       $("receipt").querySelector("code").textContent,
@@ -632,7 +662,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("qa");
     assert.match(text("qaResult"), /9\/10.*differs/); // injected verified badge versus a single-feed CSV
     await click("settings");
-    assert.match(text("dialogBody"), /LQD3.145 bps/);
+    assert.match(text("dialogBody"), /LQD3\.14500 bps/);
     await click("dismiss");
     mockEod = {
       ...verified,

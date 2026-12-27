@@ -1071,7 +1071,8 @@ footer {
 /* Inspection sheets share native dialog focus and backdrop handling. */
 #sheet {
   box-shadow: 0 25px 90px #020711a8;
-  background: linear-gradient(150deg, #14243b, #0d1829 55%);
+  background: var(--bg-card, #141e28);
+  opacity: 1;
 }
 #sheet .dialogHeader {
   padding-block: 13px 12px;

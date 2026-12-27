@@ -210,7 +210,7 @@ function verificationFeeds() {
     (Number.isFinite(eod?.max_core_bps)
       ? row(
           "Maximum difference · SPY, HYG, LQD",
-          String(eod.max_core_bps) + " bps",
+          feedBps(eod.max_core_bps),
         )
       : "") +
     row("Calculation engine", spec.engineVersion) +

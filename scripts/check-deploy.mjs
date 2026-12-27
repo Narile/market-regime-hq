@@ -9,10 +9,13 @@ assert(
   "Market Regime HQ backend deployment freeze is in effect",
 );
 const worker = readFileSync("dist/server/index.js", "utf8");
+const hasStamp = (name, version) =>
+  worker.includes(
+    JSON.stringify(`name="${name}-version" content="${version}"`).slice(1, -1),
+  );
 assert(
   worker.includes("233/233 parity verified") &&
-    worker.includes(
-      'name="release-version" content='.replaceAll('"', '\\"') + '\\"v5.0.0',
-    ),
+    hasStamp("application", "v5.0.1") &&
+    hasStamp("release", "v5.0.0"),
   "Build the verified release before packaging",
 );

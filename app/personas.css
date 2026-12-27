@@ -409,8 +409,3 @@
     overflow-wrap: anywhere;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  #overviewPanel:not([hidden]) {
-    animation: plot-in 0.13s ease-out;
-  }
-}

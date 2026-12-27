@@ -174,13 +174,15 @@ function paintCompare(v) {
   const rows = savedRows().filter((x) => x.reading_date_et === bundle.day);
   const correction = rows.some((x) => x.correction_of_row_id != null);
   const last = rows.at(-1);
-  const evidence = last
-    ? '<button id="traceSeal">Record #' +
-      last.row_id +
-      (correction ? " · revisions" : " · sealed") +
-      arrowIcon +
-      "</button>"
-    : "";
+  const client = clientView();
+  const evidence =
+    !client && last
+      ? '<button id="traceSeal">Record #' +
+        last.row_id +
+        (correction ? " · revisions" : " · sealed") +
+        arrowIcon +
+        "</button>"
+      : "";
   const bottom =
     '<div class="why-row"><button id="why">' +
     (v.withheld
@@ -216,9 +218,20 @@ function paintCompare(v) {
     Number.isFinite(score) && score !== r.score
       ? "Score " + score + " → " + r.score
       : "";
-  const contextSummary = [calendarSummary, scoreSummary]
-    .filter(Boolean)
-    .join(" · ");
+  const direction = (change) =>
+    change > 0 ? "Improved" : change < 0 ? "Weakened" : "Unchanged";
+  const contextSummary = client
+    ? [
+        calendarChanged ? "Seasonal outlook changed" : "",
+        scoreSummary
+          ? r.score > score
+            ? "Context score rose"
+            : "Context score fell"
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : [calendarSummary, scoreSummary].filter(Boolean).join(" · ");
 
   const delta = (title, key, change, unit) =>
     '<button class="difference" data-driver="' +
@@ -226,9 +239,7 @@ function paintCompare(v) {
     '"><span>' +
     title +
     "</span><b>" +
-    precise(change, 2, true) +
-    " " +
-    unit +
+    (client ? direction(change) : precise(change, 2, true) + " " + unit) +
     "</b>" +
     arrowIcon +
     "</button>";

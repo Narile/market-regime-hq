@@ -1,16 +1,11 @@
 // Drawer state is independent of both the allocation model and the simulator.
-let deskTab = "research";
-try {
-  if (sessionStorage.getItem("hq_quant_tab") === "overview")
-    deskTab = "overview";
-} catch {}
 function activeTab() {
   return (
     $("drawerTabs").querySelector('[aria-selected="true"]')?.dataset.tab ||
     "overview"
   );
 }
-function selectCardTab(tab, remember = false) {
+function selectCardTab(tab, resetScroll = false) {
   for (const button of $("drawerTabs").querySelectorAll("[data-tab]")) {
     const selected = button.dataset.tab === tab;
     button.tabIndex = selected ? 0 : -1;
@@ -22,13 +17,7 @@ function selectCardTab(tab, remember = false) {
   // Reset the scrollable element itself, even on reselection, and keep
   // the browser from anchoring the previous panel when the chart arrives.
   $("dialogBody").dataset.tab = tab;
-  if (remember) $("dialogBody").scrollTop = 0;
-  if (remember && !clientView()) {
-    deskTab = tab;
-    try {
-      sessionStorage.setItem("hq_quant_tab", tab);
-    } catch {}
-  }
+  if (resetScroll) $("dialogBody").scrollTop = 0;
 }
 function openCardTabs() {
   const bar = $("drawerTabs");
@@ -64,7 +53,7 @@ function openCardTabs() {
     buttons[next]?.focus();
     buttons[next]?.click();
   };
-  selectCardTab(clientView() ? "overview" : deskTab);
+  selectCardTab(clientView() ? "overview" : "research");
 }
 const panel = (key, body) =>
   '<div id="' +

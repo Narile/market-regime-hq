@@ -1,4 +1,8 @@
-# Market Regime HQ v5.0.0
+# Market Regime HQ · UI v5.0.1
+
+UI v5.0.1 updates the verification display, drawer motion, view-specific card text and research horizon. The server contract remains v5.0.0 and the calculation engine remains v4.6.5. The v5.0.0 Git tag captures the previous interface.
+
+## v5.0.0
 
 The source branch is `redesign/v5.0.0`. The starting release was Sites version 22, with the v4.8.1 tear-sheet interface on v4.8.2-hardened. The annotated tag `v4.8.1-pre-redesign` captures that combination. v5.0.0 keeps the v4.6.5 engine. Earlier dated entries below describe prior releases.
 

@@ -62,13 +62,14 @@ function note(text) {
   $("toast").hidden = false;
   toasting = setTimeout(() => ($("toast").hidden = true), 3400);
 }
+// Use the same display precision as the settlement archive. Keep vendor inputs intact.
+const feedBps = (value) => fmt(value, 5) + " bps";
 function eodLabel(data) {
   switch (data?.state) {
     case "verified":
       return (
         "Dual-Feed Verified (Yahoo + Tiingo) · max " +
-        fmt(data.max_core_bps) +
-        " bps"
+        feedBps(data.max_core_bps)
       );
     case "unconfigured":
       return "Tiingo key not configured — single-feed mode";
@@ -163,7 +164,7 @@ function eodDetails() {
               c.symbol + (c.pending.length ? " · Ex-dividend pending" : ""),
               c.bps == null
                 ? "Unavailable"
-                : fmt(c.bps, 3) + " bps" + (c.divergent ? " · Verify" : ""),
+                : feedBps(c.bps) + (c.divergent ? " · Verify" : ""),
             ),
           )
           .join("") +
@@ -261,6 +262,21 @@ function t11Card(s, r) {
         : "sky";
   const state =
     r.move_status === T11_NEUTRALIZED ? "NEUTRALIZED BY RATES" : "ACTIVE";
+  if (clientView()) {
+    const description = {
+      [T11_ACTIVE]: "Equity and bond volatility diverged",
+      [T11_NEUTRALIZED]: "Rate pressure offsets the divergence",
+      DANGER: "Stock and bond volatility are elevated",
+      QUIET: "No active divergence",
+      "VIX MISSING": "Stock volatility unavailable",
+      "MOVE MISSING": "Bond volatility unavailable",
+    };
+    return signalCard(
+      "Volatility Divergence",
+      badge(active ? state : readerText(r.move_status), tone),
+      description[r.move_status] || "Volatility reading unavailable",
+    );
+  }
   return signalCard(
     "Volatility Divergence (VIX/MOVE)",
     badge(
@@ -409,7 +425,11 @@ function renderBreadth() {
     signalNames.breadth,
     badge(label, tone),
     valid
-      ? stamp + b.count + " of 9 sectors > 50-DMA"
+      ? stamp +
+          b.count +
+          (clientView()
+            ? " of 9 sectors above trend"
+            : " of 9 sectors > 50-DMA")
       : "Awaiting nine same-session closes",
   );
 }
@@ -1066,7 +1086,7 @@ async function verifyHeader() {
       (dual ? "verified" : warning ? "divergence" : "1-feed-degraded") &&
     (!dual ||
       (last.maxCrossCheckBps !== "" &&
-        pill.includes("max " + fmt(Number(last.maxCrossCheckBps)) + " bps")))
+        pill.includes("max " + feedBps(Number(last.maxCrossCheckBps)))))
   );
 }
 $("qa").onclick = async () => {
