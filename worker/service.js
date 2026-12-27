@@ -123,6 +123,21 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  const lab = p.replace(/\/+$/, "");
+  if (lab === "/stress-test" || lab === "/api/stress-test") {
+    const api = lab.startsWith("/api/");
+    const headers = { ...safeHeaders, Vary: "Cookie" };
+    if (stressClient(request, url)) {
+      if (api) return send({ error: "Advisor view required." }, 403);
+      return new Response(null, { status: 302, headers: { ...headers, Location: "/" } });
+    }
+    if (!get) return send({ error: "Read only." }, 405);
+    if (api) return stressResponse(db, url);
+    const [type, body] = publicFiles[lab];
+    return new Response(request.method === "HEAD" ? null : body, {
+      headers: { ...headers, "Content-Type": type },
+    });
+  }
   if (get && p === replayPath) return replayFile(request, db);
   if (get && p === "/history/")
     return new Response(null, {

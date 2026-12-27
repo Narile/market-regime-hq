@@ -43,6 +43,7 @@ function installViewPicker() {
       $("dialogTitle").textContent = "";
       $("dialogContext").textContent = "";
       document.documentElement.dataset.viewMode = choice;
+      rememberHqView(choice);
       apply();
       // Repaint from the validated snapshot without a fetch or policy change.
       if (bundle) render();

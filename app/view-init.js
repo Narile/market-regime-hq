@@ -11,3 +11,26 @@
   document.documentElement.dataset.viewMode =
     [requested, saved].find((v) => v === "client" || v === "quant") || "quant";
 })();
+
+// Mirror the current view for the read-only research routes. It is a display
+// preference, never an identity credential or an owner permission.
+function rememberHqView(view) {
+  try {
+    document.cookie = "hq_view_mode=" + view +
+      "; Path=/; SameSite=Lax; Max-Age=31536000" +
+      (location.protocol === "https:" ? "; Secure" : "");
+  } catch {}
+}
+if (!location.pathname.startsWith("/stress-test")) {
+  rememberHqView(document.documentElement.dataset.viewMode);
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest("#stressLink");
+    if (!link) return;
+    if (document.documentElement.dataset.viewMode === "client") {
+      event.preventDefault();
+      return;
+    }
+    rememberHqView("quant");
+    link.href = "/stress-test?mode=quant&theme=" + document.documentElement.dataset.theme;
+  });
+}

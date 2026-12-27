@@ -157,7 +157,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v5.1.2Engine v4.6.5",
+      "UI v5.2.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -456,6 +456,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.equal(networkCalls, before);
       assert.equal(d.documentElement.dataset.viewMode, view);
       assert.equal(win.localStorage.hq_view_mode, view);
+      assert.equal(!!$("stressLink"), view === "quant");
+      assert(d.cookie.includes("hq_view_mode=" + view));
       assert.equal(new URL(win.location.href).searchParams.get("mode"), view);
     };
     assert.equal(d.documentElement.dataset.viewMode, "quant");
@@ -473,7 +475,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v5.1.2Engine v4.6.5",
+      "UI v5.2.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -528,7 +530,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v5.1.2"), true);
+    assert.equal(d.title.endsWith("v5.2.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

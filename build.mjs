@@ -69,7 +69,7 @@ const file = (name) => {
   if (name === "methodology")
     return page.replace("/*APP_CSS*/", () => originalCss);
   const styled =
-    name === "index" || name === "replay"
+    ["index", "replay", "stress"].includes(name)
       ? css +
         "\n" +
         read("app/clarity.css") +
@@ -81,7 +81,8 @@ const file = (name) => {
         read("app/quick-view.css") +
         "\n" +
         read("app/desk.css") +
-        (name === "replay" ? "\n" + read("app/replay.css") : "")
+        (name === "replay" ? "\n" + read("app/replay.css") : "") +
+        (name === "stress" ? "\n" + read("app/stress.css") : "")
       : name === "report"
         ? css + "\n" + read("app/file-audit.css")
         : css;
@@ -90,7 +91,7 @@ const file = (name) => {
       "<style>",
       () =>
         themeHead +
-        (name === "index" || name === "replay"
+        (["index", "replay", "stress"].includes(name)
           ? "<script>" + read("app/view-init.js") + "</script>"
           : "") +
         "<style>",
@@ -112,6 +113,7 @@ const worker = [
   "launch",
   "decision-reference",
   "replay",
+  "stress",
   "service",
 ]
   .map((s) => read("worker/" + s + ".js"))
@@ -333,7 +335,7 @@ const replayPage = file("replay")
     component('<div class="view-picker"', "</header>"),
   )
   .replace("{{themePicker}}", () =>
-    component('<div id="themePicker">', "</nav>"),
+    component('<div id="themePicker">', '<a id="replayLink"'),
   )
   .replace("{{workspace}}", () =>
     component('<div class="desk-grid"', '<p id="briefEvidence">')
@@ -347,7 +349,19 @@ const replayPage = file("replay")
   .replace("/*REPLAY_JS*/", () =>
     replayScript.replaceAll("</script", "<\\/script"),
   );
+const stressPage = file("stress")
+  .replace("{{identity}}", () => component('<div class="identity">', '<div class="model-chooser">'))
+  .replace("{{views}}", () => component('<div class="view-picker"', "</header>"))
+  .replace("{{themePicker}}", () => component('<div id="themePicker">', '<a id="replayLink"'))
+  .replace("/*STRESS_JS*/", () => read("app/stress.js").replaceAll("</script", "<\\/script"));
+const stress = read("seed/stress_daily_v465.json");
+const stressProof = json("evidence/stress520.json");
+if (stressProof.engineVersion !== engineVersion || stressProof.through !== initial.day ||
+    stressProof.month_ends !== parity.rows.length || stressProof.changes_the_share !== false ||
+    createHash("sha256").update(stress).digest("hex") !== stressProof.sha256)
+  throw Error("Invalid research cache or parity evidence");
 const files = {
+  "/stress-test": [config, stressPage, false],
   "/history": [config, replayPage, false],
   "/data/history_daily_v465.json.gz": [
     "application/gzip",
@@ -454,6 +468,7 @@ const code =
   read("seed/charts.json") +
   ",sessions=" +
   JSON.stringify(sessions) +
+  ",stressSeed=" + stress +
   ";\n" +
   worker;
 mkdirSync("dist/server", { recursive: true });

@@ -1,4 +1,14 @@
-# Market Regime HQ · UI v5.1.2
+# Market Regime HQ · UI v5.2.0
+
+The Quant (Advisor) dock links to the hypothetical Stress Test Lab at `/stress-test`. Client View hides the link, redirects direct visits, and blocks `GET /api/stress-test` through the view cookie. This is a view preference. Anyone who can select Quant can use the lab.
+
+The one-time July 11, 2007 signal starts both models at 50% equity at that close. July 12 earns the first return. All subsequent decisions use the frozen v4.6.5 month-end targets, effective at the next trading close. Returns use yesterday’s closing weight, adjusted SPY and the nonnegative daily yield after 37 bps of annual expenses on ^IRX. The two missing bill closes use only the preceding trading day. Drawdowns reset at the window start. Research never submits a settlement, receipt or alert.
+
+The prebuilt arrays and evidence ship with the worker. Rebuild offline with `node scripts/build-stress.mjs /path/to/vendor` using original Yahoo v8 daily SPY.json and ^IRX.json. The script checks all 233 target pairs and the SPY input digest. Migration 0012 adds an independent singleton cache updated after verified EOD replay publication. A failed refresh retains the last complete research window. Missing vendor data can be recovered on the next successful run if the intervening verified snapshots exist.
+
+The endpoint accepts ISO start and end dates and optional include_shadow=true. Windows use inclusive trading sessions, and rebasing carries the previous allocation in force. CAGR annualizes elapsed intervals. The 2020 and 2022 crisis checks meet the supplied tolerances. Full-era average exposure and maximum drawdown differ from the reference despite exact decision parity. See the lab assumptions for figures. Use `npm test`, `npm run test:ui` and `node tests/themes.cjs` for regression coverage.
+
+## v5.1.2
 
 Client Equity Trend and Credit Spread use one shared card on the live dashboard and in Time Machine. The existing model signal selects the pill, single-word status and threshold caption. Each card retains its 50% weight. Advisor metrics, historical data and the v4.6.5 engine are unchanged.
 

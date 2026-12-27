@@ -86,4 +86,10 @@ async function refreshReplay(env, now, day) {
     record.reading_date_et === day && record.crossCheckStatus === "verified",
   );
   await publishReplay(env.DB, snap, breadth, tip.audit_id);
+  try {
+    await refreshStress(env, day, tip.audit_id);
+  } catch {
+    // Do not affect live locks or Time Machine if research data is late.
+    console.warn("Stress Test cache update deferred", day);
+  }
 }

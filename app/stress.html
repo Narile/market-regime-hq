@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c131a"><meta name="robots" content="noindex,nofollow">
+<title>Stress Test Lab · Market Regime HQ · {{uiVersion}}</title>
+<link rel="icon" href="data:image/png;base64,{{iconData}}">
+<link rel="preload" href="/assets/inter-v6.woff2" as="font" type="font/woff2" crossorigin>
+<style>/*APP_CSS*/</style>
+</head>
+<body class="research">
+<main class="container dashboard-home" id="lab" hidden>
+ <header class="mast">{{identity}}{{views}}</header>
+ <div class="lab-row lab-title">
+  <h2>Stress Test Lab</h2>
+  <span class="research-scope">Advisor Research Only · Hypothetical Replay · Pure Live ETFs (2007+)</span>
+ </div>
+ <section class="lab-panel lab-controls" aria-label="Test window">
+  <div id="periods" role="group" aria-label="Preset dates"></div>
+  <form id="windowForm">
+   <label>Start date<input type="date" id="fromDay" required min="2007-07-11" value="2007-10-09"></label>
+   <label>End date<input type="date" id="toDay" required min="2007-07-11" value="2009-03-09"></label>
+   <button type="submit" id="runWindow">Apply</button>
+   <p id="windowLabel" role="status">Loading verified dates…</p>
+  </form>
+  <p id="windowError" role="alert" hidden></p>
+ </section>
+ <div id="results" hidden>
+  <section class="lab-panel lab-charts" aria-label="Hypothetical market replay">
+   <div class="lab-row">
+    <h3>Growth of $100,000</h3>
+    <div id="scales" role="group" aria-label="Growth axis">
+      <button type="button" aria-pressed="true" data-scale="linear">Linear</button>
+      <button type="button" aria-pressed="false" data-scale="log">Log</button>
+    </div>
+   </div>
+   <div class="series-select" role="group" aria-label="Series and ending balances">
+    <label data-key="base"><input type="checkbox" checked disabled>Base Core<strong id="baseBalance"></strong></label>
+    <label data-key="spy"><input type="checkbox" id="spyOn" checked>S&amp;P 500 Buy &amp; Hold<strong id="spyBalance"></strong></label>
+    <label data-key="shadow"><input type="checkbox" id="shadowOn">Extra-Patient <small>Shadow Only</small><strong id="shadowBalance"></strong></label>
+   </div>
+   <div id="plots" tabindex="0" role="group" aria-label="Inspect both charts with left and right arrows. Home and End jump to the first and last sessions. Escape clears the crosshair.">
+    <svg id="growth" role="img" aria-label="Daily portfolio value in dollars"></svg>
+    <div class="lab-row subchart"><h3>Underwater drawdown</h3><span>From window peak</span></div>
+    <svg id="underwater" role="img" aria-label="Daily percentage decline from the running peak"></svg>
+    <div id="cursorNote" role="status" hidden></div>
+   </div>
+   <div class="regime-key"><span>Base allocation</span><span>100% equity</span><span>50 / 50</span><span>100% cash</span></div>
+   <p id="inception" hidden>Both models start at 50% equity using the July 11, 2007 close. Returns start July 12. The first regular month-end decision takes effect at the Aug 1 close.</p>
+  </section>
+  <section class="lab-panel lab-stats">
+   <div class="lab-row"><h3>Performance summary</h3><span id="datesUsed"></span></div>
+   <table id="stats" aria-label="Performance by series"></table>
+   <p id="benchmarkFlag" hidden>Average equity and maximum drawdown differ from the full-era reference. See benchmark checks below.</p>
+   <p id="notAnnualized" hidden></p>
+  </section>
+  <details class="lab-panel" id="switchLog"><summary>Regime switch log <span id="logCount"></span></summary><div id="changes"></div></details>
+  <details class="lab-panel" id="rules">
+   <summary>Replay assumptions &amp; benchmark checks</summary>
+   <p>Both models inherit the last executed allocation. Each month-end, trend and credit each control 50%. Trend passes when the unadjusted SPY close is at or above its 200-day average. Extra-Patient needs 26 or more such closes in 126 sessions. Credit passes when the 63-session HYG total return exceeds 0.42 × the LQD total return.</p>
+   <p>A change at the next trading close (T+1) first affects the following session’s return. Shading shows the weight held into each return. Switches count executed changes, excluding first initialization. Average equity uses known closing weights only.</p>
+   <p>SPY returns use Yahoo Finance dividend-adjusted prices. Cash earns the daily equivalent of the ^IRX annual yield less 0.37% per year, floored at zero. No taxes, trading costs or slippage are modeled. Historical vendor adjustments may change. <span id="rateGaps"></span></p>
+   <p>Each window starts at $100,000. Drawdowns reset at the start. CAGR uses 252 trading days per year and elapsed return intervals. Volatility and excess Sharpe use sample standard deviation. Sharpe uses cash as the benchmark.</p>
+   <p>All 233 month-end decisions match the frozen engine for both models through Dec 24, 2026. Average equity was 74.20% for Base and 80.99% for Shadow, compared with 74.4% and 81.2% in the reference. Maximum drawdowns were −18.23% and −19.15%, compared with −18.50% and −19.51%. Excess Sharpe was 0.796 and 0.860, compared with 0.78 and 0.84. Both 2020 and 2022 crisis windows reproduced reference drawdowns within 0.15 percentage points.</p>
+  </details>
+ </div>
+ <footer class="dock">
+  <nav aria-label="Display">{{themePicker}}<a id="returnLive" href="/">Live</a><a id="timeMachine" href="/history">Time Machine</a><a aria-current="page" href="/stress-test">Stress Test</a></nav>
+  <small>UI {{uiVersion}} · Engine {{engineVersion}}</small>
+ </footer>
+</main>
+<script>/*STRESS_JS*/</script>
+</body>
+</html>

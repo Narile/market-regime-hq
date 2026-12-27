@@ -117,6 +117,7 @@
       // Never derive it from a preset, projection, context score, or feed.
       const figure = document.getElementById("sifValue");
       const hero = document.getElementById("hero");
+      if (!figure || !hero) return;
       const colors = { "0%": "red", "50%": "amber", "100%": "green" };
       function paintStripe() {
         hero.dataset.stripe = colors[figure.textContent.split(" ")[0]] || "red";

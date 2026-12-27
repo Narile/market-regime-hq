@@ -1,0 +1,31 @@
+{
+  "engineVersion": "v4.6.5",
+  "opening": {
+    "base": 0.5,
+    "shadow": 0.5,
+    "trend": true,
+    "patient": true,
+    "credit": false
+  },
+  "changes_the_share": false,
+  "first": "2007-07-11",
+  "through": "2026-12-24",
+  "sessions": 4897,
+  "month_ends": 233,
+  "sha256": "f3ff7b714e99bc3306ee34aea0e755e50137adafeba22b5827187e8738f5b3ec",
+  "source": "Yahoo Finance v8 daily. SPY adjusted close and ^IRX annualized discount rate in percent. Only the last available session is used on bill-market holidays.",
+  "hashes": {
+    "SPY": "b53c73bc57450e30b6ecf4fee7f251f15f1c15123a975b9fe1b5dd1452a85c4f",
+    "^IRX": "6869f9eba56fc4b8d62bce5beeb83b4ef97a7ec09d3600a689c126d5dac6b414"
+  },
+  "carried": [
+    {
+      "day": "2010-10-11",
+      "source": "2010-10-08"
+    },
+    {
+      "day": "2016-11-11",
+      "source": "2016-11-10"
+    }
+  ]
+}

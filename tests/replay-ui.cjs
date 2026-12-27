@@ -124,14 +124,17 @@ async function run() {
     assert(text("breadth").includes("3 of 9"));
     assert($("nextMonth").disabled && $("nextDay").disabled);
     click("viewQuant");
+    assert.equal($("stressLink").pathname, "/stress-test");
     click("btnEP");
     assert.equal(text("sifValue"), "50%");
     assert(text("trend").includes("104 / 126"));
     click("btnBase");
     click("viewClient");
+    assert.equal($("stressLink"), null);
+    assert(d.cookie.includes("hq_view_mode=client"));
     assert.match(
       d.querySelector("footer").textContent,
-      /UI v5\.1\.2 · Engine v4\.6\.5/,
+      /UI v5\.2\.0 · Engine v4\.6\.5/,
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -147,6 +150,7 @@ async function run() {
     click("btnBase");
     jump("2026-12-24");
     click("viewQuant");
+    assert.equal($("stressLink").pathname, "/stress-test");
     assert.match(
       text("trend"),
       /PASS\+0\.43%SPY \$740\.23 \/ 200-day avg \$737\.04/,

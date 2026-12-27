@@ -69,7 +69,15 @@ function urlFor(day) {
     q.set("theme", theme);
   return (day ? "/history" : "/") + "?" + q;
 }
+const labLink = $("stressLink");
+function showResearchLink() {
+  if (client()) labLink.remove();
+  else $("labLive").after(labLink);
+}
+showResearchLink();
 function drawHeader(day) {
+  showResearchLink();
+  $("labLive").href = client() ? "/?mode=client" : "/?mode=quant";
   for (const b of document.querySelectorAll("[data-view]"))
     b.setAttribute(
       "aria-pressed",
@@ -539,6 +547,8 @@ async function bootReplay() {
   for (const button of document.querySelectorAll("[data-view]"))
     button.onclick = () => {
       document.documentElement.dataset.viewMode = button.dataset.view;
+      rememberHqView(button.dataset.view);
+      showResearchLink();
       try {
         localStorage.setItem("hq_view_mode", button.dataset.view);
       } catch {}
