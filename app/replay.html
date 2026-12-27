@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c131a"><meta name="robots" content="noindex,nofollow">
+<title>Historical Snapshot · Market Regime HQ · {{uiVersion}}</title>
+<link rel="icon" href="data:image/png;base64,{{iconData}}">
+<link rel="preload" href="/assets/inter-v6.woff2" as="font" type="font/woff2" crossorigin>
+<style>/*APP_CSS*/</style>
+</head>
+<body class="time-machine">
+<main class="container dashboard-home">
+<header class="mast">
+ {{identity}}
+ <div class="history-model" role="group" aria-label="Replay model">
+  <button id="btnBase" type="button" data-model="base_me" aria-pressed="true">Month-End</button>
+  <button id="btnEP" type="button" data-model="extra_patient_me" aria-pressed="false">Low-Turnover</button>
+ </div>
+ {{views}}
+</header>
+<div class="replay-strip">
+ <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>
+ <div class="stamp" aria-live="polite"><strong>Historical Snapshot</strong><span id="asOf">Loading close…</span> <span class="read-only">(Read-only replay)</span></div>
+ <a id="returnLive" href="/">Return to Live Dashboard →</a>
+</div>
+<div id="notice" role="status">Loading historical closes…</div>
+<section class="time-controls" id="timeControls" aria-label="Historical date" hidden>
+ <div class="timebar">
+  <label for="asOfDate">As of</label>
+  <input type="date" id="asOfDate" required aria-label="Historical date">
+  <div class="step-pair">
+   <button id="prevDay" type="button">← Prev Day</button>
+   <button id="nextDay" type="button">Next Day →</button>
+  </div>
+  <div class="step-pair">
+   <button id="prevMonth" type="button">← Prev Month-End</button>
+   <button id="nextMonth" type="button">Next Month-End →</button>
+  </div>
+  <button id="copyDate" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round"><path d="M9 15l6-6M6 12l-1 1a4 4 0 0 0 6 6l2-2M18 12l1-1a4 4 0 0 0-6-6l-2 2"/></svg><span>Copy link</span></button>
+ </div>
+ <div id="dateNote" role="status" hidden></div>
+ <div class="bookmarks" role="group" aria-label="Historical bookmarks">
+  <span>Jump to</span>
+  <button type="button" data-date="2026-11-20" title="Before the November decision">Nov 20, 2026</button>
+  <button type="button" data-date="2022-10-12" title="2022 rate bear market">Oct 12, 2022</button>
+  <button type="button" data-date="2020-03-23" title="COVID crash">Mar 23, 2020</button>
+  <button type="button" data-date="2018-12-24" title="2018 tightening selloff">Dec 24, 2018</button>
+  <button type="button" data-date="2015-08-24" title="2015 flash selloff">Aug 24, 2015</button>
+  <button type="button" data-date="2008-10-15" title="Global financial crisis">Oct 15, 2008</button>
+ </div>
+</section>
+{{workspace}}
+<footer class="dock">
+ <nav aria-label="Display">{{themePicker}}</nav>
+ <p id="sourceLine"></p>
+ <small>UI {{uiVersion}} · Engine {{engineVersion}}</small>
+</footer>
+</main>
+{{dialog}}
+<script>/*REPLAY_JS*/</script>
+</body>
+</html>

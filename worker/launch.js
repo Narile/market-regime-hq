@@ -292,6 +292,15 @@ async function runScheduled(env, now, ctx, clock, name) {
       receipt.symbols_verified,
     )
     .run();
+  // Build only after the full verification receipt. A display cache fault
+  // must never change the receipt, decision, ledger or job response.
+  if (verification && receipt.status === "verified" && local > initial.day) {
+    const publish = refreshReplay(env, now, local).catch(() =>
+      console.warn("Replay update unavailable", local),
+    );
+    if (ctx?.waitUntil) ctx.waitUntil(publish);
+    else await publish;
+  }
   return { ...result, receipt };
 }
 async function receipts(db) {

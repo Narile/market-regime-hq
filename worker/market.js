@@ -165,6 +165,19 @@ function replayRadar(day, vixRows, moveRows, prior = null) {
     scan: { first: dates[first], through: day, triggers },
   };
 }
+// The live close and the read-only replay use the same range calculation.
+function rateBand(yields) {
+  const y10 = yields.at(-1),
+    lo = Math.min(...yields),
+    hi = Math.max(...yields);
+  ensure(hi > lo, "^TNX range unavailable");
+  return {
+    lo,
+    hi,
+    y10,
+    t65: Math.round(((y10 - lo) / (hi - lo)) * 1e12) / 1e10,
+  };
+}
 function calculate(frames, day, now, events, prior) {
   const i = indexByDay.get(day);
   const price_dates = Object.fromEntries(
@@ -204,11 +217,8 @@ function calculate(frames, day, now, events, prior) {
     validRate(frames["^TNX"].stamp, value("^TNX", 1)[0], day, now),
     "^TNX MISSING before close",
   );
-  const yields = value("^TNX", 63),
-    y10 = yields.at(-1),
-    lo = Math.min(...yields),
-    hi = Math.max(...yields);
-  ensure(hi > lo, "^TNX range unavailable");
+  const yields = value("^TNX", 63);
+  const { lo, hi, y10, t65 } = rateBand(yields);
   const radar = replayRadar(day, frames["^VIX"], frames["^MOVE"], prior);
   const { vix: vixSeries, move: moveSeries } = radar;
   const inputs = {
@@ -216,7 +226,7 @@ function calculate(frames, day, now, events, prior) {
     ...trend(frames.SPY, i),
     hyg: credit.HYG.adjusted_pct,
     lqd: credit.LQD.adjusted_pct,
-    t65: Math.round(((y10 - lo) / (hi - lo)) * 1e12) / 1e10,
+    t65,
     y10,
     vix: vixSeries.level,
     vixMA: vixSeries.ma,

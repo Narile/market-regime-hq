@@ -1,0 +1,28 @@
+{
+  "engineVersion": "v4.6.5",
+  "first": "2007-07-11",
+  "last": "2026-12-24",
+  "sessions": 4897,
+  "changes_the_share": false,
+  "sha256": "eee21b687f195be3cdd7cfaaf39a24fcc1f06012d70aafde7cc2e39011dd563e",
+  "source": "Yahoo Finance v8 daily 2003-01-02 through 2026-12-24. Raw closes except HYG and LQD adjusted closes. Overlapping credit uses the live chart Yahoo vintage. Captured closes take precedence.",
+  "hashes": {
+    "SPY": "b53c73bc57450e30b6ecf4fee7f251f15f1c15123a975b9fe1b5dd1452a85c4f",
+    "HYG": "faf44524bbad9d1d67b8b9528450522b807e26c32d0fe8dcd70d5be3de5de6f7",
+    "LQD": "58d8cd328043dd1385504af3a3273ee27278dc9ff5591b592e063fb4a70f13e8",
+    "^TNX": "0e259abd1b82d68e0a496cdfff45a657db7fd19214d907edda19b2fd510edae3",
+    "^VIX": "1c342e109219afb172d0eb9a3839f22422d57da6377749bd02600a98fb3493b2",
+    "^MOVE": "6799cddd363983b20c5e0957d3af018cdaa5113ffdc427c0f8496de869e9b026",
+    "XLB": "730adb7863f2a3de10f0b7b07614e89d797dcf7a15eb23e72070b7e819b5630a",
+    "XLE": "f0ea55b40a096b75e19a7bedf57fc48ca200faeea456dc8bdfa9d4d9459ca853",
+    "XLF": "f973ae506908882a78a2357be80bb45619396f5ae8f29d2439960626f213c8b5",
+    "XLI": "ae8bb8e77255fb03388603d5f04a32afedee929ee22aa6c9da940e04d9260c1d",
+    "XLK": "05ee6cb14825e21fc0e7702b159c77cf5f62d8262497a5f5fb8c956c9ce57b2a",
+    "XLP": "d8ad4e914f648a23b1445b3a90160f470a5a8e4b7b9ce40c0b51a5b08c365237",
+    "XLU": "bdc9c72fcda1b5079377621ae1fb0f7705a931c8f1d47aac4340c63ce4fd9b3d",
+    "XLV": "494daa8637b44a45246df8961ddbe80834d8139b8b506b42637371c26ec88640",
+    "XLY": "33bb2d7ae95d8293012c78d9bab9fa22ca486414bea7fa0d2872ec4b036c2c9c",
+    "chart_HYG": "eb058ab812bdc3b02b2b7c572bd09491a07b0cecc86d27caee4a6d5cd91cc7b3",
+    "chart_LQD": "296f4af407eea9d89e4e63e99b0866f75e7d39c9f1821e73c1c690137a9a53b3"
+  }
+}

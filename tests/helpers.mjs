@@ -2,6 +2,7 @@ import { prepareBaseline } from "../baseline.mjs";
 import { adapter } from "../sqlite.mjs";
 
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 
 const read = (p) => readFileSync(p, "utf8"),
@@ -14,28 +15,35 @@ const api = Function(
   "initial",
   "sessions",
   "charts",
-  "const publicFiles={};" +
-    [
-      "model",
-      "validation",
-      "market",
-      "providers",
-      "sectors",
-      "history",
-      "reconcile",
-      "operations",
-      "integrity",
-      "audit",
-      "ledger",
-      "launch",
-      "decision-reference",
-      "service",
-    ]
-      .map((k) => read("worker/" + k + ".js"))
-      .join("\n")
-      .split("export default")[0] +
-    ";return {dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
-)(data("seed/spec"), initial, sessions, charts);
+  "publicFiles",
+  [
+    "model",
+    "validation",
+    "market",
+    "providers",
+    "sectors",
+    "history",
+    "reconcile",
+    "operations",
+    "integrity",
+    "audit",
+    "ledger",
+    "launch",
+    "decision-reference",
+    "replay",
+    "service",
+  ]
+    .map((k) => read("worker/" + k + ".js"))
+    .join("\n")
+    .split("export default")[0] +
+    ";return {archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+)(data("seed/spec"), initial, sessions, charts, {
+  "/data/history_daily_v465.json.gz": [
+    "application/gzip",
+    gzipSync(read("seed/history_daily_v465.json")).toString("base64"),
+    true,
+  ],
+});
 prepareBaseline(initial, data("seed/t11-history"), api.replayRadar);
 export function setup() {
   const db = new DatabaseSync(":memory:");
@@ -50,6 +58,7 @@ export function setup() {
   db.exec(read("drizzle/0008_launch.sql"));
   db.exec(read("drizzle/0009_chart_breadth.sql"));
   db.exec(read("drizzle/0010_snapshot_guards.sql"));
+  db.exec(read("drizzle/0011_replay.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

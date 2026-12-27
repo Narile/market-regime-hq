@@ -14,6 +14,7 @@ function installViewPicker() {
   const options = document.querySelectorAll(".view-picker [data-view]");
   function apply() {
     const client = clientView();
+    $("replayLink").href = "/history?mode=" + (client ? "client" : "quant");
     for (const { anchor, node } of slots) {
       if (client) deskControls.append(node);
       else anchor.after(node);
@@ -54,6 +55,12 @@ function installViewPicker() {
         history.replaceState(history.state, "", url);
       } catch {}
     };
+  $("replayLink").onclick = () => {
+    const link = $("replayLink");
+    const target = new URL(link.href);
+    target.searchParams.set("theme", document.documentElement.dataset.theme);
+    link.href = target;
+  };
   apply();
 }
 function clientContext(v) {

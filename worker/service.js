@@ -123,6 +123,12 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if (get && p === replayPath) return replayFile(request, db);
+  if (get && p === "/history/")
+    return new Response(null, {
+      status: 308,
+      headers: { Location: "/history" + url.search },
+    });
   if (get && p === "/api/decision-history") return decisionReference(db, now);
   if (get && p === "/api/receipts") return send(await receipts(db));
   if (request.method === "POST" && p.startsWith("/api/scheduled/")) {

@@ -5,6 +5,7 @@ import {
   cpSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { prepareBaseline } from "./baseline.mjs";
 const read = (p) => readFile(p, "utf8"),
   json = (p) => JSON.parse(read(p));
@@ -68,7 +69,7 @@ const file = (name) => {
   if (name === "methodology")
     return page.replace("/*APP_CSS*/", () => originalCss);
   const styled =
-    name === "index"
+    name === "index" || name === "replay"
       ? css +
         "\n" +
         read("app/clarity.css") +
@@ -79,7 +80,8 @@ const file = (name) => {
         "\n" +
         read("app/quick-view.css") +
         "\n" +
-        read("app/desk.css")
+        read("app/desk.css") +
+        (name === "replay" ? "\n" + read("app/replay.css") : "")
       : name === "report"
         ? css + "\n" + read("app/file-audit.css")
         : css;
@@ -88,7 +90,7 @@ const file = (name) => {
       "<style>",
       () =>
         themeHead +
-        (name === "index"
+        (name === "index" || name === "replay"
           ? "<script>" + read("app/view-init.js") + "</script>"
           : "") +
         "<style>",
@@ -109,6 +111,7 @@ const worker = [
   "ledger",
   "launch",
   "decision-reference",
+  "replay",
   "service",
 ]
   .map((s) => read("worker/" + s + ".js"))
@@ -171,6 +174,8 @@ const pageScript =
   shared +
   "\n" +
   read("app/clarity.js") +
+  "\n" +
+  read("app/chart-tools.js") +
   "\n" +
   read("app/charts.js") +
   "\n" +
@@ -263,7 +268,89 @@ const summary =
   ]
     .map((row) => row.map((s) => '"' + s.replaceAll('"', '""') + '"').join(","))
     .join("\r\n") + "\r\n";
+// Separate document and payload. The live page never downloads the archive.
+const archive = read("seed/history_daily_v465.json");
+const proof = json("evidence/replay510.json");
+if (
+  proof.engineVersion !== engineVersion ||
+  proof.last !== initial.day ||
+  proof.changes_the_share !== false ||
+  createHash("sha256").update(archive).digest("hex") !== proof.sha256
+)
+  throw Error("Replay archive integrity");
+const replaySpec = {
+  version: spec.version,
+  engineVersion,
+  core_governance: clientSpec.core_governance,
+  tier_2_core_locked_score: clientSpec.tier_2_core_locked_score,
+};
+// Serialize only the pure helpers. No server adapter, endpoints or credentials
+// are included in the replay page.
+const pure = Function(
+  "spec",
+  "sessions",
+  read("worker/model.js") +
+    "\n" +
+    read("worker/market.js") +
+    "\n" +
+    read("worker/history.js") +
+    "\nreturn {roc,rateBand,historyPoint}",
+)(spec, sessions);
+const replayScript = [
+  "(()=>{'use strict';",
+  "const spec=" + JSON.stringify(replaySpec) + ";",
+  "const sessions=" +
+    JSON.stringify([
+      ...JSON.parse(archive).days,
+      ...sessions.map((x) => x[0]).filter((d) => d > initial.day),
+    ]) +
+    ".map(day=>[day]);",
+  read("worker/model.js"),
+  "const roc=" + pure.roc.toString() + ";",
+  pure.rateBand.toString(),
+  pure.historyPoint.toString(),
+  read("app/chart-tools.js"),
+  read("app/charts.js"),
+  read("app/replay-core.js"),
+  read("app/replay.js"),
+  "})();",
+].join("\n");
+const home = read("app/index.html");
+function component(from, to) {
+  const start = home.indexOf(from),
+    end = home.indexOf(to, start);
+  if (start < 0 || end < 0) throw Error("Missing dashboard component " + from);
+  return home.slice(start, end);
+}
+const replayPage = file("replay")
+  .replace("{{identity}}", () =>
+    component('<div class="identity">', '<div class="model-chooser">'),
+  )
+  .replace("{{views}}", () =>
+    component('<div class="view-picker"', "</header>"),
+  )
+  .replace("{{themePicker}}", () =>
+    component('<div id="themePicker">', "</nav>"),
+  )
+  .replace("{{workspace}}", () =>
+    component('<div class="desk-grid"', '<p id="briefEvidence">')
+      .replace(
+        /<button id="compareDates".*?<\/button>/,
+        '<span id="previousDay"></span>',
+      )
+      .replace("Order window", "Earliest T+1"),
+  )
+  .replace("{{dialog}}", () => home.match(/<dialog id="sheet".*?<\/dialog>/)[0])
+  .replace("/*REPLAY_JS*/", () =>
+    replayScript.replaceAll("</script", "<\\/script"),
+  );
 const files = {
+  "/history": [config, replayPage, false],
+  "/data/history_daily_v465.json.gz": [
+    "application/gzip",
+    gzipSync(archive, { level: 9 }).toString("base64"),
+    true,
+  ],
   "/assets/inter-v6.woff2": [
     "font/woff2",
     readFile("client/inter-v6.woff2").toString("base64"),
@@ -372,7 +459,9 @@ cpSync(".openai/hosting.json", "dist/.openai/hosting.json");
 cpSync("drizzle", "dist/drizzle", { recursive: true });
 write("dist/server/index.js", code);
 console.log(
-  "HQ",
+  "HQ UI",
+  uiVersion,
+  "· server",
   releaseVersion,
   "· engine",
   engineVersion,

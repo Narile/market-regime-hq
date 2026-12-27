@@ -23,18 +23,6 @@ const dayLong = (d) =>
   d ? shortDate(d) + ", " + d.slice(0, 4) : "Date unavailable";
 const isEP = () => mode === "extra_patient_me";
 
-function precise(n, places = 2, sign = false) {
-  if (!Number.isFinite(n)) return "—";
-  const abs = Math.abs(n);
-  const digits =
-    abs === 0
-      ? places
-      : Math.min(11, Math.max(places, 1 - Math.floor(Math.log10(abs))));
-  return (
-    (n < 0 ? "−" : sign && n > 0 ? "+" : "") +
-    (abs > 0 && abs < 1e-11 ? abs.toExponential(3) : abs.toFixed(digits))
-  );
-}
 const countOf = (s) =>
   s.epPassCount != null && s.epPct === (100 * s.epPassCount) / 126
     ? s.epPassCount

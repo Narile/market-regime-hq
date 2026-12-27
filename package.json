@@ -1,12 +1,12 @@
 {
   "name": "market-regime-hq",
-  "version": "5.0.1",
+  "version": "5.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs && node tests/settlement.test.mjs && node tests/launch.test.mjs && node tests/history.test.mjs && node tests/clarity.test.mjs && node tests/hardening.test.mjs",
-    "test:ui": "node tests/interface.cjs && node tests/file-audit.cjs",
+    "test": "node build.mjs && node tests/backend.test.mjs && node tests/eod.test.mjs && node tests/settlement.test.mjs && node tests/launch.test.mjs && node tests/history.test.mjs && node tests/clarity.test.mjs && node tests/hardening.test.mjs && node tests/replay.test.mjs",
+    "test:ui": "node tests/interface.cjs && node tests/file-audit.cjs && node tests/replay-ui.cjs",
     "dev": "node build.mjs && node serve.mjs",
     "start": "node serve.mjs"
   },

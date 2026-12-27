@@ -1,4 +1,18 @@
-# Market Regime HQ · UI v5.0.1
+# Market Regime HQ · UI v5.1.0
+
+## Time Machine
+
+Open the footer link or `/history?date=2026-11-20&mode=quant`. Share the link with `mode=client` for the briefing view. Append `&model=low-turnover` to inspect the parallel model. Selection on this page never changes the live policy. Before the first ETF-era month-end takes effect on August 1, 2007 the prior allocation is unavailable. Non-session dates within the archive step back to the prior close.
+
+The separate historical document loads one gzip bundle and uses the same v4.6.5 model locally. All price windows, volatility holds and chart points end by the selected close. Only the exchange calendar supplies future review dates. Each allocation changes at the next session's close. The current live site, ledger and deployment schedule remain the authority for actual operations.
+
+The seed covers July 11, 2007 through December 24, 2026. Earlier readings reconstruct Yahoo Finance daily history, which can include vendor revisions. Historical daily yields can differ from an original pre-close quote. The December 24 captured reading takes precedence. There is no pre-ETF proxy history. Missing context observations and incomplete yield ranges are flagged on the affected cards.
+
+The committed seed suffices for a normal build. To regenerate it offline use `node scripts/build-replay.mjs RAW_DIRECTORY CHART_DIRECTORY` with Yahoo v8 daily chart files named by ticker, including the caret on index symbols. Use the original 15 series with warm-up data from 2003 and the original HYG and LQD chart exports in the second directory. Match the input and bundle fingerprints in `evidence/replay510.json`. Each 63-day credit return uses two adjusted prices from one download, including during the transition to the five-year chart archive.
+
+After the existing twelve-ETF EOD check succeeds, a separate task extends the compressed replay cache in `replay510` using the verified close. No replay request starts settlement or fetches market prices. A replay cache failure leaves the last successful archive intact. For rollback, restore the v5.0.1 application and keep the existing data and ledger in place.
+
+## v5.0.1
 
 UI v5.0.1 updates the verification display, drawer motion, view-specific card text and research horizon. The server contract remains v5.0.0 and the calculation engine remains v4.6.5. The v5.0.0 Git tag captures the previous interface.
 

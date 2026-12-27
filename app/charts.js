@@ -148,9 +148,16 @@ function historyPanel(points, [name, column, unit, references]) {
           continue;
         }
         path +=
-          (pen ? (name === "Recorded equity target" ? "H" : "L") : "M") +
+          (pen
+            ? name === "Recorded equity target" || name === "Equity target"
+              ? "H"
+              : "L"
+            : "M") +
           ((i * 1000) / Math.max(1, line.length - 1)).toFixed(2) +
-          (name === "Recorded equity target" && pen ? "V" : " ") +
+          ((name === "Recorded equity target" || name === "Equity target") &&
+          pen
+            ? "V"
+            : " ") +
           (190 - (180 * (n - bottom)) / spread).toFixed(2);
         pen = true;
       }
@@ -281,11 +288,13 @@ function mountHistory(root, key, rows, interval = highlightInterval) {
         ? " · " + missing + (key === "T11" ? " MOVE gaps" : " gaps")
         : "") +
       " · " +
-      (key === "CALENDAR"
-        ? "NYSE calendar."
-        : key === "T65" || key.startsWith("SCORE")
-          ? "Reconstructed from Yahoo closes where pre-close yields were unavailable."
-          : "Yahoo Finance · Historical readings.") +
+      (key === "TARGET"
+        ? "Replayed month-end model targets, effective at the next close."
+        : key === "CALENDAR"
+          ? "NYSE calendar."
+          : key === "T65" || key.startsWith("SCORE")
+            ? "Reconstructed from Yahoo closes where pre-close yields were unavailable."
+            : "Yahoo Finance · Historical readings.") +
       (rows.length < 126 ? " " + explanation : "");
   }
   for (const button of buttons)

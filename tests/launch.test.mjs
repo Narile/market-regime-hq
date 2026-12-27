@@ -114,16 +114,14 @@ test("All twelve ETF timestamps and provenance are mandatory. C06 is counted aga
     points: 0,
     count: 9,
     state: "NORMAL",
-    sectors: symbols
-      .slice(3)
-      .map((symbol, i) => ({
-        symbol,
-        day,
-        source: "Yahoo Finance",
-        close: i ? 100 : 101,
-        sma50: 100,
-        above: true,
-      })),
+    sectors: symbols.slice(3).map((symbol, i) => ({
+      symbol,
+      day,
+      source: "Yahoo Finance",
+      close: i ? 100 : 101,
+      sma50: 100,
+      above: true,
+    })),
   };
   assert.equal(api.recount(b, day).state, "WASHOUT");
   assert.equal(api.recount(b, day).count, 1);
@@ -281,7 +279,7 @@ test("SPY equality passes and credit equality fails. Opposing signs at either li
   }
 });
 test("Scheduled calls authenticate, ordinary visits do not log runs, and the latest verified receipt survives failures", async () => {
-  const { env, db, send, load, cache } = await staged();
+  const { env, db, send, load, cache, pending } = await staged();
   cache(1);
   await load(first);
   const name = "eod_verification",
@@ -303,6 +301,9 @@ test("Scheduled calls authenticate, ordinary visits do not log runs, and the lat
     status: "verified",
     symbols_verified: 12,
   });
+  await Promise.all(pending);
+  const archive = await api.archivedFile(env.DB);
+  assert.equal(archive.through, day);
   delete env.TIINGO_API_KEY;
   const later = await api.runScheduled(
     env,
@@ -312,6 +313,7 @@ test("Scheduled calls authenticate, ordinary visits do not log runs, and the lat
     "correction_verification",
   );
   assert.notEqual(later.receipt.status, "verified");
+  assert.deepEqual(await api.archivedFile(env.DB), archive);
   const log = await (await send("/api/receipts", null, {}, second)).json();
   assert.equal(log.recent.length, 2);
   assert.deepEqual(log.latest_verified, run.receipt);
