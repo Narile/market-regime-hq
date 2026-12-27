@@ -1,3 +1,4 @@
+const checkDrivers = require("./client-drivers.cjs");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const assert = require("node:assert/strict");
 const wait = () => new Promise((done) => setTimeout(done, 45));
@@ -156,7 +157,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v5.1.1Engine v4.6.5",
+      "UI v5.1.2Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -472,18 +473,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v5.1.1Engine v4.6.5",
+      "UI v5.1.2Engine v4.6.5",
     );
-    assert.equal(
-      $("trend").querySelector(".pill.green").textContent,
-      "Uptrend",
-    );
-    assert.equal(
-      $("trend").querySelector(".trend-copy").textContent,
-      "Holding just above its long-term average",
-    );
-    assert.doesNotMatch(text("trend"), /%|200[- ]|DMA|PASS|FAIL|Near-Tie/);
-    assert.match(text("credit"), /Cautious/);
+    checkDrivers(d, true, false);
     assert.deepEqual(
       ["sifValue", "projectedPct", "scoreVal"].map(text),
       beforeMode,
@@ -536,7 +528,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v5.1.1"), true);
+    assert.equal(d.title.endsWith("v5.1.2"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

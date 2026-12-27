@@ -154,43 +154,27 @@ function allocation() {
 function driver(key) {
   const { inputs: s, result: r } = view,
     credit = key === "credit";
-  if (client() && !credit) {
-    const series = replay.series(view, ep() ? "EP" : "CORE_TREND", 63);
-    return clientTrendCard($(key), r, { spark: sparkPath(series) });
-  }
   const pass = credit ? r.credit : r.trend;
+  const k = credit ? "CORE_CREDIT" : ep() ? "EP" : "CORE_TREND";
+  const spark = sparkPath(replay.series(view, k, 63));
+  const b = $(key);
+  if (client()) {
+    const { position } = driverGauge(s, r, credit, !credit && ep(), s.epPassCount);
+    return clientDriverCard(b, pass, position, spark);
+  }
   const metric = credit
-    ? client()
-      ? pass
-        ? "Supportive"
-        : "Cautious"
-      : precise(r.credit_bps, 2, true) + " bp"
+    ? precise(r.credit_bps, 2, true) + " bp"
     : ep()
       ? s.epPassCount + " / 126"
       : precise(r.trend_diff, 2, true) + "%";
   const line = credit
-    ? client()
-      ? "High-yield vs. investment-grade credit (3-month)"
-      : "HYG − 0.42 × LQD · 63 sessions"
-    : (client() ? "S&P 500" : "SPY") +
-      " " +
-      money(s.spy) +
-      " / 200-day avg " +
-      money(s.sma);
+    ? "HYG − 0.42 × LQD · 63 sessions"
+    : "SPY " + money(s.spy) + " / 200-day avg " + money(s.sma);
   const note = credit
-    ? client()
-      ? pass
-        ? "Above threshold"
-        : r.credit_bps === 0
-          ? "At threshold"
-          : "Below threshold"
-      : "Pass above 0 bp"
+    ? "Pass above 0 bp"
     : ep()
       ? "26 days required"
       : "Pass at " + money(s.sma);
-  const k = credit ? "CORE_CREDIT" : ep() ? "EP" : "CORE_TREND";
-  const spark = sparkPath(replay.series(view, k, 63));
-  const b = $(key);
   b.dataset.tone = pass ? "green" : "red";
   b.innerHTML =
     '<span class="driver-header"><strong>' +

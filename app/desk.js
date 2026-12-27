@@ -66,20 +66,13 @@ function threshold(v, key) {
     : ep
       ? "At least 26 of 126"
       : "SPY ≥ 200-day average";
-  const diff = credit
-    ? r.credit_bps
-    : ep
-      ? count === null
-        ? s.epPct - 20
-        : count - 26
-      : r.trend_diff;
+  const { diff, position } = driverGauge(s, r, credit, ep, count);
   const near = sim
     ? ep
       ? count === 25 || count === 26
       : Math.abs(diff) <= (credit ? 15 : 0.15)
     : bundle.daily.nearTies[credit ? "credit" : mode];
   const value = credit ? spreads(r) : trends(s, r);
-  const scale = Math.max(credit ? 100 : ep ? 26 : 1, Math.abs(diff) * 1.2);
   const need = credit
     ? pass
       ? "Fails at 0 bp or below"
@@ -101,7 +94,7 @@ function threshold(v, key) {
     note,
     need,
     near,
-    position: 50 + (diff / scale) * 50,
+    position,
     credit,
     ep,
     diff,
@@ -111,33 +104,16 @@ function renderDriver(key, v) {
   const t = threshold(v, key),
     warning = riskText(v, key),
     button = $(key);
-  const client = clientView();
-  if (client && !t.credit)
-    return clientTrendCard(button, v.result, { pin: t.position, warning });
-  const price = client
-    ? "High-yield vs. investment-grade credit (3-month)"
-    : t.credit
-      ? v.inputs.ratioInput
-        ? "Test ratio"
-        : "HYG − 0.42 × LQD · 63 sessions"
-      : t.ep
-        ? "SPY closes at or above average"
-        : "SPY $" + fmt(v.inputs.spy) + " / $" + fmt(v.inputs.sma);
-  let value = t.value,
-    boundary = t.note,
-    direction = t.need;
-  if (client) {
-    value = warning ? "On hold" : t.pass ? "Supportive" : "Cautious";
-    boundary =
-      t.diff === 0
-        ? "At threshold"
-        : t.pass
-          ? "Above threshold"
-          : "Below threshold";
-    direction = t.pass
-      ? "Credit supports equities"
-      : "Credit must turn positive to pass";
-  }
+  if (clientView())
+    return clientDriverCard(button, t.pass, t.position, "", warning);
+  const price = t.credit
+    ? v.inputs.ratioInput
+      ? "Test ratio"
+      : "HYG − 0.42 × LQD · 63 sessions"
+    : t.ep
+      ? "SPY closes at or above average"
+      : "SPY $" + fmt(v.inputs.spy) + " / $" + fmt(v.inputs.sma);
+  const { value, note: boundary, need: direction } = t;
   button.dataset.tone = warning ? "amber" : t.pass ? "green" : "red";
   button.innerHTML =
     '<span class="driver-header"><strong>' +

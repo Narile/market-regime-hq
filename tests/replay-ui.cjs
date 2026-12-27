@@ -1,23 +1,6 @@
 const { JSDOM, VirtualConsole } = require("jsdom");
 const assert = require("node:assert/strict");
-const getCopy = Function(
-  require("node:fs").readFileSync("app/client-trend.js", "utf8") +
-    "\nreturn getClientTrendCopy;",
-)();
-for (const distance of [0, 0.15, 2]) {
-  assert.deepEqual(getCopy(true, distance), {
-    headline: "Uptrend",
-    subtitle: "Holding just above its long-term average",
-  });
-}
-assert.equal(
-  getCopy(true, 2.00001).subtitle,
-  "Comfortably above its long-term average",
-);
-assert.deepEqual(getCopy(false, -0.0001), {
-  headline: "Downtrend",
-  subtitle: "Below its long-term average",
-});
+const checkDrivers = require("./client-drivers.cjs");
 const file = "/data/history_daily_v465.json.gz";
 const pause = () => new Promise((r) => setTimeout(r, 20));
 async function run() {
@@ -146,30 +129,21 @@ async function run() {
     assert(text("trend").includes("104 / 126"));
     click("btnBase");
     click("viewClient");
-    assert(text("credit").includes("Cautious"));
-    const wording = (headline, subtitle) => {
-      const card = $("trend");
-      assert.equal(card.querySelectorAll(".pill").length, 1);
-      assert.equal(card.querySelector(".pill").textContent, headline);
-      assert.equal(card.dataset.tone, headline === "Uptrend" ? "green" : "red");
-      assert.equal(card.querySelector(".trend-copy").textContent, subtitle);
-      assert.doesNotMatch(text("trend"), /%|200[- ]|DMA|PASS|FAIL|Near-Tie|\$/);
-    };
-    wording("Uptrend", "Holding just above its long-term average");
+    assert.match(
+      d.querySelector("footer").textContent,
+      /UI v5\.1\.2 · Engine v4\.6\.5/,
+    );
+    checkDrivers(d, true, false);
     jump("2026-11-04");
-    wording("Uptrend", "Comfortably above its long-term average");
+    checkDrivers(d, true, false); // Above 2% uses exactly the same copy.
+    jump("2026-10-06");
+    checkDrivers(d, true, true);
     jump("2020-03-23");
-    wording("Downtrend", "Below its long-term average");
+    checkDrivers(d, false, false);
     click("btnEP");
-    wording(
-      "Uptrend",
-      "Below its long-term average, but the longer trend still holds",
-    );
+    checkDrivers(d, true, false); // The selected model supplies the signal.
     jump("2023-02-17");
-    wording(
-      "Downtrend",
-      "Back to its average or higher, but the longer trend is still down",
-    );
+    checkDrivers(d, false, true);
     click("btnBase");
     jump("2026-12-24");
     click("viewQuant");
