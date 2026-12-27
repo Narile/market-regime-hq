@@ -15,7 +15,7 @@ const hasStamp = (name, version) =>
   );
 assert(
   worker.includes("233/233 parity verified") &&
-    hasStamp("application", "v5.1.0") &&
+    hasStamp("application", "v5.1.1") &&
     worker.includes('"/history":') &&
     worker.includes('"/data/history_daily_v465.json.gz":') &&
     hasStamp("release", "v5.0.0"),

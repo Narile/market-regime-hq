@@ -1,5 +1,23 @@
 const { JSDOM, VirtualConsole } = require("jsdom");
 const assert = require("node:assert/strict");
+const getCopy = Function(
+  require("node:fs").readFileSync("app/client-trend.js", "utf8") +
+    "\nreturn getClientTrendCopy;",
+)();
+for (const distance of [0, 0.15, 2]) {
+  assert.deepEqual(getCopy(true, distance), {
+    headline: "Uptrend",
+    subtitle: "Holding just above its long-term average",
+  });
+}
+assert.equal(
+  getCopy(true, 2.00001).subtitle,
+  "Comfortably above its long-term average",
+);
+assert.deepEqual(getCopy(false, -0.0001), {
+  headline: "Downtrend",
+  subtitle: "Below its long-term average",
+});
 const file = "/data/history_daily_v465.json.gz";
 const pause = () => new Promise((r) => setTimeout(r, 20));
 async function run() {
@@ -122,13 +140,43 @@ async function run() {
     assert(text("gate").includes("5.032%"));
     assert(text("breadth").includes("3 of 9"));
     assert($("nextMonth").disabled && $("nextDay").disabled);
+    click("viewQuant");
     click("btnEP");
     assert.equal(text("sifValue"), "50%");
     assert(text("trend").includes("104 / 126"));
     click("btnBase");
     click("viewClient");
     assert(text("credit").includes("Cautious"));
+    const wording = (headline, subtitle) => {
+      const card = $("trend");
+      assert.equal(card.querySelectorAll(".pill").length, 1);
+      assert.equal(card.querySelector(".pill").textContent, headline);
+      assert.equal(card.dataset.tone, headline === "Uptrend" ? "green" : "red");
+      assert.equal(card.querySelector(".trend-copy").textContent, subtitle);
+      assert.doesNotMatch(text("trend"), /%|200[- ]|DMA|PASS|FAIL|Near-Tie|\$/);
+    };
+    wording("Uptrend", "Holding just above its long-term average");
+    jump("2026-11-04");
+    wording("Uptrend", "Comfortably above its long-term average");
+    jump("2020-03-23");
+    wording("Downtrend", "Below its long-term average");
+    click("btnEP");
+    wording(
+      "Uptrend",
+      "Below its long-term average, but the longer trend still holds",
+    );
+    jump("2023-02-17");
+    wording(
+      "Downtrend",
+      "Back to its average or higher, but the longer trend is still down",
+    );
+    click("btnBase");
+    jump("2026-12-24");
     click("viewQuant");
+    assert.match(
+      text("trend"),
+      /PASS\+0\.43%SPY \$740\.23 \/ 200-day avg \$737\.04/,
+    );
     assert(text("credit").includes("−54.18 bp"));
     jump("2020-03-23");
     assert(text("move").includes("DANGER"));

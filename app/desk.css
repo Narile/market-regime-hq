@@ -523,6 +523,22 @@
   line-height: 1.2;
   color: var(--tone);
 }
+#workspace #trend .driver-metric:has(.trend-copy) {
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+}
+#workspace #trend .driver-metric .trend-copy {
+  flex: 1 1 55%;
+  font-size: 1.1rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  text-wrap: pretty;
+}
+#workspace #trend .trend-warning {
+  color: var(--amber);
+}
 .spark {
   width: 34%;
   color: var(--tone);

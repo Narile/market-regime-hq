@@ -175,6 +175,8 @@ const pageScript =
   "\n" +
   read("app/clarity.js") +
   "\n" +
+  read("app/client-trend.js") +
+  "\n" +
   read("app/chart-tools.js") +
   "\n" +
   read("app/charts.js") +
@@ -309,6 +311,7 @@ const replayScript = [
   "const roc=" + pure.roc.toString() + ";",
   pure.rateBand.toString(),
   pure.historyPoint.toString(),
+  read("app/client-trend.js"),
   read("app/chart-tools.js"),
   read("app/charts.js"),
   read("app/replay-core.js"),

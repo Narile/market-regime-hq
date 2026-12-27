@@ -154,6 +154,10 @@ function allocation() {
 function driver(key) {
   const { inputs: s, result: r } = view,
     credit = key === "credit";
+  if (client() && !credit) {
+    const series = replay.series(view, ep() ? "EP" : "CORE_TREND", 63);
+    return clientTrendCard($(key), r, { spark: sparkPath(series) });
+  }
   const pass = credit ? r.credit : r.trend;
   const metric = credit
     ? client()

@@ -112,12 +112,10 @@ function renderDriver(key, v) {
     warning = riskText(v, key),
     button = $(key);
   const client = clientView();
+  if (client && !t.credit)
+    return clientTrendCard(button, v.result, { pin: t.position, warning });
   const price = client
-    ? t.credit
-      ? "High-yield vs. investment-grade credit (3-month)"
-      : t.ep
-        ? "Days the S&P 500 held its long-term trend"
-        : "S&P 500 vs. its 200-day average"
+    ? "High-yield vs. investment-grade credit (3-month)"
     : t.credit
       ? v.inputs.ratioInput
         ? "Test ratio"
@@ -129,31 +127,16 @@ function renderDriver(key, v) {
     boundary = t.note,
     direction = t.need;
   if (client) {
-    if (t.credit) {
-      value = warning ? "On hold" : t.pass ? "Supportive" : "Cautious";
-      boundary =
-        t.diff === 0
-          ? "At threshold"
-          : t.pass
-            ? "Above threshold"
-            : "Below threshold";
-      direction = t.pass
-        ? "Credit supports equities"
-        : "Credit must turn positive to pass";
-    } else {
-      boundary = t.ep
-        ? "26 days required"
-        : t.diff === 0
-          ? "At average"
-          : t.pass
-            ? "Above average"
-            : "Below average";
-      direction = t.ep
-        ? "Based on the last 126 trading days"
+    value = warning ? "On hold" : t.pass ? "Supportive" : "Cautious";
+    boundary =
+      t.diff === 0
+        ? "At threshold"
         : t.pass
-          ? "Price must stay at or above average"
-          : "Price must reach its average to pass";
-    }
+          ? "Above threshold"
+          : "Below threshold";
+    direction = t.pass
+      ? "Credit supports equities"
+      : "Credit must turn positive to pass";
   }
   button.dataset.tone = warning ? "amber" : t.pass ? "green" : "red";
   button.innerHTML =

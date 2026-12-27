@@ -1,4 +1,8 @@
-# Market Regime HQ · UI v5.1.0
+# Market Regime HQ · UI v5.1.1
+
+The Client Equity Trend card uses the selected model’s signal for its headline on the live dashboard and in Time Machine. The two-percent distinction affects wording only. Low-Turnover can stay on after a drop or stay off after a rebound, so the card describes those crossings separately. Advisor readings and the v4.6.5 engine are unchanged.
+
+## v5.1.0
 
 ## Time Machine
 
