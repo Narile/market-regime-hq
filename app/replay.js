@@ -70,14 +70,9 @@ function urlFor(day) {
   return (day ? "/history" : "/") + "?" + q;
 }
 const uiVersion = document.querySelector('meta[name="application-version"]').content;
-const researchLinks = [$("stressLink"), $("auditFiles")];
-function showResearchLinks() {
-  if (client()) researchLinks.forEach((link) => link.remove());
-  else $("historyCurrent").after(...researchLinks);
-}
-showResearchLinks();
+const showDesk = createHqDeskToggle();
+showDesk(client());
 function drawHeader(day) {
-  showResearchLinks();
   syncHqLinks();
   for (const b of document.querySelectorAll("[data-view]"))
     b.setAttribute(
@@ -500,8 +495,7 @@ function show(request) {
     allocation();
     driver("trend");
     driver("credit");
-    changesAtClose();
-    $("workbench").hidden = client();
+    if (!client()) changesAtClose();
     renderLiving(snapshotBrief(view), client());
     contextCards();
     tag(
@@ -560,7 +554,7 @@ async function bootReplay() {
     button.onclick = () => {
       document.documentElement.dataset.viewMode = button.dataset.view;
       rememberHqView(button.dataset.view);
-      showResearchLinks();
+      showDesk(client());
       try {
         localStorage.setItem("hq_view_mode", button.dataset.view);
       } catch {}

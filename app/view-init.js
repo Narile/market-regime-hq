@@ -36,6 +36,25 @@ if (!location.pathname.startsWith("/stress-test")) {
   });
 }
 
+// Dashboard and History detach the entire Advisor surface in Client view.
+// Anchors preserve the order and event handlers on a switch back to Advisor.
+function createHqDeskToggle(detached = document.createDocumentFragment()) {
+  const slots = Array.from(
+    document.querySelectorAll("[data-quant-only]"),
+    (node) => {
+      const anchor = document.createComment("desk");
+      node.before(anchor);
+      return { anchor, node };
+    },
+  );
+  return (client) => {
+    for (const { anchor, node } of slots) {
+      if (client) detached.append(node);
+      else anchor.after(node);
+    }
+  };
+}
+
 // Keep actual link destinations ready for middle-click and long-press menus.
 function syncHqLinks() {
   const { viewMode, theme } = document.documentElement.dataset;

@@ -52,6 +52,7 @@ async function run() {
           log.on(event, (e) =>
             faults.push(path + " " + event + " " + String(e).slice(0, 160)),
           );
+        let pending = 0;
         const dom = new JSDOM(await response.text(), {
           url: "https://dashboard.test" + path,
           runScripts: "dangerously",
@@ -71,7 +72,7 @@ async function run() {
             w.addEventListener("unhandledrejection", () =>
               faults.push(path + " unhandled rejection"),
             );
-            w.fetch = (url, options) => {
+            w.fetch = async (url, options) => {
               if (
                 !url.startsWith("/") ||
                 url.startsWith("//") ||
@@ -81,7 +82,12 @@ async function run() {
                 faults.push(path + " attempted a write or external read");
                 throw Error("Unexpected request");
               }
-              return get(url, mode);
+              pending++;
+              try {
+                return await get(url, mode);
+              } finally {
+                pending--;
+              }
             };
           },
         });
@@ -89,8 +95,13 @@ async function run() {
           const doc = dom.window.document;
           const el = (id) => doc.getElementById(id);
           const ready = route === "/stress-test" ? "results" : "workspace";
-          for (let n = 0; n < 120 && el(ready).hidden; n++) await wait(20);
-          await wait(15);
+          // The comparison request starts after the first render. Allow the
+          // worker to finish before closing the document it will update.
+          for (let n = 0; n < 120; n++) {
+            await wait(20);
+            if (!el(ready).hidden && pending === 0) break;
+          }
+          assert.equal(pending, 0, path + " outstanding fixture requests");
           assert.deepEqual(faults, []);
           assert.equal(el(ready).hidden, false, path);
           assert.equal(doc.documentElement.dataset.theme, theme);
@@ -107,7 +118,14 @@ async function run() {
             mode === "quant" ? "/files/" : undefined,
           );
           if (mode === "client")
-            assert.equal(doc.querySelector("[data-quant-only]"), null);
+            assert.deepEqual(
+              Array.from(
+                doc.querySelectorAll("[data-quant-only]"),
+                (node) => node.id || node.className,
+              ),
+              [],
+              path,
+            );
           if (route === "/stress-test") {
             assert.match(
               doc.querySelector(".research-scope").textContent,

@@ -149,6 +149,7 @@ async function run() {
     assert($("nextMonth").disabled && $("nextDay").disabled);
     click("viewQuant");
     assert.equal($("stressLink").pathname, "/stress-test");
+    assert($("workbench").isConnected && text("diff").length > 0);
     click("btnEP");
     assert.equal(text("sifValue"), "50%");
     assert(text("trend").includes("104 / 126"));
@@ -156,6 +157,7 @@ async function run() {
     click("viewClient");
     assert.equal($("stressLink"), null);
     assert.equal($("auditFiles"), null);
+    assert.equal(d.querySelector("[data-quant-only]"), null);
     assert(d.cookie.includes("hq_view_mode=client"));
     assert.deepEqual(
       Array.from(
@@ -179,6 +181,7 @@ async function run() {
     jump("2026-12-24");
     click("viewQuant");
     assert.equal($("stressLink").pathname, "/stress-test");
+    assert($("workbench").isConnected && text("diff").length > 0);
     assert.match(
       text("trend"),
       /PASS\+0\.43%SPY \$740\.23 \/ 200-day avg \$737\.04/,

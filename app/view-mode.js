@@ -3,21 +3,11 @@
 const deskControls = document.createDocumentFragment();
 const clientView = () => document.documentElement.dataset.viewMode === "client";
 function installViewPicker() {
-  const slots = Array.from(
-    document.querySelectorAll("[data-quant-only]"),
-    (node) => {
-      const anchor = document.createComment("desk");
-      node.before(anchor);
-      return { anchor, node };
-    },
-  );
+  const showDesk = createHqDeskToggle(deskControls);
   const options = document.querySelectorAll(".view-picker [data-view]");
   function apply() {
     const client = clientView();
-    for (const { anchor, node } of slots) {
-      if (client) deskControls.append(node);
-      else anchor.after(node);
-    }
+    showDesk(client);
     syncHqLinks();
     for (const button of options)
       button.setAttribute(
