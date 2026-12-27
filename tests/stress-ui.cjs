@@ -46,6 +46,15 @@ async function check() {
     assert.equal(requests.length, 1);
     const first = new URL(requests[0], w.location.origin).searchParams;
     assert.equal(first.get("start"), "2007-07-11");
+    const growth = $("growth");
+    assert.match(growth.textContent, /Jul '07/);
+    const ys = Array.from(growth.querySelectorAll("path.curve")).flatMap((curve) =>
+      Array.from(curve.getAttribute("d").matchAll(/[ML][\d.]+ ([\d.]+)/g), (m) => +m[1]),
+    );
+    const height = +growth.getAttribute("height");
+    const upper = Math.min(...ys) - (height === 225 ? 18 : 12);
+    const lower = height - 28 - Math.max(...ys);
+    assert(upper > 0 && Math.abs(upper - lower) < 0.02, "log padding is symmetric");
     assert.equal(first.has("end"), false, "server resolves the latest date");
     assert.match(
       $("windowLabel").textContent,
@@ -73,7 +82,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.2.1", "Engine v4.6.5"],
+      ["UI v6.2.2", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
@@ -199,7 +208,7 @@ async function check() {
       keyboard("Home");
       for (let i = 0; i < 79; i++) keyboard("ArrowRight");
       assert.match($("cursorNote").textContent, /Feb 1, 2008/);
-      assert.deepEqual(dataKeys("#cursorNote div"), expected);
+      assert.deepEqual(dataKeys("#cursorNote tbody tr"), expected);
       const line = $("cursorNote").querySelector("small");
       assert.equal(
         line?.textContent,
@@ -408,6 +417,11 @@ async function check() {
       $("results").hidden && !$("windowError").hidden,
       "reject an unexpected engine",
     );
+    assert.match($("windowError").textContent, /Engine version mismatch/);
+    w.fetch = async () => { throw Error("offline"); };
+    $("periods").children[1].click();
+    await wait();
+    assert.match($("windowError").textContent, /Network error/);
     w.fetch = async (url) => {
       const payload = await (await fetchWindow(url)).json();
       delete payload.series.shadow_weight;

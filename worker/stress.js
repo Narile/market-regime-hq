@@ -218,7 +218,7 @@ async function stressResponse(db, url) {
   const q = url.searchParams;
   const { book } = await readStressBook(db);
   const start = q.get("start") ?? stressFloor,
-    end = q.get("end") ?? book.dates.at(-1);
+    end = q.get("end") || book.dates.at(-1);
   const shadow = q.get("include_shadow") ?? "false";
   if (!["true", "false"].includes(shadow))
     return send({ error: "include_shadow must be true or false." }, 400);

@@ -29,6 +29,7 @@
       ["Dropping 50% Amber Step", "-44.7%"],
       ["Short-Term Mean-Reversion Front-Run", "-46.2%"]
     ],
+    "replayNote": "The archived study used BIL for cash. Stress Test Lab uses ^IRX less 37 bp per year, floored at zero, with no trading fees. Base drawdown was −18.23% from Jul 11, 2007 to Dec 24, 2026. Base finished $369,558 per $1M ahead of SPY from Oct 9, 2007 to Mar 9, 2009.",
     "savings": "$337,663 per $1M",
     "trips": "23"
   },

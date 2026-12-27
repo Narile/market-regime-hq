@@ -1,12 +1,14 @@
 function precise(n, places = 2, sign = false) {
   if (!Number.isFinite(n)) return "—";
   const abs = Math.abs(n);
+  const prefix = n < 0 ? "−" : sign && n > 0 ? "+" : "";
+  if (places === 0) return prefix + abs.toFixed(0);
   const digits =
     abs === 0
       ? places
       : Math.min(11, Math.max(places, 1 - Math.floor(Math.log10(abs))));
   return (
-    (n < 0 ? "−" : sign && n > 0 ? "+" : "") +
+    prefix +
     (abs > 0 && abs < 1e-11 ? abs.toExponential(3) : abs.toFixed(digits))
   );
 }
@@ -84,14 +86,22 @@ function attachCursor(root, key, points, compareDay) {
     !Number.isFinite(v)
       ? "—"
       : (u === "$" ? "$" : "") +
-        precise(v, u === "count" ? 0 : 4) +
+        precise(v, u === "count" ? 0 : u === "bp" ? 2 : 4) +
         (u === "%" ? "%" : u === "bp" ? " bp" : "");
   const measurements = panels.flatMap(([label, col, unit, refs]) => [
     [label, col, unit],
     ...refs.map(([name, i]) => [name, i, unit]),
   ]);
-  const reading = (p, col, u) =>
-    formatValue(typeof col === "number" ? p[col] : col(p), u);
+  const reading = (p, col, u) => formatValue(chartValue(p, col), u);
+  function difference(col, unit) {
+    const start = chartValue(points[from], col);
+    const end = chartValue(points[at], col);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return "—";
+    const delta = end - start;
+    const value = precise(delta, unit === "count" ? 0 : 2, true);
+    if (unit === "$") return value.replace(/^[+−]?/, (sign) => sign + "$");
+    return value + (unit === "%" ? " pp" : unit === "bp" ? " bp" : " pts");
+  }
   const slider = ui.querySelector("input"),
     select = ui.querySelector("select");
   const box = ui.querySelector(".cursor-output"),
@@ -108,7 +118,7 @@ function attachCursor(root, key, points, compareDay) {
       points[from][0] +
       "</th><th>" +
       points[at][0] +
-      "</th></tr></thead><tbody>" +
+      '</th><th scope="col" title="Selected close minus comparison close">Δ</th></tr></thead><tbody>' +
       measurements
         .map(
           ([name, col, u]) =>
@@ -118,6 +128,8 @@ function attachCursor(root, key, points, compareDay) {
             reading(points[from], col, u) +
             "</td><td>" +
             reading(points[at], col, u) +
+            "</td><td>" +
+            difference(col, u) +
             "</td></tr>",
         )
         .join("") +

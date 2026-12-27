@@ -19,7 +19,7 @@ function tearSheetData(key) {
           ["21-Day Avg MaxDD", dd[1][1], "Month-End"],
           ["30-Yr Core MaxDD", crash[0][1], "1996–2026"],
         ],
-        caption: share.sample,
+        caption: share.sample + " · Archived study (BIL)",
         headings: ["Model / test", "Drawdown and outcome"],
         rows: [
           [
@@ -65,7 +65,7 @@ function tearSheetData(key) {
           ["30-Yr Core MaxDD", crash[0][1]],
           ["Parameter Plateau", "Flat", "Pass"],
         ],
-        caption: "Equity trend · 1996–2026",
+        caption: "Equity trend · 1996–2026 · Archived study (BIL)",
         headings: ["Strategy", "30-Yr MaxDD"],
         rows: crash.map(([label, value], i) =>
           i ? [label, value] : [label, value, "2008–09 saved " + share.savings],
@@ -260,6 +260,9 @@ function tearSheet(key) {
     "</tr></thead><tbody>" +
     rows +
     "</tbody></table>" +
+    (["share", "trend"].includes(key)
+      ? '<p class="study-scope">' + esc(research.share.replayNote) + "</p>"
+      : "") +
     (study.equation
       ? '<div class="score-equation">' + study.equation + "</div>"
       : "") +
@@ -267,7 +270,7 @@ function tearSheet(key) {
     esc(study.verdict) +
     "</p>" +
     (study.timing
-      ? '<p class="delay-line"><b>Execution delay · Base MaxDD</b>' +
+      ? '<p class="delay-line"><b>Execution delay · Archived Base MaxDD (BIL)</b>' +
         esc(study.timing) +
         "</p>"
       : "") +

@@ -312,7 +312,7 @@
   position: absolute;
   z-index: 2;
   max-width: 100%;
-  width: 265px;
+  width: 358px;
   background: var(--raised);
   box-shadow: var(--menu-shadow);
   border: 1px solid var(--line);
@@ -320,15 +320,36 @@
   border-radius: 12px;
   font-size: 0.78rem;
 }
-#cursorNote div {
-  display: grid;
-  grid-template-columns: 1fr auto 64px;
-  color: var(--curve);
-  gap: 5px;
+#cursorNote table {
+  width: 100%;
   margin-top: 6px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: inherit;
 }
-#cursorNote div span:last-child {
+#cursorNote :is(th, td) {
+  font-size: inherit;
+  padding: 3px 0 3px 4px;
+  color: inherit;
   text-align: right;
+  border: 0;
+  white-space: nowrap;
+}
+#cursorNote th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+#cursorNote tbody tr {
+  color: var(--curve);
+}
+#cursorNote thead, #cursorNote caption {
+  color: var(--muted);
+}
+#cursorNote caption {
+  caption-side: bottom;
+  font-size: 0.92em;
+  padding-top: 5px;
+  text-align: left;
 }
 #cursorNote small {
   display: block;
@@ -531,15 +552,10 @@
   }
   /* Keep the floating readout inside the upper chart as series are added. */
   #cursorNote {
-    width: min(220px, calc(100% - 12px));
-    padding: 8px 10px;
-    font-size: 0.72rem;
+    width: min(324px, 100%);
+    padding: 8px;
+    font-size: clamp(0.625rem, 3vw, 0.75rem);
     transform: translateY(-50%);
-  }
-  #cursorNote div {
-    grid-template-columns: 1fr auto 52px;
-    gap: 4px;
-    margin-top: 4px;
   }
   .regime-key {
     font-size: 0.68rem;

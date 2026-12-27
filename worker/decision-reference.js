@@ -48,9 +48,11 @@ async function decisionReference(db, now) {
     for (const row of results) {
       const entry = recordOf(row);
       if (entry.reading_date_et < from) continue;
-      records.push(
-        Object.fromEntries(fields.map((k) => [k, entry[k] ?? null])),
-      );
+      const reference = Object.fromEntries(fields.map((k) => [k, entry[k] ?? null]));
+      // The original seal used effectiveFrom. Alias it only in this read model.
+      if (entry.entryType === "GENESIS_HANDOFF" && entry.effectiveFrom)
+        reference.effective_date ??= entry.effectiveFrom;
+      records.push(reference);
     }
   }
   const notes = await db

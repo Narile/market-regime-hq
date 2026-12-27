@@ -97,7 +97,7 @@ async function run() {
       d.title,
       "Historical Snapshot · " +
         $("asOfDate").value +
-        " · Market Regime HQ · v6.2.1",
+        " · Market Regime HQ · v6.2.2",
     );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
@@ -113,6 +113,14 @@ async function run() {
       assert.equal($("asOfDate").value, actual);
       assert(!$("dateNote").hidden && text("dateNote").includes("prior close"));
       assert.equal(new URL(w.location).searchParams.get("date"), actual);
+      const warning = text("dateNote");
+      for (const button of ["btnEP", "btnBase", "viewClient", "viewQuant",
+        mode === "client" ? "viewClient" : "viewQuant"]) {
+        click(button);
+        assert(!$("dateNote").hidden);
+        assert.equal(text("dateNote"), warning);
+        assert.equal($("asOfDate").value, actual);
+      }
     }
     for (const b of d.querySelectorAll("[data-date]")) {
       b.click();
@@ -138,6 +146,7 @@ async function run() {
         text("audit").includes("Data unavailable"),
     );
     jump("2026-11-11");
+    assert.equal($("move").dataset.state, "UNAVAILABLE");
     assert(text("move").includes("Data unavailable"));
     jump("2026-12-24");
     assert.equal(text("sifValue"), "0%");
@@ -165,7 +174,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.2.1", "Engine v4.6.5"],
+      ["UI v6.2.2", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -190,6 +199,10 @@ async function run() {
     assert(text("credit").includes("−54.18 bp"));
     jump("2020-03-23");
     assert(text("move").includes("DANGER"));
+    click("btnEP");
+    assert.match(text("trend"), /PASS110 \/ 126/);
+    assert.equal(d.querySelector("#diff [data-inspect=trend] b").textContent, "−1 d");
+    click("btnBase");
     assert($("committee").closest("footer"));
     click("committee");
     const memo = d.querySelector(".committee-sheet");

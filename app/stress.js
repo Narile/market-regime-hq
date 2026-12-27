@@ -56,8 +56,11 @@
     timeZone: "UTC",
   });
   const date = (day) => shortDate.format(new Date(day));
-  const percent = (fraction, places = 2) =>
-    (fraction * 100).toFixed(places) + "%";
+  const percent = (fraction, places = 2, signed = false) => {
+    const raw = fraction * 100;
+    const value = Math.abs(raw) < 0.5 * 10 ** -places ? 0 : raw;
+    return (signed && value > 0 ? "+" : "") + value.toFixed(places) + "%";
+  };
   const names = {
     base: "Base Core",
     spy: "S&P 500 B&H",
@@ -138,6 +141,7 @@
     });
     // On first load the API resolves the latest close in the same response.
     if (to != null) query.set("end", to);
+    let reason = "Network error. Check your connection and retry.";
     try {
       const response = await fetch("/api/stress-test?" + query, {
         cache: "no-store",
@@ -145,6 +149,7 @@
       });
       if (token !== generation) return;
       if (response.status === 403 || restricted()) return leave();
+      reason = "The replay data is incomplete or invalid.";
       if (!response.ok) {
         if (response.status === 422) {
           const issue = await response.json();
@@ -154,11 +159,16 @@
           $("windowLabel").textContent = "No results for this window.";
           return;
         }
+        reason = "The replay service returned HTTP " + response.status + ". Try again.";
         throw Error();
       }
       const data = await response.json();
       if (token !== generation) return;
       const m = data.meta;
+      if (!expectedEngine || m?.engine_version !== expectedEngine) {
+        reason = "Engine version mismatch. Reload the dashboard to get matching data.";
+        throw Error();
+      }
       const requestedEnd = to ?? m.latest_date;
       if (
         !m.hypothetical ||
@@ -170,8 +180,6 @@
             (key !== "spy" &&
               data.series[key + "_weight"]?.length !== m.trading_days),
         ) ||
-        !expectedEngine ||
-        m.engine_version !== expectedEngine ||
         m.trading_days !== data.series.dates.length ||
         m.requested_start !== from ||
         !m.latest_date ||
@@ -216,8 +224,7 @@
       $("results").hidden = true;
       $("windowLabel").textContent = "";
       $("windowError").hidden = false;
-      $("windowError").textContent =
-        "Replay unavailable. Choose a window and try again.";
+      $("windowError").textContent = "Replay unavailable. " + reason;
     }
   }
   $("windowForm").onsubmit = (e) => {
@@ -229,9 +236,10 @@
       generation++;
       request?.abort();
       markPeriod(-1);
-      $("results").hidden = true;
       $("windowError").hidden = true;
-      $("windowLabel").textContent = "Choose at least 21 trading sessions.";
+      $("windowLabel").textContent = $("results").hidden
+        ? "Choose a date range and select Apply."
+        : "Showing " + $("datesUsed").textContent + " until you select Apply.";
     };
   // Changing visibility never requests a new replay or resets its scale.
   for (const key of seriesKeys)
@@ -392,11 +400,14 @@
           min = Math.min(min, v);
           max = Math.max(max, v);
         }
-      const padding = Math.max((max - min) * 0.055, moneyAxis ? 100 : 0.001);
-      const lo = transform(
-        moneyAxis ? Math.max(min * 0.8, min - padding) : min - padding,
-      );
-      const hi = transform(moneyAxis ? max + padding : 0);
+      const span = transform(max) - transform(min);
+      const padding = log
+        ? span * 0.055 || 0.001
+        : Math.max(span * 0.055, moneyAxis ? 100 : 0.001);
+      const lo = moneyAxis && !log
+        ? Math.max(min * 0.8, min - padding)
+        : transform(min) - padding;
+      const hi = moneyAxis ? transform(max) + padding : 0;
       const y = (v) => top + ((hi - transform(v)) / (hi - lo)) * (bottom - top);
       let html = "";
       for (let i = 0, j; weights && i < n - 1; i = j) {
@@ -458,7 +469,9 @@
           '" text-anchor="' +
           align +
           '">' +
-          tickDate.format(new Date(dates[i])) +
+          tickDate.format(new Date(dates[i])).replace(/(,? )(\d{2})$/, (tail, space, year) =>
+            n >= 360 || space === ", " ? " '" + year : tail,
+          ) +
           "</text>";
       }
       const paths = {};
@@ -527,20 +540,30 @@
         percent(s[shade + "_weight"][i], 0);
       box.append(desc);
     }
-    for (const key of selected) {
-      const line = document.createElement("div");
-      line.dataset.key = key;
-      for (const value of [
-        { base: "Base", spy: "S&P 500", shadow: "Shadow" }[key],
-        money.format(s[key + "_equity"][i]),
-        percent(s[key + "_drawdown"][i]),
-      ]) {
-        const part = document.createElement("span");
-        part.textContent = value;
-        line.append(part);
-      }
-      box.append(line);
+    const table = document.createElement("table");
+    const header = table.createTHead().insertRow();
+    for (const title of ["Series", "Value", "Return", "From peak"]) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = title;
+      header.append(th);
     }
+    const body = table.createTBody();
+    for (const key of selected) {
+      const equity = s[key + "_equity"];
+      const line = body.insertRow();
+      line.dataset.key = key;
+      const name = document.createElement("th");
+      name.scope = "row";
+      name.textContent = { base: "Base", spy: "S&P 500", shadow: "Shadow" }[key];
+      line.append(name);
+      line.insertCell().textContent = money.format(equity[i]);
+      line.insertCell().textContent = percent(equity[i] / equity[0] - 1, 2, true);
+      line.insertCell().textContent = percent(s[key + "_drawdown"][i]);
+    }
+    const caption = table.createCaption();
+    caption.textContent = "Return since " + date(s.dates[0]) + " · Drawdown from peak";
+    box.append(table);
     const compact = $("plots").clientWidth < 600;
     box.style.left = i < s.dates.length / 2 ? "auto" : "0";
     box.style.right = i < s.dates.length / 2 ? "0" : "auto";

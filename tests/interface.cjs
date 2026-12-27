@@ -144,7 +144,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.2.1Engine v4.6.5",
+      "UI v6.2.2Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -400,7 +400,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         );
         assert.match(text("dialogBody"), /14\.82 vs\. 17\.74/);
         assert.match(text("dialogBody"), /82\.73 vs\. 90\.95/);
-        assert.match(text("dialogBody"), /2 MOVE gaps/);
+        assert.match(text("dialogBody"), /2 VIX\/MOVE gaps/);
         assert.match(
           text("dialogBody"),
           /Shadow-Tracked Radar · 0% Live Weight/,
@@ -469,7 +469,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.2.1Engine v4.6.5",
+      "UI v6.2.2Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -524,7 +524,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.2.1"), true);
+    assert.equal(d.title.endsWith("v6.2.2"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

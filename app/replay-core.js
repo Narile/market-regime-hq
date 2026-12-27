@@ -100,7 +100,8 @@ function createReplay(data) {
       // the columns. End indices refer to this session, never tomorrow.
       const tr = (key) => {
         const start = data.creditAnchors[day]?.[key] ?? data[key][i];
-        const close = data[key][i + 63];
+        const close = (key === "hyg_adj" ? data.creditAnchors[day]?.hyg_close : null)
+          ?? data[key][i + 63];
         return positiveNumber(start) && positiveNumber(close)
           ? roc(close, start)
           : null;

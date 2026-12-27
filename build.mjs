@@ -168,6 +168,9 @@ const clientSpec = {
 const research = json("app/research.json");
 // Inline just the initial trailing window. No live-page archive download.
 const daily = json("seed/history_daily_v465.json");
+if (daily.tnx.at(-1) !== initial.inputs.y10 ||
+    daily.hyg_adj.at(-64) !== initial.diagnostics.credit.HYG.start_adj)
+  throw Error("Archive and settlement anchors disagree");
 const forwardSeed = {
   day: daily.days.at(-1),
   spy: daily.spy.slice(-200),
@@ -199,6 +202,8 @@ const pageScript =
   read("app/client-drivers.js") +
   "\n" +
   read("app/chart-tools.js") +
+  "\n" +
+  read("app/validate-chart.js") +
   "\n" +
   read("app/charts.js") +
   "\n" +

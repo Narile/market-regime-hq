@@ -246,7 +246,7 @@ test("Published templates include continuity, data description, methodology and 
   assert(!report.includes("This edition uses the free Yahoo feed"));
   const sheet = (await html("/files/methodology/")).replace(/\s+/g, " ");
   for (const label of [
-    "Protocol v2.13",
+    "Protocol v2.14",
     "T-Bills",
     "leverage",
     "removing the 50% neutral step",

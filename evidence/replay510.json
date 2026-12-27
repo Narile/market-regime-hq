@@ -4,7 +4,7 @@
   "last": "2026-12-24",
   "sessions": 4897,
   "changes_the_share": false,
-  "sha256": "eee21b687f195be3cdd7cfaaf39a24fcc1f06012d70aafde7cc2e39011dd563e",
+  "sha256": "e6377081f37c382a0a8db739d1ed64afe58768a2597f9f018256b603315a7f04",
   "source": "Yahoo Finance v8 daily 2003-01-02 through 2026-12-24. Raw closes except HYG and LQD adjusted closes. Overlapping credit uses the live chart Yahoo vintage. Captured closes take precedence.",
   "hashes": {
     "SPY": "b53c73bc57450e30b6ecf4fee7f251f15f1c15123a975b9fe1b5dd1452a85c4f",

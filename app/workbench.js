@@ -31,8 +31,8 @@ function flipDistance(s) {
       i.epPassCount +
       " now"
     : (r.trend ? "Fail below " : "Pass at or above ") +
-      displayGap((i.sma / i.spy - 1) * 100, 4) +
-      "% SPY at today’s average";
+      displayGap(((200 * i.sma - i.spy) / 199 / i.spy - 1) * 100, 4) +
+      "% SPY including the updated average";
   const credit =
     (r.credit ? "Fail at or below " : "Pass beyond ") +
     displayGap(-r.credit_bps, 3) +
@@ -60,6 +60,18 @@ function diffTable(s) {
     ["Context", p?.score, current.score, (v) => v + "/100"],
     ["Projection", p?.projection, current.projected_share_pct, (v) => v + "%"],
   ];
+  // A chart-only prior has neither a sealed projection nor a rate field.
+  // Attribute a rollover only if both lights match and the calendar alone
+  // explains the prior score within today's tier. Never fill the missing target.
+  const calendarChange = () => {
+    if (current.calPts === p.cal) return false;
+    if (!p.archive)
+      return p.rate === current.ratePts && p.projection === current.projected_share_pct;
+    const trend = s.shadow ? p.count >= 26 : p.trend >= 0;
+    if (trend !== current.trend || (p.credit > 0) !== current.credit) return false;
+    const priorPoints = p.cal === 0 ? 0 : p.cal + current.ratePts;
+    return p.score === current.floor + Math.round((priorPoints / 30) * current.span);
+  };
   const cause = (key, a, b) =>
     a == null || b == null
       ? "Unavailable"
@@ -67,10 +79,7 @@ function diffTable(s) {
         ? "Unchanged"
         : s.old && !s.calendarOnly
           ? "Data correction"
-          : key === "Context" &&
-              current.calPts !== p.cal &&
-              p.rate === current.ratePts &&
-              p.projection === current.projected_share_pct
+          : key === "Context" && calendarChange()
             ? "Calendar rollover"
             : "Market move";
   const stamp = p

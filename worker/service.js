@@ -247,8 +247,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     );
   }
   if (get && p === "/api/ledger.csv") {
+    const latest = url.searchParams.getAll("latest");
+    if (latest.length > 1 || (latest.length && !["1", "true"].includes(latest[0])))
+      return send({ error: "Use latest=1 or latest=true, or omit it for the full ledger." }, 400);
     await seedClose(db, now, env, clock);
-    return auditCSV(db, url.searchParams.get("latest") === "1");
+    return auditCSV(db, latest.length === 1);
   }
   if (get && p === "/api/half-day") {
     const local = et(now).day,
@@ -352,10 +355,14 @@ async function route(request, env, ctx, now, clock = () => now) {
   ) {
     const key = p.slice(11);
     // Older installed copies still expect two columns and one year.
-    const extended = url.searchParams.get("sessions") === "1260";
-    return send({
-      recent: await chartHistory(db, key, sectorDay(now), extended),
-    });
+    const counts = url.searchParams.getAll("sessions");
+    if (counts.length === 0)
+      return send({ recent: await chartHistory(db, key, sectorDay(now), false) });
+    const count = Number(counts[0]);
+    if (counts.length !== 1 || !/^\d+$/.test(counts[0]) || !Number.isSafeInteger(count) || count < 1)
+      return send({ error: "sessions must be a positive integer." }, 400);
+    const rows = await chartHistory(db, key, sectorDay(now), true);
+    return send({ recent: rows.slice(-Math.min(count, 1260)) });
   }
   if (
     request.method === "POST" &&

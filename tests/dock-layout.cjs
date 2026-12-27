@@ -135,7 +135,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.2\.1\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.2\.2\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -172,6 +172,12 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             );
             await page.locator("#brief").click();
           } else {
+            await page.locator("#credit").click();
+            await page.locator("#overviewTab").click();
+            const close = page.locator("#plot .series figcaption");
+            await close.waitFor();
+            assert.match(await close.innerText(), /−54\.18 bp/);
+            await page.keyboard.press("Escape");
             await page.locator("#eodStatus").click();
             await page.locator("#receipt code").waitFor();
             assert.match(
@@ -198,11 +204,24 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           }
         }
         if (path === "/history") {
+          await page.locator("#credit").click();
+          const table = page.locator(".cursor-output table");
+          await table.waitFor();
+          assert.match(await table.innerText(), /−54\.18 bp/);
+          assert.match(await table.innerText(), /Δ/);
+          assert.match(
+            await table
+              .locator("tbody tr:first-child td:last-child")
+              .innerText(),
+            / bp$/,
+          );
+          await table.screenshot({ path: dest + "-delta.png" });
+          await page.keyboard.press("Escape");
           await page.locator("#prevDay").click();
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.2\.1$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.2\.2$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");
@@ -224,6 +243,79 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
               preferCSSPageSize: true,
               printBackground: true,
             });
+          // Exercise the exact dates with a pointer, including years with
+          // several trading days per pixel. Resolve the nearest pixel by key.
+          const inspectDay = async (start, target) => {
+            const payload = await (
+              await get(
+                "/api/stress-test?start=" + start + "&include_shadow=true",
+                mode,
+              )
+            ).json();
+            const days = payload.series.dates;
+            const i = days.indexOf(target);
+            const growth = page.locator("#growth");
+            const plots = page.locator("#plots");
+            await plots.focus();
+            await growth.scrollIntoViewIfNeeded();
+            const rect = await growth.boundingBox();
+            const left = rect.width < 560 ? 56 : 66;
+            const x = left + (i * (rect.width - 9 - left)) / (days.length - 1);
+            await page.mouse.move(rect.x + x, rect.y + 30);
+            const note = page.locator("#cursorNote");
+            await note.waitFor();
+            const show = (date) =>
+              new Date(date).toLocaleDateString("en-US", {
+                timeZone: "UTC",
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              });
+            const text = await note.innerText();
+            const actual = days.findIndex((day) => text.startsWith(show(day)));
+            assert(actual >= 0 && Math.abs(actual - i) < 22, text);
+            for (let j = 0; j < Math.abs(actual - i); j++)
+              await page.keyboard.press(
+                actual > i ? "ArrowLeft" : "ArrowRight",
+              );
+            assert((await note.innerText()).startsWith(show(target)));
+            assert(
+              await note.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+              label + " tooltip overflow",
+            );
+            return note;
+          };
+          const dust = await inspectDay("2007-07-11", "2012-02-13");
+          assert.equal(
+            await dust.locator("tr[data-key=base] td:last-child").innerText(),
+            "0.00%",
+          );
+          await page.locator("#fromDay").fill("2022-10-12");
+          assert(await page.locator("#results").isVisible());
+          await page.locator("#runWindow").click();
+          await page
+            .locator("#windowLabel")
+            .filter({ hasText: "Oct 12, 2022" })
+            .waitFor();
+          const note = await inspectDay("2022-10-12", "2024-12-31");
+          assert.deepEqual(await note.locator("thead th").allTextContents(), [
+            "Series",
+            "Value",
+            "Return",
+            "From peak",
+          ]);
+          for (const [key, value, ret] of [
+            ["base", "$143,324", "+43.32%"],
+            ["spy", "$169,785", "+69.79%"],
+            ["shadow", "$157,430", "+57.43%"],
+          ])
+            assert.deepEqual(
+              await note
+                .locator("tr[data-key=" + key + "] td")
+                .allTextContents(),
+              [value, ret, "-3.25%"],
+            );
+          await note.screenshot({ path: dest + "-tooltip.png" });
           await page.locator("#periods button").first().click();
           await page
             .locator("#windowLabel")

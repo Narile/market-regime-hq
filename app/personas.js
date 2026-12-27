@@ -291,7 +291,7 @@ function evidence(key, item) {
   const table = key === "share" ? allocationStudy() : "";
   return (
     (key === "share"
-      ? '<p class="study-label">' + esc(item.sample) + "</p>"
+      ? '<p class="study-label">' + esc(item.sample) + " · Archived study using BIL for cash</p>"
       : "") +
     para(item.history) +
     table

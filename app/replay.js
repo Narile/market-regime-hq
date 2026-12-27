@@ -222,7 +222,9 @@ function changesAtClose() {
   }
   const p = prior.result;
   const rows = [
-    ["trend", r.trend_diff - p.trend_diff, "pp"],
+    ep()
+      ? ["trend", view.inputs.epPassCount - prior.inputs.epPassCount, "d"]
+      : ["trend", r.trend_diff - p.trend_diff, "pp"],
     ["credit", r.credit_bps - p.credit_bps, "bp"],
     [
       "score",
@@ -241,12 +243,12 @@ function changesAtClose() {
               : n < 0
                 ? "Weakened"
                 : "Unchanged"
-            : precise(n, key === "score" ? 0 : 2, true) + " " + unit;
+            : precise(n, unit === "d" || unit === "pts" ? 0 : 2, true) + " " + unit;
       return (
         '<button type="button" class="difference" data-inspect="' +
         key +
         '" aria-haspopup="dialog"><span>' +
-        labels[key] +
+        (unit === "d" ? "Equity Trend · Qualifying closes" : labels[key]) +
         "</span><b>" +
         label +
         '</b><span aria-hidden="true">↗</span></button>'
@@ -315,7 +317,7 @@ function contextCards() {
       (active && !hasRate ? " · Rates unavailable" : ""),
     danger ? "red" : active ? "amber" : "sky",
   );
-  $("move").dataset.state = r.move_status;
+  $("move").dataset.state = hasVol ? r.move_status : "UNAVAILABLE";
   cell(
     "gate",
     "gate",
@@ -491,7 +493,7 @@ function show(request) {
             dateText(day, fullDate) +
             ").",
     );
-    view = replay.snapshot(day, mode);
+    view = replay.snapshot(request, mode);
     allocation();
     driver("trend");
     driver("credit");
@@ -549,7 +551,7 @@ async function bootReplay() {
   for (const button of document.querySelectorAll("[data-model]"))
     button.onclick = () => {
       mode = button.dataset.model;
-      show(picker.value);
+      show(view?.request ?? picker.value);
     };
   for (const button of document.querySelectorAll("[data-view]"))
     button.onclick = () => {
@@ -559,7 +561,7 @@ async function bootReplay() {
       try {
         localStorage.setItem("hq_view_mode", button.dataset.view);
       } catch {}
-      show(picker.value);
+      show(view?.request ?? picker.value);
     };
   $("copyDate").onclick = async () => {
     try {

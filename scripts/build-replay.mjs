@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
+import { alignReplayAnchors } from "./replay-anchors.mjs";
 import { gzipSync } from "node:zlib";
 const [root, chartRoot] = process.argv.slice(2);
 assert(
@@ -131,6 +132,7 @@ data.captured = [
     breadth: data.breadth.at(-1),
   },
 ];
+alignReplayAnchors(data, close);
 const output = JSON.stringify(data) + "\n";
 writeFileSync("seed/history_daily_v465.json", output);
 const digest = createHash("sha256").update(output).digest("hex");

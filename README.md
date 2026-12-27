@@ -1,8 +1,14 @@
-# Market Regime HQ · UI v6.2.1
+# Market Regime HQ · UI v6.2.2
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.2.2 · Replay and chart corrections
+
+The Stress Test shows cumulative return and drawdown from peak separately. History uses qualifying closes for the Low-Turnover trend and shows changes between selected dates in each series’ own units. Credit is shown in basis points. The research cards distinguish the historical cash proxy from the replay's cash rate. The final yield and adjusted-credit observations match the locked close, preserving the original earlier replay. Engine v4.6.5, allocations and sealed ledger rows are unchanged. This update collects no personal information.
+
+Chart requests accept positive integer session counts up to 1,260, capping longer requests at that limit. The CSV endpoint accepts latest=1 or latest=true. An empty Stress Test end date selects the latest replay close. The rollback point is v6.2.1 (Sites version 39).
 
 ## v6.2.1 · Footer and briefing update
 

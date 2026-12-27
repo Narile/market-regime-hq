@@ -11,67 +11,21 @@ const widths = {
   C06: 2,
   CALENDAR: 2,
 };
-function validateHistory(data, key) {
-  fields(data, ["recent"], "Chart fields");
-  const rows = data.recent,
-    through = closingSession();
-  check(
-    Array.isArray(rows) && rows.length <= 1260 && Object.hasOwn(widths, key),
-    "Chart size",
-  );
-  for (const [i, row] of rows.entries()) {
-    check(Array.isArray(row) && row.length === widths[key], "Chart columns");
-    const [day, value, ...rest] = row;
-    check(
-      indexByDay.has(day) &&
-        day <= through &&
-        (!i || indexByDay.get(day) === indexByDay.get(rows[i - 1][0]) + 1),
-      "Chart sessions",
-    );
-    const values = row.slice(1);
-    if (values.every((v) => v === null)) continue; // explicit missing NYSE observation
-    check(
-      values.every((v) => Number.isFinite(v) || (key === "T11" && v === null)),
-      "Chart values",
-    );
-    if (key === "CORE_TREND")
-      check(rest.every(positive), "Chart SPY and average");
-    if (key === "T11")
-      check(
-        values.every((v) => v === null || positive(v)),
-        "Chart volatility",
-      );
-    if (key === "T65")
-      check(
-        rest.every(positive) &&
-          rest[1] < rest[2] &&
-          rest[0] >= rest[1] &&
-          rest[0] <= rest[2],
-        "Chart yields",
-      );
-    if (key === "T65" || key === "EP")
-      check(value >= 0 && value <= 100, "Chart percentage");
-    if (["SCORE", "SCORE_EP", "C06", "CALENDAR"].includes(key))
-      check(
-        Number.isInteger(value) &&
-          value >= 0 &&
-          value <= ({ C06: 9, CALENDAR: 15 }[key] ?? 100),
-        "Chart points",
-      );
-  }
-}
 // Numeric column indices refer to historyPoint in worker/history.js.
 // Dashed lines are visual references only, never additional signal inputs.
 const historyPanels = {
   CORE_TREND: [["SPY", 2, "$", [["200-day avg", 3]]]],
-  CORE_CREDIT: [["Hedged credit", 1, "%", [["Pass above 0%", () => 0]]]],
+  CORE_CREDIT: [["Hedged credit", (p) => p[1] == null ? null : p[1] * 100, "bp", [["Pass above 0 bp", () => 0]]]],
   EP: [["Pass rate", 1, "%", [["26 of 126", () => (100 * 26) / 126]]]],
   T11: [
     [
       "VIX",
       2,
       "",
-      [["756-day avg + 5", (p) => (p[4] == null ? null : p[4] + 5)]],
+      [
+        ["756-day avg", 4],
+        ["756-day avg + 5", (p) => (p[4] == null ? null : p[4] + 5)],
+      ],
     ],
     [
       "MOVE",
@@ -117,14 +71,15 @@ const tickDay = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   year: "numeric",
 });
+const chartValue = (p, column) => typeof column === "number" ? p[column] : column(p);
 function historyPanel(points, [name, column, unit, references]) {
-  const primary = points.map((p) => p[column]);
+  const primary = points.map((p) => chartValue(p, column));
   if (!primary.some(Number.isFinite))
     return para(name + " · No observations in this window.");
   const lines = [
     primary,
     ...references.map(([, key]) =>
-      points.map((p) => (typeof key === "number" ? p[key] : key(p))),
+      points.map((p) => chartValue(p, key)),
     ),
   ];
   const all = lines.flat().filter(Number.isFinite);
@@ -272,7 +227,7 @@ function mountHistory(root, key, rows, interval = highlightInterval) {
     root.querySelector(".chart-tool")?.remove();
     root.querySelector(".series-data")?.remove();
     const selected = rows.slice(-n);
-    const missing = selected.filter((p) => p[1] == null).length;
+    const missing = selected.filter((p) => p.slice(1).some((v) => v == null)).length;
     for (const btn of buttons)
       btn.setAttribute("aria-pressed", String(+btn.dataset.window === n));
     root.dataset.sessions = String(n);
@@ -285,7 +240,7 @@ function mountHistory(root, key, rows, interval = highlightInterval) {
       n +
       " NYSE dates" +
       (missing
-        ? " · " + missing + (key === "T11" ? " MOVE gaps" : " gaps")
+        ? " · " + missing + (key === "T11" ? " VIX/MOVE gaps" : " gaps")
         : "") +
       " · " +
       (key === "TARGET"
