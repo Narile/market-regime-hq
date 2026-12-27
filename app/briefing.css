@@ -81,10 +81,12 @@
   text-wrap: pretty;
 }
 :root[data-theme]
-  :is(#livingText, .proof-sheet, #workbench, #sandboxBanner)
+  :is(#livingText, #workbench, #sandboxBanner)
   button,
+:root[data-theme] .proof-sheet button,
 :root[data-theme]
-  :is(#committee, #sandboxShortcut, .proof-sheet summary, #workbench input) {
+  :is(#committee, #sandboxShortcut, .proof-sheet summary),
+:root[data-theme] #workbench input {
   min-height: 44px;
   min-width: 44px;
   cursor: pointer;
@@ -121,10 +123,10 @@
   background: var(--tile);
   color: var(--sky);
 }
-:root[data-theme] :is(#committee, #sandboxShortcut) {
+:root[data-theme] button:is(#committee, #sandboxShortcut) {
   font-size: 0.82rem;
   flex: none;
-  padding-inline: 11px;
+  padding-inline: 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
 }
@@ -441,9 +443,11 @@ body:has(.proof-sheet[open]) {
     font-size: 0.9rem;
     padding-block: 6px 10px;
   }
-  #workspace #committee {
-    padding: 0 10px;
-    border: 1px solid var(--line);
+}
+@media screen and (min-width: 960px) {
+  /* Match the History button's touch target in the adjacent heading. */
+  #dashboard:has(#compareDates) > .signal-group:first-child .group-heading {
+    min-height: 44px;
   }
 }
 @media screen and (max-width: 959px) {
