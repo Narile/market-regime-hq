@@ -17,7 +17,7 @@ async function decisionReference(db, now) {
     await Promise.all(
       keys.map(async (k) => [
         k,
-        (await chartHistory(db, k, through, false)).slice(-63),
+        (await chartHistory(db, k, through, true)).slice(-63),
       ]),
     ),
   );

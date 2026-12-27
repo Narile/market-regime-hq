@@ -218,7 +218,9 @@ test("Decision history is read-only and anchored to the verified journal", async
   assert.equal(view.ledger.head, before.head_sha256);
   assert.equal(view.ledger.records.length, before.rows_verified);
   assert.equal(view.ledger.records.at(-1).row_sha256, before.head_sha256);
-  for (const rows of Object.values(view.recent)) {
+  for (const [key, rows] of Object.entries(view.recent)) {
+    const points = (await get("chart/" + key + "?sessions=1260")).recent;
+    assert.deepEqual(rows, points.slice(-63), key + " must preserve all columns");
     assert.equal(rows.length, 63);
     assert.equal(rows.at(-1)[0], view.through);
   }
