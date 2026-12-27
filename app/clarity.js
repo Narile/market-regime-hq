@@ -8,6 +8,10 @@ const signalNames = {
 };
 function readerText(value) {
   return String(value)
+    .replace(
+      /\bFDRXX\b(?: \(Fidelity Government Cash Reserves\))?/gi,
+      "T-Bills",
+    )
     .replaceAll("Core Base (ME)", "Month-End Regime Model")
     .replace(/Extra-Patient( \(ME\))?/gi, "Low-Turnover Sleeve")
     .replaceAll("extra_patient_me", "Low-Turnover Sleeve")
@@ -90,24 +94,31 @@ function renderAllocation(v) {
   const { decision: d, result: r, health: h } = v;
   const shadow = v.mode === "extra_patient_me";
   const pending = !sim && d.pending;
+  const share = d.share_in_force_pct;
   $("sifModeLabel").textContent = h.withdraw
     ? "Allocation unavailable"
     : shadow
-      ? "Shadow Equity"
-      : "Active Equity";
+      ? "Parallel allocation"
+      : "Current allocation";
   $("modelWeight").textContent = shadow
     ? "Shadow Benchmark · 0% Live Weight"
     : "100% Allocation Weight";
-  $("sifValue").dataset.digits = h.withdraw
-    ? ""
-    : String(d.share_in_force_pct).length;
-  $("sifValue").innerHTML = h.withdraw
-    ? '<span class="red">Withdrawn · Decision missing</span>'
-    : d.share_in_force_pct + "%";
-  $("cashLabel").hidden = h.withdraw;
-  $("cashLabel").textContent = h.withdraw
-    ? ""
-    : 100 - d.share_in_force_pct + "% Cash (FDRXX)";
+  // Reflect the confirmed share alone. A missing decision has no posture.
+  for (const id of ["posture", "allocationSplit", "allocationBar"])
+    $(id).hidden = h.withdraw;
+  $("sifValue").textContent = h.withdraw ? "" : share + "%";
+  $("cashLabel").textContent = h.withdraw ? "" : 100 - share + "%";
+  $("allocationBar").style.setProperty(
+    "--confirmed-equity",
+    h.withdraw ? "" : share + "%",
+  );
+  const posture = {
+    0: ["OUT OF MARKET", "red"],
+    50: ["HALF INVESTED", "amber"],
+    100: ["FULLY INVESTED", "green"],
+  }[share];
+  $("posture").textContent = h.withdraw ? "" : posture[0];
+  $("posture").className = h.withdraw ? "pill" : "pill " + posture[1];
   setCardDate("sifDecided", d.decision_date_et);
   setCardDate("sifNext", d.next_decision_date_et);
   $("projectionTitle").textContent = sim
@@ -115,8 +126,9 @@ function renderAllocation(v) {
     : pending
       ? "Confirmed Target"
       : "Next Month-End";
-  $("projectedPct").textContent =
-    (pending ? pending.share : r.projected_share_pct) + "%";
+  const projected = pending ? pending.share : r.projected_share_pct;
+  $("projectedPct").textContent = projected + "%";
+  $("projectedCash").textContent = 100 - projected + "%";
   $("signalCount").textContent = pending
     ? "Pending close"
     : r.lights + " of 2 signals";

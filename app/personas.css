@@ -70,20 +70,6 @@
   background: var(--tile);
   color: var(--ink);
 }
-.signal-title .lab-tag {
-  display: inline-block;
-  vertical-align: middle;
-  font:
-    550 0.64rem/1.1 ui-monospace,
-    monospace;
-  letter-spacing: 0.025em;
-  color: var(--muted);
-  padding: 3px 5px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg-page) 45%, transparent);
-  border-radius: 5px;
-  margin-left: 8px;
-}
 #radar .signal-head {
   column-gap: 5px;
 }
@@ -121,10 +107,6 @@
   }
   #radar .signal-head .pill {
     padding-inline: 7px;
-  }
-  #radar .lab-tag {
-    margin-left: 5px;
-    padding-inline: 3px;
   }
 }
 @media (max-width: 865px) {
@@ -433,7 +415,7 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .card-panel:not([hidden]) {
+  #overviewPanel:not([hidden]) {
     animation: plot-in 0.13s ease-out;
   }
 }

@@ -98,7 +98,7 @@
 /* Both halves belong to one inspection button. */
 .dashboard-home #hero {
   gap: 20px;
-  grid-template-columns: minmax(0, 1fr) minmax(318px, 41%);
+  grid-template-columns: minmax(0, 1fr) minmax(308px, 42%);
   padding: 20px;
   border-radius: 16px;
 }
@@ -112,36 +112,66 @@
   line-height: 1.35;
   padding: 0;
 }
-.exposure {
+#hero .allocation-heading {
   display: flex;
-  gap: 6px 18px;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   flex-wrap: wrap;
+  width: 100%;
 }
-.position #sifValue {
-  font-size: 2.75rem;
+#hero .allocation-heading .pill {
+  border-radius: 16px;
+  font-size: 0.69rem;
+  padding: 5px 9px;
+  font-weight: 650;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+}
+#hero #posture.red {
+  background: color-mix(in srgb, var(--accent-red) 8%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--accent-red) 32%, var(--line));
+  color: var(--accent-red);
+}
+#hero .allocation-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  text-align: center;
+  margin: 3px 0;
+}
+#hero .allocation-split > span {
+  display: grid;
+  gap: 4px;
+}
+#hero .allocation-split > span + span {
+  border-left: 1px solid color-mix(in srgb, var(--muted) 32%, var(--line));
+}
+#hero .allocation {
+  font-size: clamp(2.25rem, 4.1vw, 2.75rem);
   line-height: 1.06;
   letter-spacing: -0.045em;
   font-weight: 710;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
-/* Reserve the same room for the serif and sans-serif figures. */
-#sifValue[data-digits="1"] {
-  min-inline-size: 1.47em;
-}
-#sifValue[data-digits="2"] {
-  min-inline-size: 2em;
-}
-#sifValue[data-digits="3"] {
-  min-inline-size: 2.55em;
-}
-#sifValue:has(.red) {
-  font-size: 1.45rem;
-}
-#cashLabel {
-  font-size: 1rem;
-  font-weight: 540;
-  letter-spacing: -0.012em;
+#hero .asset-label {
+  font-size: 0.855rem;
+  font-weight: 530;
   color: var(--muted);
+}
+#allocationBar {
+  height: 6px;
+  display: block;
+  width: 100%;
+  border-radius: 99px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--muted) 55%, var(--bg-card));
+}
+#allocationBar > span {
+  display: block;
+  width: var(--confirmed-equity);
+  height: 100%;
+  background: var(--accent-green);
 }
 #hero .dates {
   gap: 5px 9px;
@@ -166,29 +196,35 @@
 }
 .dashboard-home #projSummary {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px 12px;
-  align-items: center;
-  font-size: 1.15rem;
-  font-weight: 570;
-  letter-spacing: -0.025em;
+  gap: 2px 9px;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 520;
+  letter-spacing: -0.018em;
 }
-.projected-equity {
+#projSummary > span {
   white-space: nowrap;
-  line-height: 1.22;
+}
+#projSummary .projection-dot {
+  color: var(--muted);
 }
 .dashboard-home #projSummary strong {
-  font-size: 1.625rem;
-  letter-spacing: -0.035em;
-  font-weight: 680;
+  font-size: 1.38rem;
+  letter-spacing: -0.03em;
+  font-weight: 690;
+  font-variant-numeric: tabular-nums;
 }
 #signalCount {
-  font-size: var(--micro);
-  font-weight: 560;
-  letter-spacing: 0;
+  text-transform: none;
   border-radius: 16px;
-  padding: 4px 9px;
-  white-space: nowrap;
+}
+#hero .projection .eyebrow {
+  letter-spacing: 0.065em;
+}
+#hero .projection {
+  align-self: stretch;
 }
 #projectionNote {
   font-size: var(--caption);
@@ -534,11 +570,21 @@
   #hero .position {
     gap: 9px;
   }
-  .exposure {
-    gap: 6px 14px;
+  #hero .eyebrow {
+    font-size: 0.68rem;
+    letter-spacing: 0.055em;
   }
-  #cashLabel {
-    font-size: 0.9375rem;
+  #hero .allocation-heading .pill {
+    font-size: 0.65rem;
+    letter-spacing: 0.015em;
+    padding: 4px 7px;
+  }
+  #hero #projSummary {
+    font-size: 0.91rem;
+    column-gap: 7px;
+  }
+  #hero #projSummary strong {
+    font-size: 1.23rem;
   }
   .group-heading {
     padding: 0;

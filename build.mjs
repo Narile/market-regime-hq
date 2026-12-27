@@ -42,7 +42,13 @@ const file = (name) => {
     return page.replace("/*APP_CSS*/", () => originalCss);
   const styled =
     name === "index"
-      ? css + "\n" + read("app/clarity.css") + "\n" + read("app/personas.css")
+      ? css +
+        "\n" +
+        read("app/clarity.css") +
+        "\n" +
+        read("app/personas.css") +
+        "\n" +
+        read("app/tearsheets.css")
       : css;
   return page
     .replace(
@@ -138,6 +144,8 @@ const pageScript =
   ";\n" +
   read("app/view-mode.js") +
   "\n" +
+  read("app/tearsheets.js") +
+  "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/dashboard.js") +
@@ -157,6 +165,36 @@ const summary =
       item.history,
       item.sample || "",
     ]),
+    [
+      study.title,
+      "Low-Turnover CAGR",
+      study.lowTurnoverCagr,
+      "21-day offset average",
+    ],
+    [
+      study.title,
+      "Relative frequency of a ≥5% loss within 21 sessions",
+      study.crashRatio,
+      "Red vs. Green",
+    ],
+    ...study.crashControls.map(([label, value]) => [
+      study.title,
+      label,
+      value,
+      "1996–2026 crash max drawdown",
+    ]),
+    [
+      research.move.title,
+      "Joint VIX + MOVE control",
+      research.move.interval,
+      "63-session washout",
+    ],
+    [
+      research.credit.title,
+      "Total-return HYG/LQD",
+      research.credit.errors,
+      "Dividend-drop errors since 2007",
+    ],
     ...study.drawdowns.map(([label, base, parallel]) => [
       study.title,
       "Max drawdown · " + label,

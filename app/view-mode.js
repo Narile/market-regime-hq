@@ -2,23 +2,6 @@
 // out of the Client DOM while retaining their own event bindings.
 const deskControls = document.createDocumentFragment();
 const clientView = () => document.documentElement.dataset.viewMode === "client";
-const labTags = { move: "T11", gate: "T65", breadth: "C06" };
-function showLabTags() {
-  for (const [id, code] of Object.entries(labTags)) {
-    const title = $(id).querySelector(".signal-title");
-    if (!title) continue;
-    const tag = title.querySelector(".lab-tag");
-    if (clientView()) tag?.remove();
-    else if (!tag)
-      title.append(
-        Object.assign(document.createElement("span"), {
-          className: "lab-tag",
-          textContent: code,
-        }),
-      );
-  }
-}
-
 function installViewPicker() {
   const slots = Array.from(
     document.querySelectorAll("[data-quant-only]"),
@@ -42,7 +25,6 @@ function installViewPicker() {
           button.dataset.view === document.documentElement.dataset.viewMode,
         ),
       );
-    showLabTags();
   }
   for (const button of options)
     button.onclick = () => {

@@ -1,7 +1,7 @@
 {
   "share": {
     "title": "Active Equity Allocation",
-    "definition": "The model adjusts the stock allocation for 20% of the portfolio. Within that portion, money outside stocks stays in FDRXX cash reserves.",
+    "definition": "The model adjusts the stock allocation for 20% of the portfolio. T-Bills represents the rest of that portion, held in a government money market fund.",
     "rule": "At month-end, each passing signal adds 50 percentage points to the stock allocation. The new mix takes effect at the next trading day’s close. The low-turnover model runs alongside the active model for comparison.",
     "history": "The Month-End model moved into and out of a defensive position 23 times. Only 3 of 23 moves beat holding stocks throughout. The 2008–09 episode alone saved $337,663 per $1M.",
     "governance": "Use the average across 21 calendar offsets for drawdown planning. The loss rates measure near-term downside risk. They do not predict expected returns.",
@@ -21,7 +21,16 @@
       ["T+2 close", "-18.97%"],
       ["T+3 close", "-20.56%"]
     ],
-    "sample": "Live ETFs · 2007–2026 · 233 month-ends"
+    "sample": "Live ETFs · 2007–2026 · 233 month-ends",
+    "lowTurnoverCagr": "11.4%",
+    "crashRatio": "3.25×",
+    "crashControls": [
+      ["2-Signal Core", "-31.5%"],
+      ["Dropping 50% Amber Step", "-44.7%"],
+      ["Short-Term Mean-Reversion Front-Run", "-46.2%"]
+    ],
+    "savings": "$337,663 per $1M",
+    "trips": "23"
   },
   "trend": {
     "title": "Equity Trend",
@@ -35,7 +44,11 @@
     "definition": "This checks whether riskier corporate bonds are keeping up after allowing for the effect of interest rates. HYG holds high-yield bonds and LQD holds investment-grade bonds.",
     "rule": "Over 63 trading days, subtract 42% of LQD’s return from HYG’s return. Both include dividends. A positive result passes. Zero or a negative result fails.",
     "history": "Including dividends eliminated 40 false signal changes caused by price drops when funds paid distributions. The older mutual-fund substitutes VWEHX and FBNDX disagreed with HYG and LQD at 27/233 month-ends (11.6%).",
-    "governance": "Credit controls half the active allocation. The study excludes the pre-2007 mutual-fund substitutes from claims about live ETF performance because they gave different signals."
+    "governance": "Credit controls half the active allocation. The study excludes the pre-2007 mutual-fund substitutes from claims about live ETF performance because they gave different signals.",
+    "flips": "40",
+    "errors": "0",
+    "disagreement": "11.6%",
+    "mismatches": "27/233"
   },
   "move": {
     "title": "Volatility Stress",
@@ -47,7 +60,8 @@
       ["Joint VIX + MOVE control", "+2.97 pp"],
       ["Out-of-sample Sharpe difference", "-0.037"]
     ],
-    "governance": "Trading on this signal alone reduced risk-adjusted performance in a separate test. The model tracks each new window without changing the stock allocation."
+    "governance": "Trading on this signal alone reduced risk-adjusted performance in a separate test. The model tracks each new window without changing the stock allocation.",
+    "interval": "95% CI > 0"
   },
   "gate": {
     "title": "10-Year Yield",

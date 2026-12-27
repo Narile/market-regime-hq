@@ -144,3 +144,64 @@ test("Stale simulations, outages, older gaps, holds and invalid decisions are ne
     "ACTIVE (63d) · NEUTRALIZED BY RATES",
   );
 });
+
+test("Allocation bar and posture follow the confirmed decision through a pending change and withdrawal", () => {
+  const nodes = new Map();
+  const element = (id) => {
+    if (!nodes.has(id))
+      nodes.set(id, {
+        style: {
+          setProperty(name, value) {
+            this[name] = value;
+          },
+        },
+      });
+    return nodes.get(id);
+  };
+  const render = Function(
+    "spec",
+    "sessions",
+    "$",
+    "sim",
+    "now",
+    readFileSync("worker/model.js", "utf8") +
+      "\n" +
+      readFileSync("app/clarity.js", "utf8") +
+      "\nreturn renderAllocation;",
+  )(spec, sessions, element, null, () => ts("2026-12-31T22:00Z"));
+  const view = clock(sample("2026-12-30"), ts("2026-12-31T19:00Z")).v;
+  view.decision.pending = {
+    day: "2026-12-31",
+    at: api.fillTime("2026-12-31"),
+    share: 50,
+  };
+  for (const [share, posture, color] of [
+    [0, "OUT OF MARKET", "red"],
+    [50, "HALF INVESTED", "amber"],
+    [100, "FULLY INVESTED", "green"],
+  ]) {
+    view.decision.share_in_force_pct = share;
+    render(view);
+    assert.equal(element("sifValue").textContent, share + "%");
+    assert.equal(element("cashLabel").textContent, 100 - share + "%");
+    assert.equal(element("posture").textContent, posture);
+    assert.equal(element("posture").className, "pill " + color);
+    assert.equal(
+      element("allocationBar").style["--confirmed-equity"],
+      share + "%",
+    );
+    assert.equal(element("projectedPct").textContent, "50%");
+    assert.equal(element("projectedCash").textContent, "50%");
+  }
+  view.health.withdraw = true;
+  view.decision.share_in_force_pct = null;
+  render(view);
+  for (const id of ["allocationBar", "posture", "allocationSplit"])
+    assert(element(id).hidden);
+  assert.equal(element("sifValue").textContent, "");
+  assert.equal(element("cashLabel").textContent, "");
+  assert.equal(
+    readerText("0% Equity / 100% FDRXX (Fidelity Government Cash Reserves)"),
+    "0% Equity / 100% T-Bills",
+  );
+});

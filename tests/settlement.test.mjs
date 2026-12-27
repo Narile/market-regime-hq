@@ -249,7 +249,7 @@ test("Published templates include continuity, data description, methodology and 
   const sheet = (await html("/files/methodology/")).replace(/\s+/g, " ");
   for (const label of [
     "Protocol v2.13",
-    "FDRXX",
+    "T-Bills",
     "C17",
     "C22",
     "C23",
@@ -274,5 +274,6 @@ test("Published templates include continuity, data description, methodology and 
   ])
     assert(sheet.includes(label), label);
   assert(!sheet.includes("<script"));
+  assert.doesNotMatch(report + sheet + (await html("/review/")), /FDRXX/);
   assert(!/FRED_API_KEY|TIINGO_API_KEY/.test(await html("/")));
 });

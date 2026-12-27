@@ -15,8 +15,14 @@ function selectCardTab(tab, remember = false) {
     const selected = button.dataset.tab === tab;
     button.tabIndex = selected ? 0 : -1;
     button.setAttribute("aria-selected", String(selected));
-    $(button.getAttribute("aria-controls")).hidden = !selected;
+    const content = $(button.getAttribute("aria-controls"));
+    content.hidden = !selected;
+    content.inert = !selected;
   }
+  // Reset the scrollable element itself, even on reselection, and keep
+  // the browser from anchoring the previous panel when the chart arrives.
+  $("dialogBody").dataset.tab = tab;
+  if (remember) $("dialogBody").scrollTop = 0;
   if (remember && !clientView()) {
     deskTab = tab;
     try {
@@ -26,6 +32,7 @@ function selectCardTab(tab, remember = false) {
 }
 function openCardTabs() {
   const bar = $("drawerTabs");
+  bar.replaceChildren();
   bar.hidden = false;
   const options = [
     ["overview", "Overview"],
@@ -41,7 +48,6 @@ function openCardTabs() {
     button.setAttribute("aria-controls", id + "Panel");
     button.onclick = () => {
       selectCardTab(id, true);
-      $("dialogBody").scrollTop = 0;
     };
     bar.append(button);
     return button;
@@ -289,22 +295,12 @@ function allocationStudy() {
 }
 function evidence(key, item) {
   const table = key === "share" ? allocationStudy() : "";
-  const controls =
-    key === "move" && !clientView()
-      ? '<div class="study-box"><h4>63-session washout tests</h4>' +
-        item.controls.map((pair) => row(...pair)).join("") +
-        para(
-          "The confidence interval for the joint control was strictly positive. The portfolio overlay reduced out-of-sample Sharpe versus a same-risk control.",
-        ) +
-        "</div>"
-      : "";
   return (
     (key === "share"
       ? '<p class="study-label">' + esc(item.sample) + "</p>"
       : "") +
-    (controls ? "" : para(item.history)) +
-    table +
-    controls
+    para(item.history) +
+    table
   );
 }
 function researchContent(key, item, detail) {
@@ -333,60 +329,39 @@ function researchContent(key, item, detail) {
   }[key];
   const extra = {
     share:
-      "Two equal 50% signals determine the month-end target. Execute at T+1 close, 3:45–3:55 PM ET on regular sessions, with defensive cash in FDRXX.",
+      "Two equal 50% signals determine the month-end target. Execute at T+1 close, 3:45–3:55 PM ET on regular sessions, with the defensive allocation in T-Bills.",
     trend:
       "The study uses total-return closes. Live SPY trend uses the closing price, including equality. The comparison counts qualifying sessions without requiring a streak.",
     gate: "The rate warning requires exactly one passing signal and a position above 80%.",
     move: "A yield above 80% of its range neutralizes the tailwind.",
   }[key];
   const formula = detail.calculation + (extra ? para(extra) : "");
-  const input =
-    key === "score"
-      ? detail.measure
-      : '<details class="live-inputs"><summary>Current inputs</summary>' +
-        detail.measure +
-        "</details>";
-  const backtest =
-    (key === "move"
-      ? para(
-          "Fresh 63-session windows were tested against VIX-only and joint VIX + MOVE controls.",
-        )
-      : "") +
-    (key === "gate"
-      ? para(
-          "In the amber regime, T65 lost to a strictly causal, expanding-window control using 20-day realized volatility (RV20).",
-        )
-      : evidence(key, item)) +
-    '<p class="source-note">Source · Supplied Protocol v2.14 research summary. Historical results do not guarantee future performance.</p>';
-  const governance =
-    para(item.governance) +
-    detail.authority +
-    "<details><summary>Execution and disclosures</summary>" +
+  const disclosures =
     detail.run +
-    (key === "share" ? "" : executionNotes(current.decision, current.health)) +
-    "</details>";
-  const body = [
-    ["Exact Formula & Rule", formula + input],
-    ["Verified Historical Backtest", backtest],
-    ["Protocol v2.14 Governance", governance],
+    (key === "share" ? "" : executionNotes(current.decision, current.health));
+  const notes = [
+    ["Formula and current inputs", formula + detail.measure],
+    ["Authority and weight", detail.authority],
+    ["Execution and disclosures", disclosures],
   ]
     .map(
-      ([heading, content]) =>
-        '<section class="inspect-section"><h3>' +
-        heading +
-        "</h3>" +
-        content +
-        "</section>",
+      ([name, body]) =>
+        '<details class="study-notes"><summary>' +
+        name +
+        "</summary><div>" +
+        body +
+        "</div></details>",
     )
     .join("");
   return (
-    body +
+    tearSheet(key) +
+    '<div class="research-notes">' +
+    notes +
+    "</div>" +
     (reference
       ? '<p class="reference-id">Reference ID: ' + esc(reference) + "</p>"
       : "") +
-    (key === "share"
-      ? '<a class="audit-link" href="/files/">Open full audited CSVs &amp; SHA-256 receipts</a>'
-      : "")
+    '<p class="source-note">Source · Supplied Protocol v2.14 research summary. Historical results do not guarantee future performance.</p>'
   );
 }
 function personaCard(key, detail) {
@@ -396,7 +371,7 @@ function personaCard(key, detail) {
       ? "Low-Turnover Allocation"
       : item.title;
   return {
-    title: !clientView() && labTags[key] ? title + " · " + labTags[key] : title,
+    title,
     chart: detail.chart || (mode === "extra_patient_me" ? "EP" : "CORE_TREND"),
     html:
       panel("overview", overviewContent(key, item)) +

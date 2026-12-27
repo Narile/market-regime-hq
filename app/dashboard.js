@@ -251,7 +251,7 @@ function allocationText(d) {
     d.share_in_force_pct +
     "% Equity / " +
     (100 - d.share_in_force_pct) +
-    "% FDRXX"
+    "% T-Bills"
   );
 }
 function render() {
@@ -342,7 +342,6 @@ function render() {
   );
   $("move").innerHTML = t11Card(s, r);
   renderBreadth();
-  showLabTags();
   if ($("sheet").open) {
     context();
     if (inspected) updateInspection(inspected);
@@ -638,6 +637,7 @@ $("sim").addEventListener("keydown", (event) => {
 });
 function dialog(title, html) {
   inspected = null;
+  delete $("dialogBody").dataset.tab;
   $("drawerTabs").hidden = true;
   $("drawerTabs").replaceChildren();
   const box = $("sheet");
@@ -695,6 +695,19 @@ $("copy").onclick = async () => {
     $("copyArea").select();
   }
 };
+// Both score readouts show the same terms returned by the engine.
+function scoreEquation(r) {
+  return (
+    r.floor +
+    " + round(" +
+    r.rawCtx +
+    " ÷ 30 × " +
+    r.span +
+    ") = <b>" +
+    r.score +
+    "/100</b>"
+  );
+}
 function scoreBreakdown(r) {
   return (
     row("Projected Core lights", r.lights + " of 2") +
@@ -704,14 +717,8 @@ function scoreBreakdown(r) {
     row("10Y rates", r.ratePts + " / 15") +
     row("Applied context", r.rawCtx + " / 30") +
     '<div class="notice">' +
-    r.floor +
-    " + round(" +
-    r.rawCtx +
-    " ÷ 30 × " +
-    r.span +
-    ") = <b>" +
-    r.score +
-    "/100</b></div>"
+    scoreEquation(r) +
+    "</div>"
   );
 }
 const definitions = [
@@ -1075,7 +1082,7 @@ const sectionNames = [
   "How to Run It & Disclosures",
 ];
 const firewall =
-  "Applies only to the 20% Volatility-Sensitive cohort · Defensive parking: 100% FDRXX · Static All-Weather (60/10/30) and Tail-Fortress (40/20/40) remain ungated.";
+  "Applies only to the 20% Volatility-Sensitive cohort · Defensive parking: 100% T-Bills · Static All-Weather (60/10/30) and Tail-Fortress (40/20/40) remain ungated.";
 const taxes =
   "Historical backtests are pre-tax. Historical after-tax return gap vs. SPY: 1.2%–2.4%/yr (primarily cash drag; taxes add under 1.0%/yr).";
 const tieNote =
@@ -1100,7 +1107,9 @@ function executionNotes(d, h) {
     '<p class="detail" id="cohort">' +
     esc(firewall) +
     "</p>" +
-    para("FDRXX is Fidelity Government Cash Reserves.") +
+    para(
+      "T-Bills labels the defensive allocation. The account holds this portion in a government money market fund.",
+    ) +
     para(taxes)
   );
 }
@@ -1162,7 +1171,7 @@ function inspection(key) {
             r.lights + " of 2 lights · " + r.projected_share_pct + "%",
           ),
         calculation:
-          para("Equity = 50% × passing Core lights. FDRXX = 100% − equity.") +
+          para("Equity = 50% × passing Core lights. T-Bills = 100% − equity.") +
           para(trendMethod) +
           para(creditMethod) +
           para(
@@ -1468,6 +1477,7 @@ function updateInspection(key) {
   const detail = inspectionContent(key);
   const body = $("dialogBody"),
     opened = Array.from(body.querySelectorAll("details"), (el) => el.open);
+  const tab = activeTab();
   const plot = $("plot"),
     scroll = body.scrollTop,
     focus = [...body.querySelectorAll("summary")].indexOf(
@@ -1476,7 +1486,7 @@ function updateInspection(key) {
   $("dialogTitle").textContent = detail.title;
   body.innerHTML = detail.html;
   if (plot && $("plot")) $("plot").replaceWith(plot);
-  if (key !== "sim") selectCardTab(activeTab());
+  if (key !== "sim") selectCardTab(tab);
   body.querySelectorAll("details").forEach((el, i) => {
     el.open = !!opened[i];
   });
@@ -1624,7 +1634,7 @@ $("settings").onclick = () => {
         "In Safari, tap Share, then Add to Home Screen. The same address works for existing installations.",
       ) +
       '<h3>Home Screen widget preview</h3><div class="notice">' +
-      esc(summary(current)) +
+      esc(readerText(summary(current))) +
       "</div>" +
       para(
         "Market data can be delayed. Verify important readings with your broker.",

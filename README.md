@@ -1,6 +1,14 @@
-# Market Regime HQ v4.8.0-dual-persona · Yahoo Finance and Tiingo
+# Market Regime HQ v4.8.1-tearsheet · Yahoo Finance and Tiingo
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
+
+## v4.8.1-tearsheet
+
+The dashboard labels the defensive share T-Bills. Custodial execution still uses FDRXX, a government money market fund. Only rendered captions and the copied summary use the new label. Recorded allocations, CSV ledger rows, engine summaries and integrity checks keep their original text.
+
+The posture and proportion bar use the confirmed allocation. A pending target belongs only in the projection. The parallel Low-Turnover model stays separate from the live Month-End model.
+
+All eight Quant drawers put the four KPIs, comparison and verdict before the expandable formula and disclosure notes. The study figures are supplied results. The score, sector count and calendar contribution come from the active view. The research summary export contains no reconstructed trades. The settlement seals do not certify performance figures.
 
 ## v4.8.0-dual-persona
 

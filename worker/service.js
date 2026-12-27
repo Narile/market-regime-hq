@@ -136,7 +136,12 @@ async function route(request, env, ctx, now, clock = () => now) {
     return htmlPage(
       publicFiles[p][1].replace(
         "<!--LEDGER-->",
-        () => auditReport(report) + panel,
+        // Change only the HTML caption. Signed records and CSVs retain their original text.
+        () =>
+          auditReport(report).replace(
+            /\bFDRXX\b(?: \(Fidelity Government Cash Reserves\))?/g,
+            "T-Bills",
+          ) + panel,
       ),
     );
   }

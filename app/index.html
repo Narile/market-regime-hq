@@ -26,15 +26,29 @@
  <div id="loading" class="card" role="status">Retrieving the confirmed month-end decision…</div>
  <button id="hero" type="button" data-inspect="share" aria-haspopup="dialog" hidden>
   <span class="position">
-   <span class="eyebrow sky" id="sifModeLabel"></span>
-   <span class="exposure"><span id="sifValue" class="allocation"></span><span id="cashLabel"></span></span>
+   <span class="allocation-heading">
+    <span class="eyebrow sky" id="sifModeLabel"></span>
+    <span class="pill" id="posture"></span>
+   </span>
+   <span class="allocation-split" id="allocationSplit">
+    <span><span id="sifValue" class="allocation"></span> <span class="asset-label">Equities</span></span>
+    <span><span id="cashLabel" class="allocation"></span> <span class="asset-label">T-Bills</span></span>
+   </span>
+   <span id="allocationBar" aria-hidden="true"><span></span></span>
    <span class="dates">
     <span>Decided <time id="sifDecided"></time></span><span aria-hidden="true">·</span><span>Next <time id="sifNext"></time></span>
    </span>
   </span>
   <span class="projection">
-   <span class="eyebrow amber" id="projectionTitle"></span>
-   <span id="projSummary"><span class="projected-equity"><strong id="projectedPct"></strong> Equity</span><span id="signalCount" class="pill sky"></span></span>
+   <span class="allocation-heading">
+    <span class="eyebrow amber" id="projectionTitle"></span>
+    <span id="signalCount" class="pill sky"></span>
+   </span>
+   <span id="projSummary">
+    <span><strong id="projectedPct"></strong> Equities</span>
+    <span class="projection-dot"> · </span>
+    <span><strong id="projectedCash"></strong> T-Bills</span>
+   </span>
    <span id="projectionNote"></span>
   </span>
  </button>
