@@ -1,0 +1,225 @@
+#lab #protection {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875rem;
+  color: var(--ink);
+  line-height: 1.45;
+  scroll-margin-top: 1rem;
+}
+#lab #protection :is(th, td, h3, h4, span, small, p, strong) {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#protection .lab-row p {
+  margin-top: 4px;
+}
+#lab #studyAll {
+  min-height: 40px;
+  color: var(--sky);
+  background: var(--panel);
+}
+#studyAll:hover {
+  border-color: var(--sky);
+}
+#protection .protectionPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 18px;
+  row-gap: 14px;
+}
+#protection .protectionPair > div:first-child {
+  padding-right: 24px;
+}
+#protection .protectionPair > div:nth-child(2) {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+#protection h4 {
+  margin: 0 0 3px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 615;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+#protection small {
+  display: block;
+}
+#protection .hitGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+#protection .hitGrid > div:nth-child(2) {
+  text-align: center;
+}
+#protection .hitGrid > div:last-child {
+  text-align: right;
+}
+#protection .hitGrid span {
+  font-size: 0.8rem;
+  font-weight: 570;
+}
+#protection .hitGrid strong,
+#protection .depthRow strong {
+  font-size: clamp(1.17rem, 2vw, 1.45rem);
+  display: block;
+  letter-spacing: -0.035em;
+  font-weight: 640;
+}
+#protection .hitBand,
+#protection .depthRow i {
+  display: flex;
+  background: var(--tile);
+  border-radius: 5px;
+  overflow: hidden;
+  height: 7px;
+}
+#protection .hitBand {
+  margin: 14px 0 9px;
+}
+#behindBar {
+  background: var(--amber);
+}
+#aheadBar {
+  background: var(--green);
+}
+#tiedBar {
+  background: var(--muted);
+}
+#protection .depthRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 3rem 1fr 6.2rem;
+  gap: 8px;
+  margin-top: 15px;
+}
+#protection .depthRow strong {
+  text-align: right;
+}
+#baseDepth {
+  background: var(--sky);
+}
+#spyDepth {
+  background: var(--benchmark);
+}
+#protection #extremes h4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 0.88rem;
+}
+#extremes strong {
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+#extremes > small {
+  grid-column: 1/-1;
+}
+#lab #lagDetails {
+  border-block: 1px solid var(--line);
+  margin-top: 16px;
+  padding: 0;
+}
+#lagCounts {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 520;
+  color: var(--muted);
+  margin-inline-start: 8px;
+}
+#lab #lagDetails p {
+  margin: 0 0 12px;
+  max-width: 92ch;
+}
+.lagScroll {
+  overflow: auto;
+  max-height: 19rem;
+  scrollbar-width: thin;
+}
+.lagScroll:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: -2px;
+}
+#lab .lagScroll table {
+  margin: 0;
+}
+.lagScroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+}
+#lab #lagDetails[open] {
+  padding-bottom: 10px;
+}
+@media (max-width: 780px) {
+  #protection .protectionPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #protection .protectionPair > div:first-child {
+    padding-right: 0;
+  }
+  #protection .protectionPair > div:nth-child(2) {
+    border: 0;
+    padding-left: 0;
+  }
+  #protection .depthRow {
+    grid-template-columns: 2.7rem 1fr 5rem;
+    margin-top: 8px;
+  }
+  #lagCounts {
+    display: block;
+    margin: 4px 0 0;
+  }
+}
+@media (max-width: 640px) {
+  #lab .lagScroll table {
+    table-layout: auto;
+  }
+  #lab .lagScroll thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  #lab .lagScroll :is(table, tbody) {
+    display: block;
+  }
+  #lab .lagScroll tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    padding-block: 7px;
+    gap: 5px 8px;
+  }
+  #lab .lagScroll tbody :is(th, td) {
+    font-size: 0.83rem;
+    padding: 0;
+    text-align: left;
+    border: 0;
+    color: var(--ink);
+  }
+  #lab .lagScroll tbody td:nth-child(2n) {
+    text-align: right;
+  }
+  #lab .lagScroll tbody :is(th, td)::before {
+    display: block;
+    content: attr(data-field);
+    font-size: 0.77rem;
+    color: var(--muted);
+  }
+  #lab .lagScroll tbody td:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    justify-content: space-between;
+  }
+}
+@media print {
+  #lab #protection {
+    display: none !important;
+  }
+}

@@ -82,7 +82,7 @@ const file = (name) => {
       read("app/desk.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
       (name === "stress"
-        ? "\n" + read("app/stress.css")
+        ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
     : name === "report"
       ? css + "\n" + read("app/file-audit.css")
@@ -396,7 +396,7 @@ const stressPage = file("stress")
     component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("/*STRESS_JS*/", () =>
-    read("app/stress.js").replaceAll("</script", "<\\/script"),
+    read("app/stress.js").replace("/*PROTECTION_JS*/", () => read("app/protection.js")).replaceAll("</script", "<\\/script"),
   );
 const stress = read("seed/stress_daily_v465.json");
 const stressProof = json("evidence/stress520.json");

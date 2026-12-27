@@ -55,7 +55,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.1.0", "Engine v4.6.5"],
+      ["UI v6.2.0", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
@@ -222,11 +222,26 @@ async function check() {
     assert($("cursorNote").hidden);
     assert.equal(d.querySelectorAll('g[visibility="visible"]').length, 0);
     const before = requests.length;
+    assert.match($("windowCount").textContent, /104 rolling windows/);
+    assert(!$("studyAll").hidden);
+    assert.match(
+      $("studyDisclosure").textContent,
+      /overlap and do not establish future odds/,
+    );
+    assert.match(
+      $("studyDisclosure").textContent,
+      /gross of taxes, trading costs and slippage/,
+    );
     for (const name of ["daylight", "ft-paper", "obsidian-gold", "original"]) {
       $("themeToggle").click();
       d.querySelector('[data-choice="' + name + '"]').click();
       assert.equal(d.documentElement.dataset.theme, name);
       verifyLinks();
+      assert.equal($("spyPeakLoss").textContent, "-55.19%");
+      assert.equal(
+        w.getComputedStyle($("protection")).fontVariantNumeric,
+        "tabular-nums",
+      );
       assert.equal(w.getComputedStyle(base).width, "18px");
       assert.equal(w.getComputedStyle(base).getPropertyValue("opacity"), "1");
       assert(base.checked && !base.disabled);
@@ -242,7 +257,8 @@ async function check() {
     }
     assert.equal(requests.length, before);
     for (const [i, n] of [356, 24, 253, 196, null, null, 4897].entries()) {
-      $("periods").children[i].click();
+      if (i === 6) $("studyAll").click();
+      else $("periods").children[i].click();
       await wait();
       assert(!$("results").hidden);
       if (n)
@@ -251,7 +267,11 @@ async function check() {
             n.toLocaleString("en-US") + " sessions",
           ),
         );
+      if (i === 2)
+        assert.match($("windowCount").textContent, /1 rolling window ·/);
       if (i === 1) {
+        assert($("hitRate").hidden && $("extremes").hidden);
+        assert(!$("shortStudy").hidden);
         assert.equal($("stats").rows[2].cells[1].textContent, "N/A");
         assert.equal($("stats").rows[5].cells[1].textContent, "N/A");
         assert.equal($("stats").rows[3].cells[1].textContent, "-6.36%");
@@ -263,6 +283,30 @@ async function check() {
     }
     assert(!$("inception").hidden && !$("benchmarkFlag").hidden);
     const fullRequests = requests.length;
+    assert(
+      $("studyAll").hidden && !$("hitRate").hidden && !$("extremes").hidden,
+    );
+    assert.equal(d.activeElement, $("protection"));
+    assert.match($("windowCount").textContent, /4,645 rolling windows/);
+    for (const [id, value] of Object.entries({
+      behindCount: "3,258",
+      aheadCount: "1,092",
+      tiedCount: "295",
+      behindRate: "70.1%",
+      aheadRate: "23.5%",
+      tiedRate: "6.4%",
+      basePeakLoss: "-18.23%",
+      spyPeakLoss: "-55.19%",
+      missedGap: "49.19 pp",
+      avoidedGap: "44.88 pp",
+    }))
+      assert.equal($(id).textContent, value);
+    $("lagDetails").querySelector("summary").click();
+    assert($("lagDetails").open);
+    assert.equal($("lagRows").rows.length, 56);
+    assert.match($("lagCounts").textContent, /51 caught up · 5 still behind/);
+    assert.equal($("lagRows").rows[0].cells[3].dataset.field, "Caught up");
+    assert.doesNotMatch($("protection").textContent, /NaN|undefined|Infinity/);
     base.click();
     assert(!$("benchmarkFlag").hidden);
     $("shadowOn").click();

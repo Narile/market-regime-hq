@@ -113,7 +113,12 @@
     };
     $("periods").append(b);
   });
-  async function load(from, to, preset) {
+  /*PROTECTION_JS*/
+  $("studyAll").onclick = () => {
+    const i = presets.length - 1;
+    load(...range(i), i, true);
+  };
+  async function load(from, to, preset, focusReport = false) {
     const token = ++generation;
     request?.abort();
     request = new AbortController();
@@ -187,8 +192,13 @@
           "."
         : "";
       scale = m.trading_days >= 1260 ? "log" : "linear";
+      showProtection(data, windowText);
       $("results").hidden = false;
       render();
+      if (focusReport) {
+        $("protection").focus({ preventScroll: true });
+        $("protection").scrollIntoView?.({ block: "start" });
+      }
     } catch (e) {
       if (token !== generation) return;
       $("results").hidden = true;

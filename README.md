@@ -1,8 +1,19 @@
-# Market Regime HQ · UI v6.1.0
+# Market Regime HQ · UI v6.2.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 Publish completed owner-requested changes directly to the existing site. Record a recovery point before each release. The standing release policy in EXECUTIVE-MANDATE.md supersedes release holds in historical notes.
+
+## v6.2.0
+
+In Advisor → Stress Test, open the Cost of Protection Report under Performance summary. It compares Month-End Base with SPY for the selected dates, independently of the chart overlays. “Use full study period” selects the lab’s full live ETF history. The report uses the exact existing wealth paths and drawdowns. No additional data source, settlement or write is involved.
+
+- Each 252-session return uses 253 closes. Differences within 0.0000000001 in fractional return count as a tie to absorb floating-point noise. Overlapping windows describe this sample only.
+- Missed gains measure how much of a positive SPY return Base missed. Losses avoided measure how much of a negative SPY return Base avoided. A return on the other side of zero cannot inflate either amount.
+- For each SPY drawdown, rebase both series at its low as identified in hindsight. Count the first lag by SPY recovery or study end, then count sessions until the first parity or lead. Unresolved lags end at the last observation. The last incomplete decline is eligible. Periods can overlap and the measurement excludes any advantage before that low.
+- Through Dec 24, 2026 the 4,645 windows split 3,258 behind, 1,092 ahead and 295 tied. Worst declines were −18.23% and −55.19%. Of 56 post-low lags, 51 reached parity and five remained open.
+
+Release in order. Confirm UI v6.1.0 at the public URL before promoting v6.2.0. To roll back the report, redeploy the saved Sites version matching Git tag v6.1.0 (d3e227056cfcd00f71dbcca279648800fcedcabb). To roll back both changes, restore version 35 as described below. Keep the live database, schedules and secrets in place.
 
 ## v6.1.0
 
