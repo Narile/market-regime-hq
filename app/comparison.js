@@ -126,111 +126,18 @@ function spark(key) {
   const data = comparisonBook?.recent[key]?.filter((p) => p[0] <= bundle.day);
   if (!data || data.length < 2 || sim || data.at(-1)[0] !== bundle.day)
     return "";
+  const value =
+    key === "EP"
+      ? bundle.inputs.epPct
+      : key === "CORE_TREND"
+        ? current.result.trend_diff
+        : current.result.credit_spread;
+  if (Math.abs(data.at(-1)[1] - value) > 1e-8) return "";
   return sparkPath(data);
 }
-function paintCompare(v) {
-  const prev = priorReading(),
-    r = v.result,
-    s = v.inputs,
-    root = $("diff");
+function paintCompare() {
   $("trendTrace").innerHTML = spark(isEP() ? "EP" : "CORE_TREND");
   $("creditTrace").innerHTML = spark("CORE_CREDIT");
-  const rows = savedRows().filter((x) => x.reading_date_et === bundle.day);
-  const correction = rows.some((x) => x.correction_of_row_id != null);
-  const last = rows.at(-1);
-  const client = clientView();
-  const evidence =
-    !client && last
-      ? '<button id="traceSeal">Record #' +
-        last.row_id +
-        (correction ? " · revisions" : " · sealed") +
-        arrowIcon +
-        "</button>"
-      : "";
-  const bottom =
-    '<div class="why-row"><button id="why">' +
-    (v.withheld
-      ? "Why on hold?"
-      : v.decision.pending
-        ? "Why pending?"
-        : "Why unchanged?") +
-    "</button>" +
-    evidence +
-    "</div>";
-  if (sim || v.withheld || v.health.stale || !prev) {
-    root.innerHTML =
-      '<p class="note">' +
-      (sim
-        ? "Simulation · Scenario inputs do not change the ledger."
-        : v.withheld || v.health.stale
-          ? "Prior target retained. Driver changes are unavailable until verification."
-          : "No comparable verified close is available.") +
-      "</p>" +
-      bottom;
-    return;
-  }
-  const priorCalendar = comparisonBook.recent.CALENDAR.find(
-    (x) => x[0] === prev.day,
-  )?.[1];
-  const score = prev.score;
-  const calendarChanged =
-    Number.isFinite(priorCalendar) && priorCalendar !== r.calPts;
-  const calendarSummary = calendarChanged
-    ? "Calendar " + priorCalendar + " → " + r.calPts + " pts"
-    : "";
-  const scoreSummary =
-    Number.isFinite(score) && score !== r.score
-      ? "Score " + score + " → " + r.score
-      : "";
-  const direction = (change) =>
-    change > 0 ? "Improved" : change < 0 ? "Weakened" : "Unchanged";
-  const contextSummary = client
-    ? [
-        calendarChanged ? "Seasonal outlook changed" : "",
-        scoreSummary
-          ? r.score > score
-            ? "Context score rose"
-            : "Context score fell"
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : [calendarSummary, scoreSummary].filter(Boolean).join(" · ");
-
-  const delta = (title, key, change, unit) =>
-    '<button class="difference" data-driver="' +
-    key +
-    '"><span>' +
-    title +
-    "</span><b>" +
-    (client ? direction(change) : precise(change, 2, true) + " " + unit) +
-    "</b>" +
-    arrowIcon +
-    "</button>";
-  const change = isEP() ? s.epPct - prev.trend : r.trend_diff - prev.trend;
-  root.innerHTML =
-    '<div class="compare-note">' +
-    shortDate(prev.day) +
-    " → " +
-    shortDate(bundle.day) +
-    " · " +
-    (prev.verified
-      ? last?.crossCheckStatus === "verified" &&
-        eod?.state === "verified" &&
-        bundle.locked
-        ? "Verified closes"
-        : "Prior sealed"
-      : "Chart history¹") +
-    "</div>" +
-    delta("Equity Trend", "trend", change, "pp") +
-    delta("Credit Spread", "credit", r.credit_bps - prev.credit, "bp") +
-    '<p class="note">' +
-    (prev.verified
-      ? "Market moves · Same policy."
-      : "¹ Reconstructed prior close.") +
-    (contextSummary ? "<br>Context only · " + contextSummary : "") +
-    "</p>" +
-    bottom;
 }
 function showHistory() {
   const rows = savedRows(),

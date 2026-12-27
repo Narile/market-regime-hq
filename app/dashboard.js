@@ -34,7 +34,7 @@ const presets = [
   "Fail + Rate Stress",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:500:verified";
+const storeKey = "regime:600:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -92,7 +92,11 @@ function renderEod() {
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? "Verified"
+    ? clientView()
+      ? "Feeds Healthy"
+      : "Verified · Yahoo + Tiingo (" +
+        eod.max_core_bps.toFixed(4) +
+        " bp max Δ)"
     : eod?.state === "checking"
       ? "Checking"
       : eod?.state === "warning"
@@ -323,14 +327,30 @@ function render() {
       renderEod();
       warningBar({
         warnings: [
-          "Decision Withheld — Hold Prior Allocation · " + quarantineReason,
+          "Decision Withheld — Hold Prior Allocation · " +
+            quarantineReason +
+            " · Target unavailable · Diagnostic HQ-01",
         ],
       });
     }
     return;
   }
   if (breadth && breadth.day !== closingSession()) breadth = null;
-  current = viewOf(bundle, mode, now(), sim);
+  // A cached pending decision cannot supersede a dispute received by
+  // the server. At T+1 wait for a fresh server acknowledgement.
+  const awaiting = bundle.decisions[mode].pending?.at <= now() && !sim;
+  current = viewOf(
+    awaiting ? { ...bundle, suspended: true } : bundle,
+    mode,
+    now(),
+    sim,
+  );
+  if (awaiting) {
+    current.withheld = "Awaiting T+1 confirmation";
+    current.warnings.unshift(
+      "Awaiting T+1 confirmation · Holding prior model target",
+    );
+  }
   if (quarantineReason || bundle.offline) {
     current.withheld = quarantineReason || "Live decision unavailable";
     // One persistent warning, even when the last valid response also missed a lock.
@@ -351,7 +371,6 @@ function render() {
     (bundle.staleSeries.length ||
       bundle.hold ||
       bundle.issues.length ||
-      !breadth ||
       breadthFromCache ||
       bundle.offline ||
       !bundle.locked ||
@@ -393,6 +412,7 @@ function render() {
   if ($("settingsFeed")) $("settingsFeed").innerHTML = eodDetails();
   renderBreadth();
   decorateContext(v);
+  renderPilot(v);
   if ($("sheet").open) {
     context();
     if (inspected) updateInspection(inspected);
@@ -641,6 +661,45 @@ async function refresh(manual = false) {
       )
         breadth = null;
     }
+    // A sector outage is contextual. Never infer breadth from a partial grid.
+    // A completed EOD check can discover a dispute while the first snapshot
+    // is in flight. Re-read the gated snapshot before any promotion.
+    if (
+      !failed &&
+      candidate &&
+      !candidate.hold &&
+      candidate.day === verified?.day &&
+      candidate.locked &&
+      verified.tiingoPrints &&
+      candidate.diagnostics.yahoo_prints
+    ) {
+      const p = verified.tiingoPrints;
+      const complete = coreSymbols.every(
+        (k) => p[k]?.day === candidate.day && p[k].source === "Tiingo EOD",
+      );
+      if (complete) {
+        try {
+          const primary = candidate.daily.results.base_me;
+          const secondary = {
+            trend_diff: percentChange(p.SPY.spy, p.SPY.sma),
+            credit_spread: adjustedSpread(p.HYG.return_pct, p.LQD.return_pct),
+          };
+          if (thresholdDispute(primary, secondary)) {
+            const held = await api("regime-snapshot");
+            validateSnapshot(held, now(), lastValid);
+            check(
+              held.hold &&
+                held.day === candidate.day &&
+                held.mode === "base_me",
+              "Disputed credit or trend · Pending verified lock",
+            );
+            candidate = held;
+          }
+        } catch {
+          failed = "Disputed credit or trend · Awaiting verified close";
+        }
+      }
+    }
     if (failed || (!candidate && quarantineReason)) {
       quarantine(failed || quarantineReason);
     } else {
@@ -780,7 +839,11 @@ $("sheet").addEventListener("click", (e) => {
 });
 $("copy").onclick = async () => {
   if (!current) return;
-  const text = deskSummary();
+  const text =
+    !sim && activeBrief?.disputed
+      ? committeeText(activeBrief)
+      : deskSummary() +
+        (sim || !activeBrief ? "" : "\n\n" + committeeText(activeBrief));
   try {
     await navigator.clipboard.writeText(text);
     note("Summary copied");
@@ -1647,6 +1710,16 @@ $("alerts").onclick = async () => {
   try {
     const f = await api("alerts");
     if (dialogId !== id) return;
+    if (
+      f.day !== bundle.day ||
+      f.as_of !== bundle.as_of ||
+      JSON.stringify(f.watch) !== JSON.stringify(bundle.daily.watch)
+    ) {
+      $("dialogBody").innerHTML = para(
+        "The reading changed. Refresh to view alerts for the latest snapshot.",
+      );
+      return;
+    }
     const items = f.events
       .map(
         (e) =>

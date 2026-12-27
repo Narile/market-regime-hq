@@ -51,7 +51,7 @@ async function check() {
     assert.equal($("switchLog").open, false);
     assert.match(
       d.querySelector("footer").textContent,
-      /UI v5\.2\.2 · Engine v4\.6\.5/,
+      /UI v6\.0\.0 · Engine v4\.6\.5/,
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.

@@ -28,7 +28,7 @@ async function replayFile(request, db) {
     return new Response(null, { headers, status: 304 });
   return new Response(request.method === "HEAD" ? null : archive, { headers });
 }
-async function publishReplay(db, snap, breadth, revision) {
+async function publishReplay(db, snap, breadth, revision, proof = null) {
   const day = snap.day;
   ensure(
     day > initial.day &&
@@ -50,14 +50,14 @@ async function publishReplay(db, snap, breadth, revision) {
     "Replay sequence",
   );
   const { rates_min: lo, rates_max: hi } = snap.diagnostics;
-  // Allowlist only display fields. Never serialize the ledger or vendor metadata.
+  // Allowlist display fields. No raw ledger rows, credentials or order data.
   const fields =
     "day spy sma epPct epPassCount hyg lqd t65 y10 vix move vixMA moveMA t11Start t11LastTrigger".split(
       " ",
     );
   const inputs = Object.fromEntries(fields.map((k) => [k, snap.inputs[k]]));
   if (prev.through === day) data.captured.pop();
-  data.captured.push({ day, inputs, lo, hi, breadth });
+  data.captured.push({ day, inputs, lo, hi, breadth, proof });
   const compressed = new Response(JSON.stringify(data)).body.pipeThrough(
     new CompressionStream("gzip"),
   );
@@ -85,7 +85,22 @@ async function refreshReplay(env, now, day) {
   ensure(
     record.reading_date_et === day && record.crossCheckStatus === "verified",
   );
-  await publishReplay(env.DB, snap, breadth, tip.audit_id);
+  // Keep the same evidence on replay, including corrected closes. The
+  // settlement at the tip is the shadow row of an atomic Base/shadow pair.
+  const vintage = await closeVintage(env.DB, snap, now);
+  const proof = {
+    asOf: snap.as_of,
+    checked: record.checkedAt ?? null,
+    settled: record.write_timestamp_utc,
+    max: record.maxCrossCheckBps,
+    versions: Object.fromEntries(
+      modes.map((mode) => {
+        const { revision, previous } = vintage.versions[mode];
+        return [mode, { revision, previous }];
+      }),
+    ),
+  };
+  await publishReplay(env.DB, snap, breadth, tip.audit_id, proof);
   try {
     await refreshStress(env, day, tip.audit_id);
   } catch {

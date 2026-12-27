@@ -437,10 +437,9 @@ async function settleLedger(env, now, day, check, clock = () => now) {
   let correction = null,
     disputed = false;
   if (
-    isME(day) &&
-    (locked.daily ?? dailyState(locked.inputs)).results.base_me.near_tie &&
-    check?.slot > locked.diagnostics.near_tie_quotes?.slot &&
-    now < fillTime(day)
+    locked.diagnostics.yahoo_prints &&
+    check?.slot > (locked.diagnostics.near_tie_quotes?.slot ?? 0) &&
+    (!isME(day) || now < fillTime(day))
   ) {
     try {
       await recordTie(db, locked, check, now);
@@ -593,6 +592,8 @@ async function verifyLedger(db, allowInitial = false) {
     previous = genesis,
     root = null,
     parallel = null,
+    latestGoverning = null,
+    latestShadow = null,
     latestEntry = null;
   const result = (problem = null) => ({
     chainVersion,
@@ -604,7 +605,10 @@ async function verifyLedger(db, allowInitial = false) {
     head_sha256: head?.row_sha256 ?? null,
     extra_patient_genesis: parallel,
     genesis: root,
-    latest: latestEntry,
+    latest: latestEntry, // Physical chain head, never a policy selector.
+    governingPolicy: "base_me",
+    latestGoverning,
+    latestShadow,
     core,
     append_only_triggers: protectedWrites,
     role_grants: false,
@@ -660,6 +664,18 @@ async function verifyLedger(db, allowInitial = false) {
         if (!n) root = item;
         if (isParallel) parallel = item;
         else latestEntry = item;
+        if (
+          item.mode === "base_me" &&
+          (!latestGoverning ||
+            item.reading_date_et >= latestGoverning.reading_date_et)
+        )
+          latestGoverning = item;
+        if (
+          item.mode === "extra_patient_me" &&
+          (!latestShadow ||
+            item.reading_date_et >= latestShadow.reading_date_et)
+        )
+          latestShadow = item;
         previous = r.row_sha256;
         n++;
       } catch {
@@ -718,7 +734,7 @@ async function settlementRun(env, now, ctx, clock) {
   return status;
 }
 function auditReport(report) {
-  const { genesis: root, latest: r, verified } = report;
+  const { genesis: root, latestGoverning: r, verified } = report;
   const badge = verified ? "SHA-256 verified" : "Verification incomplete";
   const item = (name, value) =>
     "<div><dt>" + name + "</dt><dd>" + escapeText(value) + "</dd></div>";

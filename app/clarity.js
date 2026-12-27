@@ -182,6 +182,19 @@ async function showVerification() {
     $("receipt").innerHTML =
       "<h3>Latest sealed ledger entry</h3>" +
       row("Reading", last.reading_date_et) +
+      row("Governing policy", "Month-End only") +
+      (info.latestGoverning
+        ? row(
+            "Governing entry",
+            "#" + info.latestGoverning.row_id + " · Month-End",
+          )
+        : "") +
+      (info.latestShadow
+        ? row(
+            "Comparison only",
+            "#" + info.latestShadow.row_id + " · Low-Turnover",
+          )
+        : "") +
       row("Settlement engine", "v" + last.version) +
       row("Rows verified", info.rows_verified + " / " + info.rows) +
       badge("SHA-256 verified", "green") +
@@ -208,10 +221,7 @@ function verificationFeeds() {
     row("Reading", eod?.day || bundle.day) +
     eodDetails() +
     (Number.isFinite(eod?.max_core_bps)
-      ? row(
-          "Maximum difference · SPY, HYG, LQD",
-          feedBps(eod.max_core_bps),
-        )
+      ? row("Maximum difference · SPY, HYG, LQD", feedBps(eod.max_core_bps))
       : "") +
     row("Calculation engine", spec.engineVersion) +
     row("Interface", spec.uiVersion)

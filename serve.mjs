@@ -8,7 +8,7 @@ const portFlag = process.argv.indexOf("--port");
 const port = Number(
   portFlag >= 0 ? process.argv[portFlag + 1] : process.env.PORT || 8787,
 );
-const db = new DatabaseSync(process.env.HQ_LOCAL_DB || ".local.sqlite");
+const db = new DatabaseSync(process.env.HQ_LOCAL_DB || ".local.sqlite.shadow600");
 db.exec("CREATE TABLE IF NOT EXISTS applied(name TEXT PRIMARY KEY)");
 for (const file of readdirSync("drizzle")
   .filter((x) => x.endsWith(".sql"))

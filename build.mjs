@@ -10,6 +10,8 @@ import { prepareBaseline } from "./baseline.mjs";
 const read = (p) => readFile(p, "utf8"),
   json = (p) => JSON.parse(read(p));
 const manifest = json(".openai/hosting.json");
+if (manifest.project_id === "appgprj_6b2edfcb91308191834e37b4ae5fc120")
+  throw Error("Shadow builds cannot target production");
 if (!manifest.project_id || manifest.d1 !== "DB")
   throw Error("Site and DB binding required");
 const spec = json("seed/spec.json"),
@@ -68,24 +70,25 @@ const file = (name) => {
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
     return page.replace("/*APP_CSS*/", () => originalCss);
-  const styled =
-    ["index", "replay", "stress"].includes(name)
-      ? css +
-        "\n" +
-        read("app/clarity.css") +
-        "\n" +
-        read("app/personas.css") +
-        "\n" +
-        read("app/tearsheets.css") +
-        "\n" +
-        read("app/quick-view.css") +
-        "\n" +
-        read("app/desk.css") +
-        (name === "replay" ? "\n" + read("app/replay.css") : "") +
-        (name === "stress" ? "\n" + read("app/stress.css") : "")
-      : name === "report"
-        ? css + "\n" + read("app/file-audit.css")
-        : css;
+  const styled = ["index", "replay", "stress"].includes(name)
+    ? css +
+      "\n" +
+      read("app/clarity.css") +
+      "\n" +
+      read("app/personas.css") +
+      "\n" +
+      read("app/tearsheets.css") +
+      "\n" +
+      read("app/quick-view.css") +
+      "\n" +
+      read("app/desk.css") +
+      (name === "replay" ? "\n" + read("app/replay.css") : "") +
+      (name === "stress"
+        ? "\n" + read("app/stress.css")
+        : "\n" + read("app/briefing.css"))
+    : name === "report"
+      ? css + "\n" + read("app/file-audit.css")
+      : css;
   return page
     .replace(
       "<style>",
@@ -111,6 +114,7 @@ const worker = [
   "audit",
   "ledger",
   "launch",
+  "vintage",
   "decision-reference",
   "replay",
   "stress",
@@ -193,6 +197,10 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   read("app/personas.js") +
+  "\n" +
+  read("app/briefing.js") +
+  "\n" +
+  read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +
   "\n" +
@@ -285,6 +293,7 @@ if (
 const replaySpec = {
   version: spec.version,
   engineVersion,
+  earlyCloses: sessions.filter((x) => x[2] - x[1] === 12600).map((x) => x[0]),
   core_governance: clientSpec.core_governance,
   tier_2_core_locked_score: clientSpec.tier_2_core_locked_score,
 };
@@ -317,6 +326,7 @@ const replayScript = [
   read("app/chart-tools.js"),
   read("app/charts.js"),
   read("app/replay-core.js"),
+  read("app/briefing.js"),
   read("app/replay.js"),
   "})();",
 ].join("\n");
@@ -343,6 +353,14 @@ const replayPage = file("replay")
         /<button id="compareDates".*?<\/button>/,
         '<span id="previousDay"></span>',
       )
+      .replace(
+        /<div class="bench-panel">[\s\S]*?<\/section>/,
+        '<div class="shift-body" id="diff"></div></section>',
+      )
+      .replace(
+        'id="changesTitle">Decision workbench',
+        'id="changesTitle">What changed?',
+      )
       .replace("Order window", "Earliest T+1"),
   )
   .replace("{{dialog}}", () => home.match(/<dialog id="sheet".*?<\/dialog>/)[0])
@@ -350,15 +368,27 @@ const replayPage = file("replay")
     replayScript.replaceAll("</script", "<\\/script"),
   );
 const stressPage = file("stress")
-  .replace("{{identity}}", () => component('<div class="identity">', '<div class="model-chooser">'))
-  .replace("{{views}}", () => component('<div class="view-picker"', "</header>"))
-  .replace("{{themePicker}}", () => component('<div id="themePicker">', '<a id="replayLink"'))
-  .replace("/*STRESS_JS*/", () => read("app/stress.js").replaceAll("</script", "<\\/script"));
+  .replace("{{identity}}", () =>
+    component('<div class="identity">', '<div class="model-chooser">'),
+  )
+  .replace("{{views}}", () =>
+    component('<div class="view-picker"', "</header>"),
+  )
+  .replace("{{themePicker}}", () =>
+    component('<div id="themePicker">', '<a id="replayLink"'),
+  )
+  .replace("/*STRESS_JS*/", () =>
+    read("app/stress.js").replaceAll("</script", "<\\/script"),
+  );
 const stress = read("seed/stress_daily_v465.json");
 const stressProof = json("evidence/stress520.json");
-if (stressProof.engineVersion !== engineVersion || stressProof.through !== initial.day ||
-    stressProof.month_ends !== parity.rows.length || stressProof.changes_the_share !== false ||
-    createHash("sha256").update(stress).digest("hex") !== stressProof.sha256)
+if (
+  stressProof.engineVersion !== engineVersion ||
+  stressProof.through !== initial.day ||
+  stressProof.month_ends !== parity.rows.length ||
+  stressProof.changes_the_share !== false ||
+  createHash("sha256").update(stress).digest("hex") !== stressProof.sha256
+)
   throw Error("Invalid research cache or parity evidence");
 const files = {
   "/stress-test": [config, stressPage, false],
@@ -468,7 +498,8 @@ const code =
   read("seed/charts.json") +
   ",sessions=" +
   JSON.stringify(sessions) +
-  ",stressSeed=" + stress +
+  ",stressSeed=" +
+  stress +
   ";\n" +
   worker;
 mkdirSync("dist/server", { recursive: true });

@@ -271,23 +271,30 @@ function renderDesk(v) {
     ? "Effective at " + dayTime(next[0]) + " · Assumes execution"
     : "";
   for (const k of ["trend", "credit"]) renderDriver(k, v);
-  $("audit").innerHTML = signalCard(
-    "Context Score (0–100)",
-    '<span class="pill ' +
-      r.tier.toLowerCase() +
-      '"><strong id="scoreVal">' +
-      r.score +
-      "</strong> " +
-      esc(r.tier) +
-      "</span>",
-    clientView()
-      ? {
-          RED: "Unfavorable market conditions",
-          AMBER: "Mixed market conditions",
-          GREEN: "Favorable market conditions",
-        }[r.tier]
-      : "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 pts",
-  );
+  $("audit").innerHTML =
+    r.score == null
+      ? signalCard(
+          "Context Score",
+          badge("UNAVAILABLE", "amber"),
+          "Missing context · Core unchanged",
+        )
+      : signalCard(
+          "Context Score (0–100)",
+          '<span class="pill ' +
+            r.tier.toLowerCase() +
+            '"><strong id="scoreVal">' +
+            r.score +
+            "</strong> " +
+            esc(r.tier) +
+            "</span>",
+          clientView()
+            ? {
+                RED: "Unfavorable market conditions",
+                AMBER: "Mixed market conditions",
+                GREEN: "Favorable market conditions",
+              }[r.tier]
+            : "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 pts",
+        );
   const year = Number(v.date.slice(0, 4)) % 4 || 4;
   $("calendar").innerHTML = signalCard(
     signalNames.calendar,
@@ -553,24 +560,15 @@ function installDesk() {
   $("compareDates").accessKey = "h";
   $("compareDates").title = "Compare dates · Press ? for shortcuts";
   $("compareDates").onclick = showHistory;
-  $("diff").onclick = (e) => {
-    const el = e.target.closest("button");
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    if (el.id === "traceSeal") delete selectedVintage[mode];
-    if (el.dataset.driver) {
-      highlightInterval = priorReading()?.day;
-      showDriver(el.dataset.driver);
-    } else if (el.id === "why") showWhy();
-    else showHistory();
-  };
   $("brief").onclick = () => {
+    if (!$("sandboxBanner").hidden) $("exitSandbox").click();
     const on = document.body.classList.toggle("briefing");
     $("brief").setAttribute("aria-pressed", String(on));
-    $("brief").textContent = on ? "Exit briefing" : "Briefing";
+    $("brief").textContent = on ? "Exit print view" : "Print view";
     $("printPage").hidden = !on;
     for (const b of document.querySelectorAll("#workspace button,.mast button"))
       b.disabled = on;
+    if (!on && !sim && activeBrief) workbench.update(activeBrief);
     if (on) {
       closePolicy();
       $("themeMenu").hidden = true;

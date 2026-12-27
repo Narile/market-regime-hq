@@ -319,3 +319,112 @@ test("Scheduled calls authenticate, ordinary visits do not log runs, and the lat
   assert.deepEqual(log.latest_verified, run.receipt);
   assert.throws(() => db.exec("UPDATE receipts465 SET status='forged'"));
 });
+
+test("HQ-03 signed threshold gate outside legacy near ties and at the exact five bp boundary", async () => {
+  const yahoo = observation({ SPY: 102, HYG: 99.7 });
+  const secondary = prints("Tiingo EOD", first, { SPY: 102, HYG: 100.2 });
+  const proof = {
+    day,
+    slot: 1,
+    yahoo: yahoo.diagnostics.yahoo_prints,
+    tiingo: secondary,
+  };
+  assert.equal(api.model(yahoo.inputs).near_tie, false);
+  assert.throws(
+    () => api.verifyTie(yahoo, proof, first),
+    (err) =>
+      err.code === "POLARITY" &&
+      err.details.dispute.label === "credit" &&
+      Math.abs(err.details.dispute.delta - 50) < 1e-8,
+  );
+  assert.equal(
+    api.thresholdDispute(
+      { trend_diff: 0, credit_spread: 0 },
+      { trend_diff: -0.05, credit_spread: 0 },
+    ),
+    null,
+  );
+  assert.equal(
+    api.thresholdDispute(
+      { trend_diff: 0, credit_spread: 0 },
+      { trend_diff: -0.05001, credit_spread: 0 },
+    ).label,
+    "equity trend",
+  );
+  assert.equal(
+    api.thresholdDispute(
+      { trend_diff: 1, credit_spread: 0.1 },
+      { trend_diff: 2, credit_spread: 0.3 },
+    ),
+    null,
+  );
+  const { env, db, cache, load, send } = await staged();
+  cache(1, { HYG: 100.06 });
+  await load(first);
+  const b = await snapshot(send, first);
+  assert.equal(b.hold.details.dispute.label, "credit");
+  assert.equal(b.share_in_force_pct, 0);
+  assert(!b.decisions.base_me.pending);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) n FROM book45 WHERE decision=1").get().n,
+    0,
+  );
+  assert.equal(
+    (await api.decisionsAt(env.DB, api.fillTime(day))).base_me
+      .share_in_force_pct,
+    0,
+  );
+});
+
+test("HQ-04 and fixture 12: append a real v2 pair without rewriting the sealed v1", async () => {
+  const { env, db, cache, load, send } = await staged();
+  const q = cache(1);
+  await load(first);
+  await api.settleLedger(env, first, day, q);
+  const original = await api.verifyLedger(env.DB);
+  const v1 = await snapshot(send, first);
+  assert.equal(v1.vintage.versions.base_me.revision, 1);
+  assert.equal(original.latest.mode, "extra_patient_me");
+  assert.equal(original.latestGoverning.mode, "base_me");
+  const secondPrint = observation({ HYG: 100.12 });
+  const later = cache(2, { HYG: 100.12 });
+  const pair = {
+    day,
+    slot: 2,
+    yahoo: secondPrint.diagnostics.yahoo_prints,
+    tiingo: later.tiingoPrints,
+  };
+  secondPrint.diagnostics.near_tie_quotes = pair;
+  assert(api.verifyTie(secondPrint, pair, second));
+  await api.appendCorrection(
+    env.DB,
+    secondPrint,
+    second,
+    "Dividend sync",
+    original.latestGoverning.coreRowId,
+  );
+  await api.settleLedger(env, second, day, later);
+  const v2 = await snapshot(send, second);
+  const audit = await api.verifyLedger(env.DB);
+  assert(audit.verified);
+  assert.equal(audit.rows, original.rows + 2);
+  assert.equal(audit.latestGoverning.entryType, "CORE_CORRECTION");
+  assert.equal(
+    audit.latestGoverning.correction_of_row_id,
+    original.latestGoverning.row_id,
+  );
+  assert.equal(
+    db
+      .prepare("SELECT row_sha256 FROM journal465 WHERE audit_id=?")
+      .get(original.latest.row_id).row_sha256,
+    original.head_sha256,
+  );
+  assert.equal(v2.vintage.versions.base_me.revision, 2);
+  assert.equal(v2.vintage.versions.base_me.previous.credit, 0);
+  assert.equal(v2.governingPolicy, "base_me");
+  assert.equal(v2.activeEquityPct, v1.activeEquityPct);
+  assert.equal(v2.decisions.base_me.pending.share, 100);
+  assert.throws(() => api.validateSnapshot(v1, second, v2), /rollback/);
+  const newYear = await snapshot(send, ts("2027-01-01T06:00Z"));
+  assert.equal(newYear.vintage.versions.base_me.prior.score, v2.result.score);
+});

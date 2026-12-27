@@ -30,7 +30,7 @@ const api = Function(
     "audit",
     "ledger",
     "launch",
-    "decision-reference",
+    "vintage", "decision-reference",
     "replay",
     "stress",
     "service",
@@ -38,7 +38,7 @@ const api = Function(
     .map((k) => read("worker/" + k + ".js"))
     .join("\n")
     .split("export default")[0] +
-    ";return {readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts, {
   "/data/history_daily_v465.json.gz": [
     "application/gzip",

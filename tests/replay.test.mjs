@@ -247,7 +247,8 @@ test("The EOD replay cache can advance, correct and reject a regressing close wi
   const s = datedReading(day),
     before = await api.verifyLedger(env.DB);
   await api.publishReplay(env.DB, s, 4, 8);
-  await api.publishReplay(env.DB, s, 5, 9);
+  const proof = { asOf: s.as_of, versions: { base_me: { revision: 2 } } };
+  await api.publishReplay(env.DB, s, 5, 9, proof);
   await api.publishReplay(env.DB, s, 2, 7);
   const stored = await api.archivedFile(env.DB);
   assert.equal(stored.through, day);
@@ -255,6 +256,7 @@ test("The EOD replay cache can advance, correct and reject a regressing close wi
   assert.equal(updated.captured.length, 2);
   const v = create(updated).snapshot(day, modes[0]);
   assert.equal(v.breadth, 5);
+  assert.deepEqual(v.proof, proof);
   assert.deepEqual(v.result, api.model(s.inputs));
   assert.deepEqual(await api.verifyLedger(env.DB), before);
   assert.equal(db.prepare("select count(*) n from replay510").get().n, 1);

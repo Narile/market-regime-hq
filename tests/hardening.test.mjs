@@ -158,7 +158,7 @@ test("Near-tie thresholds include equality on each side and only 25 or 26 passes
       });
     }
 });
-test("Owner-only persistent designation and append-only seal-specific display correction cannot change decisions", async () => {
+test("Pinned Base policy and append-only seal-specific display correction cannot change decisions", async () => {
   const { send, db } = setup(),
     b = await snapshot(send);
   const ledger = async () =>
@@ -181,10 +181,10 @@ test("Owner-only persistent designation and append-only seal-specific display co
     (await send("/api/policy", { mode: "unknown" }, owner)).status,
     422,
   );
-  assert.equal((await send("/api/policy", choice, owner)).status, 200);
+  assert.equal((await send("/api/policy", choice, owner)).status, 403);
   const post = await snapshot(send, owner);
-  assert.equal(post.can_set_policy, true);
-  assert.equal((await snapshot(send)).governingPolicy, choice.mode);
+  assert.equal(post.can_set_policy, false);
+  assert.equal((await snapshot(send)).governingPolicy, "base_me");
   assert.deepEqual(post.decisions, b.decisions);
   assert.deepEqual(post.daily, b.daily);
   const note = {

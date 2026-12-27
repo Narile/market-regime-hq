@@ -129,7 +129,10 @@ async function route(request, env, ctx, now, clock = () => now) {
     const headers = { ...safeHeaders, Vary: "Cookie" };
     if (stressClient(request, url)) {
       if (api) return send({ error: "Advisor view required." }, 403);
-      return new Response(null, { status: 302, headers: { ...headers, Location: "/" } });
+      return new Response(null, {
+        status: 302,
+        headers: { ...headers, Location: "/" },
+      });
     }
     if (!get) return send({ error: "Read only." }, 405);
     if (api) return stressResponse(db, url);
@@ -277,10 +280,6 @@ async function route(request, env, ctx, now, clock = () => now) {
     let b, s;
     try {
       b = await readBundle(env, now, true, clock);
-      b.can_set_policy =
-        !!env.HQ_FEEDBACK_OWNER &&
-        request.headers.get("oai-authenticated-user-email")?.toLowerCase() ===
-          env.HQ_FEEDBACK_OWNER.toLowerCase();
       s = validateSnapshot(expose(b, mode, now), now);
     } catch (error) {
       if (!error.invalidPayload) throw error;
@@ -298,6 +297,8 @@ async function route(request, env, ctx, now, clock = () => now) {
         version: VERSION,
         day: s.day,
         mode: modeName(mode),
+        governingPolicy: "base_me",
+        comparisonOnly: mode !== "base_me",
         share_in_force_pct: s.share_in_force_pct,
         decision_date_et: s.decision_date_et,
         next_decision_date_et: s.next_decision_date_et,
@@ -317,9 +318,7 @@ async function route(request, env, ctx, now, clock = () => now) {
         .prepare("SELECT id,body FROM notices43 ORDER BY id DESC LIMIT 40")
         .all();
       return send({
-        events: q.results
-          .map((r) => ({ id: r.id, ...activeNotice(JSON.parse(r.body)) }))
-          .filter((e) => e.changes.length),
+        events: orderedNotices(q.results, b),
         day: b.day,
         watch: b.daily.watch,
         as_of: b.as_of,
@@ -405,11 +404,10 @@ async function route(request, env, ctx, now, clock = () => now) {
       if (p === "/api/policy") {
         if (!modes.includes(v?.mode))
           return send({ error: "Unknown policy" }, 422);
-        await db
-          .prepare("UPDATE policy482 SET mode=?,changed_at=? WHERE id=1")
-          .bind(v.mode, now)
-          .run();
-        return send({ governingPolicy: v.mode });
+        return send(
+          { error: "Month-End governs. Low-Turnover is comparison only." },
+          403,
+        );
       }
       if (p === "/api/display-correction") {
         if (
@@ -519,7 +517,7 @@ async function route(request, env, ctx, now, clock = () => now) {
           true,
           isME(row.day),
         );
-        await verifyObservation(env, replacement, now, isME(row.day));
+        await verifyObservation(env, replacement, now, true);
         await appendCorrection(db, replacement, now, v.reason, v.row_id);
         const settlement = await settleLedger(
           env,

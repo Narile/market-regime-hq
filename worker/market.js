@@ -283,11 +283,7 @@ async function observe(env, day, now, prior, locked, manual = false) {
     ).then(Object.fromEntries),
   ]);
   const snapshot = calculate(frames, day, now, events, prior);
-  if (
-    locked &&
-    isME(day) &&
-    (manual || dailyState(snapshot.inputs).results.base_me.near_tie)
-  ) {
+  if (locked) {
     snapshot.diagnostics.yahoo_prints = Object.fromEntries(
       coreSymbols.map((k) => [
         k,

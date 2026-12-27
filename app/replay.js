@@ -140,7 +140,10 @@ function allocation() {
       : "Model target at this close";
   tag("sifDecided", dateText(decided));
   $("sifDecided").dateTime = decided || "";
-  tag("targetCaveat", "Effective " + dateText(effective));
+  tag(
+    "targetCaveat",
+    "Effective " + dateText(effective) + " · Execution not verified in HQ",
+  );
   tag(
     "projectionTitle",
     day === review ? "Month-end decision" : "Month-end projection",
@@ -167,7 +170,13 @@ function driver(key) {
   const spark = sparkPath(replay.series(view, k, 63));
   const b = $(key);
   if (client()) {
-    const { position } = driverGauge(s, r, credit, !credit && ep(), s.epPassCount);
+    const { position } = driverGauge(
+      s,
+      r,
+      credit,
+      !credit && ep(),
+      s.epPassCount,
+    );
     return clientDriverCard(b, pass, position, spark);
   }
   const metric = credit
@@ -491,6 +500,8 @@ function show(request) {
     driver("trend");
     driver("credit");
     changesAtClose();
+    $("workbench").hidden = client();
+    renderLiving(snapshotBrief(view), client());
     contextCards();
     tag(
       "sourceLine",

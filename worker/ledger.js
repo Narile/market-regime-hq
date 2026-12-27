@@ -169,6 +169,8 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
   const decision = isME(snap.day);
   if (decision)
     ensure(now < fillTime(snap.day), "Decision activation deadline");
+  if (decision && snap.diagnostics.yahoo_prints)
+    verifyTie(snap, snap.diagnostics.near_tie_quotes, now);
   if (decision && r.near_tie) {
     ensure(
       snap.diagnostics.cross_check.status === "verified",
@@ -383,6 +385,16 @@ async function saveReading(db, now, snap, last, prior, review = null) {
         modes.map((m) => bookRow(db, snap, m, confirmed[m], now)),
       )),
     );
+    if (isME(snap.day))
+      ensure(
+        !(await db
+          .prepare(
+            "SELECT 1 FROM discrepancies46 WHERE reviewed IS NULL AND day<>? LIMIT 1",
+          )
+          .bind(review ? snap.day : "")
+          .first()),
+        "VENDOR DISCREPANCY · Review required",
+      );
   }
   const diffs = changes(last.inputs, snap.inputs, snap.daily).filter(
     (v) => !calendarSignals.includes(v.signal),
@@ -477,10 +489,11 @@ async function sync(env, now, prior, info, reader = observe) {
         .bind(current.day)
         .first());
     const stored = staged ? JSON.parse(staged.snapshot) : null;
-    const snap =
-      stored?.diagnostics.cross_check.status === "verified"
-        ? stored
-        : await reader(env, current.day, now, prior.inputs, current.locked);
+    const snap = ["verified", "not required"].includes(
+      stored?.diagnostics.cross_check.status,
+    )
+      ? stored
+      : await reader(env, current.day, now, prior.inputs, current.locked);
     check(
       snap.day === current.day && snap.locked === current.locked,
       "observation session",
@@ -554,7 +567,11 @@ async function readBundle(env, now, active = true, clock = () => now) {
       ].filter(Boolean)
     : [];
   const evidence = {};
-  const decisions = await decisionsAt(db, now, evidence);
+  const decisions = await decisionsAt(
+    db,
+    hold ? Math.min(now, sessions[indexByDay.get(hold.day)][2] - 1) : now,
+    evidence,
+  );
   const lastLock = await db
     .prepare(
       "SELECT write_timestamp_utc AS at FROM book45 WHERE reading_date_et=? AND mode='base_me' ORDER BY row_id DESC LIMIT 1",
@@ -574,9 +591,6 @@ async function readBundle(env, now, active = true, clock = () => now) {
     payload.daily?.calendarDate === et(now).day
       ? payload.daily
       : dailyState(payload.inputs, et(now).day, payload.daily?.radar);
-  const policy = await db
-    .prepare("SELECT mode FROM policy482 WHERE id=1")
-    .first();
   const projections = Object.fromEntries(
     modes.map((m) => [m, daily.results[m].projected_share_pct]),
   );
@@ -602,7 +616,8 @@ async function readBundle(env, now, active = true, clock = () => now) {
     releaseVersion: spec.releaseVersion,
     inputConventions: conventions,
     staleSeries: JSON.parse(info?.stale_series ?? "[]"),
-    governingPolicy: policy.mode,
+    governingPolicy: "base_me",
+    vintage: await closeVintage(db, snap, now),
     can_set_policy: false,
     daily,
     allocations,

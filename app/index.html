@@ -23,16 +23,19 @@
    <button type="button" id="btnEP" aria-pressed="false">Low-Turnover<small id="epPolicy"></small></button>
   </div>
   </div>
+  <button id="sandboxShortcut" type="button" data-quant-only disabled>Sandbox</button>
   <div id="marketClock"><span id="marketDay">Checking session…</span>
   <button type="button" id="eodStatus" aria-live="polite" aria-haspopup="dialog" hidden></button></div>
    <div class="view-picker" role="group" aria-label="View mode">
     <span class="view-label" aria-hidden="true">View</span>
     <button type="button" id="viewClient" data-view="client" aria-pressed="false">Client</button>
-    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Quant</button>
+    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Advisor</button>
    </div>
  </header>
+ <div id="sandboxBanner" role="status" data-quant-only hidden><strong>SCENARIO SANDBOX ACTIVE · LIVE RECORDS UNCHANGED</strong><button id="exitSandbox" type="button">Return to Verified View</button></div>
  <div id="simFrame" hidden></div>
  <div id="warnings" role="alert" hidden></div>
+ <div id="disputeNotice" role="alert" hidden></div>
  <div id="loading" class="card" role="status">Retrieving the confirmed month-end decision…</div>
  <div class="desk-grid" id="workspace" hidden>
  <button id="hero" type="button" data-inspect="share" aria-haspopup="dialog" hidden>
@@ -66,6 +69,10 @@
   </span>
   <div class="steps"><div><span>Review</span><time id="sifNext"></time></div><div><span id="nextLabel">Order window</span><span id="nextWindow"></span></div></div>
   </section>
+  <section class="living" id="living" aria-label="Snapshot briefing">
+    <div class="brief-line"><div id="livingText"></div><button type="button" id="committee" aria-haspopup="dialog">Committee briefing <span aria-hidden="true">↗</span></button></div>
+    <div id="marketNotice" role="status" hidden></div>
+  </section>
   <div id="dashboard" hidden>
   <section aria-labelledby="core-title" class="signal-group">
    <div class="group-heading"><h2 id="core-title">Allocation drivers</h2><span id="modelWeight">100% Allocation Weight</span></div>
@@ -74,11 +81,28 @@
     <button class="tile" type="button" data-inspect="credit" aria-haspopup="dialog" id="credit"></button>
    </div>
   </section>
-  <section class="changes" aria-labelledby="changesTitle">
-  <div class="group-heading"><h2 id="changesTitle">What changed?</h2><button id="compareDates" type="button">History <span aria-hidden="true">→</span></button></div>
-  <div class="shift-body" id="diff"></div></section>
+  <section class="changes" id="workbench" data-quant-only aria-labelledby="changesTitle">
+  <div class="group-heading"><h2 id="changesTitle">Decision workbench</h2><button id="compareDates" type="button">History <span aria-hidden="true">→</span></button></div>
+  <div class="bench-panel">
+    <div class="bench-tabs" role="tablist" aria-label="Decision workbench">
+      <button id="deltaTab" role="tab" aria-controls="deltaView" aria-selected="true">What changed?</button>
+      <button id="ruleTab" role="tab" aria-controls="ruleView" aria-selected="false">Why unchanged?</button>
+      <button id="caseTab" role="tab" aria-controls="caseView" aria-selected="false">Scenario Sandbox</button>
+    </div>
+    <div id="deltaView" role="tabpanel" aria-labelledby="deltaTab"><div id="diff"></div></div>
+    <div id="ruleView" role="tabpanel" aria-labelledby="ruleTab" hidden></div>
+    <div id="caseView" role="tabpanel" aria-labelledby="caseTab" hidden>
+      <div class="scenario-pair" aria-live="polite"><div>Verified Baseline<strong id="baseValue"></strong></div><div>Hypothetical Month-End<strong id="hypoValue"></strong></div></div>
+      <p id="caseNote"></p>
+      <label for="spyMove">SPY price move <output id="spyAmount" for="spyMove"></output></label>
+      <input id="spyMove" type="range" min="-8" max="8" value="0" step="0.01">
+      <label for="creditMove">Credit spread shift <output id="creditAmount" for="creditMove"></output></label>
+      <input id="creditMove" type="range" min="-100" max="100" value="0" step="0.1">
+      <div class="case-actions"><button id="undoCase">Undo Step</button><button id="resetCase">Reset Baseline</button><button id="rebaseCase" hidden>Rebase to new close</button></div>
+    </div>
+  </div></section>
   <section aria-labelledby="context-title" class="signal-group context-zone">
-   <div class="group-heading"><h2 id="context-title">Market context</h2><span>0% Allocation Weight — Context Only</span></div>
+   <div class="group-heading"><h2 id="context-title">Observational Context</h2><span class="no-authority">Zero Allocation Authority</span></div>
    <div class="signal-grid">
     <button class="tile" type="button" data-inspect="score" aria-haspopup="dialog" id="audit"></button>
     <button class="tile" type="button" data-inspect="calendar" aria-haspopup="dialog" id="calendar"></button>
@@ -93,7 +117,7 @@
  </div>
  <p id="briefEvidence"></p>
  <footer class="dock">
-  <button id="brief" disabled type="button" aria-pressed="false">Briefing</button>
+  <button id="brief" disabled type="button" aria-pressed="false">Print view</button>
   <button id="printPage" type="button" hidden>Print</button>
   <nav aria-label="Dashboard tools">
    <div id="themePicker">

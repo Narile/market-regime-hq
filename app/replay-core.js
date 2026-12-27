@@ -169,6 +169,7 @@ function createReplay(data) {
       hasVol,
       hasRate,
       captured: !!captured,
+      proof: captured?.proof ?? null,
     };
     cache.set(id, out);
     return out;

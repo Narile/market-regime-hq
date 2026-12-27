@@ -62,6 +62,22 @@ async function run() {
     assert(text("asOf").includes("Nov 20, 2026"));
     assert.equal(text("sifValue"), "50%");
     assert.equal(text("projectedPct"), "0%");
+    assert.equal(d.querySelectorAll("[data-proof]").length, 5);
+    assert(!d.querySelector("#caseTab"));
+    for (const theme of ["original", "kyoto-jade", "ultraviolet", "daylight"]) {
+      d.documentElement.dataset.theme = theme;
+      for (const button of d.querySelectorAll("[data-proof]")) {
+        button.click();
+        const panel = d.querySelector(".proof-sheet");
+        assert.match(panel.textContent, /REPLAY\/2026-11-20/);
+        assert.match(panel.textContent, /v4\.6\.5/);
+        panel.dispatchEvent(
+          new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+        assert.equal(d.activeElement, button);
+      }
+    }
+    d.documentElement.dataset.theme = "original";
     assert.equal($("asOfDate").min, "2007-07-11");
     assert.equal($("asOfDate").max, "2026-12-24");
     assert($("returnLive").href.includes("mode=" + mode));
@@ -134,7 +150,7 @@ async function run() {
     assert(d.cookie.includes("hq_view_mode=client"));
     assert.match(
       d.querySelector("footer").textContent,
-      /UI v5\.2\.2 · Engine v4\.6\.5/,
+      /UI v6\.0\.0 · Engine v4\.6\.5/,
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");

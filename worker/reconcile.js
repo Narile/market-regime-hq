@@ -108,7 +108,7 @@ async function reconcileClose(token, day, now, slot, previous) {
         symbol = etfs[i];
       const prior = previous?.checks.find((q) => q.symbol === symbol);
       const from = prior?.pending[0] || day;
-      const depth = isME(day) && i < 3 ? (i === 0 ? 324 : 63) : 1;
+      const depth = i < 3 ? (i === 0 ? 324 : 63) : 1;
       const start =
         dates[Math.min(indexByDay.get(from) - 1, indexByDay.get(day) - depth)];
       const [a, b] = await Promise.all([
@@ -116,7 +116,7 @@ async function reconcileClose(token, day, now, slot, previous) {
         tiingoHistory(token, symbol, start).catch(() => null),
       ]);
       checks[i] = compareETF(symbol, day, a, b, prior);
-      if (isME(day) && i < 3 && b?.rows) {
+      if (i < 3 && b?.rows) {
         try {
           tiingoPrints[symbol] = observedPrint(symbol, b.rows, day, stamp(now));
         } catch {
@@ -148,7 +148,7 @@ async function reconcileClose(token, day, now, slot, previous) {
     divergent,
     pending,
     checks,
-    ...(isME(day) ? { tiingoPrints } : {}),
+    tiingoPrints,
   };
 }
 async function eodCheck(env, now, ctx) {

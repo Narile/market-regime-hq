@@ -41,7 +41,7 @@ function nearTieEvidence(snap, q) {
 function verifyTie(snap, evidence, now) {
   const { day, inputs: s } = snap;
   const missing = "NEAR-TIE · Both dated vendor prints required";
-  ensure(evidence?.day === day && isME(day), missing);
+  ensure(evidence?.day === day && (isME(day) || snap.locked), missing);
   const readings = [];
   for (const [source, prints] of [
     ["Yahoo Finance", evidence.yahoo],
@@ -106,14 +106,18 @@ function verifyTie(snap, evidence, now) {
     });
   }
   const [primary, secondary] = readings;
+  const dispute = thresholdDispute(primary, secondary);
   if (
-    primary.trend_diff >= 0 !== secondary.trend_diff >= 0 ||
-    primary.credit_spread > 0 !== secondary.credit_spread > 0 ||
-    primary.epPct >= 20 !== secondary.epPct >= 20
+    dispute ||
+    (isME(day) &&
+      dailyState(s).results.base_me.near_tie &&
+      (primary.trend_diff >= 0 !== secondary.trend_diff >= 0 ||
+        primary.credit_spread > 0 !== secondary.credit_spread > 0 ||
+        primary.epPct >= 20 !== secondary.epPct >= 20))
   )
     throw Object.assign(new Error(mismatchMessage), {
       code: "POLARITY",
-      details: { primary, secondary, near_tie_quotes: evidence },
+      details: { primary, secondary, dispute, near_tie_quotes: evidence },
     });
   return true;
 }
@@ -164,12 +168,17 @@ async function verifyObservation(env, snap, now, review = false) {
           (snap.locked ? 900 : 0),
     "observation timestamp",
   );
-  if (
-    !snap.locked ||
-    !isME(snap.day) ||
-    (!review && !dailyState(snap.inputs).results.base_me.near_tie)
-  )
+  if (!snap.locked) return;
+  if (!isME(snap.day)) {
+    if (review)
+      await recordTie(
+        env.DB,
+        snap,
+        await cachedCheck(env.DB, snap.day, 2),
+        now,
+      );
     return;
+  }
   ensure(now < fillTime(snap.day), "NEAR-TIE · Execution window passed");
   await env.DB.prepare(
     "INSERT OR IGNORE INTO staged465(day,snapshot) VALUES(?,?)",

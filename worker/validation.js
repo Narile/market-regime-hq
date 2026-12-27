@@ -144,7 +144,7 @@ function validateDaily(b, clock) {
     "engine or release",
   );
   check(
-    modes.includes(b.governingPolicy) && typeof b.can_set_policy === "boolean",
+    b.governingPolicy === "base_me" && b.can_set_policy === false,
     "governing policy",
   );
   check(Array.isArray(b.staleSeries), "staleSeries");
@@ -393,7 +393,7 @@ function validateDecision(d, mode, clock, locked, lockedAt, previous) {
 function validateSnapshot(b, now, previous = null) {
   fields(
     b,
-    "day inputs issues as_of diagnostics locked hold decisions lastLocked lockedAt authority projections refreshing serverTime version t11Start t11LastTrigger t11SessionsElapsed t11SessionsRemaining feed_edition mode reading_date_et share_in_force_pct decision_date_et next_decision_date_et projected_share_pct score_secondary result summary stale missed_closes expires_at warnings alerts_paused can_review engineVersion releaseVersion inputConventions staleSeries governingPolicy can_set_policy daily allocations activeEquityPct targetEquityPct equityPct tbillsPct".split(
+    "day inputs issues as_of diagnostics locked hold decisions lastLocked lockedAt authority projections refreshing serverTime version t11Start t11LastTrigger t11SessionsElapsed t11SessionsRemaining feed_edition mode reading_date_et share_in_force_pct decision_date_et next_decision_date_et projected_share_pct score_secondary result summary stale missed_closes expires_at warnings alerts_paused can_review engineVersion releaseVersion inputConventions staleSeries vintage governingPolicy can_set_policy daily allocations activeEquityPct targetEquityPct equityPct tbillsPct".split(
       " ",
     ),
     "snapshot fields",
@@ -441,6 +441,53 @@ function validateSnapshot(b, now, previous = null) {
   fields(b.projections, modes, "projection modes");
   checkObservation(b, previous);
   validateDaily(b, clock);
+  if (b.vintage !== undefined) {
+    const trusted = b.vintage?.verified;
+    check(
+      trusted === null || (indexByDay.has(trusted) && trusted <= b.day),
+      "verified session",
+    );
+    for (const mode of modes) {
+      const v = b.vintage?.versions?.[mode];
+      check(
+        Number.isSafeInteger(v?.revision) &&
+          v.revision >= 1 &&
+          (v.revision === 1) === (v.previous === null),
+        "revision",
+      );
+      if (previous?.day === b.day && previous.vintage)
+        check(
+          previous.vintage.versions[mode].revision <= v.revision,
+          "revision rollback",
+        );
+      for (const row of [v.prior, v.previous]) {
+        if (row === null) continue;
+        check(
+          indexByDay.has(row?.day) &&
+            (row === v.previous ? row.day === b.day : row.day <= b.day) &&
+            [row.credit, row.trend, row.cal].every(Number.isFinite) &&
+            Number.isInteger(row.count) &&
+            row.count >= 0 &&
+            row.count <= 126 &&
+            Number.isInteger(row.score) &&
+            row.score >= 0 &&
+            row.score <= 100 &&
+            (row.archive === true
+              ? row === v.prior &&
+                row.day < b.day &&
+                row.share === null &&
+                row.projection === null &&
+                row.rate === null &&
+                row.at === null
+              : (row.share === null || shareValid(row.share)) &&
+                shareValid(row.projection) &&
+                Number.isFinite(row.rate) &&
+                instant(row.at) <= clock),
+          "prior vintage",
+        );
+      }
+    }
+  }
   for (const m of modes) {
     validateDecision(
       b.decisions[m],
@@ -528,6 +575,10 @@ function validateSnapshot(b, now, previous = null) {
       indexByDay.has(b.hold?.day) &&
         b.hold.day <= et(clock).day &&
         typeof b.hold.message === "string" &&
+        (!b.hold.details?.dispute ||
+          (["equity trend", "credit"].includes(b.hold.details.dispute.label) &&
+            Number.isFinite(b.hold.details.dispute.delta) &&
+            b.hold.details.dispute.delta > 5)) &&
         [b.hold.details?.primary, b.hold.details?.secondary].every(
           (x) =>
             x &&
@@ -675,4 +726,28 @@ function validateComparison(data, day, now) {
     "ETF verification or maximum delta",
   );
   return data;
+}
+
+// Use signed driver gaps, not the unsigned ETF maximum. Retain the older,
+// stricter polarity rule for a near tie. Prices never get averaged.
+function thresholdDispute(primary, secondary) {
+  for (const [key, label, inclusive] of [
+    ["credit_spread", "credit", false],
+    ["trend_diff", "equity trend", true],
+  ]) {
+    const a = primary[key],
+      b = secondary[key];
+    ensure(
+      Number.isFinite(a) && Number.isFinite(b),
+      "Missing driver comparison",
+    );
+    const pass = (x) => (inclusive ? x >= 0 : x > 0);
+    if (pass(a) === pass(b)) continue;
+    const [x, u] = decimal(a),
+      [y, v] = decimal(b);
+    const n = x * v - y * u,
+      delta = fraction(100n * (n < 0n ? -n : n), u * v);
+    if (delta > 5) return { label, delta };
+  }
+  return null;
 }

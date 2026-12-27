@@ -1,4 +1,8 @@
-# Market Regime HQ · UI v5.2.2
+# Market Regime HQ · UI v6.0.0
+
+This branch is an isolated shadow candidate. See [Shadow Pilot](SHADOW-PILOT.md) for startup instructions, the December 24 governance audit, verification results and the remaining release gates. The live release remains v5.2.2.
+
+## v5.2.2
 
 The Stress Test Lab opens with S&P 500 Buy & Hold alone. Each date request includes both models so all seven nonempty combinations are available locally. If Base Core is visible, both charts and the crosshair use its allocation. Otherwise they follow Extra-Patient when selected. The benchmark alone has no model shading or switches. The v4.6.5 engine and replay API are unchanged.
 

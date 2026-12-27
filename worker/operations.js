@@ -42,6 +42,7 @@ const calendarSignals = ["September", "T62"];
 function noticeQuery(db, token, now, day, phase, countdown, items) {
   const body = JSON.stringify({
     day,
+    snapshot_id: [day, phase, now, VERSION].join("/"),
     stamp: new Date(now * 1000).toISOString(),
     phase,
     countdown,

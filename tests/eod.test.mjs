@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setup, ts, api, initial } from "./helpers.mjs";
+import { setup, ts, api, initial, sessions } from "./helpers.mjs";
 
 const day = "2026-12-24",
   earlier = "2026-12-23";
@@ -27,7 +27,12 @@ function fixture(t, prices = {}, daily = day) {
         !/^\?startDate=\d{4}-\d{2}-\d{2}$/.test(u.search) ||
         opts.redirect !== "error" ||
         opts.headers.Authorization !== "Token " + secret ||
-        (daily === day && u.searchParams.get("startDate") !== earlier)
+        (daily === day &&
+          u.searchParams.get("startDate") !==
+            sessions[
+              sessions.findIndex((x) => x[0] === day) -
+                ({ SPY: 324, HYG: 63, LQD: 63 }[symbol] ?? 1)
+            ][0])
       )
         errors.push(symbol);
       const q = prices[symbol] || {};

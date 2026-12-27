@@ -108,26 +108,12 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     if (width === 390) {
       ownerSession = true;
       await click("sync");
-      for (const policy of ["extra_patient_me", "base_me"]) {
-        await click("settings");
-        d.querySelector('[data-policy="' + policy + '"]').click();
-        await click("savePolicy");
-        assert(!$("sheet").open);
-        await click("sync");
-        assert.equal(
-          text(policy === "base_me" ? "basePolicy" : "epPolicy"),
-          "Governing Policy",
-        );
-        assert.equal(
-          text(policy !== "base_me" ? "basePolicy" : "epPolicy"),
-          "Comparison Only",
-        );
-        assert.equal(text("sifValue"), policy === "base_me" ? "0%" : "50%");
-        assert.equal(
-          $("btnBase").getAttribute("aria-pressed"),
-          String(policy === "base_me"),
-        );
-      }
+      await click("settings");
+      assert.equal($("savePolicy"), null);
+      assert.equal(text("basePolicy"), "Governing Policy");
+      assert.equal(text("epPolicy"), "Comparison Only");
+      assert.equal(text("sifValue"), "0%");
+      await click("dismiss");
       ownerSession = false;
       await click("sync");
       await click("settings");
@@ -157,7 +143,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v5.2.2Engine v4.6.5",
+      "UI v6.0.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -262,7 +248,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("modelWeight"), "Two signals · 50% each");
     assert.match(
       $("context-title").parentNode.textContent,
-      /0% Allocation Weight — Context Only/,
+      /Zero Allocation Authority/,
     );
     assert.match(text("gate"), /10-Year Rate Stress/);
     assert.match(text("move"), /Volatility Divergence/);
@@ -475,7 +461,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v5.2.2Engine v4.6.5",
+      "UI v6.0.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -530,7 +516,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v5.2.2"), true);
+    assert.equal(d.title.endsWith("v6.0.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -559,7 +545,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         })),
     };
     mockEod = verified;
-    const key = "regime:500:verified",
+    const key = "regime:600:verified",
       saved = win.localStorage.getItem(key);
     assert(saved);
     for (const [mutate, expected] of [
@@ -640,7 +626,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       $("eodStatus").dataset.sourceLabel,
       /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3\.14500 bps/,
     );
-    assert.equal(text("eodStatus"), "Verified");
+    assert.match(text("eodStatus"), /^Verified · Yahoo \+ Tiingo/);
     await click("eodStatus");
     for (let i = 0; i < 10 && !$("receipt").querySelector("code"); i++)
       await wait();
@@ -903,7 +889,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.match(text("sifValue"), /^0%$/);
     await click("copy");
-    assert.match(clip, /STALE — NEW LOCKS SUSPENDED.*\nVENDOR DISCREPANCY/);
+    assert.match(clip, /STALE — NEW LOCKS SUSPENDED.*VENDOR DISCREPANCY/);
+    assert.match(clip,/Disputed/);
+    assert.doesNotMatch(clip,/projected.*Equities/i);
     await click("settings");
     assert.match(text("dialogBody"), /Yahoo · SPY gap/);
     assert.equal($("reviewPrices"), null);
