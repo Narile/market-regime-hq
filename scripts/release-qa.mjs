@@ -36,7 +36,7 @@ try {
     if (!existsSync(review)) write(review, worksheet(build));
     write(passed, { build, completedAt: new Date().toISOString() });
     console.log(
-      "Automated suites passed. Browser and human review are separate:",
+      "Automated suites passed. Complete the rendered view and privacy checks in",
       review,
     );
   } else {
@@ -49,7 +49,12 @@ try {
       "Build changed. Repeat release:prepare",
     );
     assert(existsSync(review), "Missing review " + review);
-    requireReview(json(review), build);
+    const record = json(review);
+    requireReview(record, build);
+    if (record.comprehensionWithin15s !== true)
+      console.log(record.comprehensionWithin15s === false
+        ? "Readability follow-up recommended."
+        : "Optional timed reader check omitted.");
     console.log("QA complete", build.ui, build.engine, build.artifact);
   }
 } catch (error) {

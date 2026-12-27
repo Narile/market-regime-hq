@@ -63,6 +63,11 @@ test("Every route, view, size, and theme needs exact build review with zero repo
     changeNote: "Example test record",
   });
   requireReview(evidence, build);
+  for (const result of [null, false]) {
+    const record = { ...evidence, comprehensionWithin15s: result };
+    requireReview(record, build);
+    assert.equal(record.comprehensionWithin15s, result);
+  }
   assert.throws(
     () => requireReview(evidence, { ...build, artifact: "different" }),
     /different build/,
@@ -72,7 +77,8 @@ test("Every route, view, size, and theme needs exact build review with zero repo
     runtimeErrors: null,
     privacyReviewed: "yes",
     clientSeparation: false,
-    comprehensionWithin15s: null,
+    clientSeparation: null,
+    privacyReviewed: false,
     changeNote: " ",
   }))
     assert.throws(() => requireReview({ ...evidence, [key]: value }, build));

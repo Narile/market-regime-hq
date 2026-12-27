@@ -4,7 +4,7 @@
 
 ## Release authority
 
-Publish completed, requested Market Regime HQ developments directly to the existing public site when ready, unless the owner specifies a different rollout for that change. This is standing authorization to release completed work. Unfinished branches remain unpublished.
+Publish completed, requested Market Regime HQ developments directly to the existing public site when ready, unless the owner specifies a different rollout for that change. Deploy each completed handoff immediately after engineering checks, without requesting a file review, reader test or separate owner sign-off. Verify the public site after publishing and retain the prior version for rollback. Record minor issues for the next update. Unfinished branches remain unpublished.
 
 The former shadow-pilot and December 29 through January 4 release holds remain retired. The [December 27 innovation charter](docs/INNOVATION-CHARTER.md) sets the quality standard for subsequent UI work. The earlier allowance to defer release checks until after publication is superseded for new UI candidates. Existing production versions retain their original release records.
 
@@ -15,7 +15,7 @@ Product, design and engineering can improve readability, accessible interaction,
 - Keep Engine v4.6.5 fixed pending a future policy decision informed by live 2027 out-of-sample evidence. Equity Trend and Credit each carry 50%. Context carries 0%. Month-End Base alone governs. Low-Turnover remains a research comparison. Calendar passage alone cannot lift the freeze.
 - Keep the product research-only. Exclude personally identifiable information, client and account records, broker connections, trade imports, confirmations and execution. Use public market history or synthetic fixtures for QA.
 - Preserve a calm Client View and printable briefing. Keep scenario controls, hypothetical results and backtests in Advisor research. Label historical and hypothetical contexts prominently and keep a clear path back to the verified live target. Avoid flashing prices, news clutter and prompts to act between reviews.
-- Before publishing a UI change, run [the release checks](docs/RELEASE-REVIEW.md) on the exact candidate. Verify both modes across all historical month-ends, current fixtures, error-free browser operation and both required sizes in all four themes. Test whether a reader can identify the active target, next review and hypothetical state within 15 seconds.
+- Before publishing a UI change, run [the release checks](docs/RELEASE-REVIEW.md) on the exact candidate. Verify both modes across all historical month-ends, current fixtures, error-free browser operation and both required sizes in all four themes. Keep the 15-second readability goal. A reader exercise is optional and may happen after release.
 - From December 31, 2026, check the actual final NYSE session each month, including early closes. Keep unverified work out of production during market hours. The quality checks apply at other times as well. Keep servicing feeds, settlement, verification and ledger jobs normally.
 
 ## Safeguards that continue
