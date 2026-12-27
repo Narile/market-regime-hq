@@ -201,6 +201,8 @@
   border-right: 1px solid;
 }
 .mast .view-picker {
+  overflow: hidden;
+  flex: none;
   padding: 3px;
   background: var(--panel);
   border-radius: 9px;
@@ -208,6 +210,9 @@
   gap: 2px;
 }
 .mast .view-picker button {
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
   min-height: 44px;
   border-radius: 6px;
   padding: 6px 15px;
@@ -218,9 +223,16 @@
 .mast .view-picker .view-label {
   display: none;
 }
-.mast .view-picker [aria-pressed="true"] {
+.mast .view-picker button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.mast .view-picker button[aria-pressed="true"] {
   background: var(--sky);
   color: var(--on-selected, #052026);
+}
+.mast .view-picker button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--on-selected);
 }
 .desk-grid {
   display: grid;
@@ -249,7 +261,7 @@
 #workspace #hero {
   display: grid;
   grid-template-columns: 1fr;
-  padding: 23px 28px;
+  padding: 22px 26px;
   background: var(--raised);
   border-color: color-mix(in srgb, var(--sky) 27%, var(--line));
   cursor: pointer;
@@ -297,9 +309,10 @@
 }
 #workspace #hero .allocation-split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
   margin: 18px 0;
+  --divider-space: 24px;
   text-align: left;
 }
 #workspace #hero .allocation-split > span {
@@ -309,8 +322,11 @@
   gap: 3px 14px;
   justify-content: flex-start;
 }
+#workspace #hero .allocation-split > span:first-child {
+  padding-right: var(--divider-space);
+}
 #workspace #hero .allocation-split > span + span {
-  padding-left: 30px;
+  padding-left: var(--divider-space);
   border-left: 1px solid var(--line);
 }
 #workspace #hero .allocation {
@@ -361,7 +377,7 @@
   display: grid;
   gap: 14px;
   align-content: space-between;
-  padding: 21px 22px;
+  padding: 22px 24px;
 }
 .projection-body {
   display: grid;
@@ -548,9 +564,13 @@
   top: -5px;
   background: var(--muted);
 }
+.needle:before {
+  transform: translateX(-50%);
+}
 .needle:after {
-  width: 8px;
-  height: 8px;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
   top: -4px;
   left: calc(var(--pin) - 6px);
   border: 2px solid var(--panel);
@@ -586,9 +606,6 @@
   gap: 6px;
   font-size: 0.82rem;
   font-weight: 530;
-}
-#workspace .changes .group-heading {
-  height: 36px;
 }
 #workspace .shift-body {
   display: flex;
@@ -644,7 +661,7 @@
   padding: 16px;
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto 1fr;
   align-items: start;
 }
 #workspace .context-zone .tile > svg {
@@ -711,6 +728,10 @@ body .dashboard-home footer.dock {
   border-top: 1px solid var(--line);
   align-items: center;
   justify-content: space-between;
+}
+.dashboard-home .dock nav a[aria-current="page"] {
+  color: var(--sky);
+  font-weight: 600;
 }
 .dock :is(#brief, #printPage) {
   background: transparent;
@@ -951,7 +972,8 @@ body.briefing .dashboard-home .dock {
 }
 #workspace .changes .group-heading {
   height: auto;
-  margin-block: -4px;
+  min-height: 36px;
+  margin-block: 0;
 }
 :root[data-theme] #workspace .driver-metric b {
   white-space: normal;
@@ -1032,6 +1054,10 @@ body.briefing .dashboard-home .dock {
   }
   #marketClock {
     grid-area: 2/2;
+    justify-self: end;
+    max-width: 100%;
+    min-width: 0;
+    width: auto;
   }
   .desk-grid {
     grid-template-columns: 1fr 1fr;
@@ -1043,8 +1069,8 @@ body.briefing .dashboard-home .dock {
   #workspace #hero .allocation {
     font-size: 2.5rem;
   }
-  #workspace #hero .allocation-split > span + span {
-    padding-left: 16px;
+  #workspace #hero .allocation-split {
+    --divider-space: 16px;
   }
   #workspace #dashboard .signal-group,
   #workspace .changes {
@@ -1073,8 +1099,8 @@ body.briefing .dashboard-home .dock {
     grid-template-rows: auto;
     gap: 10px;
     padding: 13px 16px;
-    border: 0;
-    border-top: 1px solid var(--line);
+    border: 1px solid var(--line);
+    border-top: 0;
     border-radius: 0;
   }
   #workspace .context-zone .tile .pill {
@@ -1087,11 +1113,11 @@ body.briefing .dashboard-home .dock {
     grid-area: 1/3;
   }
   #workspace #audit {
+    border-top: 1px solid var(--line);
     border-radius: 12px 12px 0 0;
   }
   #workspace #breadth {
-    border: 0;
-    border-top: 1px solid var(--line);
+    border-top: 0;
     border-radius: 0 0 12px 12px;
   }
   .dashboard-home .dock nav {
@@ -1105,9 +1131,17 @@ body.briefing .dashboard-home .dock {
       max(14px, env(safe-area-inset-left));
     gap: 14px;
   }
+  /* The two rows share edges, not column widths. The brand and clock
+     can each use the space between the policy and the view controls. */
   .dashboard-home .mast {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 4px 5px;
+  }
+  .dashboard-home .mast .identity {
+    grid-area: 1/1/2/3;
+  }
+  .dashboard-home .mast .view-picker {
+    grid-area: 1/3;
   }
   .identity h1 {
     font-size: 1.08rem;
@@ -1120,42 +1154,55 @@ body.briefing .dashboard-home .dock {
   }
   .mast .view-picker {
     padding: 2px;
-    gap: 0;
   }
   .mast .view-picker button {
+    border-radius: 7px;
     font-size: 0.755rem;
     padding-inline: 10px;
   }
   #policyToggle {
     display: grid;
-    grid-template-columns: auto 20px;
-    gap: 1px 5px;
-    padding: 0 4px 0 0;
+    grid-template-columns: auto 16px;
+    align-items: center;
+    gap: 2px 6px;
+    padding: 4px 4px 4px 0;
+    line-height: 1.25;
     text-align: left;
     border: none;
     font-size: 0.805rem;
   }
   #policyToggle strong {
     grid-column: 1;
+    line-height: 1.2;
     padding: 0;
     font-size: 0.75rem;
     border: none;
   }
   #policyToggle svg {
     grid-area: 1/2/3/3;
+    place-self: center;
+    width: 14px;
+    height: 14px;
   }
   #marketClock {
+    grid-area: 2/2/3/-1;
     font-size: 0.74rem;
     display: grid;
-    position: relative;
     gap: 0;
     justify-items: end;
     align-content: center;
   }
+  #marketDay {
+    white-space: nowrap;
+    text-align: right;
+    line-height: 1.3;
+  }
   #marketClock #eodStatus {
-    font-size: 0.77rem;
-    min-height: 44px;
-    margin: -13px 0 -11px;
+    font-size: 0.75rem;
+    min-height: 32px;
+    padding-block: 4px;
+    margin: 0;
+    gap: 6px;
   }
   .desk-grid {
     display: flex;
@@ -1167,7 +1214,7 @@ body.briefing .dashboard-home .dock {
     padding: 17px 18px;
   }
   #workspace .projection {
-    margin-top: -6px;
+    margin-top: 0;
     gap: 12px;
   }
   #workspace .projection-body {
@@ -1181,16 +1228,12 @@ body.briefing .dashboard-home .dock {
   }
   #workspace #hero .allocation-split {
     margin: 13px 0;
-    gap: 12px;
   }
   #workspace #hero .allocation {
     font-size: 2.6rem;
   }
   #workspace #hero .asset-label {
     font-size: 0.89rem;
-  }
-  #workspace #hero .allocation-split > span + span {
-    padding-left: 22px;
   }
   #workspace .eyebrow,
   #workspace #sifModeLabel,
@@ -1223,9 +1266,6 @@ body.briefing .dashboard-home .dock {
   }
   #workspace .group-heading {
     min-height: 28px;
-  }
-  #workspace .changes .group-heading {
-    margin-block: -4px;
   }
   #workspace .changes .shift-body {
     display: flex;
@@ -1277,8 +1317,31 @@ body.briefing .dashboard-home .dock {
   .dashboard-home .dock .desk-tools {
     width: 100%;
   }
+  body .dashboard-home footer.dock {
+    gap: 4px 12px;
+  }
   .dashboard-home .dock #sync {
-    order: -1;
+    order: 0;
+  }
+  .dashboard-home .dock nav:first-of-type {
+    display: flex;
+    align-items: center;
+    gap: 4px clamp(4px, 2vw, 12px);
+    width: 100%;
+  }
+  /* Place the session utilities together, before the navigation groups. */
+  .dashboard-home .dock nav {
+    order: 1;
+  }
+  .dashboard-home .dock .release {
+    display: flex;
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    margin: 0;
+    padding-top: 6px;
   }
   #sim .presets {
     display: grid;
@@ -1579,23 +1642,6 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 }
 #workspace .context-zone #breadth {
   grid-column: auto;
-}
-@media screen and (max-width: 719px) {
-  #marketClock {
-    grid-area: 2/1/3/-1;
-    justify-self: end;
-    width: min(calc(100% - 133px), 230px);
-    justify-content: stretch;
-    justify-items: end;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #marketDay {
-    white-space: normal;
-    text-align: right;
-    line-height: 1.4;
-    text-wrap: balance;
-  }
 }
 @media print {
   .dashboard-home.container > .mast .model-chooser {

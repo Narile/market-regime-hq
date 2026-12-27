@@ -12,6 +12,7 @@ async function run() {
   const archive = await (await read(file)).arrayBuffer();
   for (const [width, mode] of [
     [390, "client"],
+    [1280, "quant"],
     [1440, "quant"],
   ]) {
     const errors = [],
@@ -32,6 +33,7 @@ async function run() {
           Response,
           DecompressionStream,
           innerWidth: width,
+          innerHeight: width === 390 ? 844 : 800,
           fetch: (p) => {
             calls.push(p);
             return Promise.resolve(new Response(archive));
@@ -148,9 +150,12 @@ async function run() {
     click("viewClient");
     assert.equal($("stressLink"), null);
     assert(d.cookie.includes("hq_view_mode=client"));
-    assert.match(
-      d.querySelector("footer").textContent,
-      /UI v6\.0\.0 · Engine v4\.6\.5/,
+    assert.deepEqual(
+      Array.from(
+        d.querySelectorAll("footer .release > span"),
+        (el) => el.textContent,
+      ),
+      ["UI v6.0.1", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");

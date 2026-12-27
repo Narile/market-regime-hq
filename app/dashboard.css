@@ -200,8 +200,8 @@ button,
     background-color 0.15s ease,
     border-color 0.15s ease;
 }
-button:hover,
-.action:hover {
+button:where(:enabled):hover,
+.action:where(:not(:disabled)):hover {
   border-color: #549aca;
   background: #213653;
 }

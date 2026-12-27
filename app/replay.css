@@ -22,20 +22,16 @@
   color: var(--on-selected);
   border-color: var(--sky);
 }
-.time-machine .mast {
-  padding-bottom: 0;
-  border: 0;
-}
 .time-machine .dashboard-home {
   gap: 18px;
 }
-.replay-strip {
+.time-machine .replay-strip {
   position: sticky;
   top: 0;
   z-index: 12;
   display: flex;
   align-items: center;
-  background: color-mix(in srgb, var(--amber) 8%, var(--panel));
+  background: color-mix(in srgb, var(--amber) 6%, var(--panel));
   color: var(--amber);
   border: 1px solid color-mix(in srgb, var(--amber) 36%, var(--line));
   padding: 9px 12px 9px 17px;
@@ -110,7 +106,8 @@
   color: var(--ink);
   font-family: inherit;
   font-weight: 540;
-  height: 41px;
+  height: auto;
+  min-height: 44px;
   margin: 0;
   white-space: nowrap;
   font-size: 0.82rem;
@@ -131,7 +128,13 @@
   border-radius: 0 9px 9px 0;
   margin-left: -1px;
 }
+.step-pair button:focus-visible,
+.step-pair button:enabled:hover {
+  position: relative;
+  z-index: 2;
+}
 .timebar button:disabled {
+  cursor: default;
   color: var(--muted);
   opacity: 0.55;
 }
@@ -158,8 +161,17 @@
   border-radius: 100px;
   color: var(--muted);
   font-size: 0.76rem;
-  height: 32px;
+  padding-inline: 12px;
   background: transparent;
+}
+@media (min-width: 991px) {
+  :root[data-theme] .bookmarks button {
+    min-height: 34px;
+  }
+}
+:root[data-theme="daylight"] :is(#dateNote, #notice) {
+  color: #92400e;
+  background: color-mix(in srgb, var(--amber) 6%, var(--bg));
 }
 #dateNote,
 #notice {
@@ -220,8 +232,7 @@
   font-size: 0.87rem;
   line-height: 1.58;
 }
-.time-machine .dock p,
-.time-machine .dock small {
+.time-machine .dock p {
   margin: 0;
   color: var(--muted);
   font-size: 0.76rem;
@@ -230,9 +241,6 @@
 .time-machine .dock p {
   flex: 1;
   min-width: min(260px, 100%);
-}
-.time-machine .dock small {
-  white-space: nowrap;
 }
 .time-machine .context-zone .tile .signal-data {
   overflow-wrap: anywhere;
@@ -297,7 +305,15 @@
   }
   .timebar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .step-pair button + button {
+    margin-left: 0;
+    border-left: 0;
+  }
+  .step-pair button {
+    min-width: 0;
+    white-space: normal;
   }
   .timebar label {
     display: none;
@@ -317,12 +333,16 @@
     padding: 0 4px;
   }
   #copyDate {
+    margin-left: 0;
+    min-width: 0;
     grid-row: 1;
     grid-column: 2;
     width: 100%;
   }
-  .replay-strip {
-    gap: 8px;
+  .time-machine .replay-strip {
+    max-height: 40dvh;
+    overflow-y: auto;
+    gap: 6px 10px;
     padding: 10px;
     display: grid;
     grid-template-columns: auto 1fr;
@@ -346,20 +366,19 @@
     min-width: 0;
     padding: 0 2px;
     font-size: 0.72rem;
-    height: 34px;
   }
   .stamp {
     font-size: 0.74rem;
     gap: 1px 4px;
   }
   .time-machine .replay-strip .read-only {
-    font-size: 0.63rem;
+    font-size: 0.69rem;
   }
   .time-machine .time-controls {
     gap: 10px;
   }
   .time-machine .dock p {
-    order: 3;
+    order: 2;
     flex-basis: 100%;
   }
   .time-machine #workspace .core-lights .driver-metric b {
@@ -376,23 +395,6 @@
   }
 }
 @media (max-width: 400px) {
-  .time-machine .identity h1 {
-    font-size: 1.04rem;
-  }
-  .time-machine .mast .identity svg {
-    width: 26px;
-    height: 26px;
-  }
-  .time-machine .mast .view-picker button {
-    font-size: 0.74rem;
-    padding-inline: 8px;
-  }
-  .time-machine .mast {
-    column-gap: 4px;
-  }
-  .time-machine .mast .view-label {
-    display: none;
-  }
   .time-machine #workspace .changes .group-heading {
     flex-wrap: wrap;
     height: auto;
@@ -405,19 +407,10 @@
   }
 }
 @media (max-width: 350px) {
-  .time-machine .mast .identity svg {
-    display: none;
-  }
   .bookmarks {
     grid-template-columns: 1fr 1fr;
   }
-  .time-machine .mast .identity h1 {
-    font-size: 0.99rem;
-  }
   .time-machine .timebar button {
     font-size: 0.7rem;
-  }
-  .time-machine .mast .view-picker button {
-    padding-inline: 6px;
   }
 }

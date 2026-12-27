@@ -4,12 +4,18 @@
 }
 .research .dashboard-home {
   gap: 18px;
-  max-width: 1144px;
 }
 .research .dashboard-home .mast {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+@media screen and (max-width: 719px) {
+  .research .dashboard-home .mast {
+    gap: 8px;
+  }
 }
 .research .lab-row {
   display: flex;
@@ -93,7 +99,7 @@
   color: var(--muted);
 }
 #periods button:hover,
-.lab-panel input:hover {
+.lab-panel input:not([type="checkbox"]):hover {
   border-color: var(--sky);
   color: var(--ink);
 }
@@ -157,7 +163,7 @@
   background: transparent;
   color: var(--muted);
   padding: 5px 13px;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 :root[data-theme] #scales [aria-pressed="true"] {
   background: var(--tile);
@@ -181,9 +187,9 @@
 }
 .series-select label {
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: 18px auto auto;
   align-items: center;
-  gap: 3px 8px;
+  gap: 2px 8px;
   font-weight: 550;
   font-size: 0.84rem;
   color: var(--muted);
@@ -200,6 +206,9 @@
   font-weight: 640;
 }
 .series-select small {
+  align-self: center;
+  line-height: 1.2;
+  white-space: nowrap;
   font-size: 0.69rem;
   font-weight: 560;
 }
@@ -224,13 +233,17 @@
   background-color: var(--curve);
   border-color: var(--curve);
 }
+:root[data-theme] .series-select input[type="checkbox"]:hover {
+  border-color: var(--curve);
+}
 :root[data-theme] .series-select input[type="checkbox"]:checked::after {
   content: "";
-  width: 5px;
-  height: 9px;
+  box-sizing: content-box;
+  width: 4px;
+  height: 8px;
   border: solid var(--on-selected, #090b0e);
-  border-width: 0 2.2px 2.2px 0;
-  transform: translateY(-1px) rotate(42deg);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
 }
 @media (forced-colors: active) {
   :root[data-theme] .series-select input[type="checkbox"] {
@@ -421,21 +434,16 @@
   display: block;
   font-size: 0.73rem;
 }
-#lab .dock nav {
-  display: flex;
-  flex-wrap: wrap;
-}
-#lab .dock a[aria-current] {
-  color: var(--sky);
+@media (max-width: 1020px) {
+  #windowLabel {
+    flex-basis: 100%;
+    padding: 0;
+    margin: 0;
+  }
 }
 @media (max-width: 820px) {
   .series-select {
     gap: 12px 20px;
-  }
-  #windowLabel {
-    width: 100%;
-    padding: 0;
-    margin: 0;
   }
   .lab-panel {
     padding: 16px;
@@ -448,7 +456,9 @@
   }
   .research-scope {
     font-size: 0.72rem;
-    border-radius: 9px;
+    border-radius: 12px;
+    line-height: 1.35;
+    text-align: center;
     padding: 6px 9px;
   }
   .lab-panel {
@@ -465,7 +475,12 @@
   #periods button {
     font-size: 0.75rem;
     min-width: 0;
-    padding: 4px;
+    padding: 6px 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.25;
     white-space: normal;
   }
   #periods button:last-child {
@@ -479,8 +494,8 @@
   }
   #windowForm input {
     width: 100%;
-    padding: 5px;
-    font-size: 0.8rem;
+    padding: 6px 10px;
+    font-size: 0.875rem;
   }
   #runWindow,
   #windowLabel {
@@ -499,17 +514,32 @@
     margin: 7px 0;
   }
   .series-select label {
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: 18px minmax(0, auto) minmax(0, 1fr) auto;
     min-height: 44px;
     font-size: 0.79rem;
-    gap: 6px;
+    gap: 4px 8px;
   }
   .series-select strong {
     grid-column: 4;
     font-size: 1rem;
   }
   .series-select small {
-    font-size: 0.66rem;
+    font-size: 0.69rem;
+    justify-self: start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Keep the floating readout inside the upper chart as series are added. */
+  #cursorNote {
+    width: min(220px, calc(100% - 12px));
+    padding: 8px 10px;
+    font-size: 0.72rem;
+    transform: translateY(-50%);
+  }
+  #cursorNote div {
+    grid-template-columns: 1fr auto 52px;
+    gap: 4px;
+    margin-top: 4px;
   }
   .regime-key {
     font-size: 0.68rem;
@@ -528,26 +558,24 @@
     line-height: 1.4;
   }
   .lab-panel :is(th, td) {
-    padding: 9px 2px;
-    overflow-wrap: anywhere;
+    padding: 8px 3px;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
   #stats :is(th, td):first-child {
-    width: 28%;
+    width: 31%;
   }
-  #changes table {
-    table-layout: auto;
+  #changes :is(th, td):nth-child(-n + 2) {
+    width: 24%;
   }
-  #changes :is(th, td) {
-    width: 25%;
+  #changes :is(th, td):nth-child(3) {
+    width: 22%;
+  }
+  #changes :is(th, td):nth-child(4) {
+    width: 30%;
   }
   #changes small {
-    font-size: 0.64rem;
-  }
-  #lab .dock nav {
-    gap: 3px;
-  }
-  #lab .dock nav a {
-    padding-inline: 4px;
+    font-size: inherit;
   }
 }
 #benchmarkFlag {

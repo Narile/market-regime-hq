@@ -23,6 +23,7 @@ async function check() {
       beforeParse(w) {
         if (client) w.localStorage.setItem("hq_view_mode", "client");
         w.innerWidth = width;
+        w.innerHeight = width === 390 ? 844 : 800;
         w.fetch = (p) => {
           requests.push(p);
           return get(p);
@@ -49,9 +50,12 @@ async function check() {
     assert.equal($("periods").children.length, 7);
     assert.equal($("stats").rows.length, 8);
     assert.equal($("switchLog").open, false);
-    assert.match(
-      d.querySelector("footer").textContent,
-      /UI v6\.0\.0 · Engine v4\.6\.5/,
+    assert.deepEqual(
+      Array.from(
+        d.querySelectorAll("footer .release > span"),
+        (el) => el.textContent,
+      ),
+      ["UI v6.0.1", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
@@ -318,7 +322,7 @@ async function check() {
     w.close();
   }
   await open(390, true);
-  for (const width of [390, 1440]) await open(width);
+  for (const width of [390, 1280, 1440]) await open(width);
 }
 check().catch((e) => {
   console.error(e);

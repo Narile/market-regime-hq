@@ -52,7 +52,7 @@ async function check() {
     ])
       for (const fg of inks)
         samples.push([bg, fg, ratio(token(bg), token(fg))]);
-    const banner = name === "daylight" ? "#6032a0" : "#d5bcff";
+    const banner = token("sandbox-fg");
     samples.push(["bg-card", "sandbox", ratio(token("bg-card"), banner)]);
     for (const [bg, fg, n] of samples)
       assert(n >= 4.5, name + " " + bg + "/" + fg + " " + n);

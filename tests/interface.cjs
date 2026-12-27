@@ -44,7 +44,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     errors.push(e.message);
     console.error(e.message.slice(0, 230));
   });
-  for (const width of [390, 768, 1200, 1440]) {
+  for (const width of [390, 768, 1200, 1280, 1440]) {
     let networkCalls = 0;
     let shortHistory = false;
     let clip = "",
@@ -60,6 +60,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       beforeParse(w) {
         w.scrollTo = () => {};
         w.innerWidth = width;
+        w.innerHeight = width === 390 ? 844 : 800;
         w.fetch = (p, o) => {
           networkCalls++;
           return shortHistory && p.startsWith("/api/chart/CORE_TREND")
@@ -143,7 +144,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.0.0Engine v4.6.5",
+      "UI v6.0.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -461,7 +462,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.0.0Engine v4.6.5",
+      "UI v6.0.1Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -516,7 +517,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.0.0"), true);
+    assert.equal(d.title.endsWith("v6.0.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

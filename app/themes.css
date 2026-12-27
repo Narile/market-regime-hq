@@ -147,11 +147,11 @@
 }
 :root,
 [data-choice="original"] {
-  --swatches: #142b47 45%, #74d2ff 45% 73%, #55e2b4 73%;
+  --swatches: #0c131a 45%, #76d5df 45% 73%, #68d6ab 73%;
 }
 :root[data-theme="daylight"],
 [data-choice="daylight"] {
-  --swatches: #fff 45%, #2981b3 45% 73%, #15803d 73%;
+  --swatches: #f7f8f6 45%, #06647b 45% 73%, #09643f 73%;
 }
 :root[data-theme="kyoto-jade"],
 [data-choice="kyoto-jade"] {
@@ -276,7 +276,7 @@
   color: var(--sky);
   border-color: color-mix(in srgb, var(--sky) 22%, var(--line));
 }
-[data-theme]:not([data-theme="original"]) :where(button, .action):hover {
+[data-theme]:not([data-theme="original"]) :where(button:enabled, .action:not(:disabled)):hover {
   border-color: var(--sky);
   background-color: var(--sky-bg);
 }

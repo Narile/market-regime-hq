@@ -55,7 +55,7 @@ async function run() {
   const errors = [];
   const receipts = () =>
     db.prepare("SELECT COUNT(*) n FROM journal465").get().n;
-  for (const width of [390, 1440]) {
+  for (const width of [390, 1280, 1440]) {
     const log = new VirtualConsole();
     log.on("jsdomError", (e) => errors.push(e.message));
     let online = false,
@@ -68,6 +68,7 @@ async function run() {
       virtualConsole: log,
       beforeParse(w) {
         w.innerWidth = width;
+        w.innerHeight = width === 390 ? 844 : 800;
         w.AbortSignal = AbortSignal;
         w.Date.now = Date.now;
         w.HTMLElement.prototype.scrollIntoView = () => {};
@@ -375,7 +376,7 @@ async function run() {
   assert.match(replay, /As of /);
   done(15, "Pinned historical date, navigation tested by replay-ui");
   assert.match(html, /min-height:\s*44px/);
-  assert.match(html, /max-width:\s*370px/);
+  assert.match(html, /max-width:\s*420px/);
   console.log(
     "18 Keyboard & CSS checks only. Device zoom and rendered overflow pending.",
   );

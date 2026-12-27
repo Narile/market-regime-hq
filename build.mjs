@@ -343,7 +343,7 @@ const replayPage = file("replay")
     component('<div class="view-picker"', "</header>"),
   )
   .replace("{{themePicker}}", () =>
-    component('<div id="themePicker">', '<a id="replayLink"'),
+    component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("{{workspace}}", () =>
     component('<div class="desk-grid"', '<p id="briefEvidence">')
@@ -373,7 +373,7 @@ const stressPage = file("stress")
     component('<div class="view-picker"', "</header>"),
   )
   .replace("{{themePicker}}", () =>
-    component('<div id="themePicker">', '<a id="replayLink"'),
+    component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("/*STRESS_JS*/", () =>
     read("app/stress.js").replaceAll("</script", "<\\/script"),

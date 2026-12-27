@@ -1,7 +1,25 @@
 /* Shadow desk. Inherit all four palettes, including high contrast focus. */
-.dashboard-home .mast {
-  gap: 12px;
-  flex-wrap: wrap;
+@media screen and (min-width: 960px) {
+  .dashboard-home .mast {
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+}
+/* Keep the view control beside the brand at small desktop widths. */
+@media screen and (min-width: 960px) and (max-width: 1100px) {
+  :root[data-view-mode="quant"] .mast:has(#sandboxShortcut) {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    gap: 6px 12px;
+  }
+  #sandboxShortcut {
+    justify-self: start;
+  }
+  .mast:has(#sandboxShortcut) #marketClock {
+    grid-area: 2/1/3/-1;
+    display: flex;
+    gap: 16px;
+  }
 }
 #marketClock {
   display: grid;
@@ -11,10 +29,9 @@
   line-height: 1.25;
 }
 #marketClock #eodStatus {
-  font-size: 0.77rem;
-  white-space: normal;
+  white-space: nowrap;
   margin: 0;
-  gap: 5px;
+  gap: 6px;
   text-align: end;
 }
 #marketClock #eodStatus::after {
@@ -83,10 +100,15 @@
   font-variant-numeric: tabular-nums;
 }
 :root[data-theme] #livingText button {
-  display: inline-block;
+  display: inline;
+  min-height: 0;
+  min-width: 0;
   max-width: 100%;
   vertical-align: baseline;
-  padding: 0 2px;
+  line-height: inherit;
+  padding: 2px 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   color: var(--ink);
   font-size: inherit;
   text-decoration: underline;
@@ -127,16 +149,25 @@
 #disputeNotice {
   color: var(--red);
 }
-:root[data-theme] #sandboxBanner {
-  color: #d5bcff;
-  border-color: #bd93ff;
+:root[data-theme="original"] {
+  --sandbox-fg: #f0bb64;
+  --sandbox-border: #f0bb64;
 }
-:root[data-theme="daylight"] #sandboxBanner {
-  color: #6032a0;
-  border-color: #764bb9;
+:root[data-theme="daylight"] {
+  --sandbox-fg: #6032a0;
+  --sandbox-border: #764bb9;
 }
-#workspace .changes .group-heading {
-  height: auto;
+:root[data-theme="kyoto-jade"] {
+  --sandbox-fg: #f5c451;
+  --sandbox-border: #f5c451;
+}
+:root[data-theme="ultraviolet"] {
+  --sandbox-fg: #d5bcff;
+  --sandbox-border: #bd93ff;
+}
+#sandboxBanner {
+  color: var(--sandbox-fg, var(--amber));
+  border-color: var(--sandbox-border, var(--amber));
 }
 #workspace .bench-tabs button {
   justify-content: center;
@@ -162,13 +193,6 @@
 }
 #workspace #livingText button {
   font-variant-numeric: tabular-nums;
-}
-#workspace .changes #caseView button:disabled {
-  text-decoration: none;
-  color: var(--muted);
-}
-#workspace .bench-panel button:disabled {
-  opacity: 1;
 }
 #marketNotice {
   margin: 6px 0;
@@ -203,10 +227,11 @@
   border-color: currentColor;
   background: var(--raised);
 }
-#workbench button:disabled {
+:root[data-theme] #workbench button:disabled {
   cursor: default;
-  opacity: 1;
-  text-decoration: line-through;
+  opacity: 0.6;
+  color: var(--muted);
+  text-decoration: none;
 }
 #workbench table {
   width: 100%;
@@ -262,15 +287,17 @@
   gap: 6px;
   padding: 10px;
   background: var(--tile);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 .scenario-pair strong {
   display: block;
   font-size: 1rem;
-  color: var(--green);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .scenario-pair > div + div strong {
-  color: var(--amber);
+  color: var(--sky);
 }
 #workbench #caseNote {
   font-size: 0.78rem;
@@ -286,7 +313,10 @@
 #caseView output {
   font-weight: 650;
 }
-#workbench input[type="range"] {
+:root[data-theme] #workbench input[type="range"] {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
   width: 100%;
   accent-color: var(--sky);
   margin: 0;
@@ -327,7 +357,7 @@
   }
 }
 :root[data-theme] .committee-sheet {
-  width: min(600px, 100%);
+  width: min(600px, calc(100% - 24px));
   max-height: 90dvh;
   height: max-content;
   inset: 0;
@@ -336,7 +366,7 @@
   border-radius: 16px;
 }
 .proof-sheet::backdrop {
-  background: #05091080;
+  background: var(--veil, #05091080);
 }
 .proof-sheet header {
   position: sticky;
@@ -378,7 +408,7 @@
   padding-top: 18px;
   font-size: 0.92rem;
 }
-:root[data-theme] .proof-content button {
+:root[data-theme] .committee-sheet .proof-content > button:first-child {
   background: var(--sky);
   color: var(--on-selected);
   padding: 10px 16px;
@@ -397,27 +427,12 @@ body:has(.proof-sheet[open]) {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-.time-machine .replay-strip {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  background: var(--panel);
-}
 @media (min-width: 981px) {
   body:not(.time-machine) #workspace {
     grid-template-columns: minmax(0, 1.65fr) minmax(380px, 1fr);
   }
 }
 @media (max-width: 980px) {
-  #sandboxShortcut {
-    grid-area: 3/1;
-    justify-self: start;
-  }
-  #marketClock {
-    grid-area: 2/2;
-    max-width: 100%;
-    align-self: center;
-  }
   #workspace .brief-line {
     flex-wrap: wrap;
     gap: 2px;
@@ -427,20 +442,41 @@ body:has(.proof-sheet[open]) {
     padding-block: 6px 10px;
   }
   #workspace #committee {
-    padding: 0 4px;
-    border: 0;
+    padding: 0 10px;
+    border: 1px solid var(--line);
   }
 }
-@media (max-width: 719px) {
+@media screen and (max-width: 959px) {
+  #sandboxShortcut {
+    grid-area: 3/1/4/-1;
+    justify-self: start;
+  }
+}
+@media screen and (max-width: 719px) {
+  /* Only the long verified Advisor label needs a dedicated row. */
+  :root[data-view-mode="quant"] #marketClock:has(.green:not([hidden])) {
+    display: contents;
+  }
+  :root[data-view-mode="quant"] #marketClock:has(.green:not([hidden])) #marketDay {
+    grid-area: 2/2/3/-1;
+    justify-self: end;
+  }
+  :root[data-view-mode="quant"] #marketClock #eodStatus.green {
+    grid-area: 3/1/4/-1;
+    justify-self: start;
+    justify-content: flex-start;
+    text-align: left;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .mast:has(#eodStatus.green:not([hidden])) #sandboxShortcut {
+    grid-row: 4;
+  }
   #workspace #hero {
     order: -2;
   }
   #workspace .living {
     order: -1;
-  }
-  #workspace #hero .dates {
-    display: flex;
-    gap: 5px;
   }
   #workspace #targetCaveat {
     flex-basis: 100%;
@@ -454,61 +490,35 @@ body:has(.proof-sheet[open]) {
   #workspace .group-heading {
     flex-wrap: wrap;
   }
-  #marketClock #eodStatus {
-    max-width: 100%;
-    font-size: 0.75rem;
-  }
   #sandboxBanner {
     font-size: 0.77rem;
     gap: 2px;
     padding: 8px 12px;
   }
-  .mast .view-picker button {
-    padding-inline: 7px;
-  }
 }
-@media (max-width: 370px) {
-  .dashboard-home .mast,
-  .time-machine .mast {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .dashboard-home .mast > * {
-    max-width: 100%;
-    margin: 0 auto 0 0;
-  }
+/* Shared compact controls. Keep the hero split and mobile replay grids intact. */
+@media screen and (max-width: 420px) {
   #workspace .core-lights,
-  #workspace #hero .allocation-split {
+  #workspace .bench-tabs {
     grid-template-columns: minmax(0, 1fr);
-  }
-  #workspace
-    :is(.allocation-heading, .steps, .bench-tabs, .driver-header, .boundary) {
-    display: flex;
-    flex-wrap: wrap;
   }
   #workspace .bench-tabs {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
-  #workspace :is(.tile, .projection, #hero, .bench-panel) {
-    padding-inline: 8px;
+  :root[data-theme] #workbench .bench-tabs button {
+    padding: 8px 10px;
+    text-align: left;
+    justify-content: flex-start;
   }
-  #workspace :is(span, strong, b, button, label, div),
-  .dashboard-home .mast h1 {
-    overflow-wrap: anywhere;
-    white-space: normal;
-    min-width: 0;
-  }
-  #workspace .context-zone .tile {
-    display: flex;
-    flex-direction: column;
-    align-items: start;
+  #workspace :is(.steps, .driver-header, .boundary) {
+    flex-wrap: wrap;
   }
   #workspace #workbench table {
     table-layout: fixed;
   }
   #workspace #workbench :is(td, th) {
     padding-inline: 1px;
+    overflow-wrap: break-word;
   }
   .proof-sheet header {
     padding: 10px;
@@ -517,25 +527,6 @@ body:has(.proof-sheet[open]) {
   .dashboard-home #modes {
     min-width: 0;
     width: min(250px, 90vw);
-  }
-  .dashboard-home .mast #policyToggle {
-    white-space: normal;
-    flex-wrap: wrap;
-  }
-  .time-machine .replay-strip {
-    flex-wrap: wrap;
-    max-height: 40dvh;
-    overflow-y: auto;
-  }
-  .time-machine :is(.history-model, .timebar, .step-pair) {
-    display: flex;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
-  .dashboard-home :is(button, a, input, select, nav) {
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
   .proof-sheet .proof-content {
     padding: 10px;

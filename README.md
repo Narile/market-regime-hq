@@ -1,8 +1,18 @@
-# Market Regime HQ · UI v6.0.0
+# Market Regime HQ · UI v6.0.1
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
-Publish completed owner-requested changes directly to the existing site. Record a recovery point before each release. The standing release policy in EXECUTIVE-MANDATE.md supersedes release holds in historical notes. For v6.0.0, restore saved Sites version 31 to return to v5.2.2 without restoring the database.
+Publish completed owner-requested changes directly to the existing site. Record a recovery point before each release. The standing release policy in EXECUTIVE-MANDATE.md supersedes release holds in historical notes.
+
+## v6.0.1
+
+This visual update aligns the header, cards, briefing, workbench, replay controls and Stress Test Lab across all four themes. Engine v4.6.5 and the market data contracts remain unchanged.
+
+To revert v6.0.1, redeploy saved Sites version 32 (`appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_d07c2ea76d948191a5548b4cff6424bb`), Git tag `v6.0.0` at `c9b72ee05448c252aea94b659dcaaaf252d71881`. Retain the live database and schedules.
+
+## v6.0.0
+
+For v6.0.0, restore saved Sites version 31 to return to v5.2.2 without restoring the database.
 
 The living brief links to dated evidence. Advisor view adds a decision workbench and an isolated scenario sandbox. Committee exports stay pinned to the displayed reading. Month-End governs and Low-Turnover remains a comparison. Engine v4.6.5 is unchanged.
 
