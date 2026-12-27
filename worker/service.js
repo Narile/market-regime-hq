@@ -124,6 +124,18 @@ async function route(request, env, ctx, now, clock = () => now) {
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
   const lab = p.replace(/\/+$/, "");
+  // Advisor-only, read-only extension of the embedded v6.0.2 lookbacks.
+  // Send only captures after the seed. No market requests or settlement.
+  if (p === "/api/projection-history") {
+    if (!get) return send({ error: "Read only." }, 405);
+    if (stressClient(request, url)) return send({ error: "Advisor view required." }, 403);
+    const { through, archive } = await archivedFile(db);
+    const stream = new Response(archive).body.pipeThrough(new DecompressionStream("gzip"));
+    const data = await new Response(stream).json();
+    const captures = data.captured.filter(row => row.day > initial.day)
+      .map(({inputs: {day,spy,hyg,lqd}}) => ({day,spy,hyg,lqd}));
+    return send({ engine:data.version, through, captures });
+  }
   if (lab === "/stress-test" || lab === "/api/stress-test") {
     const api = lab.startsWith("/api/");
     const headers = { ...safeHeaders, Vary: "Cookie" };

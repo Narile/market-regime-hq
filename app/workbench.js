@@ -117,6 +117,7 @@ const workbench = (() => {
   function renderCase() {
     if (!base) return;
     const result = scenarioResult(base, edits);
+    forward.render(base, fresh, edits, allowed(fresh));
     $("baseValue").textContent = base.r.projected_share_pct + "% projected";
     $("hypoValue").textContent = result.hypo_target_pct + "% equity";
     $("caseNote").textContent =
@@ -145,6 +146,7 @@ const workbench = (() => {
   }
   function select(n) {
     if (n === 2 && !base && !allowed(fresh)) return;
+    const entering = n === 2 && tab !== n;
     tab = n;
     for (const [idx, k] of tabs.entries()) {
       $(k + "View").hidden = idx !== tab;
@@ -155,7 +157,9 @@ const workbench = (() => {
     if (n === 2) {
       base ??= fresh;
       renderCase();
+      if (entering) $("workbench").scrollIntoView({ block: "start" });
     } else {
+      forward.clear();
       base = null;
       edits = { spy: 0, credit: 0 };
       undo = [];
@@ -182,8 +186,7 @@ const workbench = (() => {
     });
     $("sandboxShortcut").onclick = () => {
       select(2);
-      $("caseTab").focus();
-      $("workbench").scrollIntoView({ block: "center" });
+      $("caseTab").focus({ preventScroll: true });
     };
     $("exitSandbox").onclick = () => {
       select(0);

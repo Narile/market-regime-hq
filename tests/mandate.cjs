@@ -159,6 +159,23 @@ async function run() {
           assert.match($("eodStatus").getAttribute("aria-label"), /Yahoo .*Tiingo/);
           assert.equal(!!$("workbench"), !plain);
           assert.equal(!!$("sandboxShortcut"), !plain);
+          if (plain) {
+            assert.equal($("rolloff"), null);
+          } else {
+            $("sandboxShortcut").click();
+            assert.match(txt("forwardHead"), /Active target0% equityNext reviewDec 31, 2026/);
+            assert.match(txt("forwardHead"), /Scenario projection only/);
+            assert.deepEqual(Array.from($("rolloff").querySelectorAll("tbody tr"),row=>Array.from(row.cells,c=>c.textContent)),[
+              ["Dec 24Observed","+0.43%","−54.18 bp","Outside band"],
+              ["Dec 28","+0.38%","−43.66 bp","Outside band"],
+              ["Dec 29","+0.33%","−22.79 bp","Outside band"],
+              ["Dec 30","+0.28%","−12.89 bp","Near tie"],
+              ["Dec 31Month-end","+0.23%","−4.89 bp","Near tie"]
+            ]);
+            assert.doesNotMatch(txt("briefEvidence"),/Forward month|Near tie|−4.89/);
+            $("exitSandbox").click();
+            assert.equal(txt("rolloff"), "");
+          }
           if (plain) assert.doesNotMatch(txt("livingText"), /%|bp|DMA|T11|C06/);
           const buttons = d.querySelectorAll("[data-proof]");
           assert.equal(buttons.length, 5);

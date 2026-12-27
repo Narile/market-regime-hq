@@ -1,8 +1,16 @@
-# Market Regime HQ · UI v6.0.2
+# Market Regime HQ · UI v6.1.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 Publish completed owner-requested changes directly to the existing site. Record a recovery point before each release. The standing release policy in EXECUTIVE-MANDATE.md supersedes release holds in historical notes.
+
+## v6.1.0
+
+Open Advisor → Sandbox. The active Month-End target and next review stay separate from the session projection. The observed row uses the frozen reading. Each following NYSE close rolls the average and dividend-adjusted anchors by one session. The optional SPY shock is a single level change from the first future close, held flat thereafter. The credit slider is a constant spread adjustment to each future row. Review uses unrounded values within ±15 bp. Comparison mode, missing closes, disputed feeds and new readings awaiting rebase suppress the forward table.
+
+The seed includes 200 SPY observations and 64 adjusted credit levels from the verified archive with the captured start/end anchors. For newer closes, the read-only Advisor route /api/projection-history supplies only the subsequent archive captures. Each total-return level is the level 63 sessions earlier times one plus that capture’s return. No new vendor, live allocation path, persistence or execution mechanism is involved.
+
+Rollback to UI v6.0.2 with Sites version 35 (appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_c0d26db0d6788191829ffa0372f3c5b8), Git tag v6.0.2, commit b6dbe7f964023e415e06f32481744236bb89d43f. Redeploy the saved version to the same project, retaining the database, bindings, schedules and immutable ledger.
 
 ## v6.0.2
 

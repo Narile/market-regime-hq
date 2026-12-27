@@ -92,13 +92,17 @@
     <div id="deltaView" role="tabpanel" aria-labelledby="deltaTab"><div id="diff"></div></div>
     <div id="ruleView" role="tabpanel" aria-labelledby="ruleTab" hidden></div>
     <div id="caseView" role="tabpanel" aria-labelledby="caseTab" hidden>
-      <div class="scenario-pair" aria-live="polite"><div>Verified Baseline<strong id="baseValue"></strong></div><div>Hypothetical Month-End<strong id="hypoValue"></strong></div></div>
+      <div class="scenario-settings">
+      <div id="forwardHead"></div>
+      <div class="scenario-pair" aria-live="polite"><div>Verified Baseline<strong id="baseValue"></strong></div><div>Today with edits<strong id="hypoValue"></strong></div></div>
       <p id="caseNote"></p>
       <label for="spyMove">SPY price move <output id="spyAmount" for="spyMove"></output></label>
       <input id="spyMove" type="range" min="-8" max="8" value="0" step="0.01">
       <label for="creditMove">Credit spread shift <output id="creditAmount" for="creditMove"></output></label>
       <input id="creditMove" type="range" min="-100" max="100" value="0" step="0.1">
       <div class="case-actions"><button id="undoCase">Undo Step</button><button id="resetCase">Reset Baseline</button><button id="rebaseCase" hidden>Rebase to new close</button></div>
+      </div>
+      <div id="rolloff" aria-live="polite"></div>
     </div>
   </div></section>
   <section aria-labelledby="context-title" class="signal-group context-zone">

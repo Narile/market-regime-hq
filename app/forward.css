@@ -1,0 +1,137 @@
+#workspace #workbench :is(#forwardHead, #rolloff) {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  line-height: 1.4;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+#forwardHead {
+  margin: 12px 0 16px;
+}
+.roll-status,
+.roll-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.roll-status strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.roll-status span:last-child {
+  text-align: right;
+}
+#forwardHead p {
+  margin: 10px 0 0;
+  border-left: 3px solid var(--sandbox-fg);
+  padding: 4px 10px;
+  color: var(--sandbox-fg);
+  font-weight: 550;
+}
+#rolloff {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.roll-title h3 {
+  font-size: 0.95rem;
+  margin: 0;
+  font-weight: 650;
+  color: var(--ink);
+}
+.roll-title strong {
+  color: var(--sky);
+  font-size: 1.05rem;
+}
+#rolloff .roll-caption {
+  margin: 6px 0 12px;
+}
+#rolloff .roll-method {
+  font-size: 0.8rem;
+  margin: 12px 0 2px;
+}
+.roll-table {
+  max-height: 20rem;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.roll-table:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+#workspace #workbench #rolloff table {
+  table-layout: auto;
+  overflow-wrap: normal;
+}
+#workspace #workbench #rolloff :is(th, td) {
+  white-space: nowrap;
+  padding: 9px 2px;
+  font-size: 0.85rem;
+  overflow-wrap: normal;
+  color: var(--ink);
+  font-weight: 500;
+}
+#workspace #workbench #rolloff thead th {
+  position: sticky;
+  top: 0;
+  background: var(--tile);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+#workspace #workbench #rolloff tr > :first-child {
+  padding-left: 5px;
+}
+#workspace #workbench #rolloff tr > :last-child {
+  padding-right: 5px;
+}
+#rolloff tbody tr:last-child {
+  background: var(--tile);
+}
+#rolloff th small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+#rolloff .roll-tie {
+  font-weight: 650;
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sandbox-fg) 7%, var(--panel));
+  color: var(--sandbox-fg);
+}
+@media (max-width: 480px) {
+  #workspace #workbench #rolloff :is(th, td) {
+    font-size: 0.8rem;
+  }
+  #workspace #workbench #rolloff td:last-child {
+    white-space: normal;
+  }
+}
+#workspace #workbench:has(#caseView:not([hidden])) {
+  scroll-margin-top: 6rem;
+}
+
+/* Only an open Sandbox spans the desk. Keep its controls alongside its result. */
+@media screen and (min-width: 840px) {
+  #workspace:has(#caseView:not([hidden]))
+    :is(#dashboard > .signal-group, #workbench) {
+    grid-column: 1 / -1;
+  }
+  #workspace #caseView:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.23fr);
+    gap: 0 24px;
+    align-items: start;
+    padding: 6px 6px 12px;
+  }
+  #workspace #rolloff {
+    padding: 8px 0 0 24px;
+    margin: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}

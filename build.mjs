@@ -83,7 +83,7 @@ const file = (name) => {
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css")
-        : "\n" + read("app/briefing.css"))
+        : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
     : name === "report"
       ? css + "\n" + read("app/file-audit.css")
       : css;
@@ -167,6 +167,24 @@ const clientSpec = {
   core_governance: { execution_modes: spec.core_governance.execution_modes },
 };
 const research = json("app/research.json");
+// Inline just the initial trailing window. No live-page archive download.
+const daily = json("seed/history_daily_v465.json");
+const forwardSeed = {
+  day: daily.days.at(-1),
+  spy: daily.spy.slice(-200),
+  hyg: daily.hyg_adj.slice(-64),
+  lqd: daily.lqd_adj.slice(-64),
+};
+// The captured close has priority over later archive revisions at the two
+// observation anchors. Intermediate sessions stay on the archived series.
+for (const key of ["hyg", "lqd"]) {
+  const anchor = initial.diagnostics.credit[key.toUpperCase()];
+  forwardSeed[key][0] = anchor.start_adj;
+  forwardSeed[key][63] = anchor.end_adj;
+}
+if (forwardSeed.day !== initial.day ||
+    daily.days.slice(-200).join() !== sessions.filter(([d]) => d <= initial.day).slice(-200).map(([d]) => d).join())
+  throw Error("Projection calendar mismatch");
 const pageScript =
   "(()=>{'use strict';const spec=" +
   JSON.stringify(clientSpec) +
@@ -198,6 +216,8 @@ const pageScript =
   "\n" +
   read("app/briefing.js") +
   "\n" +
+  "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
+  read("app/forward.js") + "\n" +
   read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +

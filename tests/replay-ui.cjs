@@ -155,7 +155,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.0.2", "Engine v4.6.5"],
+      ["UI v6.1.0", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
