@@ -1,4 +1,21 @@
-# Market Regime HQ v4.8.2-hardened · Yahoo Finance and Tiingo
+# Market Regime HQ v5.0.0
+
+The source branch is `redesign/v5.0.0`. The starting release was Sites version 22, with the v4.8.1 tear-sheet interface on v4.8.2-hardened. The annotated tag `v4.8.1-pre-redesign` captures that combination. v5.0.0 keeps the v4.6.5 engine. Earlier dated entries below describe prior releases.
+
+## Local review
+
+Use Node 24. Run `npm run dev` and open `http://localhost:8787/?mode=quant` or `/?mode=client`. The preview creates an isolated SQLite database with its own seals. Production history stays on the hosted site. Use an empty environment for offline checks. Optional live provider credentials belong exclusively in the server environment. No key is required to build or run fixture tests.
+
+Run `npm install --ignore-scripts` to install the test-only DOM dependency, then `npm test`, `npm run test:ui` and `node tests/themes.cjs`. The historical input signatures, baseline commit and allocation pairs are in `evidence/parity482.json`. Check the package and deployment calendar with `node scripts/check-deploy.mjs`. To restore the tagged source in a separate directory use `git worktree add --detach ../hq-rollback v4.8.1-pre-redesign`. Restore the site version separately, preserving the live ledger and receipts.
+
+## Data boundaries
+
+The dashboard uses the validated server snapshot for all live signals, allocations, watch states and calendar points. A passive GET /api/decision-history reads the last 63 chart observations plus journal rows within the five-year chart horizon, keyed by the verified chain head. The interface keeps missing readings blank and identifies reconstructed chart comparisons. Historical drivers never set an allocation. The existing chart routes load up to 1,260 sessions on demand. The sources and units appear beside the two-date readout.
+
+The Month-End model and Low-Turnover sleeve have separate decision timelines. Only the owner can change which policy governs. Simulation changes stay in browser memory. A model effective time assumes execution. Independent holdings and broker fills are unavailable. The deployment freeze remains in force from Dec 29, 2026 at midnight ET through Jan 4, 2027 at 4 pm ET.
+
+The self-hosted Inter Latin variable font comes from @fontsource-variable/inter 6.0.0. Its SIL Open Font License is in client/Inter-OFL.txt.
+
 
 This release serves a single responsive PWA on the existing public site. It uses the v4.6 rules updated by the v4.6.1 handoff in seed/spec.json, a shared JavaScript calculator for the site and simulator, and the existing D1 database. The service worker keeps the existing registration URL for installed copies. The browser package does not need credentials.
 

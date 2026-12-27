@@ -2,9 +2,9 @@
   "spec_name": "Market Regime Super-Composite HQ",
   "version": "4.6.5",
   "engineVersion": "v4.6.5",
-  "uiVersion": "v4.8.1-tearsheet",
-  "releaseVersion": "v4.8.2-hardened",
-  "release_date": "2026-12-26",
+  "uiVersion": "v5.0.0",
+  "releaseVersion": "v5.0.0",
+  "release_date": "2026-12-27",
   "baseline_snapshot_date": "2026-12-24",
   "status": "Protocol v2.13 Institutional Release Specification (Commercial Dual-Vendor & Sealed-Exam Pruned)",
   "changelog_v46": [

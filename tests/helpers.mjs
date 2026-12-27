@@ -28,6 +28,7 @@ const api = Function(
       "audit",
       "ledger",
       "launch",
+      "decision-reference",
       "service",
     ]
       .map((k) => read("worker/" + k + ".js"))

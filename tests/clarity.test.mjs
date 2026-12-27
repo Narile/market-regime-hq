@@ -140,7 +140,7 @@ test("Stale simulations, outages, older gaps, holds and invalid decisions are ne
   assert.equal(clock(invalid, now).waiting, false);
   assert.equal(
     displayWarning("DATA QUARANTINED — INVALID PAYLOAD · C06 XLK date", true),
-    "DATA QUARANTINED — INVALID PAYLOAD · Sector Breadth XLK date",
+    "DATA QUARANTINED — INVALID PAYLOAD · Sector Breadth Washout XLK date",
   );
   assert.equal(
     readerText("ACTIVE (63d) · NEUTRALIZED BY T65"),

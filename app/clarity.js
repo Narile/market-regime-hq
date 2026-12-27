@@ -1,10 +1,10 @@
 // Presentation only. The engine supplies the decision, projection and NYSE clock.
 const settlingText = "Awaiting Market Close Lock — Hold Current Allocation";
 const signalNames = {
-  move: "Cross-Asset Volatility Stress",
-  gate: "10-Year Treasury Yield Trend",
-  breadth: "Sector Breadth",
-  calendar: "Election Cycle Seasonality",
+  move: "Volatility Divergence (VIX/MOVE)",
+  gate: "10-Year Rate Stress",
+  breadth: "Sector Breadth Washout",
+  calendar: "Calendar Seasonality",
 };
 function readerText(value) {
   return String(value)

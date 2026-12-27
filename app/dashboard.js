@@ -34,7 +34,7 @@ const presets = [
   "Fail + Rate Stress",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:482:verified";
+const storeKey = "regime:500:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -87,15 +87,22 @@ function eodLabel(data) {
 function renderEod() {
   const el = $("eodStatus");
   el.hidden = false;
-  const verified = eod?.state === "verified";
+  const verified = eod?.state === "verified" && !current?.withheld;
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? "Verified · " + shortDate(eod.day) + " Close"
-    : eodLabel(eod);
+    ? "Verified"
+    : eod?.state === "checking"
+      ? "Checking"
+      : eod?.state === "warning"
+        ? "Review data"
+        : "Unverified";
   el.setAttribute(
     "aria-label",
-    el.textContent + " · Inspect market data and ledger",
+    el.textContent +
+      " · " +
+      readerText(el.dataset.sourceLabel) +
+      " · Inspect market data and ledger",
   );
   el.title = el.getAttribute("aria-label") + " · " + feedScope();
   el.replaceChildren(
@@ -169,6 +176,14 @@ function warningBar(v) {
   const w = $("warnings");
   w.hidden = !v.warnings.length;
   w.innerHTML = v.warnings
+    .filter(
+      (t) =>
+        !bundle?.hold ||
+        !(
+          t === bundle.hold.message ||
+          t.startsWith("STALE — NEW LOCKS SUSPENDED · 0 missed")
+        ),
+    )
     .map(
       (t) =>
         '<div class="warning' +
@@ -195,7 +210,11 @@ function context() {
     return;
   }
   const v = current;
-  if (clientView()) return clientContext(v);
+  if (clientView()) {
+    clientContext(v);
+    prependContext(v);
+    return;
+  }
   $("dialogContext").innerHTML =
     (v.warnings.length
       ? '<div class="amber">' +
@@ -214,6 +233,7 @@ function context() {
     esc(v.decision.decision_date_et) +
     " · Next decision " +
     esc(v.decision.next_decision_date_et);
+  prependContext(v);
 }
 // Cards format the current view only. A tap opens the same values and their provenance.
 function signalCard(title, status, line, primary = "") {
@@ -242,7 +262,7 @@ function t11Card(s, r) {
   const state =
     r.move_status === T11_NEUTRALIZED ? "NEUTRALIZED BY RATES" : "ACTIVE";
   return signalCard(
-    "Volatility Stress",
+    "Volatility Divergence (VIX/MOVE)",
     badge(
       active
         ? state + " · " + r.t11SessionsRemaining + "d"
@@ -279,6 +299,8 @@ function allocationText(d) {
 }
 function render() {
   if (!bundle) {
+    $("workspace").hidden = true;
+    if (quarantineReason) $("marketDay").textContent = "No verified reading";
     if (quarantineReason) {
       $("loading").hidden = true;
       $("hero").hidden = $("dashboard").hidden = true;
@@ -350,54 +372,11 @@ function render() {
   waitingForClose = settlingClose(v, bundle, now(), sim);
   warningBar(v);
   renderAllocation(v);
-  const pass = (v) => badge(v ? "PASS" : "FAIL", v ? "green" : "red");
-  $("trend").innerHTML = signalCard(
-    "Equity Trend",
-    pass(r.trend),
-    ep ? "126-day pass rate" : "S&P 500 vs. 200-day avg",
-    ep ? fmt(s.epPct, 1) + "%" : pct(r.trend_diff),
-  );
-  $("credit").innerHTML = signalCard(
-    "Credit Health",
-    pass(r.credit),
-    s.ratioInput ? "Test ratio vs. trend" : "HYG vs. LQD 63-day spread",
-    signed(r.credit_bps, 0) + " bps",
-  );
-  $("audit").innerHTML = signalCard(
-    "Context Score",
-    '<span class="pill ' +
-      r.tier.toLowerCase() +
-      '"><strong id="scoreVal">' +
-      r.score +
-      "</strong> " +
-      esc(r.tier) +
-      "</span>",
-    "Composite climate gauge",
-  );
-  // Use the same ET or scenario date as the existing calendar model.
-  const cycleYear = Number(v.date.slice(0, 4)) % 4 || 4;
-  $("calendar").innerHTML = signalCard(
-    "Election Cycle",
-    r.t18
-      ? badge("SEPTEMBER FLOOR", "amber")
-      : r.t62
-        ? badge("YEAR 3 ACTIVE", "green")
-        : badge("NEUTRAL", "sky"),
-    "Presidential Year " + cycleYear + " → " + ((cycleYear % 4) + 1),
-  );
-  $("gate").innerHTML = signalCard(
-    "10-Year Yield",
-    badge(r.t65_gate ? "ACTIVE" : "CLEAR", r.t65_gate ? "amber" : "sky"),
-    (sim ? "Scenario" : fmt(s.y10, 2) + "%") +
-      " · " +
-      fmt(s.t65, 0) +
-      "% of range",
-  );
-  $("move").innerHTML = t11Card(s, r);
-  $("move").dataset.state = r.move_status;
+  renderDesk(v);
   if ($("alertWatch")) $("alertWatch").innerHTML = watchMarkup();
   if ($("settingsFeed")) $("settingsFeed").innerHTML = eodDetails();
   renderBreadth();
+  decorateContext(v);
   if ($("sheet").open) {
     context();
     if (inspected) updateInspection(inspected);
@@ -570,6 +549,7 @@ function quarantine(reason) {
 }
 async function refresh(manual = false) {
   if (syncing) return;
+  if (sim && (manual || baseline?.day !== closingSession())) reset();
   syncing = true;
   clearTimeout(eodRetry);
   $("sync").disabled = true;
@@ -646,6 +626,20 @@ async function refresh(manual = false) {
     } else {
       quarantineReason = "";
       if (candidate) {
+        if (
+          sim &&
+          (candidate.day !== baseline?.day ||
+            candidate.lockedAt !== baseline?.lockedAt ||
+            candidate.governingPolicy !== lastValid.governingPolicy)
+        )
+          reset();
+        if (
+          !lastValid ||
+          (lastValid.governingPolicy !== candidate.governingPolicy && !sim)
+        ) {
+          liveMode = candidate.governingPolicy;
+          if (!sim) mode = liveMode;
+        }
         lastValid = candidate;
         bundle = candidate;
         cache(storeKey, JSON.stringify(candidate));
@@ -679,14 +673,23 @@ async function refresh(manual = false) {
     $("sync").disabled = false;
     if (bundle && !sim && !$("editor").hidden && !$("simError").textContent)
       populateLive();
-    if (bundle && sim && !sim.stale && matchesLive(sim.inputs)) {
+    if (
+      bundle &&
+      sim &&
+      !sim.stale &&
+      scenarioBreadth == null &&
+      matchesLive(sim.inputs)
+    ) {
+      clearBaseline();
       sim = null;
       populateLive();
     }
     render();
+    if (candidate && !failed) loadReference(candidate);
   }
 }
 function setMode(m) {
+  closePolicy();
   mode = m;
   if (!sim) liveMode = m;
   render();
@@ -718,6 +721,7 @@ function dialog(title, html) {
   $("drawerTabs").hidden = true;
   $("drawerTabs").replaceChildren();
   const box = $("sheet");
+  if (!box.open) captureReturn();
   dialogId++;
   $("dialogTitle").textContent = title;
   $("dialogBody").innerHTML = html;
@@ -732,6 +736,7 @@ function closeSheet() {
     dialogId++;
     inspected = null;
     $("sheet").close();
+    restoreReturn();
   }
 }
 $("dismiss").onclick = closeSheet;
@@ -755,10 +760,7 @@ $("sheet").addEventListener("click", (e) => {
 });
 $("copy").onclick = async () => {
   if (!current) return;
-  const text = summary(current)
-    .split("\n")
-    .map((t) => displayWarning(t, waitingForClose))
-    .join("\n");
+  const text = deskSummary();
   try {
     await navigator.clipboard.writeText(text);
     note("Summary copied");
@@ -906,7 +908,12 @@ function edit() {
   try {
     ensure(["date", "spy_sma200", "t65_pct"].every((k) => v[k] != null));
     const candidate = simulation(v, bundle.inputs);
-    sim = matchesLive(candidate.inputs) ? null : candidate;
+    if (!sim && !matchesLive(candidate.inputs)) startBaseline();
+    sim =
+      matchesLive(candidate.inputs) && scenarioBreadth == null
+        ? null
+        : candidate;
+    if (!sim) clearBaseline();
     $("simError").textContent = "";
   } catch {
     $("simError").textContent =
@@ -922,6 +929,7 @@ function begin() {
   edit();
 }
 function reset() {
+  clearBaseline();
   sim = null;
   mode = liveMode;
   $("editor").hidden = true;
@@ -941,6 +949,7 @@ $("edit").onclick = () => {
 };
 $("fields").oninput = (event) => {
   const input = event.target;
+  saveUndo();
   originals.delete(input);
   // Re-entering a displayed live value must restore its unrounded source.
   // Keep truly distinct edits at full precision, even after focusout.
@@ -960,6 +969,8 @@ $("fields").oninput = (event) => {
   edit();
 };
 function preset(i) {
+  saveUndo();
+  scenarioBreadth = null;
   // Test vectors specify the Base test. The EP button then uses its own trend rule.
   mode = "base_me";
   const x = fixture[i];
@@ -981,13 +992,17 @@ document
   .querySelectorAll("[data-preset]")
   .forEach((b, i) => (b.onclick = () => preset(i)));
 $("staleTest").onclick = () => {
+  saveUndo();
+  startBaseline();
   begin();
+  if (!sim) startBaseline();
   sim ??= { inputs: { ...bundle.inputs } };
   sim.stale = true;
   render();
   window.scrollTo({ top: 0, behavior: "instant" });
 };
 $("moveTest").onclick = () => {
+  saveUndo();
   begin();
   $("in_move").value = "";
   edit();
@@ -1332,7 +1347,7 @@ function inspection(key) {
         chart: ep ? "SCORE_EP" : "SCORE",
         measure:
           head(
-            "Context Score",
+            "Context Score (0–100)",
             r.score + "/100 · " + r.tier,
             r.tier.toLowerCase(),
           ) +
@@ -1385,7 +1400,7 @@ function inspection(key) {
       };
     case "move":
       return {
-        title: "Volatility Stress",
+        title: "Volatility Divergence (VIX/MOVE)",
         measure:
           head(
             values,
@@ -1433,7 +1448,7 @@ function inspection(key) {
       };
     case "gate":
       return {
-        title: "10-Year Yield",
+        title: "10-Year Rate Stress",
         measure:
           head(
             "10-year Treasury yield",
@@ -1578,7 +1593,11 @@ document.querySelectorAll("[data-inspect]").forEach((btn) => {
     const detail = inspectionContent(key);
     const id = dialog(detail.title, detail.html);
     inspected = key;
-    if (key !== "sim") openCardTabs();
+    if (key !== "sim") {
+      openCardTabs();
+      if (forceOverview) selectCardTab("overview");
+      forceOverview = false;
+    }
     if (!detail.chart) return;
     try {
       const data = await api("chart/" + detail.chart + "?sessions=1260");
@@ -1596,7 +1615,7 @@ function watchMarkup() {
         ? '<div id="alertVolatility" data-state="' +
           esc(x) +
           '">' +
-          row("Volatility Stress", readerText(x)) +
+          row("Volatility Divergence (VIX/MOVE)", readerText(x)) +
           "</div>"
         : row(readerText(k), readerText(x)),
     )
@@ -1778,6 +1797,7 @@ $("settings").onclick = () => {
         await refresh();
         if (!governing(selected)) throw Error();
         $("sheet").close();
+        restoreReturn();
         note("Governing Policy · " + policyName(selected));
       } catch {
         status.textContent =
@@ -1798,6 +1818,7 @@ $("settings").onclick = () => {
       try {
         await api("vendor-review", { day: bundle.hold.day, reason });
         $("sheet").close();
+        restoreReturn();
         await refresh();
         note("Decision confirmed after both sources agreed.");
       } catch {
@@ -1847,6 +1868,7 @@ $("feedback").onclick = () => {
         category: $("category").value,
       });
       $("sheet").close();
+      restoreReturn();
       note("Feedback saved");
     } catch {
       if ($("sent")) {
@@ -1862,11 +1884,13 @@ function boot() {
 
   mode = liveMode;
   installViewPicker();
+  installDesk();
   const saved = getCache(storeKey);
   if (saved) {
     try {
       const cached = JSON.parse(saved);
       lastValid = validateSnapshot(cached, now());
+      mode = liveMode = lastValid.governingPolicy;
     } catch (e) {
       quarantine(e.invalidPayload ? e.message : "Cached snapshot");
     }

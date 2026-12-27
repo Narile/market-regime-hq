@@ -136,8 +136,8 @@ function historyPanel(points, [name, column, unit, references]) {
     v == null
       ? "—"
       : (unit === "$" ? "$" : "") +
-        fmt(v, unit === "count" ? 0 : 2) +
-        (unit === "%" ? "%" : "");
+        precise(v, unit === "count" ? 0 : 2) +
+        (unit === "%" ? "%" : unit === "bp" ? " bp" : "");
   const graph = lines
     .map((line, j) => {
       let pen = false,
@@ -148,9 +148,9 @@ function historyPanel(points, [name, column, unit, references]) {
           continue;
         }
         path +=
-          (pen ? "L" : "M") +
+          (pen ? (name === "Recorded equity target" ? "H" : "L") : "M") +
           ((i * 1000) / Math.max(1, line.length - 1)).toFixed(2) +
-          " " +
+          (name === "Recorded equity target" && pen ? "V" : " ") +
           (190 - (180 * (n - bottom)) / spread).toFixed(2);
         pen = true;
       }
@@ -204,6 +204,19 @@ function historyPanel(points, [name, column, unit, references]) {
     '">' +
     '<path class="guides" d="M0 10H1000 M0 100H1000 M0 190H1000" vector-effect="non-scaling-stroke"/>' +
     graph +
+    (name === "Recorded equity target"
+      ? primary
+          .map((v, i) =>
+            Number.isFinite(v)
+              ? '<circle fill="currentColor" r="4.5" cx="' +
+                (i * 1000) / Math.max(primary.length - 1, 1) +
+                '" cy="' +
+                (190 - (180 * (v - bottom)) / spread) +
+                '"/>'
+              : "",
+          )
+          .join("")
+      : "") +
     "</svg>" +
     '<div class="value-axis">' +
     axis +
@@ -221,7 +234,8 @@ function historyPanel(points, [name, column, unit, references]) {
     "</div></div></figure>"
   );
 }
-function mountHistory(root, key, rows) {
+function mountHistory(root, key, rows, interval = highlightInterval) {
+  highlightInterval = null;
   root.dataset.chart = key;
   if (!rows.length) {
     root.textContent = "No observations available.";
@@ -248,6 +262,8 @@ function mountHistory(root, key, rows) {
   const buttons = root.querySelectorAll("[data-window]");
   function draw(n) {
     length = n;
+    root.querySelector(".chart-tool")?.remove();
+    root.querySelector(".series-data")?.remove();
     const selected = rows.slice(-n);
     const missing = selected.filter((p) => p[1] == null).length;
     for (const btn of buttons)
@@ -256,6 +272,8 @@ function mountHistory(root, key, rows) {
     root.querySelector("#historyGraph").innerHTML = historyPanels[key]
       .map((panel) => historyPanel(selected, panel))
       .join("");
+    attachCursor(root, key, selected, interval);
+    interval = null;
     root.querySelector(".history-caption").textContent =
       n +
       " NYSE dates" +

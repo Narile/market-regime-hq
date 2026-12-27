@@ -20,7 +20,7 @@ if (
   !/^v\d+\.\d+\.\d+(?:-[a-z0-9-]+)?$/.test(uiVersion)
 )
   throw Error("Invalid engine or UI version");
-const release = json("evidence/release482.json");
+const release = json("evidence/release500.json");
 const parity = json("evidence/parity482.json");
 if (
   release.releaseVersion !== releaseVersion ||
@@ -77,7 +77,9 @@ const file = (name) => {
         "\n" +
         read("app/tearsheets.css") +
         "\n" +
-        read("app/quick-view.css")
+        read("app/quick-view.css") +
+        "\n" +
+        read("app/desk.css")
       : name === "report"
         ? css + "\n" + read("app/file-audit.css")
         : css;
@@ -106,6 +108,7 @@ const worker = [
   "audit",
   "ledger",
   "launch",
+  "decision-reference",
   "service",
 ]
   .map((s) => read("worker/" + s + ".js"))
@@ -182,6 +185,10 @@ const pageScript =
   "\n" +
   read("app/personas.js") +
   "\n" +
+  read("app/desk.js") +
+  "\n" +
+  read("app/comparison.js") +
+  "\n" +
   read("app/dashboard.js") +
   "\n})();";
 const html = file("index").replace("/*APP_JS*/", () =>
@@ -257,6 +264,12 @@ const summary =
     .map((row) => row.map((s) => '"' + s.replaceAll('"', '""') + '"').join(","))
     .join("\r\n") + "\r\n";
 const files = {
+  "/assets/inter-v6.woff2": [
+    "font/woff2",
+    readFile("client/inter-v6.woff2").toString("base64"),
+    true,
+  ],
+  "/assets/Inter-OFL.txt": ["text/plain", read("client/Inter-OFL.txt"), false],
   "/files/research-v2.14.csv": ["text/csv; charset=utf-8", summary, false],
   "/": [config, html, false],
   "/files/": [
@@ -333,7 +346,7 @@ files["/beta-sw.js"] = [
   "text/javascript; charset=utf-8",
   'const version="regime-web-' +
     ver +
-    '",paths=["/","/hq-180.png","/hq-192.png","/hq-512.png","/manifest.webmanifest"];' +
+    '",paths=["/","/assets/inter-v6.woff2","/hq-180.png","/hq-192.png","/hq-512.png","/manifest.webmanifest"];' +
     'self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(version);await c.addAll(paths);await self.skipWaiting()})()));' +
     'self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("regime-web-")&&n!==version)await caches.delete(n);await self.clients.claim()})()));' +
     'self.addEventListener("fetch",e=>{const url=new URL(e.request.url);if(e.request.method==="GET"&&url.origin===location.origin&&paths.includes(url.pathname))e.respondWith(fetch(e.request).catch(()=>caches.match(url.pathname)))})',

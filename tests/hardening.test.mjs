@@ -13,7 +13,7 @@ test("Exact allocation domains and input dates are required on both sides", asyn
   const { send } = setup(),
     good = await snapshot(send);
   assert.equal(good.engineVersion, "v4.6.5");
-  assert.equal(good.releaseVersion, "v4.8.2-hardened");
+  assert.equal(good.releaseVersion, "v5.0.0");
   assert.deepEqual(good.inputConventions.SPY, {
     field: "close",
     adjusted: false,
@@ -206,4 +206,28 @@ test("Owner-only persistent designation and append-only seal-specific display co
     () => db.exec("UPDATE display_notes482 SET reason='Changed'"),
     /Append only/,
   );
+});
+
+test("Decision history is read-only and anchored to the verified journal", async () => {
+  const { send } = setup();
+  await snapshot(send);
+  const get = async (path) => (await send("/api/" + path, null, {}, at)).json();
+  const before = await get("ledger/verify");
+  const view = await get("decision-history");
+  assert.equal(view.through, "2026-12-24");
+  assert.equal(view.ledger.head, before.head_sha256);
+  assert.equal(view.ledger.records.length, before.rows_verified);
+  assert.equal(view.ledger.records.at(-1).row_sha256, before.head_sha256);
+  for (const rows of Object.values(view.recent)) {
+    assert.equal(rows.length, 63);
+    assert.equal(rows.at(-1)[0], view.through);
+  }
+  assert.deepEqual(await get("ledger/verify"), before);
+});
+test("Scheduled closes distinguish DST, early close, Christmas and New Year", () => {
+  assert.equal(api.fillTime("2026-12-31"), ts("2027-01-04T21:00Z"));
+  assert.equal(api.fillTime("2026-12-23"), ts("2026-12-24T18:00Z"));
+  assert.equal(api.fillTime("2026-12-24"), ts("2026-12-28T21:00Z"));
+  assert.equal(api.fillTime("2026-03-05"), ts("2026-03-06T21:00Z"));
+  assert.equal(api.fillTime("2026-03-06"), ts("2026-03-09T20:00Z"));
 });

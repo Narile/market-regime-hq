@@ -11,6 +11,8 @@ assert(
 const worker = readFileSync("dist/server/index.js", "utf8");
 assert(
   worker.includes("233/233 parity verified") &&
-    worker.includes("v4.8.2-hardened"),
+    worker.includes(
+      'name="release-version" content='.replaceAll('"', '\\"') + '\\"v5.0.0',
+    ),
   "Build the verified release before packaging",
 );

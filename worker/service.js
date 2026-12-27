@@ -123,6 +123,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if (get && p === "/api/decision-history") return decisionReference(db, now);
   if (get && p === "/api/receipts") return send(await receipts(db));
   if (request.method === "POST" && p.startsWith("/api/scheduled/")) {
     const name = p.split("/").at(-1);

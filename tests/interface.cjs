@@ -121,8 +121,11 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
           text(policy !== "base_me" ? "basePolicy" : "epPolicy"),
           "Comparison Only",
         );
-        assert.equal(text("sifValue"), "0%");
-        assert.equal($("btnBase").getAttribute("aria-pressed"), "true");
+        assert.equal(text("sifValue"), policy === "base_me" ? "0%" : "50%");
+        assert.equal(
+          $("btnBase").getAttribute("aria-pressed"),
+          String(policy === "base_me"),
+        );
       }
       ownerSession = false;
       await click("sync");
@@ -153,7 +156,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v4.8.1Engine v4.6.5",
+      "UI v5.0.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -166,17 +169,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert($("sifValue").compareDocumentPosition($("projSummary")) & 4);
     assert.equal(text("scoreVal"), "59");
     await click("btnEP");
-    assert.equal(text("sifModeLabel"), "Parallel allocation");
-    assert.equal(text("posture"), "HALF INVESTED");
+    assert.equal(text("sifModeLabel"), "Comparison Only");
+    assert.equal(text("posture"), "NON-BINDING");
     assert.equal(text("cashLabel"), "50%");
     assert.equal(
       $("allocationBar").style.getPropertyValue("--confirmed-equity"),
       "50%",
     );
-    assert.equal(
-      text("projectionNote"),
-      "Shadow Benchmark · Informational Only",
-    );
+    assert.equal(text("projectionNote"), "No projected change.");
     assert(!text("projectionNote").startsWith("Effective"));
     await click("hero");
     assert.match(text("dialogBody"), /Low-Turnover Sleeve/);
@@ -185,7 +185,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("copy");
     assert.match(
       clip,
-      /^Reading date .*Low-Turnover Sleeve.*\nShare in Force · 50%/,
+      /Comparison Only · Low-Turnover Sleeve.*\nComparison Only · 50%/,
     );
     await click("btnBase");
     await click("simToggle");
@@ -224,8 +224,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("breadth"), /NORMAL/);
     assert.match(text("qaResult"), /✓ Ledger CSV/);
     assert.match(text("qaResult"), /volatility hold after calm VIX/);
-    assert.equal(text("sifModeLabel"), "Current allocation");
-    assert.equal(text("posture"), "OUT OF MARKET");
+    assert.equal(text("sifModeLabel"), "Confirmed model target");
+    assert.equal(text("posture"), "IN FORCE");
     assert.equal(text("projectedCash"), "50%");
     assert.equal(
       $("allocationBar").style.getPropertyValue("--confirmed-equity"),
@@ -241,7 +241,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("cashLabel"), "100%");
     assert.equal(
       text("projectionNote"),
-      "Effective Mon, Jan 4 close (4:00 PM ET)",
+      "If the signals hold at the review close.",
     );
     const labCodes = /\b(?:T11|T65|C06|ME|Extra-Patient)\b/i;
     function checkLabTags() {
@@ -252,45 +252,45 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         assert.doesNotMatch(el.textContent, /\bET\b/);
     }
     checkLabTags();
-    assert.equal(d.querySelectorAll(".core-weight").length, 2);
+    assert.equal(d.querySelectorAll(".boundary > span:last-child").length, 2);
     assert(
-      [...d.querySelectorAll(".core-weight")].every(
-        (x) => x.textContent === "50% wt",
+      [...d.querySelectorAll(".boundary > span:last-child")].every(
+        (x) => x.textContent === "50% weight",
       ),
     );
-    assert.equal(text("modelWeight"), "100% Allocation Weight");
+    assert.equal(text("modelWeight"), "Two signals · 50% each");
     assert.match(
       $("context-title").parentNode.textContent,
-      /Observational · 0% Weight/,
+      /0% Allocation Weight — Context Only/,
     );
-    assert.match(text("gate"), /10-Year Yield/);
-    assert.match(text("move"), /Volatility Stress/);
-    assert.match(text("calendar"), /Election Cycle.*Presidential Year 2 → 3/);
-    assert.equal(text("projectionTitle"), "Next Month-End");
+    assert.match(text("gate"), /10-Year Rate Stress/);
+    assert.match(text("move"), /Volatility Divergence/);
+    assert.match(text("calendar"), /Calendar Seasonality.*Cycle year 2/);
+    assert.equal(text("projectionTitle"), "Month-end projection");
     assert.equal(text("projectedPct"), "50%");
-    assert.equal(text("signalCount"), "1 of 2 signals");
+    assert.equal(text("signalCount"), "1 of 2 pass");
     assert.match(
       text("trend"),
-      /Equity TrendPASS\+0\.43%S&P 500 vs\. 200-day avg · 50% wt/,
+      /Equity TrendPASS\+0\.43%SPY.*SPY ≥ 200-day average50% weight/,
     );
     assert.match(
       text("credit"),
-      /Credit HealthFAIL-54 bpsHYG vs\. LQD 63-day spread · 50% wt/,
+      /Credit SpreadFAIL−54\.18 bpHYG.*Spread > 0 bp50% weight/,
     );
     assert.equal($("move").querySelector(".pill").textContent, "ACTIVE · 53d");
     assert.match(text("move"), /VIX 14\.8 \/ MOVE 82\.7/);
-    assert.match(text("gate"), /5\.03% · 41% of range/);
+    assert.match(text("gate"), /5\.032% · 41\.1% of range/);
     for (const card of d.querySelectorAll(".tile")) {
-      assert.equal(card.children.length, card.closest(".core-lights") ? 3 : 2);
-      assert(card.querySelector(".signal-head .pill"));
+      assert.equal(card.children.length, card.closest(".core-lights") ? 6 : 3);
+      assert(card.querySelector(".signal-head .pill,.driver-header .pill"));
       assert.doesNotMatch(
         card.textContent,
-        /\b0% wt\b|104\/126|Tier 35|Reference ID|ⓘ/,
+        /\b0% wt\b|104\/126|Reference ID|ⓘ/,
       );
     }
     assert.doesNotMatch(
       text("hero") + text("dashboard"),
-      /T\+1 close|tax drag|Volatility-Sensitive|0 pts|Shadow-Tracked Radar|crash alarm|MOVE gaps|This reading is not an order|Fidelity Government/,
+      /T\+1 close|tax drag|Volatility-Sensitive|^0 pts|Shadow-Tracked Radar|crash alarm|MOVE gaps|This reading is not an order|Fidelity Government/,
     );
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
@@ -493,9 +493,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v4.8.1-tearsheet"), true);
+    assert.equal(d.title.endsWith("v5.0.0"), true);
     assert.equal(
-      text("eodStatus"),
+      $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
     );
     const verified = {
@@ -522,7 +522,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         })),
     };
     mockEod = verified;
-    const key = "regime:482:verified",
+    const key = "regime:500:verified",
       saved = win.localStorage.getItem(key);
     assert(saved);
     for (const [mutate, expected] of [
@@ -541,7 +541,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       );
       assert(text("warnings").includes(expected));
       assert.doesNotMatch(text("eodStatus"), /Verified/);
-      assert.equal(text("sifModeLabel"), "Prior allocation");
+      assert.equal(text("sifModeLabel"), "Prior model target");
       assert.equal(text("sifValue"), "0%");
       assert.doesNotMatch(text("hero"), /Confirmed|150%/i);
       assert.equal(win.localStorage.getItem(key), saved);
@@ -589,7 +589,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     mockSector.sectors[3].day = "2026-12-23";
     await click("sync");
     assert.match(text("breadth"), /UNAVAILABLE/);
-    assert.match(text("warnings"), /Sector Breadth XLI/);
+    assert.match(text("warnings"), /Sector Breadth Washout XLI/);
     mockSector = null;
     mockEod = structuredClone(verified);
     mockEod.checks.at(-1).tiingoDate = "2026-12-23";
@@ -603,7 +603,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       $("eodStatus").dataset.sourceLabel,
       /Dual-Feed Verified \(Yahoo \+ Tiingo\) · max 3.15 bps/,
     );
-    assert.equal(text("eodStatus"), "Verified · Dec 24 Close");
+    assert.equal(text("eodStatus"), "Verified");
     await click("eodStatus");
     for (let i = 0; i < 10 && !$("receipt").querySelector("code"); i++)
       await wait();
@@ -659,7 +659,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("scoreVal"), "59");
     mockEod = { day: verified.day, state: "single" };
     await click("sync");
-    assert.equal(text("eodStatus"), "1-Feed (Yahoo only)");
+    assert.equal(text("eodStatus"), "Unverified");
     await click("credit");
     assert.match(text("feedLine"), /^Yahoo Finance · Free feed/);
     await click("dismiss");
@@ -681,7 +681,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     };
     live();
     await click("copy");
-    assert.match(clip, /^Reading date/);
+    assert.match(clip, /^Market Regime HQ/);
     await click("sync");
     live();
     for (const id of [
@@ -794,14 +794,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.match(text("breadth"), /Observed · 3 of 9/);
       assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
       if (n === 2) {
-        assert.match(text("calendar"), /YEAR 3 ACTIVE/);
-        assert.match(text("calendar"), /Presidential Year 3 → 4/);
+        assert.match(text("calendar"), /YEAR 3/);
+        assert.match(text("calendar"), /Cycle year 3/);
         await click("calendar");
         assert.match(text("dialogBody"), /15\/15/);
         await click("dismiss");
       }
       if (n === 5) {
-        assert.match(text("calendar"), /SEPTEMBER FLOOR/);
+        assert.match(text("calendar"), /SEPTEMBER/);
         await click("calendar");
         assert.match(text("dialogBody"), /Year 3OFF.*SeptemberVETO/);
         await click("dismiss");
@@ -819,7 +819,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert(!text("projectionNote").startsWith("Effective"));
       await click("copy");
       assert.doesNotMatch(clip, ban);
-      assert.match(clip, /^SIMULATOR/);
+      assert.match(clip, /^SIMULATION/);
     }
     const scenarioBefore = text("scoreVal");
     await click("simToggle");
@@ -839,9 +839,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("copy");
     assert.match(
       clip,
-      /^STALE — NEW LOCKS SUSPENDED.*\nSIMULATOR — INVENTED INPUTS\n/,
+      /STALE — NEW LOCKS SUSPENDED.*\nSIMULATOR — INVENTED INPUTS\n/,
     );
-    assert.match(clip, /Share in Force · 0%/);
+    assert.match(clip, /Prior model target · 0%/);
     await click("exitSim");
     assert.equal(text("scoreVal"), "59");
     assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 2);
@@ -863,7 +863,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.match(text("sifValue"), /^0%$/);
     await click("copy");
-    assert.match(clip, /^STALE — NEW LOCKS SUSPENDED.*\nVENDOR DISCREPANCY/);
+    assert.match(clip, /STALE — NEW LOCKS SUSPENDED.*\nVENDOR DISCREPANCY/);
     await click("settings");
     assert.match(text("dialogBody"), /Yahoo · SPY gap/);
     assert.equal($("reviewPrices"), null);

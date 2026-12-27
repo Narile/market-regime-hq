@@ -40,7 +40,7 @@
     "governance": "The trend signal controls half the active allocation. It can reduce stock exposure during prolonged declines, but can also miss the start of a recovery."
   },
   "credit": {
-    "title": "Credit Health",
+    "title": "Credit Spread",
     "definition": "This checks whether riskier corporate bonds are keeping up after allowing for the effect of interest rates. HYG holds high-yield bonds and LQD holds investment-grade bonds.",
     "rule": "Over 63 trading days, subtract 42% of LQD’s return from HYG’s return. Both include dividends. A positive result passes. Zero or a negative result fails.",
     "history": "Including dividends eliminated 40 false signal changes caused by price drops when funds paid distributions. The older mutual-fund substitutes VWEHX and FBNDX disagreed with HYG and LQD at 27/233 month-ends (11.6%).",
@@ -51,7 +51,7 @@
     "mismatches": "27/233"
   },
   "move": {
-    "title": "Volatility Stress",
+    "title": "Volatility Divergence (VIX/MOVE)",
     "definition": "VIX measures expected stock market volatility. MOVE measures expected Treasury market volatility. This comparison highlights periods when stock-market anxiety rises while bond markets remain relatively calm.",
     "rule": "A qualifying reading starts a 63-trading-day window. Repeated signals leave the end date unchanged. When Treasury yields are near the top of their recent range, the model sets aside any favorable interpretation.",
     "history": "Over the next 63 sessions, new signal periods beat the VIX-only comparison by 7.31 percentage points and the combined VIX and MOVE comparison by 2.97 points. The confidence interval for the second difference stayed above zero.",
@@ -64,28 +64,28 @@
     "interval": "95% CI > 0"
   },
   "gate": {
-    "title": "10-Year Yield",
+    "title": "10-Year Rate Stress",
     "definition": "This shows where the 10-year Treasury yield sits between its lowest and highest readings over the last 63 trading days.",
     "rule": "The rate warning turns on only when the yield is above 80% of its range and exactly one primary signal passes. A high yield reading can also cancel the favorable volatility interpretation.",
     "history": "When one of two signals passed, a comparison based on the last 20 days of market volatility performed better than the yield signal. The comparison used only information available at each decision.",
     "governance": "The study used realized volatility for comparison. The dashboard shows Treasury yields for context. Neither measure can force a move to cash."
   },
   "breadth": {
-    "title": "Sector Breadth",
+    "title": "Sector Breadth Washout",
     "definition": "This counts how many of nine major U.S. stock sectors are trading above their own 50-day average price.",
     "rule": "Each sector counts once, and only when its closing price is strictly above its average. A count of zero or one means participation is unusually weak.",
     "history": "The study used sector breadth to describe how widely a market move was shared. The research summary provides no separate return estimate for this measure.",
     "governance": "Broad participation helps explain a market move. The count has no authority to buy or sell stocks."
   },
   "calendar": {
-    "title": "Election Cycle",
+    "title": "Calendar Seasonality",
     "definition": "The calendar shows whether the current date falls in a part of the presidential cycle where stocks have historically behaved differently.",
     "rule": "The first half of the third presidential year earns 15 calendar points. Most dates earn 10. In September the score stays at the bottom of its current band.",
     "history": "A small number of presidential cycles accounted for much of the stronger historical performance in Year 3.",
     "governance": "The evidence fell short of the protocol’s standard for changing an allocation. The calendar can move the score only within the band set by the two primary signals."
   },
   "score": {
-    "title": "Context Score",
+    "title": "Context Score (0–100)",
     "definition": "The score summarizes market conditions on a scale of 0 to 100. The color shows how many primary signals pass.",
     "rule": "The two signals choose the score band. Calendar and Treasury readings determine where the score sits inside that band. A higher score within the same band leaves the stock allocation unchanged.",
     "history": "The score summarizes the two signals and market conditions. The research summary provides no separate return estimate for trading on the score.",

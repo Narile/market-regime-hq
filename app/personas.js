@@ -199,8 +199,8 @@ function overviewContent(key, item) {
         : "Observation only · 0% weight";
   const metric = {
     share: h.withdraw ? "Unavailable" : d.share_in_force_pct + "% equity",
-    trend: ep ? passCount(s) : pct(r.trend_diff),
-    credit: signed(r.credit_bps, 0) + " bps",
+    trend: trends(s, r),
+    credit: spreads(r),
     score: r.score + " / 100",
     calendar: r.calPts + " / 15",
     move: "VIX " + fmt(s.vix, 1) + " · MOVE " + fmt(s.move, 1),
@@ -226,6 +226,7 @@ function overviewContent(key, item) {
     '<section class="overview-text"><h3>What it measures</h3>' +
     para(item.definition) +
     "</section>" +
+    worked(key) +
     note +
     '<div class="history" id="plot">Retrieving observations…</div>' +
     notice
@@ -352,6 +353,7 @@ function researchContent(key, item, detail) {
     quickView(key) +
     tearSheet(key) +
     '<div class="research-notes">' +
+    worked(key) +
     notes +
     "</div>" +
     '<p class="source-note">The main tear-sheet uses the Protocol v2.14 summary. The quick view identifies its own study and test period. Historical results do not guarantee future performance.</p>'

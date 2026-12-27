@@ -6,24 +6,35 @@
 <meta name="apple-mobile-web-app-title" content="Regime HQ"><meta name="robots" content="noindex,nofollow">
 <title>Market Regime HQ · {{uiVersion}}</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/hq-180.png"><link rel="icon" href="data:image/png;base64,{{iconData}}">
-<style>/*APP_CSS*/</style>
+<link rel="preload" href="/assets/inter-v6.woff2" as="font" type="font/woff2" crossorigin><style>/*APP_CSS*/</style>
 </head>
 <body>
 <main class="container dashboard-home">
 
- <header>
-  <div class="brand">
-   <img class="brand-mark" src="/hq-180.png" alt="" width="40" height="40">
+ <header class="mast">
+  <div class="identity">
+   <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M3 28h8v-8h8v-8h8V4"/><path opacity=".55" d="M3 18h7V10h8V3"/><path d="M18 33v-5h9v-8h6"/></svg>
    <h1>Market Regime HQ</h1>
-   <button type="button" class="pill sky" id="eodStatus" aria-live="polite" aria-haspopup="dialog" hidden></button>
   </div>
-  <div id="modes" role="group" aria-label="Decision mode">
+  <div class="model-chooser">
+  <button id="policyToggle" disabled type="button" aria-expanded="false" aria-controls="modes">Checking policy…</button>
+  <div id="modes" hidden role="group" aria-label="Decision mode">
    <button type="button" id="btnBase" aria-pressed="true">Month-End<small id="basePolicy"></small></button>
    <button type="button" id="btnEP" aria-pressed="false">Low-Turnover<small id="epPolicy"></small></button>
   </div>
+  </div>
+  <div id="marketClock"><span id="marketDay">Checking session…</span>
+  <button type="button" id="eodStatus" aria-live="polite" aria-haspopup="dialog" hidden></button></div>
+   <div class="view-picker" role="group" aria-label="View mode">
+    <span class="view-label" aria-hidden="true">View</span>
+    <button type="button" id="viewClient" data-view="client" aria-pressed="false">Client</button>
+    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Quant</button>
+   </div>
  </header>
+ <div id="simFrame" hidden></div>
  <div id="warnings" role="alert" hidden></div>
  <div id="loading" class="card" role="status">Retrieving the confirmed month-end decision…</div>
+ <div class="desk-grid" id="workspace" hidden>
  <button id="hero" type="button" data-inspect="share" aria-haspopup="dialog" hidden>
   <span class="position">
    <span class="allocation-heading">
@@ -35,11 +46,13 @@
     <span><span id="cashLabel" class="allocation"></span> <span class="asset-label">T-Bills</span></span>
    </span>
    <span id="allocationBar" aria-hidden="true"><span></span></span>
-   <span class="dates">
-    <span>Decided <time id="sifDecided"></time></span><span aria-hidden="true">·</span><span>Next <time id="sifNext"></time></span>
+   <span id="targetReason"></span><span class="dates">
+    <span>Decided <time id="sifDecided"></time></span><span aria-hidden="true">·</span><span id="targetCaveat">Execution unverified</span>
    </span>
   </span>
-  <span class="projection">
+  </button>
+  <section class="projection" aria-labelledby="projectionTitle">
+  <span class="projection-body">
    <span class="allocation-heading">
     <span class="eyebrow amber" id="projectionTitle"></span>
     <span id="signalCount" class="pill sky"></span>
@@ -51,17 +64,21 @@
    </span>
    <span id="projectionNote"></span>
   </span>
- </button>
- <div id="dashboard" hidden>
+  <div class="steps"><div><span>Review</span><time id="sifNext"></time></div><div><span id="nextLabel">Order window</span><span id="nextWindow"></span></div></div>
+  </section>
+  <div id="dashboard" hidden>
   <section aria-labelledby="core-title" class="signal-group">
-   <div class="group-heading"><h2 id="core-title">Primary Signals</h2><span id="modelWeight">100% Allocation Weight</span></div>
+   <div class="group-heading"><h2 id="core-title">Allocation drivers</h2><span id="modelWeight">100% Allocation Weight</span></div>
    <div class="signal-grid core-lights">
     <button class="tile" type="button" data-inspect="trend" aria-haspopup="dialog" id="trend"></button>
     <button class="tile" type="button" data-inspect="credit" aria-haspopup="dialog" id="credit"></button>
    </div>
   </section>
-  <section aria-labelledby="context-title" class="signal-group">
-   <div class="group-heading"><h2 id="context-title">Market Radar</h2><span>Observational · 0% Weight</span></div>
+  <section class="changes" aria-labelledby="changesTitle">
+  <div class="group-heading"><h2 id="changesTitle">What changed?</h2><button id="compareDates" type="button">History <span aria-hidden="true">→</span></button></div>
+  <div class="shift-body" id="diff"></div></section>
+  <section aria-labelledby="context-title" class="signal-group context-zone">
+   <div class="group-heading"><h2 id="context-title">Market context</h2><span>0% Allocation Weight — Context Only</span></div>
    <div class="signal-grid">
     <button class="tile" type="button" data-inspect="score" aria-haspopup="dialog" id="audit"></button>
     <button class="tile" type="button" data-inspect="calendar" aria-haspopup="dialog" id="calendar"></button>
@@ -73,7 +90,11 @@
    </div>
   </section>
  </div>
+ </div>
+ <p id="briefEvidence"></p>
  <footer class="dock">
+  <button id="brief" disabled type="button" aria-pressed="false">Briefing</button>
+  <button id="printPage" type="button" hidden>Print</button>
   <nav aria-label="Dashboard tools">
    <div id="themePicker">
     <button type="button" id="themeToggle" aria-label="Theme: Original" aria-haspopup="menu" aria-controls="themeMenu" aria-expanded="false">
@@ -87,11 +108,6 @@
      <button type="button" role="menuitemradio" tabindex="-1" data-choice="private-wealth"><span class="palette" aria-hidden="true"></span>Private Wealth</button>
     </div>
    </div>
-   <div class="view-picker" role="group" aria-label="View mode">
-    <span class="view-label" aria-hidden="true">View</span>
-    <button type="button" id="viewClient" data-view="client" aria-pressed="false">Client</button>
-    <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Quant</button>
-   </div>
   </nav>
   <nav class="desk-tools" data-quant-only aria-label="Desk tools">
    <button type="button" id="alerts">Alerts</button>
@@ -100,7 +116,7 @@
   </nav>
   <nav class="desk-links" data-quant-only aria-label="Checks and resources">
    <button type="button" id="simToggle" aria-expanded="false" aria-controls="sim" disabled>Simulator &amp; Checks<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
-   <a href="/files/">Verification &amp; Files</a>
+   <a href="/files/">Audit &amp; Files</a>
   </nav>
   <button type="button" id="sync">Refresh</button>
   <span class="release" data-quant-only><span>UI {{uiRelease}}</span><span>Engine {{engineVersion}}</span></span>
@@ -108,7 +124,9 @@
   <section data-quant-only class="card simulator" id="sim" hidden aria-label="Simulator and checks"><div class="line"><h2>What-if simulator</h2>
    <div class="actions"><button type="button" id="feedback">Feedback</button><button id="edit">Edit inputs</button>
    <button id="simHelp" type="button" data-inspect="sim" aria-haspopup="dialog" aria-label="About the simulator"><span class="inspect-icon" aria-hidden="true">ⓘ</span></button></div></div>
-   <div class="presets" id="presets" role="group" aria-label="Simulator presets"></div>
+   <div id="scenarioTools" class="actions"><button id="undoChange" disabled>Undo change</button><button id="resetScenario">Reset scenario</button><button id="returnLive">Return to live view</button></div>
+ <div id="scenarioCases" class="actions"></div>
+ <div class="presets" id="presets" role="group" aria-label="Simulator presets"></div>
    <div id="editor" hidden><div id="fields"></div><div id="simError" role="alert"></div></div>
    <div class="actions"><button id="staleTest">Test first missed close</button><button id="moveTest">Test missing MOVE</button><button class="primary" id="qa">Run 10 dashboard checks</button></div>
    <div id="qaResult" role="status" hidden></div>
