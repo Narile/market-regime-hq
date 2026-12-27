@@ -1,8 +1,16 @@
-# Market Regime HQ · UI v6.2.0
+# Market Regime HQ · UI v6.2.1
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.2.1 · Candidate
+
+The Advisor Stress Test now opens on the full ETF era, July 11, 2007 through the latest available replay close. The 2007–09 crisis is one preset away. The full sample helps readers interpret the cost of protection outside a single crisis. Printed studies include the charts, performance summary, rolling comparisons, drawdown depths, one-year extremes and disclosure. Excess Sharpe uses three decimals. History, the methodology archive and Audit & Files now share current version or theme information.
+
+This is a presentation update. Engine v4.6.5, both models, all historical decisions, feed checks and ledger storage are unchanged. No client or account data is collected. The local preview forwards only the view preference cookie for the same Advisor restrictions as production.
+
+The recovery point is [Sites version 37](EXECUTIVE-MANDATE.md#recovery-point-at-charter-adoption), Git tag `v6.2.0`. Keep the live database, schedules and secrets in place. Finish the browser review and run `npm run release:check` before tagging or publishing.
 
 ## Engineering update · December 27, 2026
 

@@ -5,26 +5,6 @@
   font-weight: 100 900;
   font-display: swap;
 }
-:root[data-theme="original"] {
-  --bg-page: #0c131a;
-  --bg-card: #141e28;
-  --text-primary: #edf3f6;
-  --text-muted: #aabac6;
-  --border-subtle: #2a3946;
-  --sky: #76d5df;
-  --accent-green: #68d6ab;
-  --accent-red: #ff9892;
-  --accent-amber: #f0bb64;
-  --tile: #192733;
-  --on-selected: #062329;
-}
-:root[data-theme="daylight"] {
-  --bg-page: #f7f8f6;
-  --text-primary: #12202a;
-  --border-subtle: #d5dfe2;
-  --sky: #06647b;
-  --accent-green: #09643f;
-}
 :root[data-theme] {
   --panel: var(--bg-card);
   --bg: var(--bg-page);

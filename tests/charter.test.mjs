@@ -13,7 +13,7 @@ import {
 const build = buildIdentity();
 const spec = json("seed/spec.json");
 test("UI versions are independent, policy, fixtures and protected files stay frozen", () => {
-  assert.equal(verifyCore({ ...spec, uiVersion: "v6.2.1" }), 233);
+  assert.equal(verifyCore({ ...spec, uiVersion: "v6.2.2" }), 233);
   assert.throws(
     () => verifyCore({ ...spec, engineVersion: "v4.6.6" }),
     /Frozen engine/,

@@ -19,8 +19,8 @@
  <section class="lab-panel lab-controls" aria-label="Test window">
   <div id="periods" role="group" aria-label="Preset dates"></div>
   <form id="windowForm">
-   <label>Start date<input type="date" id="fromDay" required min="2007-07-11" value="2007-10-09"></label>
-   <label>End date<input type="date" id="toDay" required min="2007-07-11" value="2009-03-09"></label>
+   <label>Start date<input type="date" id="fromDay" required min="2007-07-11" value="2007-07-11"></label>
+   <label>End date<input type="date" id="toDay" required min="2007-07-11"></label>
    <button type="submit" id="runWindow">Apply</button>
    <p id="windowLabel" role="status">Loading verified dates…</p>
   </form>
@@ -52,7 +52,7 @@
   <section class="lab-panel lab-stats">
    <div class="lab-row"><h3>Performance summary</h3><span id="datesUsed"></span></div>
    <table id="stats" aria-label="Performance by series"></table>
-   <p id="benchmarkFlag" hidden>Average equity and maximum drawdown differ from the full-era reference. See benchmark checks below.</p>
+   <p id="benchmarkFlag" hidden>Average equity and maximum drawdown differ from the full-era reference. See the replay assumptions for benchmark checks.</p>
    <p id="notAnnualized" hidden></p>
   </section>
   <section id="protection" class="lab-panel" aria-labelledby="protectionTitle" tabindex="-1">
@@ -109,7 +109,7 @@
   </details>
  </div>
  <footer class="dock">
-  <nav aria-label="Display">{{themePicker}}<a id="returnLive" href="/">Live</a><a id="timeMachine" href="/history">Time Machine</a><a aria-current="page" href="/stress-test">Stress Test</a></nav>
+  <nav aria-label="Display">{{themePicker}}<a id="returnLive" href="/">Live</a><a id="timeMachine" href="/history">Time Machine</a><a aria-current="page" href="/stress-test">Stress Test</a><a id="auditFiles" data-quant-only href="/files/">Audit &amp; Files</a></nav>
   <span class="release"><span>UI {{uiRelease}}</span><span>Engine {{engineVersion}}</span></span>
  </footer>
 </main>

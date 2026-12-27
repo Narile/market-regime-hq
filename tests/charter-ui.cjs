@@ -102,6 +102,12 @@ async function run() {
             ),
             ["UI " + spec.uiVersion, "Engine v4.6.5"],
           );
+          assert.equal(
+            el("auditFiles")?.pathname,
+            mode === "quant" ? "/files/" : undefined,
+          );
+          if (mode === "client")
+            assert.equal(doc.querySelector("[data-quant-only]"), null);
           if (route === "/stress-test") {
             assert.match(
               doc.querySelector(".research-scope").textContent,

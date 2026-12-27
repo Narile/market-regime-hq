@@ -1,3 +1,7 @@
+/* Match the desk canvas before the audit data arrives. */
+:root[data-theme] body {
+  background: var(--bg-page);
+}
 .audit-front,
 .audit-front > div,
 .ledger-record,

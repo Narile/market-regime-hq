@@ -44,6 +44,24 @@ async function check() {
     assert.equal($("windowError").hidden, true);
     assert(!$("results").hidden);
     assert.equal(requests.length, 1);
+    const first = new URL(requests[0], w.location.origin).searchParams;
+    assert.equal(first.get("start"), "2007-07-11");
+    assert.equal(first.has("end"), false, "server resolves the latest date");
+    assert.match(
+      $("windowLabel").textContent,
+      /^Jul 11, 2007 .*4,897 sessions$/,
+    );
+    assert.equal(
+      $("periods").lastElementChild.getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal($("toDay").value, "2026-12-24");
+    assert.equal($("behindRate").textContent, "70.1%");
+    assert($("studyAll").hidden);
+    assert.equal($("auditFiles").pathname, "/files/");
+    $("periods").firstElementChild.click();
+    await wait();
+    assert.equal(requests.length, 2);
     assert.match($("windowLabel").textContent, /356 sessions/);
     assert.equal($("fromDay").min, "2007-07-11");
     assert.equal($("toDay").max, "2026-12-24");
@@ -55,13 +73,34 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.2.0", "Engine v4.6.5"],
+      ["UI v6.2.1", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
     const css = d.querySelector("style").textContent;
     assert.doesNotMatch(css, /:is\([^)]*(?:input|select)[^)]*#basis/);
     const rules = Array.from(d.styleSheets[0].cssRules);
+    const disclosure = rules.find(
+      (r) => r.selectorText === "#lab #studyDisclosure",
+    ).style;
+    assert.equal(disclosure.getPropertyValue("color"), "var(--text-muted)");
+    assert.equal(disclosure.getPropertyValue("font-size"), "0.78rem");
+    const printRules = rules
+      .filter((r) => r.conditionText === "print")
+      .flatMap((r) => Array.from(r.cssRules));
+    const styleOf = (node, prop) =>
+      printRules
+        .filter(
+          (r) =>
+            r.selectorText &&
+            r.style.getPropertyValue(prop) &&
+            node.matches(r.selectorText),
+        )
+        .at(-1)
+        ?.style.getPropertyValue(prop);
+    assert.notEqual(styleOf($("protection"), "display"), "none");
+    assert.equal(styleOf($("protection"), "break-inside"), "avoid");
+    assert.equal(styleOf($("growth"), "display"), "block");
     const seriesRule = (suffix) =>
       rules.find(
         (rule) =>
@@ -94,7 +133,7 @@ async function check() {
     assert(inputs.every((x) => !x.disabled));
     assert(!d.querySelector(".series-select").textContent.includes("Locked"));
     const verifyLinks = () => {
-      for (const id of ["returnLive", "timeMachine"]) {
+      for (const id of ["returnLive", "timeMachine", "auditFiles"]) {
         const target = new URL($(id).href);
         assert.equal(
           target.searchParams.get("theme"),
@@ -113,7 +152,11 @@ async function check() {
       shadow: ["fully", "half", "defensive", "half"],
     };
     const verifySelection = (expected, shade) => {
-      assert.equal(requests.length, 1, "overlays must use the first response");
+      assert.equal(
+        requests.length,
+        2,
+        "overlays must reuse the selected replay",
+      );
       assert(!$("results").hidden && $("windowError").hidden);
       assert.deepEqual(dataKeys("#stats th[data-key]"), expected);
       assert($("benchmarkFlag").hidden);
@@ -282,6 +325,17 @@ async function check() {
       }
     }
     assert(!$("inception").hidden && !$("benchmarkFlag").hidden);
+    const sharpe = $("stats").rows[5].cells;
+    assert.equal(sharpe[1].textContent, "0.796");
+    assert.equal(sharpe[3].textContent, "0.860");
+    assert(
+      $("rules").textContent.includes(
+        "Excess Sharpe was " +
+          sharpe[1].textContent +
+          " and " +
+          sharpe[3].textContent,
+      ),
+    );
     const fullRequests = requests.length;
     assert(
       $("studyAll").hidden && !$("hitRate").hidden && !$("extremes").hidden,
@@ -345,6 +399,17 @@ async function check() {
     const fetchWindow = w.fetch;
     w.fetch = async (url) => {
       const payload = await (await fetchWindow(url)).json();
+      payload.meta.engine_version = "99.0.0";
+      return Response.json(payload);
+    };
+    $("periods").children[1].click();
+    await wait();
+    assert(
+      $("results").hidden && !$("windowError").hidden,
+      "reject an unexpected engine",
+    );
+    w.fetch = async (url) => {
+      const payload = await (await fetchWindow(url)).json();
       delete payload.series.shadow_weight;
       return Response.json(payload);
     };
@@ -364,6 +429,30 @@ async function check() {
       "px DOM, 7 overlays, 3 last-series guards, no refetch, shading, tooltip weights, metrics, switches, 4 themes and Client guard passed",
     );
     w.close();
+  }
+  // A future, matching engine must work with only metadata and API changes.
+  for (const tag of ['<meta name="engine-version" content="v99.0.0">', ""]) {
+    const dom = new JSDOM(
+      html.replace(/<meta name="engine-version"[^>]+>/, tag),
+      {
+        url: "https://hq.local/stress-test",
+        runScripts: "dangerously",
+        beforeParse(w) {
+          w.fetch = async (url) => {
+            const payload = await (await get(url)).json();
+            payload.meta.engine_version = "99.0.0";
+            return Response.json(payload);
+          };
+        },
+      },
+    );
+    await wait();
+    assert.equal(dom.window.document.querySelector("#results").hidden, !tag);
+    assert.equal(
+      dom.window.document.querySelector("#windowError").hidden,
+      Boolean(tag),
+    );
+    dom.window.close();
   }
   await open(390, true);
   for (const width of [390, 1280, 1440]) await open(width);

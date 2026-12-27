@@ -50,11 +50,8 @@ const releaseLine = [
 const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
-const themeHead =
-  `<meta name="release-version" content="${releaseVersion}"><meta name="application-version" content="${uiVersion}"><meta name="engine-version" content="${engineVersion}">` +
-  "<script>" +
-  read("app/themes.js") +
-  "</script>";
+const versionMeta =
+  `<meta name="release-version" content="${releaseVersion}"><meta name="application-version" content="${uiVersion}"><meta name="engine-version" content="${engineVersion}">`;
 const file = (name) => {
   const page = read("app/" + name + ".html")
     // A same-page URL change can prompt a favicon request in Chromium.
@@ -67,7 +64,9 @@ const file = (name) => {
     .replaceAll("{{engineVersion}}", engineVersion);
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
-    return page.replace("/*APP_CSS*/", () => originalCss);
+    return page
+      .replace("<style>", versionMeta + "<style>")
+      .replace("/*APP_CSS*/", () => originalCss);
   const styled = ["index", "replay", "stress"].includes(name)
     ? css +
       "\n" +
@@ -88,16 +87,14 @@ const file = (name) => {
       ? css + "\n" + read("app/file-audit.css")
       : css;
   return page
-    .replace(
-      "<style>",
-      () =>
-        themeHead +
-        (["index", "replay", "stress"].includes(name)
-          ? "<script>" + read("app/view-init.js") + "</script>"
-          : "") +
-        "<style>",
-    )
-    .replace("/*APP_CSS*/", () => styled);
+    .replace("<style>", versionMeta + "<style>")
+    .replace("/*APP_CSS*/", () => styled)
+    .replace("</style>", () =>
+      "</style><script>" + read("app/themes.js") + "</script>" +
+      (["index", "replay", "stress"].includes(name)
+        ? "<script>" + read("app/view-init.js") + "</script>"
+        : ""),
+    );
 };
 const worker = [
   "model",

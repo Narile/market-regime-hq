@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import handler from "./dist/server/index.js";
 import { adapter } from "./sqlite.mjs";
+const { uiVersion } = JSON.parse(readFileSync("seed/spec.json", "utf8"));
 const portFlag = process.argv.indexOf("--port");
 const port = Number(
   portFlag >= 0 ? process.argv[portFlag + 1] : process.env.PORT || 8787,
@@ -62,6 +63,11 @@ createServer(async (req, res) => {
         body: body || undefined,
         headers: {
           Origin: url.origin,
+          // Reproduce the hosted view guard without forwarding other cookies.
+          Cookie: (req.headers.cookie || "")
+            .split(/;\s*/)
+            .filter((entry) => /^hq_view_mode=(client|quant)$/.test(entry))
+            .join("; "),
           "content-type": req.headers["content-type"] || "text/plain",
         },
       }),
@@ -82,5 +88,5 @@ createServer(async (req, res) => {
     res.end("Preview unavailable");
   }
 }).listen(port, process.env.HQ_BIND || "127.0.0.1", () =>
-  console.log("Market Regime HQ v4.6.6 · port " + port),
+  console.log("Market Regime HQ " + uiVersion + " · port " + port),
 );

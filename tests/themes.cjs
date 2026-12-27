@@ -43,6 +43,33 @@ async function load(path, saved, blocked = false, view = null) {
   return { w, doc, current, requests };
 }
 (async () => {
+  for (const path of [
+    "/",
+    "/history",
+    "/stress-test",
+    "/files/",
+    "/files/methodology/",
+  ]) {
+    const html = files[path][1];
+    assert(
+      html.includes('<meta name="application-version" content="v6.2.1">'),
+      path,
+    );
+    assert(
+      html.includes('<meta name="engine-version" content="v4.6.5">'),
+      path,
+    );
+    if (path === "/files/methodology/") {
+      assert(
+        html.includes(
+          "<title>Methodology &amp; Validation · Market Regime HQ · UI v6.2.1 · Engine v4.6.5</title>",
+        ),
+      );
+      assert(!html.includes("<script"));
+    } else {
+      assert(html.includes('<meta name="theme-color" content="#0c131a"'), path);
+    }
+  }
   const { w, doc, current, requests } = await load("");
   const toggle = doc.querySelector("#themeToggle");
   const menu = doc.querySelector("#themeMenu");
@@ -117,6 +144,15 @@ async function load(path, saved, blocked = false, view = null) {
     for (const path of ["", "files/"]) {
       const a = await load(path, value);
       assert.equal(a.current(), value);
+      const tint = ["#0c131a", "#f7f8f6", "#f7efe4", "#050506"][
+        themes.indexOf(value)
+      ];
+      assert.equal(
+        a.doc.querySelector('meta[name="theme-color"]').content,
+        tint,
+      );
+      const link = a.doc.getElementById(path ? "auditHome" : "auditFiles");
+      assert.equal(new URL(link.href).searchParams.get("theme"), value);
       a.w.close();
     }
     const link = await load(

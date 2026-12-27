@@ -63,6 +63,10 @@
     spy: "S&P 500 B&H",
     shadow: "Extra-Patient (Shadow)",
   };
+  const expectedEngine = document
+    .querySelector('meta[name="engine-version"]')
+    ?.content.trim()
+    .replace(/^v/, "");
   const presets = [
     ["2007–09 GFC", "2007-10-09", "2009-03-09"],
     ["2020 COVID", "2020-02-19", "2020-03-23"],
@@ -72,6 +76,7 @@
     ["Last 15 Years", 15],
     ["Full Live ETF Era", "2007-07-11"],
   ];
+  const fullStudy = presets.length - 1;
   let latest,
     replay,
     scale = "linear",
@@ -80,6 +85,10 @@
     point = null;
   const seriesKeys = Object.keys(names);
   const keys = () => seriesKeys.filter((key) => $(key + "On").checked);
+  // Presentation attributes keep standalone SVGs readable in PDF renderers
+  // that ignore document styles. The active theme's CSS takes precedence.
+  const printShading = { 1: "#11734d", 0.5: "#975410", 0: "#942c33" };
+  const printInk = { base: "#08667a", spy: "#554c96", shadow: "#975410" };
   const modelLabels = { base: "Base", shadow: "Extra-Patient" };
   const activeShadeKey = (selected) =>
     selected.includes("base")
@@ -114,10 +123,7 @@
     $("periods").append(b);
   });
   /*PROTECTION_JS*/
-  $("studyAll").onclick = () => {
-    const i = presets.length - 1;
-    load(...range(i), i, true);
-  };
+  $("studyAll").onclick = () => load(...range(fullStudy), fullStudy, true);
   async function load(from, to, preset, focusReport = false) {
     const token = ++generation;
     request?.abort();
@@ -128,9 +134,10 @@
     $("windowLabel").textContent = "Replaying market sessions…";
     const query = new URLSearchParams({
       start: from,
-      end: to,
       include_shadow: "true",
     });
+    // On first load the API resolves the latest close in the same response.
+    if (to != null) query.set("end", to);
     try {
       const response = await fetch("/api/stress-test?" + query, {
         cache: "no-store",
@@ -152,6 +159,7 @@
       const data = await response.json();
       if (token !== generation) return;
       const m = data.meta;
+      const requestedEnd = to ?? m.latest_date;
       if (
         !m.hypothetical ||
         seriesKeys.some(
@@ -162,10 +170,14 @@
             (key !== "spy" &&
               data.series[key + "_weight"]?.length !== m.trading_days),
         ) ||
-        m.engine_version !== "4.6.5" ||
+        !expectedEngine ||
+        m.engine_version !== expectedEngine ||
         m.trading_days !== data.series.dates.length ||
         m.requested_start !== from ||
-        m.requested_end !== to ||
+        !m.latest_date ||
+        m.requested_end !== requestedEnd ||
+        (to == null && m.effective_end !== requestedEnd) ||
+        data.series.dates.at(-1) !== m.effective_end ||
         m.trading_days < 21
       )
         throw Error();
@@ -179,7 +191,7 @@
         date(m.effective_start) + " – " + date(m.effective_end);
       $("datesUsed").textContent = windowText;
       $("windowLabel").textContent =
-        (m.effective_start !== from || m.effective_end !== to
+        (m.effective_start !== from || m.effective_end !== requestedEnd
           ? "Snapped · "
           : "") +
         windowText +
@@ -283,7 +295,7 @@
         ...selected.map((k) => {
           const v = replay.metrics[k][key];
           if (v === null) return "N/A";
-          if (key === "excess_sharpe") return v.toFixed(2);
+          if (key === "excess_sharpe") return v.toFixed(3);
           if (key === "switches") return v;
           return percent(v, key === "avg_equity" ? 1 : 2);
         }),
@@ -392,7 +404,9 @@
         while (j < n - 1 && weights[j] === weights[i]) j++;
 
         html +=
-          '<rect class="shade ' +
+          '<rect opacity="0.087" fill="' +
+          printShading[weights[i]] +
+          '" class="shade ' +
           (weights[i] === 1
             ? "fully"
             : weights[i] === 0.5
@@ -451,12 +465,15 @@
       for (const k of selected.slice().reverse()) {
         paths[k] = replay.series[k + "_" + field].map((v) => y(v).toFixed(2));
         html +=
-          '<path class="curve" data-key="' +
+          '<path class="curve" fill="none" stroke-width="1.7" stroke="' +
+          printInk[k] +
+          '" data-key="' +
           k +
           '" d="M' +
           paths[k].map((at, i) => xs[i] + " " + at).join("L") +
           '"/>';
       }
+      svg.setAttribute("font-size", "11.5");
       svg.setAttribute("viewBox", "0 0 " + w + " " + h);
       svg.setAttribute("height", h);
       svg.innerHTML =
@@ -558,5 +575,5 @@
   };
   if (window.ResizeObserver) new ResizeObserver(draw).observe($("plots"));
   else window.addEventListener("resize", draw);
-  load(...range(0), 0);
+  load(...range(fullStudy), fullStudy);
 })();

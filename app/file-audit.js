@@ -7,6 +7,11 @@
     status = byId("auditStatus"),
     time = byId("auditTime"),
     download = byId("exportAudit");
+  const home = new URL(byId("auditHome").href);
+  home.searchParams.set("theme", document.documentElement.dataset.theme);
+  const mode = new URLSearchParams(location.search).get("mode");
+  if (mode === "client" || mode === "quant") home.searchParams.set("mode", mode);
+  byId("auditHome").href = home;
   const engine = document.querySelector('meta[name="engine-version"]').content;
   const expected = /*EXPECTED_VECTORS*/ [];
   let exportUrl;

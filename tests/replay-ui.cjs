@@ -93,6 +93,12 @@ async function run() {
     assert.equal(text("sifValue"), "50%");
     assert.equal(text("projectedPct"), "0%");
     click("nextDay");
+    assert.equal(
+      d.title,
+      "Historical Snapshot · " +
+        $("asOfDate").value +
+        " · Market Regime HQ · v6.2.1",
+    );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
     assert(text("targetCaveat").includes("Dec 1"));
@@ -149,13 +155,14 @@ async function run() {
     click("btnBase");
     click("viewClient");
     assert.equal($("stressLink"), null);
+    assert.equal($("auditFiles"), null);
     assert(d.cookie.includes("hq_view_mode=client"));
     assert.deepEqual(
       Array.from(
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.2.0", "Engine v4.6.5"],
+      ["UI v6.2.1", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -186,7 +193,7 @@ async function run() {
       click("themeToggle");
       d.querySelector('[data-choice="' + theme + '"]').click();
       assert.equal(d.documentElement.dataset.theme, theme);
-      for (const id of ["returnLive", "labLive", "stressLink"]) {
+      for (const id of ["returnLive", "labLive", "stressLink", "auditFiles"]) {
         assert.equal(new URL($(id).href).searchParams.get("theme"), theme);
       }
     }

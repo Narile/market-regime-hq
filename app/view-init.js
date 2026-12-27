@@ -40,7 +40,7 @@ if (!location.pathname.startsWith("/stress-test")) {
 function syncHqLinks() {
   const { viewMode, theme } = document.documentElement.dataset;
   for (const link of document.querySelectorAll(
-    "a#replayLink, a#stressLink, a#labLive, a#returnLive, a#timeMachine",
+    "a#replayLink, a#stressLink, a#labLive, a#returnLive, a#timeMachine, a#auditFiles",
   )) {
     const url = new URL(link.href);
     url.searchParams.set("mode", viewMode);

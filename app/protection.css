@@ -218,8 +218,118 @@
     justify-content: space-between;
   }
 }
+#lab #studyDisclosure {
+  margin-top: 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+#protectionDates {
+  display: inline-block;
+}
 @media print {
-  #lab #protection {
+  /* Shared desk print rules suppress controls and icons. Keep the plots. */
+  #lab {
+    --sky: #08667a;
+    --benchmark: #554c96;
+    --amber: #975410;
+    --green: #11734d;
+    --red: #942c33;
+    --tile: #e6ebed;
+    --text-muted: #425365;
+  }
+  #lab #results:not([hidden]) {
+    display: block;
+  }
+  #lab #plots svg {
+    display: block !important;
+  }
+  #lab #growth {
+    height: 230px;
+  }
+  #lab #underwater {
+    height: 145px;
+  }
+  #lab .lab-row,
+  #lab #extremes h4 {
+    flex-wrap: nowrap;
+  }
+  #lab :is(h2, h3, #extremes h4, .series-select label) {
+    white-space: nowrap;
+  }
+  #lab #extremes > small {
+    grid-column: 1 / span 2;
+  }
+  #lab .lab-controls:not(:has(#windowError:not([hidden]))),
+  #lab #windowForm,
+  #lab #periods,
+  #lab #studyAll,
+  #lab #scales,
+  #lab #cursorNote,
+  #lab #plots g,
+  #lab .series-select input,
+  #lab .series-select label:has(input:not(:checked)),
+  #lab #lagDetails:not([open]) > :not(summary),
+  #lab details.lab-panel:not([open]) {
     display: none !important;
+  }
+  #lab .series-select {
+    margin-block: 10px;
+  }
+  #lab .series-select label {
+    display: flex;
+    align-items: baseline;
+    border-left: 3px solid var(--curve) !important;
+    padding-left: 8px;
+  }
+  #lab .lab-panel {
+    margin-top: 10px;
+    padding: 11px 16px;
+    break-inside: avoid;
+  }
+  #lab #plots .subchart {
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+  #lab #regimeKey span {
+    white-space: nowrap;
+  }
+  #lab .lab-stats {
+    break-before: page;
+  }
+  #lab :is(th, td) {
+    padding-block: 4px;
+  }
+  #lab #protection .protectionPair {
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
+    padding-top: 12px;
+    margin-top: 12px;
+  }
+  #lab #lagDetails {
+    margin-top: 10px;
+  }
+  #lab #lagDetails summary {
+    padding-block: 7px;
+  }
+  #lab #studyDisclosure {
+    color: var(--text-muted) !important;
+    font-size: 8.5pt;
+  }
+  #lab .lagScroll {
+    max-height: none;
+    overflow: visible;
+  }
+  #lab #protection:has(#lagDetails[open]),
+  #lab #switchLog[open] {
+    break-inside: auto;
+  }
+  #lab tr {
+    break-inside: avoid;
+  }
+  #lab summary,
+  #lab h3 {
+    break-after: avoid;
   }
 }

@@ -25,6 +25,14 @@
     [resolve(requested), saved].find((value) => themes.includes(value)) ||
     "original";
 
+  // The inline styles are available in the head, before any page content.
+  const chrome = document.querySelector('meta[name="theme-color"]');
+  const tint = () => {
+    const color = getComputedStyle(root).getPropertyValue("--bg-page").trim();
+    if (chrome && color) chrome.content = color;
+  };
+  tint();
+
   // Canonicalize legacy bookmarks without replacing an independent saved choice.
   if (requested !== resolve(requested)) {
     const url = new URL(location.href);
@@ -36,14 +44,6 @@
     "DOMContentLoaded",
     () => {
       const picker = document.getElementById("themePicker");
-      const chrome = document.querySelector('meta[name="theme-color"]');
-      const tint = () => {
-        if (chrome)
-          chrome.content = getComputedStyle(root)
-            .getPropertyValue("--bg-page")
-            .trim();
-      };
-      tint();
       if (!picker) return;
 
       const toggle = document.getElementById("themeToggle");

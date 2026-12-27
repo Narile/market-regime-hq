@@ -1,30 +1,33 @@
-/* Original retains all v4.6.6 colors and gradients, including hover states. */
+/* Shared desk and audit palette. */
 :root {
-  --bg-page: #090f1c;
-  --bg-card: #111b2c;
-  --text-primary: #edf4ff;
-  --text-muted: #a3b3ca;
-  --border-subtle: #293952;
-  --accent-green: #55e2b4;
-  --accent-amber: #ffc066;
-  --accent-red: #ff8d95;
+  --bg-page: #0c131a;
+  --bg-card: #141e28;
+  --text-primary: #edf3f6;
+  --text-muted: #aabac6;
+  --border-subtle: #2a3946;
+  --sky: #76d5df;
+  --accent-green: #68d6ab;
+  --accent-red: #ff9892;
+  --accent-amber: #f0bb64;
+  --tile: #192733;
+  --on-selected: #062329;
   --menu-shadow: 0 12px 32px #02071188;
   --benchmark: #b1abff;
 }
 :root[data-theme="daylight"] {
   color-scheme: light;
-  --bg-page: #f7f7f5;
+  --bg-page: #f7f8f6;
   --bg-card: #fff;
-  --text-primary: #111827;
+  --text-primary: #12202a;
   --text-muted: #4b5563;
-  --border-subtle: #e5e7eb;
-  --accent-green: #15803d;
+  --border-subtle: #d5dfe2;
+  --accent-green: #09643f;
   --accent-amber: #b45309;
   --accent-red: #b91c1c;
   --green-bg: #dcfce7;
   --amber-bg: #fef3c7;
   --red-bg: #fee2e2;
-  --sky: #175987;
+  --sky: #06647b;
   --benchmark: #6043ac;
   --sky-bg: #e8f2fb;
   --tile: #f4f6f8;
@@ -192,7 +195,7 @@
 }
 
 /* Bind existing design tokens without changing the dashboard or its drawers. */
-:root[data-theme]:not([data-theme="original"]) {
+:root[data-theme] {
   --bg: var(--bg-page);
   --panel: var(--bg-card);
   --ink: var(--text-primary);
