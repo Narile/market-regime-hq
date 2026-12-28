@@ -35,7 +35,7 @@
     try {
       const response = await fetch(url, {
         cache: "no-store",
-        signal: AbortSignal.timeout(20000),
+        signal: hqDeadline(20000),
       });
       return {
         ok: response.ok,

@@ -51,6 +51,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockEod,
       mockLive,
       mockReceipt,
+      mockGrowth,
       mockSector;
     const dom = new JSDOM(html, {
       url: "https://hq.example.org/",
@@ -63,6 +64,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         w.innerHeight = width === 390 ? 844 : 800;
         w.fetch = (p, o) => {
           networkCalls++;
+          if (mockGrowth && p === "/api/growth-dollar") return Response.json(mockGrowth);
           return shortHistory && p.startsWith("/api/chart/CORE_TREND")
             ? Response.json({
                 recent: require("../seed/charts.json").CORE_TREND.slice(-200),
@@ -144,7 +146,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.3.0Engine v4.6.5",
+      "UI v6.3.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -213,7 +215,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     const ban =
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
-    assert.equal(d.querySelectorAll("#radar button").length, 3);
+    assert.equal(d.querySelectorAll("#radar button").length, 4);
     assert.match(text("breadth"), /Sector Breadth/);
     assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
@@ -289,7 +291,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
-    assert.equal(cards.length, 9);
+    assert.equal(cards.length, 10);
+    assert.equal(d.querySelectorAll(".context-zone .tile").length, 6);
+    assert.match(text("growth"),/Growth vs. DollarQ4.*−10\.42%.*\+5\.33%.*Q4 · 2026-11-30.*2026-12-24/);
     for (const button of cards) {
       if (button.id !== "simHelp")
         assert.equal(button.querySelector(".inspect-icon"), null);
@@ -297,6 +301,17 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(button.id);
       assert($("sheet").open);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
+      if (button.id === "growth") {
+        assert(!$("researchPanel").hidden);
+        assert.equal($("researchPanel").querySelectorAll(".quad-months time").length,12);
+        assert.equal($("researchPanel").querySelectorAll(".quad-grid .study-kpi").length,4);
+        assert.equal($("researchPanel").querySelectorAll(".study-comparison tbody tr").length,3);
+        assert.match(text("researchPanel"), /10\.44%.*8\.42%.*0\.126.*0\.361.*2027/s);
+        await click("overviewTab");
+        assert.match(text("overviewPanel"),/Utilities Leading.*Tightening.*Tiingo.*2\.94%/s);
+        await click("dismiss");
+        continue;
+      }
       if (button.id === "simHelp") {
         assert.deepEqual(
           [...d.querySelectorAll(".inspect-section h3")].map(
@@ -469,7 +484,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.3.0Engine v4.6.5",
+      "UI v6.3.1Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -487,6 +502,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       /HYG|LQD|\b(?:pp|bp|bps)\b|Record #|Tier |of range|VIX 14|MOVE 82/,
     );
     assert.match(text("move"), /Stocks and bonds showed different levels/);
+    assert.match(text("growth"), /Cooling Growth · Tighter Dollar/);
+    assert.doesNotMatch(text("growth"), /CA266|XLI|XLU|UUP|Q[1-4]|Sharpe/);
     assert.match(text("audit"), /Background Market ConditionsMixed/);
     assert.match(text("gate"), /10-year interest rate/);
     assert.equal($("traceSeal"), null);
@@ -505,6 +522,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.doesNotMatch(text("sheet"), labCodes);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
       assert.match(text("sheet"), /How this works.*See the underlying numbers/s);
+      if(btn.id==="growth")assert.doesNotMatch(text("sheet"),/XLI|XLU|UUP|p=|Sharpe|correlation|CA266|IWD|GLD|Q[1-4]/);
       await click("dismiss");
     }
     await toggleView("quant");
@@ -526,7 +544,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.3.0"), true);
+    assert.equal(d.title.endsWith("v6.3.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -615,6 +633,21 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     assert.match(text("decisionLine"),/App updated on server — reload this page/);
     mockLive = null;
+    mockGrowth = structuredClone(require("../seed/growth-dollar.json"));
+    Object.assign(mockGrowth.growth_dollar_quad, {
+      as_of_live: "2026-12-22", stale: true, stale_days: 2, status: "stale",
+    });
+    await click("sync");
+    assert.match(text("growth"), /STALE.*Q4 · 2 sessions behind.*2026-12-22/);
+    assert.match(text("decisionLine"), /No change pending/);
+    assert.equal(text("sifValue"), "0%");
+    assert.equal(text("projectedPct"), "50%");
+    assert.equal(text("eodStatus"), "Feeds Healthy");
+    mockGrowth.growth_dollar_quad.allocation_authority_pct = 50;
+    await click("sync");
+    assert.match(text("growth"), /Unavailable/);
+    assert.match(text("decisionLine"), /No change pending/);
+    mockGrowth = null;
     mockSector = structuredClone(sampleBreadth);
     mockSector.state = "WASHOUT";
     mockSector.count = 0;

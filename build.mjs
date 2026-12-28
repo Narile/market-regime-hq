@@ -106,6 +106,7 @@ const worker = [
   "market",
   "providers",
   "sectors",
+  "growth",
   "history",
   "reconcile",
   "operations",
@@ -232,7 +233,7 @@ const pageScript =
   "\n" +
   read("app/comparison.js") +
   "\n" +
-  read("app/status.js") + "\n" + read("app/dashboard.js") +
+  read("app/growth.js") + "\n" + read("app/status.js") + "\n" + read("app/dashboard.js") +
   "\n})();";
 const html = file("index").replace("/*APP_JS*/", () =>
   pageScript.replaceAll("</script", "<\\/script"),
@@ -409,6 +410,8 @@ const replayPage = file("replay")
   )
   .replace("{{workspace}}", () =>
     component('<div class="desk-grid"', '<p id="briefEvidence"')
+      // Never paint a live gauge on an earlier archived date.
+      .replace(/<button [^>]*id="growth"[^>]*><\/button>/, '')
       .replace(
         /<button id="compareDates".*?<\/button>/,
         '<span id="previousDay"></span>',
@@ -573,6 +576,7 @@ const code =
   JSON.stringify(sessions) +
   ",stressSeed=" +
   stress +
+  ",growthSeed=" + read("seed/growth-dollar.json") +
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
   worker;

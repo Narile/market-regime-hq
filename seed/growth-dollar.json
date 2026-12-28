@@ -1,0 +1,75 @@
+{
+  "growth_dollar_quad": {
+    "id": "ca266_growth_dollar",
+    "tier": "observational",
+    "allocation_authority_pct": 0,
+    "as_of_live": "2026-12-24",
+    "as_of_month_end": "2026-11-30",
+    "metrics": {
+      "xli_xlu_63d_pct": -10.415086650706153,
+      "cyc_up": false,
+      "uup_dist_ma126_pct": 5.325059584544322,
+      "usd_up": true
+    },
+    "live_quad": "Q4",
+    "month_end_quad": "Q4",
+    "last_12_month_ends": [
+      {
+        "month": "2025-12",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-01",
+        "quad": "Q1"
+      },
+      {
+        "month": "2026-02",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-03",
+        "quad": "Q4"
+      },
+      {
+        "month": "2026-04",
+        "quad": "Q4"
+      },
+      {
+        "month": "2026-05",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-06",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-07",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-08",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-09",
+        "quad": "Q2"
+      },
+      {
+        "month": "2026-10",
+        "quad": "Q4"
+      },
+      {
+        "month": "2026-11",
+        "quad": "Q4"
+      }
+    ],
+    "status": "ok",
+    "stale": false,
+    "stale_days": 0
+  },
+  "verification": {
+    "checked": true,
+    "dollar": "Tiingo",
+    "yahoo_distance_pct": 2.935000652366726
+  }
+}

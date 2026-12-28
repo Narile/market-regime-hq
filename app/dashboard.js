@@ -394,6 +394,7 @@ function render() {
   if ($("alertWatch")) $("alertWatch").innerHTML = watchMarkup();
   if ($("settingsFeed")) $("settingsFeed").innerHTML = eodDetails();
   renderBreadth();
+  renderGrowth();
   decorateContext(v);
   renderPilot(v);
   if(!sim)applyExperience(activeBrief,clientView());
@@ -484,7 +485,7 @@ function sectorTable(b) {
 async function api(path, post) {
   const resp = await fetch("/api/" + path, {
     cache: "no-store",
-    signal: AbortSignal.timeout(25000),
+    signal: hqDeadline(25000),
     ...(post
       ? {
           method: "POST",
@@ -584,6 +585,7 @@ async function refresh(manual = false) {
   if (syncing) return;
   if (sim && (manual || baseline?.day !== closingSession())) reset();
   syncing = true;
+  void refreshGrowth();
   clearTimeout(eodRetry);
   $("sync").disabled = true;
   breadthBusy = true;
@@ -1119,7 +1121,7 @@ function ledgerTail(text) {
 async function verifyHeader() {
   const response = await fetch("/api/ledger.csv?latest=1", {
     cache: "no-store",
-    signal: AbortSignal.timeout(12000),
+    signal: hqDeadline(12000),
   });
   ensure(response.ok);
   const last = ledgerTail(await response.text());
@@ -1625,6 +1627,7 @@ function inspection(key) {
   }
 }
 function inspectionContent(key) {
+  if (key==="growth")return growthInspection();
   if(!sim && (key==="score" && current.result.score==null ||
       key==="gate" && bundle.quality?.rate || key==="move" && bundle.quality?.vol))
     return {title: key==="score"?"Context Score":signalNames[key],

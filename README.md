@@ -1,8 +1,18 @@
-# Market Regime HQ · UI v6.3.0
+# Market Regime HQ · UI v6.3.1
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.3.1 · Growth vs. Dollar
+
+UI v6.3.1 adds Growth vs. Dollar so readers can compare industrial leadership with dollar strength. This observation uses public prices only, has zero allocation weight and collects no personal data. Engine v4.6.5 and the decision ledger are unchanged.
+
+- The live dashboard displays the latest settled observation and retains the last 12 completed month-ends. Quant adds a paper-only matrix and the handoff’s historical studies. The longer study starts before UUP existed. These reference results are independent of the live calculation. Replay keeps its five archived readings.
+- `GET /api/growth-dollar` adds `growth_dollar_quad` and `verification` (source of the dollar series, paired closing-price check and Yahoo comparison). No existing fields were removed or renamed. Migration 0013 adds only the independent `growth631` cache. Restore Sites version 42 to return to UI v6.3.0. Its worker ignores this cache.
+- Use 127 consecutive valid sessions to compare the XLI/XLU ratio with 63 sessions earlier and UUP with its inclusive 126-session mean. Both use adjusted closes. A two-session delay freezes this tile and marks it stale. The same deadline applies to shortened sessions, 15 minutes after the exchange close.
+- The side cache reuses the existing XLI and XLU settlement checks and requests Tiingo UUP once after 5:30 PM Eastern, with no retry in the correction slot. This adds at most one request per session to the 24 existing Tiingo checks. Each UUP history comes from one vendor. After reconciliation the gauge prefers Tiingo’s full adjusted history. The December 24 close matched but Yahoo’s history differed around the December 21 distribution. Both series agreed on all 12 historical quadrants and the current quadrant.
+- The deployable seed contains only the derived observation. To rebuild it, place date-to-adjusted-close JSON maps under `.tmp/growth/{yahoo,tiingo}-{XLI,XLU,UUP}.json` through the seed date and run `node scripts/seed-growth.mjs`. The script checks matching closes and quadrant histories. Raw histories are excluded from source control and deployment.
 
 ## v6.3.0 · Decision status and model comparisons
 

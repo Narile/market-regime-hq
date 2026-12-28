@@ -69,7 +69,7 @@ async function loadReference(candidate) {
   try {
     const res = await fetch("/api/decision-history", {
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: hqDeadline(15000),
     });
     if (res.ok) next = checkReference(await res.json());
   } catch {}

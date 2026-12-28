@@ -14,6 +14,7 @@ function tearSheetData(key) {
     ? breadth.count + " of 9"
     : "Unavailable";
   switch (key) {
+    case "growth": return growthStudy;
     case "share":
       return {
         kpis: [
@@ -285,7 +286,7 @@ function tearSheet(key) {
     (study.equation
       ? '<div class="score-equation">' + study.equation + "</div>"
       : "") +
-    '<aside class="study-verdict"><h3>Protocol v2.14 · Verdict</h3><p>' +
+    '<aside class="study-verdict"><h3>Protocol '+(key==="growth"?"v2.15":"v2.14")+' · Verdict</h3><p>' +
     esc(study.verdict) +
     "</p>" +
     (study.timing
@@ -293,6 +294,6 @@ function tearSheet(key) {
         esc(study.timing) +
         "</p>"
       : "") +
-    '<a class="audit-link" href="/files/">Research CSV &amp; ledger receipts <span aria-hidden="true">→</span></a></aside></article>'
+    '<a class="audit-link" href="/files/">'+(key==="growth"?"Audit &amp; files":"Research CSV &amp; ledger receipts")+' <span aria-hidden="true">→</span></a></aside></article>'
   );
 }

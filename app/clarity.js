@@ -231,7 +231,7 @@ function verificationFeeds() {
 async function verifiedLedger() {
   const response = await fetch("/api/ledger/verify", {
     cache: "no-store",
-    signal: AbortSignal.timeout(12000),
+    signal: hqDeadline(12000),
   });
   if (!response.ok) throw Error();
   const info = await response.json();

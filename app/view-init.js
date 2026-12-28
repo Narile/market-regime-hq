@@ -1,3 +1,11 @@
+// Use AbortController for compatibility with older mobile WebViews.
+function hqDeadline(ms) {
+  if(typeof AbortController!=="function")return undefined;
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),ms);
+  return controller.signal;
+}
+
 // Resolve the incoming link before rendering the dock. A shared link does
 // not overwrite the recipient's preference unless they choose a view.
 (() => {

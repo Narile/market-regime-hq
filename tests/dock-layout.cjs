@@ -69,6 +69,11 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           .locator(path === "/stress-test" ? "#results" : "#workspace")
           .waitFor();
         await page.evaluate(() => document.fonts.ready);
+        if(path==="/") {
+          await page.locator("#growth .signal-data b").first().waitFor();
+          assert.equal(await page.locator(".context-zone .tile").count(),6);
+          assert.match(await page.locator("#growth").innerText(),view==="quant"?/Q4/:/Cooling Growth · Tighter Dollar/i);
+        }
         const dock = page.locator("footer.dock");
         await page.screenshot({
           path: dest + ".png",
@@ -135,7 +140,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.3\.0\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.3\.1\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -160,6 +165,26 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await btn.evaluate((el) => document.activeElement === el));
         }
         if (path === "/") {
+          await page.locator("#growth").click();
+          const drawer=page.locator("#dialogBody");
+          if(view==="quant"){
+            assert.equal(await drawer.locator("#researchPanel .quad-months time").count(),12);
+            assert.match(await drawer.innerText(),/Protocol v2.15/);
+          }else{
+            await drawer.locator("summary").click();
+            assert.doesNotMatch(await drawer.innerText(),/CA266|UUP|XLI|XLU|Sharpe|p=|Q[1-4]/);
+          }
+          assert(await drawer.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          await page.locator("#sheet").screenshot({path:dest+"-growth.png",animations:"disabled"});
+          const reset = page.locator("#sheet [data-home]");
+          assert.match(await reset.innerText(), /Market Regime HQ/);
+          await reset.click();
+          await page.locator("#growth .signal-data b").first().waitFor();
+          const home = new URL(page.url());
+          assert.equal(home.pathname, "/");
+          assert.equal(home.searchParams.get("mode"), view);
+          assert.equal(home.searchParams.get("theme"), theme);
+          assert.equal(await page.locator("dialog[open]").count(),0);
           assert.equal(await page.locator("#sifValue").innerText(), "0%");
           assert.equal(await page.locator("#projectedPct").innerText(), "50%");
           assert.match(await page.locator("#sifNext").innerText(), /Dec 31/);
@@ -230,7 +255,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.3\.0$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.3\.1$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

@@ -165,7 +165,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     const name = p.split("/").at(-1);
     if (!(await signedJob(request, env, name, now)))
       return send({ error: "Job authentication required" }, 403);
-    return send(await runScheduled(env, now, ctx, clock, name));
+    const result=await runScheduled(env, now, ctx, clock, name);
+    // Isolated side cache. No additional jobs, receipt changes or core writes.
+    if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status))
+      ctx.waitUntil(growthReading(env,now).catch(()=>null));
+    return send(result);
   }
   if (get && p === "/files/verification.json" && publicFiles[p]) {
     // Re-run only the signed-off fixtures. No live quote calls or ledger writes.
@@ -274,6 +278,8 @@ async function route(request, env, ctx, now, clock = () => now) {
       return send({ state: "single", day: sectorDay(now) });
     }
   }
+  if (get && p === "/api/growth-dollar")
+    return send(await growthReading(env,now));
   if (get && p === "/api/sector-breadth")
     return send(await sectorReading(env, now));
   if (get && p === "/api/feed-status") return send(await checkSource(env, now));

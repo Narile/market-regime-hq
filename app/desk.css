@@ -621,7 +621,7 @@
 #workspace .context-zone {
   grid-column: 1/-1;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--observation-count,5), minmax(0, 1fr));
   gap: 10px 0;
 }
 .context-zone .group-heading {
@@ -672,7 +672,7 @@
 #workspace #audit {
   border-radius: 12px 0 0 12px;
 }
-#workspace #breadth {
+#workspace :is(#growth, #breadth:last-child) {
   border-right: 1px solid var(--line);
   border-radius: 0 12px 12px 0;
 }
@@ -1096,7 +1096,7 @@ body.briefing .dashboard-home .dock {
     border-top: 1px solid var(--line);
     border-radius: 12px 12px 0 0;
   }
-  #workspace #breadth {
+  #workspace :is(#growth, #breadth:last-child) {
     border-top: 0;
     border-radius: 0 0 12px 12px;
   }
@@ -1772,4 +1772,28 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   .dashboard-home .dock nav > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+}
+
+/* The historical workspace keeps its five archived readings. */
+.dashboard-home .context-zone:has(#growth) { --observation-count: 6; }
+#workspace .context-zone #growth .signal-data > span { display:block; font-variant-numeric:tabular-nums; }
+#growth .signal-data time {white-space:nowrap}
+#growth .signal-data b { color:var(--ink); font-weight:580; white-space:nowrap }
+.quad-grid, .quad-months { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px }
+.quad-grid .study-kpi { border-color:var(--line); font-size:.85rem; line-height:1.5; align-items:flex-start; }
+.quad-grid .study-kpi span:last-child, .quad-months time {color:var(--muted);font-variant-numeric:tabular-nums}
+.quad-months { grid-template-columns:repeat(6,minmax(0,1fr)) }
+.quad-months > span {display:grid; justify-items:center; gap:4px; font-size:.79rem; padding:4px 0}
+@media screen and (max-width:540px) {
+  .quad-months {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .quad-grid .study-kpi{padding:10px; font-size:.79rem}
+}
+@media screen and (min-width:960px) and (max-width:1160px) {
+  .dashboard-home #workspace .context-zone:has(#growth) {--observation-count:3;row-gap:0}
+  .dashboard-home #workspace .context-zone:has(#growth) .group-heading{margin-bottom:10px}
+  .dashboard-home #workspace .context-zone:has(#growth) #audit{border-radius:12px 0 0}
+  .dashboard-home #workspace .context-zone:has(#growth) #move{border-radius:0 12px 0 0;border-right:1px solid var(--line)}
+  .dashboard-home #workspace .context-zone:has(#growth) #gate{border-radius:0 0 0 12px}
+  .dashboard-home #workspace .context-zone #growth{border-radius:0 0 12px}
+  .dashboard-home #workspace .context-zone:has(#growth) :is(#gate,#breadth,#growth){border-top:none}
 }
