@@ -151,6 +151,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p==="/api/intelligence-snapshot"){
+    if(!get)return send({error:"Read only."},405);
+    try{return await intelligenceRead(db,url.searchParams.get("date"));}
+    catch{return send({error:"Context unavailable"},503);}
+  }
   const lab = p.replace(/\/+$/, "");
   // Quant-only, read-only extension of the embedded v6.0.2 lookbacks.
   // Send only captures after the seed. No market requests or settlement.

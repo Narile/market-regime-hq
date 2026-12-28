@@ -1,0 +1,367 @@
+#workspace #intelligence {
+  grid-column: 1/-1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  --attention: var(--green);
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+#workspace #intelligence[data-level="1"] {
+  --attention: var(--sky);
+}
+#workspace #intelligence[data-level="2"] {
+  --attention: var(--amber);
+}
+#workspace #intelligence[data-level="3"] {
+  --attention: var(--red);
+}
+#intelligence header {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  padding: 15px 20px;
+  border-radius: 13px 13px 0 0;
+  background: linear-gradient(
+    95deg,
+    color-mix(in srgb, var(--attention) 5%, var(--panel)),
+    var(--panel)
+  );
+}
+#intelligence h2,
+#intelligence h3,
+.intel-evidence h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  color: var(--ink);
+  font-weight: 630;
+}
+#intelligence .intel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  color: var(--attention);
+  font-weight: 640;
+  background: color-mix(in srgb, var(--attention) 9%, var(--panel));
+}
+.intel-meter {
+  display: inline-flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 14px;
+}
+.intel-meter i {
+  width: 3px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 1px;
+  opacity: 0.23;
+}
+.intel-meter i:nth-child(2) {
+  height: 8px;
+}
+.intel-meter i:nth-child(3) {
+  height: 11px;
+}
+.intel-meter i:nth-child(4) {
+  height: 14px;
+}
+.intel-meter i.filled {
+  opacity: 1;
+}
+.intel-progress,
+.intel-foot,
+.intel-weight,
+.intel-off,
+.intel-evidence p {
+  color: var(--muted);
+}
+.intel-progress {
+  font-size: 0.855rem;
+}
+.intel-weight {
+  border: 1px solid var(--line);
+  padding: 4px 10px;
+  border-radius: 20px;
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+#workspace #intelEvidence {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  font: inherit;
+  font-weight: 580;
+  color: var(--sky);
+  background: transparent;
+  padding: 3px 6px;
+  border: 0;
+  cursor: pointer;
+}
+#workspace #intelEvidence:hover,
+#intelligence summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#intelligence :is(summary, button):focus-visible,
+.intel-evidence summary:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+.intel-brief {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 20px;
+  gap: 0 30px;
+}
+.intel-brief > div {
+  display: grid;
+  align-content: start;
+  grid-template-columns: 9.6rem 1fr;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+.intel-brief dt {
+  color: var(--muted);
+  font-weight: 550;
+}
+.intel-brief dd {
+  margin: 0;
+  text-wrap: pretty;
+}
+.intel-brief > div:last-child {
+  grid-column: 1/-1;
+}
+.intel-brief > div:last-child dt {
+  color: var(--attention);
+}
+.intel-foot,
+.intel-cluster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+.intel-foot {
+  padding: 9px 20px 11px;
+  font-size: 0.8rem;
+}
+.intel-conflict {
+  margin: 0 20px 15px;
+  padding: 10px 12px;
+  background: var(--raised);
+  border-left: 3px solid var(--amber);
+}
+.intel-conflict strong {
+  display: block;
+  margin-bottom: 3px;
+}
+#intelFactors {
+  border-block: 1px solid var(--line);
+}
+#intelligence summary,
+.intel-evidence summary {
+  font-size: 0.89rem;
+  cursor: pointer;
+  font-weight: 570;
+  list-style: none;
+  color: var(--sky);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+}
+#intelligence summary::-webkit-details-marker,
+.intel-evidence summary::-webkit-details-marker {
+  display: none;
+}
+#intelFactors > summary {
+  padding: 7px 20px;
+  color: var(--ink);
+}
+#intelFactors > summary span + span {
+  color: var(--muted);
+  font-weight: 480;
+  font-size: 0.85rem;
+}
+#intelligence summary::after,
+.intel-evidence summary::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: rotate(45deg);
+  margin: -4px 4px 0 auto;
+  transition: transform 0.15s;
+}
+#intelligence details[open] > summary::after,
+.intel-evidence details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+.intel-factors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 5px 20px 18px;
+}
+.intel-cluster {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.intel-cluster-head {
+  font-size: 0.85rem;
+  font-weight: 610;
+  margin-bottom: 10px;
+}
+.intel-cluster .pressure,
+.intel-caution {
+  color: var(--amber);
+}
+.intel-cluster .normal {
+  color: var(--green);
+}
+.intel-readings {
+  display: flex;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+.intel-readings span:first-child {
+  font-weight: 650;
+}
+.intel-nested {
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+}
+.intel-nested p,
+.intel-context,
+.intel-caution {
+  margin: 0 0 10px;
+  font-size: 0.875rem;
+}
+.intel-nested p,
+.intel-context,
+.intel-cluster .missing {
+  color: var(--muted);
+}
+.intel-client,
+.intel-off {
+  padding: 0 20px 16px;
+  margin: 0;
+}
+.intel-off {
+  padding-top: 16px;
+}
+.intel-client p {
+  margin: 0 0 4px;
+}
+.intel-client p:last-child {
+  font-weight: 590;
+  color: var(--ink);
+}
+.intel-evidence section + section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.intel-evidence p {
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.intel-evidence .intel-suppressed {
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 620;
+}
+.intel-evidence .metric {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+}
+@media (max-width: 1040px) {
+  .intel-brief > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .intel-brief dt {
+    font-size: 0.82rem;
+  }
+  .intel-weight {
+    margin-left: 0;
+  }
+  #workspace #intelEvidence {
+    margin-left: auto;
+  }
+}
+@media (max-width: 720px) {
+  #intelligence header {
+    gap: 9px;
+    padding: 13px 14px;
+  }
+  #intelligence h2 {
+    font-size: 0.98rem;
+  }
+  #intelligence .intel-badge {
+    font-size: 0.85rem;
+    margin-left: auto;
+  }
+  .intel-progress {
+    flex-basis: 100%;
+  }
+  .intel-weight {
+    padding: 4px 8px;
+  }
+  .intel-brief {
+    margin: 0 14px;
+    grid-template-columns: 1fr;
+  }
+  .intel-brief > div {
+    padding: 8px 0;
+  }
+  .intel-factors {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 2px 12px 12px;
+  }
+  #intelFactors > summary {
+    padding: 8px 14px;
+  }
+  .intel-foot {
+    padding: 9px 14px;
+  }
+  .intel-client,
+  .intel-off {
+    padding-inline: 14px;
+  }
+  .intel-conflict {
+    margin-inline: 14px;
+  }
+}
+@media print {
+  #intelEvidence {
+    display: none !important;
+  }
+}

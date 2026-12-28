@@ -381,6 +381,7 @@ function render() {
   renderPilot(v);
   if(!sim)applyExperience(activeBrief,clientView());
   presentStatus(v);
+  paintLiveIntel();
   $("decisionEra").textContent = decisionEra(v.decision.decision_date_et);
   $("pendingEra").textContent = decisionEra(!sim && v.decision.pending?.day);
   if(!sim) for(const [id,missing] of [["move",bundle.quality?.vol],["gate",bundle.quality?.rate],["audit",r.score==null],["breadth",!breadth]]){
@@ -749,6 +750,7 @@ async function refresh(manual = false) {
       populateLive();
     }
     render();
+    void refreshIntelligence();
     void refreshCurve();
     void refreshSlope();
     if (candidate && !failed) loadReference(candidate);

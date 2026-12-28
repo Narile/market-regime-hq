@@ -1,0 +1,19 @@
+{
+  "protocol": "v2.15",
+  "coverage": "Handoff excerpt only. No interpolation or inferred episode counts.",
+  "configs": {
+    "CORE_0_2": {
+      "suppressed": false,
+      "n_ep": 58,
+      "oos_n_ep": 22,
+      "vol21": 27.4,
+      "dd10_pct": 30.4,
+      "mae63": -8.61,
+      "reference_only": true,
+      "reference_as_of": "2026-12-18"
+    },
+    "CORE_1_2": { "suppressed": true },
+    "CORE_2_2": { "suppressed": true },
+    "VOL_RATE_STRESS": { "suppressed": true }
+  }
+}

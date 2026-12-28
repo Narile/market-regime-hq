@@ -1,0 +1,105 @@
+// I5 / I6: isolate failed market context from the verified model and target.
+const { JSDOM, VirtualConsole } = require("jsdom"),
+  assert = require("node:assert/strict");
+(async () => {
+  const fixture = await require("./ui-fixture.cjs")(),
+    { get, db, faults } = fixture;
+  const { intelligenceSnapshot } = await import("../worker/intelligence.js");
+  const last = require("../seed/intelligence-65.json").rows.at(-1),
+    table = require("../seed/cond_probs_v215.json");
+  const html = await (await get("/", "quant")).text();
+  for (const fault of ["iwm", "real", "all", "bad-data", "suppression"]) {
+    const errors = [],
+      vc = new VirtualConsole();
+    vc.on("jsdomError", (e) => errors.push(e.message.slice(0, 80)));
+    const dom = new JSDOM(html, {
+      url: "https://hq.test/",
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+      virtualConsole: vc,
+      beforeParse(w) {
+        w.Date.now = Date.now;
+        w.HTMLElement.prototype.scrollIntoView = w.scrollTo = () => {};
+        w.HTMLDialogElement.prototype.showModal = function () {
+          this.open = true;
+        };
+        w.HTMLDialogElement.prototype.close = function () {
+          this.open = false;
+        };
+        w.fetch = async (p) => {
+          if (p === "/api/eod-cross-check")
+            return Response.json(require("./verified-close.cjs")());
+          if (p !== "/api/intelligence-snapshot") return get(p, "quant");
+          if (fault === "all")
+            return Response.json({ error: "offline" }, { status: 503 });
+          const r = structuredClone(last);
+          if (fault === "real")
+            Object.assign(r.inputs, {
+              real_yield: null,
+              real_date: null,
+              real_lag: null,
+            });
+          if (fault === "iwm")
+            Object.assign(r.inputs, {
+              iwm_status: "unavailable",
+              iwm_spy: null,
+            });
+          const parsed = intelligenceSnapshot(r, table);
+          if (fault === "bad-data") parsed.allocation_authority_pct = 50;
+          if (fault === "suppression")
+            parsed.matched_config = {
+              id: "LOW_N",
+              n_ep: 14,
+              suppressed: false,
+              ret5: 22.77,
+            };
+          return Response.json(parsed);
+        };
+      },
+    });
+    try {
+      const d = dom.window.document,
+        $ = (id) => d.getElementById(id),
+        txt = (id) => $(id).textContent;
+      for (
+        let i = 0;
+        i < 60 &&
+        (!txt("intelligence") || txt("eodStatus") !== "Feeds Healthy");
+        i++
+      )
+        await new Promise((r) => setTimeout(r, 32));
+      assert.deepEqual(errors, []);
+      assert.deepEqual(faults, []);
+      assert.equal(txt("eodStatus"), "Feeds Healthy");
+      assert.equal(txt("sifValue"), "0%");
+      assert.equal(txt("projectedPct"), "50%");
+      if (fault === "iwm" || fault === "real") {
+        assert.equal(d.querySelectorAll(".intel-caution").length, 1);
+        assert.match(
+          d.querySelector(".intel-caution").textContent,
+          fault === "iwm" ? /IWM check unavailable/ : /DFII10 unavailable/,
+        );
+      } else if (fault === "suppression") {
+        $("intelEvidence").click();
+        assert.match(
+          txt("dialogBody"),
+          /Insufficient Historical Evidence — Suppressed/,
+        );
+        assert.doesNotMatch(txt("dialogBody"), /\d%|22.77/);
+      } else assert.match(txt("intelligence"), /Market outlook unavailable/);
+      console.log(
+        fault,
+        txt("eodStatus"),
+        txt("sifValue"),
+        txt("projectedPct"),
+        "pass",
+      );
+    } finally {
+      dom.window.close();
+    }
+  }
+  db.close();
+})().catch((e) => {
+  console.error(e.message.slice(0, 150));
+  process.exitCode = 1;
+});

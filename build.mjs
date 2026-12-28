@@ -82,6 +82,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -98,6 +99,17 @@ const file = (name) => {
         : ""),
     );
 };
+const intelRows=json("seed/intelligence-65.json").rows;
+const intelPrices=json("seed/history_daily_v465.json");
+const intelSeed={
+ latest:intelRows.at(-1),
+ closes:intelPrices.days.slice(-20).map((d,i)=>[d,intelPrices.spy.at(i-20)]),
+ vols:intelRows.map(x=>x.inputs.rv20).filter(Number.isFinite),
+ tape:gzipSync(JSON.stringify(intelRows),{level:9}).toString("base64")
+};
+if(intelSeed.latest.day!==intelPrices.days.at(-1)||intelRows.some((row,i)=>row.day!==intelPrices.days[i]))throw Error("Intelligence calendar");
+const intelEvidence=json("seed/cond_probs_v215.json");
+const intelRules=read("worker/intelligence.js").replace(/^export /gm,"");
 const worker = [
   "model",
   "validation",
@@ -122,13 +134,16 @@ const worker = [
   "launch",
   "vintage",
   "decision-reference",
+  "intelligence",
+  "intelligence-feeds",
+  "intelligence-store",
   "observation-pack",
   "replay",
   "stress",
   "disagreement",
   "service",
 ]
-  .map((s) => read("worker/" + s + ".js"))
+  .map((s) => s==="intelligence"?intelRules:read("worker/" + s + ".js"))
   .join("\n");
 const shared = read("worker/model.js") + "\n" + read("worker/validation.js") + "\n" + read("worker/quality.js") + "\n" + read("worker/status.js");
 const { startingDecisions, simulation, replayRadar } = Function(
@@ -230,6 +245,7 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
+  read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/briefing.js") +
@@ -401,8 +417,10 @@ const replayScript = [
   "const positive = n => Number.isFinite(n) && n > 0;",
   read("worker/curve-rules.js"),
   "const historicalPanels=true;",
-  "const historicalBytes='" + gzipSync(read("seed/time-machine.json"),{level:9}).toString("base64") + "';",
+  "const historicalBytes='" + gzipSync(JSON.stringify({...json("seed/time-machine.json"),intelligence:intelRows}),{level:9}).toString("base64") + "';",
   read("worker/slope-rules.js"),
+  intelRules, "const intelEvidence="+JSON.stringify(intelEvidence)+";",
+  read("app/intelligence.js"),
   read("app/time-machine.js"),
   read("app/panel-parts.js"),
   ...["growth","triangle","curve","slope","replay-observations"].map(k=>read("app/"+k+".js")),
@@ -598,6 +616,7 @@ const code =
   ",curveSeed=" + read("seed/curve.json") +
   ",triangleSeed=" + read("seed/triangle.json") +
   ",growthSeed=" + read("seed/growth-dollar.json") +
+  ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
   worker;

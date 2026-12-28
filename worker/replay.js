@@ -28,7 +28,7 @@ async function replayFile(request, db) {
     return new Response(null, { headers, status: 304 });
   return new Response(request.method === "HEAD" ? null : archive, { headers });
 }
-async function publishReplay(db, snap, breadth, revision, proof = null, panels = null) {
+async function publishReplay(db, snap, breadth, revision, proof = null, panels = null, intelligence = null) {
   const day = snap.day;
   ensure(
     day > initial.day &&
@@ -57,7 +57,7 @@ async function publishReplay(db, snap, breadth, revision, proof = null, panels =
     );
   const inputs = Object.fromEntries(fields.map((k) => [k, snap.inputs[k]]));
   if (prev.through === day) data.captured.pop();
-  data.captured.push({ day, inputs, lo, hi, breadth, proof, ...(panels ? {panels} : {}) });
+  data.captured.push({ day, inputs, lo, hi, breadth, proof, ...(panels ? {panels} : {}), ...(intelligence ? {intelligence} : {}) });
   const compressed = new Response(JSON.stringify(data)).body.pipeThrough(
     new CompressionStream("gzip"),
   );
@@ -106,7 +106,8 @@ async function refreshReplay(env, now, day) {
     .map(read=>read(env,now).catch(()=>null)));
   let panels;
   try { panels=packObservations(day,observations); } catch { panels=null; }
-  await publishReplay(env.DB, snap, breadth, tip.audit_id, proof, panels);
+  const intelligence=await captureIntelligence(env,snap,tip.audit_id,breadth,observations,now).catch(()=>null);
+  await publishReplay(env.DB, snap, breadth, tip.audit_id, proof, panels,intelligence);
   try {
     await refreshStress(env, day, tip.audit_id);
   } catch {

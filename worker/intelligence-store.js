@@ -1,0 +1,176 @@
+// Bridges verified closes into a distinct, non-binding projection. No updates
+// from public reads. Only the first verified reading is written to the shadow log.
+async function writeIntelligenceShadow(db, record, now) {
+  if (record.day < "2027-01-01") return;
+  const snap = intelligenceSnapshot(record, intelEvidence);
+  const c = snap.clusters;
+  const flags = Object.values(c).map((v) =>
+    v.stressed == null ? null : +v.stressed,
+  );
+  await db
+    .prepare(
+      "INSERT INTO intelligence_shadow_log (market_date,logged_at_utc,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge) SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM intelligence_shadow_log WHERE market_date=?)",
+    )
+    .bind(
+      record.day,
+      stamp(now),
+      snap.attention.level,
+      ...flags,
+      c.B_credit_breadth.joint_state,
+      c.C_rates_bondvol.context_badge,
+      record.day,
+    )
+    .run();
+}
+async function captureIntelligence(
+  env,
+  snap,
+  revision,
+  breadth,
+  observations,
+  now,
+  getFeeds = intelligenceFeeds,
+) {
+  const { DB: db } = env,
+    day = snap.day,
+    t = indexByDay.get(day);
+  ensure(
+    snap.locked && day > initial.day && t >= 20 && snap.inputs.day === day,
+  );
+  const previous = await db
+    .prepare(
+      "SELECT record FROM intelligence_daily WHERE day<? ORDER BY day DESC LIMIT 1",
+    )
+    .bind(day)
+    .first();
+  const prior = previous
+    ? JSON.parse(previous.record)
+    : { ...intelSeed.latest };
+  const { results: past } = await db
+    .prepare(
+      "SELECT day,spy,rv FROM intelligence_daily WHERE day<? ORDER BY day DESC LIMIT 20",
+    )
+    .bind(day)
+    .all();
+  const prices = new Map([
+    ...intelSeed.closes,
+    ...past.map((row) => [row.day, row.spy]),
+    [day, snap.inputs.spy],
+  ]);
+  const rv = realized20(dates.slice(t - 20, t + 1).map((d) => prices.get(d)));
+  const extra = await db
+    .prepare(
+      "SELECT count(rv) n, count(CASE WHEN rv<=? THEN 1 END) n_lower FROM intelligence_daily WHERE day<?",
+    )
+    .bind(rv, day)
+    .first();
+  const base = intelSeed.vols;
+  const rv20_pct =
+    rv == null
+      ? null
+      : (100 * (1 + extra.n_lower + base.filter((v) => v <= rv).length)) /
+        (1 + extra.n + base.length);
+  const dayOf = (g) =>
+    g?.status === "ok" && !g.stale && (g.as_of_live ?? g.as_of) === day
+      ? g
+      : null;
+  const growth = dayOf(observations[0]?.growth_dollar_quad),
+    triangle = dayOf(observations[1]?.corr_triangle),
+    curve = dayOf(observations[2]?.vix_curve_radar),
+    slope = dayOf(observations[3]?.yield_curve);
+  const s = snap.inputs,
+    r = dailyState(s).results.base_me,
+    m = triangle?.metrics;
+  const feeds = await getFeeds(env, day).catch(() => ({
+    iwm_status: "unavailable",
+    iwm_spy: null,
+    ief_worst_day: null,
+    ...realYieldObservation(null, day),
+  }));
+  const input = {
+    core_trend: +r.trend,
+    core_credit: +r.credit,
+    core_lights: r.lights,
+    trend_diff: r.trend_diff,
+    credit_spread: r.credit_spread,
+    rv20: rv,
+    rv20_pct,
+    vix_ratio: curve?.metrics.vix_ratio ?? null,
+    c06_cnt: breadth,
+    vb2_alert: null,
+    vix_gap: positive(s.vix) && positive(s.vixMA) ? s.vix - s.vixMA : null,
+    t65: s.t65,
+    move: s.move,
+    move_gap: positive(s.move) && positive(s.moveMA) ? s.move - s.moveMA : null,
+    t10y3m: slope?.T10Y3M?.value ?? null,
+    spy_ief: m?.corr_spy_ief_63d ?? null,
+    spy_gld: m?.corr_spy_gld_63d ?? null,
+    ief_gld: m?.corr_ief_gld_63d ?? null,
+    ief_worst: triangle?.downside?.IEF?.worst_mean_pct ?? null,
+    xli_xlu: growth?.metrics.xli_xlu_63d_pct ?? null,
+    t11_active: !!r.t11Start,
+    ...feeds,
+  };
+  // A skipped session cannot count toward a consecutive streak. Corrections
+  // recompute from the previous day, never from the first pass of this day.
+  if (prior.day !== dates[t - 1])
+    prior.state = {
+      ...prior.state,
+      up_streak: 0,
+      dn_streak: 0,
+      days_in_state: 0,
+    };
+  const record = packIntel(day, input, prior);
+  const saved = await db
+    .prepare(
+      "INSERT INTO intelligence_daily(day,revision,spy,rv,record) VALUES(?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET revision=excluded.revision,spy=excluded.spy,rv=excluded.rv,record=excluded.record WHERE excluded.revision>intelligence_daily.revision",
+    )
+    .bind(day, revision, s.spy, rv, JSON.stringify(record))
+    .run();
+  const persisted = saved.meta.changes
+    ? record
+    : JSON.parse(
+        (
+          await db
+            .prepare("SELECT record FROM intelligence_daily WHERE day=?")
+            .bind(day)
+            .first()
+        ).record,
+      );
+  await writeIntelligenceShadow(db, persisted, now);
+  return persisted;
+}
+async function intelligenceRead(db, date) {
+  if (
+    date !== null &&
+    (!/^\d{4}-\d\d-\d\d$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date)
+  )
+    return send({ error: "Invalid close date" }, 400);
+  let row;
+  if (date && date < initial.day) {
+    const body = new Response(
+      Uint8Array.from(atob(intelSeed.tape), (x) => x.charCodeAt(0)),
+    ).body.pipeThrough(new DecompressionStream("gzip"));
+    const rows = await new Response(body).json();
+    row = rows.findLast((r) => r.day <= date);
+  } else {
+    const last = await db
+      .prepare(
+        "SELECT record FROM intelligence_daily WHERE day<=? ORDER BY day DESC LIMIT 1",
+      )
+      .bind(date ?? "9999-12-31")
+      .first();
+    row = last ? JSON.parse(last.record) : intelSeed.latest;
+  }
+  if (!row) return send({ error: "No historical reading" }, 404);
+  const result = intelligenceSnapshot(row, intelEvidence);
+  const { results } = await db
+    .prepare(
+      "SELECT market_date,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date DESC LIMIT 20",
+    )
+    .bind(row.day)
+    .all();
+  return send({ ...result, shadow_log: results });
+}

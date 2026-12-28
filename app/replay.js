@@ -505,6 +505,8 @@ function show(request) {
     $("hero").hidden = document.querySelector(".projection").hidden = early;
     view=early?null:replay.snapshot(request,mode);
     renderHistoricalPanels(day);
+    const intel=machine.intelligence.get(day);
+    paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):null,client(),{historical:true,early});
     if(early){
       activeBrief=null;
       for (const id of ["projectedPct","projectedCash","signalCount","sifValue","cashLabel","projectionNote"])
@@ -557,7 +559,10 @@ async function bootReplay() {
   const picker = $("asOfDate");
   const compressed=Uint8Array.from(atob(historicalBytes),c=>c.charCodeAt(0));
   const columns=new Response(compressed).body.pipeThrough(new DecompressionStream("gzip"));
-  machine=createObservationalArchive(await new Response(columns).json(),data.captured,replay);
+  const historyColumns=await new Response(columns).json();
+  machine=createObservationalArchive(historyColumns,data.captured,replay);
+  machine.intelligence=new Map(historyColumns.intelligence.map(row=>[row.day,row]));
+  for(const c of data.captured)if(c.intelligence?.day===c.day)machine.intelligence.set(c.day,c.intelligence);
   picker.min = machine.first;
   picker.max = replay.last;
   function enter() {

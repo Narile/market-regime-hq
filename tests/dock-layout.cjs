@@ -74,6 +74,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(await page.locator(".context-zone .tile").count(),9);
           assert.match(await page.locator("#growth").innerText(),view==="quant"?/Q4/:/Cooling Growth · Tighter Dollar/i);
         }
+        if(path!=="/stress-test")await page.locator("#intelligence .intel-badge").waitFor();
         const dock = page.locator("footer.dock");
         await page.screenshot({
           path: dest + ".png",
@@ -140,7 +141,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.4\.2\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.5\.0\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -163,6 +164,40 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           );
           await page.keyboard.press("Escape");
           assert(await btn.evaluate((el) => document.activeElement === el));
+        }
+        if (path !== "/stress-test") {
+          const box=page.locator("#intelligence");
+          assert(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          if (view==="client"){
+            assert.equal(await box.locator(".intel-client p").count(),3);
+            assert.doesNotMatch(await box.innerText(),/\b(VIX|SPY|IEF|IWM|GLD|DFII10|T65|C06|VB2|Evidence)\b/);
+            assert.match(await box.innerText(),/portfolio rules remain unchanged/);
+            assert.equal(await box.locator("button,details").count(),0);
+          } else {
+            assert.equal(await box.locator(".intel-brief dd").count(),7);
+            assert.match(await box.innerText(),/0% allocation weight/);
+            const toggle=box.locator("#intelFactors>summary");
+            await toggle.click();
+            const content=await box.innerText();
+            assert.match(content,/10Y−3M/);
+            assert.match(content,/IEF−GLD/);
+            assert.doesNotMatch(content,/VIX gap|IEF worst-day|CA396|CA14\b/);
+            assert.equal(await box.locator(".intel-cluster").count(),4);
+            for(const [ix,re] of [[0,/VIX gap/],[3,/IEF worst-day/]]){
+              const group=box.locator(".intel-cluster").nth(ix);
+              await group.locator("summary").click();
+              assert.match(await group.innerText(),re);
+            }
+            assert(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            if(theme==="original")await box.screenshot({path:dest+"-intel.png"});
+            await toggle.click();
+            await box.locator("#intelEvidence").click();
+            const panel=page.locator(".intel-evidence");
+            assert.match(await panel.innerText(),/Insufficient Historical Evidence — Suppressed/);
+            assert.doesNotMatch(await panel.innerText(),/\d\s*%/);
+            assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+            await page.keyboard.press("Escape");
+          }
         }
         if (path === "/") {
           const slope=page.locator("#slope");
@@ -321,6 +356,16 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await page.waitForFunction(d=>document.title.includes(d),day);
             assert(!await page.locator("#workspace").isHidden());
           };
+          if(view==="quant"){
+            await keyDate("2026-03-23");
+            assert.match(await page.locator(".intel-conflict").innerText(),/Conflicting signals/);
+            assert.doesNotMatch(await page.locator("#intelligence").innerText(),/bounce|contrarian/i);
+            await keyDate("2026-12-18");
+            assert.match(await page.locator("#intelligence").innerText(),/Critical.*Bear-trap.*1\/9/s);
+            await page.locator("#intelEvidence").click();
+            assert.match(await page.locator(".intel-evidence").innerText(),/58.*30\.4%/s);
+            await page.keyboard.press("Escape");
+          }
           for(const day of ["2006-06-30","2008-10-15","2020-03-23","2022-06-30","2026-12-24"]){
             await keyDate(day);
             assert.equal(await page.locator(".context-zone .tile:visible").count(),day.startsWith("2006")?4:9);
@@ -383,7 +428,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.4\.2$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.5\.0$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

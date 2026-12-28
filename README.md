@@ -1,8 +1,29 @@
-# Market Regime HQ · UI v6.4.2
+# Market Regime HQ · UI v6.5.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.5.0 · Market attention (provisional)
+
+[Quant](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/?mode=quant) · [Client](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/?mode=client) · [Critical replay](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2026-12-18&mode=quant) · [Conflict replay](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2026-03-23&mode=quant)
+
+The open brief, four expandable risk groups and evidence sheet describe the Month-End model. They carry **0% allocation weight**. Client view shows three short sentences. The live module hides during simulation, quarantine or stale data. Engine v4.6.5, model weights, lock cadence and the 12-symbol audit remain unchanged.
+
+### Research coverage
+
+- The state machine follows the v6.5 handoff. Two consecutive higher closes raise the level. A raw Critical reading with VIX/VIX3M at or above 1.05 escalates immediately. Three consecutive lower closes drop one level. The conflict rule requires one or fewer sectors above trend and a volatility ratio of at least 1.00.
+- The PDF omits the VB2 definition and RV20 ranking convention. VB2 remains unavailable and is excluded. The provisional rank uses the expanding observed history from July 2007, including the current session, of annualized 20-session sample volatility of log changes in raw SPY. Missing observations are excluded. The start state is Routine. The archive reconstructs observation dates, without guaranteeing point-in-time publication vintages.
+- Across 4,776 sessions in 2008–2026 the reconstruction yields 60.1% Routine, 17.6% Monitor, 14.2% Elevated and 8.1% Critical, with 230 transitions (12.1/year). The supplied benchmark is 49.4%, 28.3%, 14.4%, 7.9% and 12.7/year. December 18 is Critical on day 10 with a 92.7 percentile rank. The handoff example shows day 4 and 89.1. Obtain the original input series and definitions before certifying research parity.
+- Only the dated December 18 example in `seed/cond_probs_v215.json` can display the supplied statistics for zero passing signals. A complete Protocol v2.15 table is outstanding. All other results are suppressed. The evidence filter excludes samples below 15 independent episodes and out-of-sample sign reversals. Never populate unverified outcomes by interpolation.
+- The supplemental groups are descriptive. Rates flag above 80% of the yield range, a negative 10Y minus 3M spread, or MOVE at least 15 points over its 756-session mean. Diversification flags if both equity correlations reach +0.15. Joint leadership uses the signs of 63-session relative returns. These are explicit display conventions pending the full research definitions. They do not drive attention or allocation.
+
+### Operation and rollback
+
+- `GET /api/intelligence-snapshot` reads the most recent stored snapshot. Optional `?date=YYYY-MM-DD` returns the nearest available close on or before the date. The Time Machine uses its embedded series and the existing archive request. The optional adapters in `worker/intelligence-feeds.js` isolate IWM (Yahoo and Tiingo, 25 bp tolerance) and DFII10 (FRED, up to five trading sessions of lag). Vendor credentials stay on the server.
+- Migration 0017 adds a revision-aware daily cache and an insert-only prospective log. The verified close job writes the first reading per trading day from January 2027. Later revisions can update the cache only. The sheet displays up to 20 recent entries. Public reads never write entries.
+- Normal builds use the checked-in derived tape. For an offline rebuild, run `node scripts/seed-intelligence.mjs` with historical Yahoo chart JSON at `.tmp/machine/{SPY,IEF}.json` and `.tmp/65/IWM`, FRED DFII10 CSV at `.tmp/65/DFII10`, and the matching IWM Tiingo daily array at `.tmp/65/check`. Keep all source extracts outside Git.
+- Run `node scripts/verify-audit641.mjs` against commit `99a166cb8949`, `node tests/intelligence.test.mjs`, and the normal release and rendered layout suites. To roll back, redeploy Sites version **49** (v6.4.2, commit `20035f085bda`) on the existing project with its database, scheduler and secrets preserved. The prior reader ignores additive intelligence fields. Retain all ledger history.
 
 ## v6.4.2 · Time Machine market context
 

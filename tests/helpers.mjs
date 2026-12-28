@@ -21,6 +21,7 @@ const api = Function(
   "triangleSeed",
   "curveSeed",
   "slopeSeed",
+  "intelSeed","intelEvidence",
   [
     "model",
     "validation",
@@ -44,22 +45,27 @@ const api = Function(
     "ledger",
     "launch",
     "vintage", "decision-reference",
+    "intelligence","intelligence-feeds","intelligence-store",
     "observation-pack",
   "replay",
     "stress",
     "service",
   ]
-    .map((k) => read("worker/" + k + ".js"))
+    .map((k) => read("worker/" + k + ".js").replace(/^export (?=function |const )/gm,""))
     .join("\n")
     .split("export default")[0] +
-    ";return {packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {writeIntelligenceShadow,captureIntelligence,intelligenceFeeds,realYieldObservation,packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts, {
   "/data/history_daily_v465.json.gz": [
     "application/gzip",
     gzipSync(read("seed/history_daily_v465.json")).toString("base64"),
     true,
   ],
-}, data("seed/stress_daily_v465"), data("seed/growth-dollar"), data("seed/triangle"),data("seed/curve"), data("seed/slope"));
+}, data("seed/stress_daily_v465"), data("seed/growth-dollar"), data("seed/triangle"),data("seed/curve"), data("seed/slope"), (()=> {
+ const rows=data("seed/intelligence-65").rows,history=data("seed/history_daily_v465");
+ return {latest:rows.at(-1),closes:history.days.slice(-20).map((d,i)=>[d,history.spy.at(i-20)]),
+  vols:rows.map(x=>x.inputs.rv20).filter(Number.isFinite),tape:gzipSync(JSON.stringify(rows)).toString("base64")};
+})(),data("seed/cond_probs_v215"));
 prepareBaseline(initial, data("seed/t11-history"), api.replayRadar);
 export function setup() {
   const db = new DatabaseSync(":memory:");
@@ -80,6 +86,7 @@ export function setup() {
   db.exec(read("drizzle/0014_triangle.sql"));
   db.exec(read("drizzle/0015_curve.sql"));
   db.exec(read("drizzle/0016_slope.sql"));
+  db.exec(read("drizzle/0017_intelligence.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {
