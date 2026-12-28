@@ -314,6 +314,7 @@ function contextCards() {
     danger ? "red" : active ? "amber" : "sky",
   );
   $("move").dataset.state = hasVol ? r.move_status : "UNAVAILABLE";
+  combinedBadge(r,c,hasRate&&hasVol);
   cell(
     "gate",
     "gate",
@@ -508,6 +509,7 @@ function show(request) {
     const intel=machine.intelligence.get(day);
     paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):early?{macro:macroUnpack(day,machine.macroWarmup[machine.index.get(day)])}:null,client(),{historical:true,early});
     if(early){
+      $("volRate").hidden=true;
       activeBrief=null;
       for (const id of ["projectedPct","projectedCash","signalCount","sifValue","cashLabel","projectionNote"])
         tag(id,"");

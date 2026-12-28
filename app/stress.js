@@ -63,9 +63,9 @@
     return (signed && value > 0 ? "+" : "") + value.toFixed(places) + "%";
   };
   const names = {
-    base: "Base Core",
+    base: "Month-End",
     spy: "S&P 500 B&H",
-    shadow: "Extra-Patient (Shadow)",
+    shadow: "Low-Turnover",
   };
   const expectedEngine = document
     .querySelector('meta[name="engine-version"]')
@@ -93,7 +93,7 @@
   // that ignore document styles. The active theme's CSS takes precedence.
   const printShading = { 1: "#11734d", 0.5: "#975410", 0: "#942c33" };
   const printInk = { base: "#08667a", spy: "#554c96", shadow: "#975410" };
-  const modelLabels = { base: "Base", shadow: "Extra-Patient" };
+  const modelLabels = { base: "Month-End", shadow: "Low-Turnover" };
   const activeShadeKey = (selected) =>
     selected.includes("base")
       ? "base"
@@ -340,7 +340,7 @@
     $("logCount").textContent = String(events.length);
     if (!shade)
       log.textContent =
-        "Buy & Hold has no regime switches. Check Base Core or Extra-Patient above to inspect allocation changes.";
+        "Buy & Hold has no regime switches. Check Month-End or Low-Turnover above to inspect allocation changes.";
     else if (!events.length)
       log.textContent = "No allocation changes executed in this window.";
     else {
@@ -368,7 +368,7 @@
         tr.cells[0].append(era);
         if (selected.includes("shadow")) {
           const badge = document.createElement("small");
-          badge.textContent = e.model === "base" ? "Base Core" : "Shadow Only";
+          badge.textContent = e.model === "base" ? "Month-End" : "Comparison only";
           tr.cells[2].append(badge);
         }
       }
@@ -573,7 +573,7 @@
       line.dataset.key = key;
       const name = document.createElement("th");
       name.scope = "row";
-      name.textContent = { base: "Base", spy: "S&P 500", shadow: "Shadow" }[key];
+      name.textContent = { base: "Month-End", spy: "S&P 500", shadow: "Low-Turnover" }[key];
       line.append(name);
       line.insertCell().textContent = money.format(equity[i]);
       line.insertCell().textContent = percent(equity[i] / equity[0] - 1, 2, true);

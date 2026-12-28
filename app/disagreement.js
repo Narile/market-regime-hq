@@ -13,7 +13,7 @@ function summariseEvents(group){
   const tail=Math.max(0,...loss),miss=Math.max(0,...pairs.map(p=>(Math.max(0,p.base.ret)-Math.max(0,p.shadow.ret))*10000));
   const wins=data.filter(x=>x>0).length,ties=data.filter(x=>x===0).length;
   const stats=[
-    ["Shadow wins",reportFmt(100*wins/data.length)+"% · "+wins+"/"+data.length],
+    ["Low-Turnover wins",reportFmt(100*wins/data.length)+"% · "+wins+"/"+data.length],
     ["Median Δ",rBp((data[Math.floor(middle)]+data[Math.ceil(middle)])/2)],
     ["Mean Δ",rBp(mean(data))],
     ["Best drawdown reduction",rBp(tail)],
@@ -28,7 +28,7 @@ function eventLink(d){
 function eventCells(d){
   const one=d.outcomes[1],three=d.outcomes[3];
   return `<th scope="row">${eventLink(d)}<small>Effective ${date(d.execution)}</small></th>
-    <td>${d.base*100}% / ${d.shadow*100}%<small>${d.shadow>d.base?"Shadow higher":"Base higher"}</small></td>
+    <td>${d.base*100}% / ${d.shadow*100}%<small>${d.shadow>d.base?"Low-Turnover higher":"Month-End higher"}</small></td>
     <td>${reportFmt(d.trend,2)}% · ${d.count}/126<small>Credit ${rBp(d.credit)}</small></td>
     <td>${one?rPct(one.base.ret)+" / "+rPct(one.shadow.ret)+"<small>Δ "+rBp(one.spread)+"</small>":"Pending"}</td>
     <td>${three?rPct(three.base.ret)+" / "+rPct(three.shadow.ret)+"<small>Δ "+rBp(three.spread)+"</small>":"Pending"}</td>
@@ -48,7 +48,7 @@ function drawStudy(){
       filter==="sw"&&spread>0||filter==="bw"&&spread<0;
   });
   const observations=selected.map(g=>g[0]);
-  $("eventCards").innerHTML=[["All selected",observations],["Shadow more invested",observations.filter(x=>x.shadow>x.base)],["Base more invested",observations.filter(x=>x.base>x.shadow)]].map(([title,rows])=>
+  $("eventCards").innerHTML=[["All selected",observations],["Low-Turnover more invested",observations.filter(x=>x.shadow>x.base)],["Month-End more invested",observations.filter(x=>x.base>x.shadow)]].map(([title,rows])=>
       `<section><h4>${title}<b>${rows.length}</b></h4>${summariseEvents(rows)}</section>`).join("");
   $("eventTotal").textContent=`${selected.length} of ${groups.length} ${cluster?"episodes":"month-ends"} · ${horizon}M summary · winners based on ${horizon}M returns`;
   $("eventTable").innerHTML=selected.map(g=>`<tr>${eventCells(g[0])}</tr>`+(cluster&&g.length>1?
@@ -73,14 +73,14 @@ function showDisagreements(a){
     <div class="study-stat"><strong>${n} of ${a.total}</strong><span>${reportFmt(n/a.total*100)}% of month-ends · ${episodes} episodes</span></div>
     <div class="lab-row">${options("cluster","Grouping",[[false,"All "+n+" month-ends"],[true,"Grouped by market episode"]])}
       ${options("horizon","Forward horizon",[[1,"1M"],[3,"3M"],[6,"6M"]])}</div>
-    ${options("filter","Decisions",[['all','All'],['shadow','Shadow higher'],['base','Base higher'],['bw','Base won'],['sw','Shadow won']])}
+    ${options("filter","Decisions",[['all','All'],['shadow','Low-Turnover higher'],['base','Month-End higher'],['bw','Month-End won'],['sw','Low-Turnover won']])}
     <p id="eventTotal" aria-live="polite"></p><div id="eventCards"></div>
-    <p>Δ = Shadow − Base. Positive means Shadow led. Drawdown reduction is Shadow’s best improvement in maximum drawdown. Upside missed measures the largest gap in positive returns, counting a loss as zero upside. Both are measured in basis points.</p>
-    <div class="event-scroll" tabindex="0" role="region" aria-label="Model disagreement ledger"><table><thead><tr><th scope="col">Decision date</th><th scope="col">Base / Shadow</th><th scope="col">SPY vs. 200-DMA · EP</th><th scope="col">1M · Base / Shadow</th><th scope="col">3M · Base / Shadow</th><th scope="col">3M max drawdown<br>Base / Shadow</th></tr></thead><tbody id="eventTable"></tbody></table></div>
+    <p>Δ = Low-Turnover − Month-End. Positive means Low-Turnover led. Drawdown reduction is Low-Turnover’s best improvement in maximum drawdown. Upside missed measures the largest gap in positive returns, counting a loss as zero upside. Both are measured in basis points.</p>
+    <div class="event-scroll" tabindex="0" role="region" aria-label="Model disagreement ledger"><table><thead><tr><th scope="col">Decision date</th><th scope="col">Month-End / Low-Turnover</th><th scope="col">SPY vs. 200-DMA · EP</th><th scope="col">1M · Month-End / Low-Turnover</th><th scope="col">3M · Month-End / Low-Turnover</th><th scope="col">3M max drawdown<br>Month-End / Low-Turnover</th></tr></thead><tbody id="eventTable"></tbody></table></div>
     <p>Each window runs from the next trading close to the corresponding execution close 1, 3 or 6 decisions later. Both models follow their own subsequent signals. Returns through ${date(a.returnsThrough)}. Pending windows are excluded. Ties remain in the denominator.</p>
     <p>Consecutive disagreements form one episode. The first decision sets its direction, filter and forward results. Open the group to inspect later dates. Windows can overlap. These comparisons are descriptive and do not establish a predictive advantage.</p>
     <section class="oos"><span class="research-scope">Prospective Model-Only Ledger (Jan 2027+)</span><div class="lab-row"><h4>2027 evaluation · Pre-registered Dec 27, 2026</h4><strong>2027 live disagreements observed &nbsp; ${live?live.count:"Unavailable"}</strong></div>
-      <p><b>Month-End (Core Base) remains the sole governing model through 2027.</b> Low-Turnover is a research comparison only. No result automatically changes policy.</p>
+      <p><b>Month-End remains the sole governing model through 2027.</b> Low-Turnover is a research comparison only. No result automatically changes policy.</p>
       <ol><li>Require the full 2027 out-of-sample year and all 12 paired, verified month-end decisions before judging. Missing or unresolved records defer evaluation.</li>
       <li>First compare maximum drawdown and losses during declines. A higher compound annual growth rate cannot offset worse downside protection.</li>
       <li>Then compare compound growth, turnover and sensitivity to trading costs and taxes. Report uncertainty and episode count. No personal tax assumptions enter the archive.</li></ol>

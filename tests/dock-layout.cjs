@@ -141,7 +141,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.6\.0\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.6\.1\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -168,7 +168,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         if (path !== "/stress-test") {
           const macro=page.locator("#macroForecasts");
           assert.equal(await macro.locator(".macro-card").count(),2);
-          assert.match(await macro.innerText(),/Real Yield Pressure.*STALE — HALTED.*Physical Inflation Shock.*Watch/is);
+          assert.match(await macro.innerText(),/Real Yield Pressure.*Alert.*0\.88%.*Physical Inflation Shock.*Watch/is);
           assert(await macro.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
           if(view==="client")assert.doesNotMatch(await macro.innerText(),/DFII10|GLD|DBC|CA367|CA477/);
           await macro.screenshot({path:dest+"-macro.png",animations:"disabled"});
@@ -182,9 +182,11 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           }
           const box=page.locator("#intelligence");
           assert(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          assert.match(await box.innerText(),/INCOMPLETE EVIDENCE.*VB2 unavailable/is);
+          assert.match(await page.locator("#volRate").innerText(),view==="client"?/Volatility×Rates/:/T11×T65/);
           if (view==="client"){
             assert.equal(await box.locator(".intel-client p").count(),3);
-            assert.doesNotMatch(await box.innerText(),/\b(VIX|SPY|IEF|IWM|GLD|DFII10|T65|C06|VB2|Evidence)\b/);
+            assert.doesNotMatch(await box.innerText(),/\b(VIX|SPY|IEF|IWM|GLD|DFII10|T65|C06|Evidence)\b/);
             assert.match(await box.innerText(),/portfolio rules remain unchanged/);
             assert.equal(await box.locator("button,details").count(),0);
           } else {
@@ -194,7 +196,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await toggle.click();
             const content=await box.innerText();
             assert.match(content,/10Y−3M/);
-            assert.match(content,/IEF−GLD/);
+            assert.match(content,/Same source as Stocks, Bonds & Gold/);
+            assert.equal(await box.locator('#intelFactors a[href="#triangle"]').count(),1);
             assert.doesNotMatch(content,/VIX gap|IEF worst-day|CA396|CA14\b/);
             assert.equal(await box.locator(".intel-cluster").count(),4);
             for(const [ix,re] of [[0,/VIX gap/],[3,/IEF worst-day/]]){
@@ -208,7 +211,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await box.locator("#intelEvidence").click();
             const panel=page.locator(".intel-evidence");
             assert.match(await panel.innerText(),/Insufficient Historical Evidence — Suppressed/);
-            assert.doesNotMatch(await panel.innerText(),/\d\s*%/);
+            assert.doesNotMatch(await panel.locator(".conditional-study").innerText(),/\d\s*%/);
             assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             await page.keyboard.press("Escape");
           }
@@ -354,7 +357,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             // loading the separate, synthetic dual-source test case.
             verified = true;
             await page.reload();
-            await page.locator("#sandboxShortcut").click();
+            if(theme==="original") await page.evaluate(()=>location.hash="sim");
+            else await page.locator("#sandboxShortcut").click();
             await page.locator("#sandboxBanner").waitFor();
             await page.screenshot({ path: dest + "-sandbox.png" });
             await page.locator("#exitSandbox").click();
@@ -378,7 +382,11 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             assert.match(votes,/Bond Tantrum Confirmed/);
             assert.equal(votes.match(/1 vote/g)?.length,2);
             await page.keyboard.press("Escape");
+            await keyDate("2026-12-03");
+            assert.match(await page.locator("#intelligence").innerText(),/credit.*1\.70%/is);
             await keyDate("2026-03-23");
+            assert.equal(await page.locator(".intel-conflict").count(),1);
+            assert.equal(await page.locator(".intel-conflict a").count(),2);
             assert.match(await page.locator(".intel-conflict").innerText(),/Conflicting signals/);
             assert.doesNotMatch(await page.locator("#intelligence").innerText(),/bounce|contrarian/i);
             await keyDate("2026-12-18");
@@ -449,7 +457,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.6\.0$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.6\.1$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

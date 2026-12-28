@@ -134,7 +134,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.6.0", "Engine v4.6.5"],
+      ["UI v6.6.1", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
@@ -240,7 +240,7 @@ async function check() {
         );
       }
       const title =
-        shade === "base" ? "Base" : shade === "shadow" ? "Extra-Patient" : null;
+        shade === "base" ? "Month-End" : shade === "shadow" ? "Low-Turnover" : null;
       assert.equal($("regimeKey").hidden, !title);
       assert.equal(
         $("regimeLabel").textContent,
@@ -254,7 +254,7 @@ async function check() {
       if (!title)
         assert.equal(
           $("changes").textContent,
-          "Buy & Hold has no regime switches. Check Base Core or Extra-Patient above to inspect allocation changes.",
+          "Buy & Hold has no regime switches. Check Month-End or Low-Turnover above to inspect allocation changes.",
         );
       // On Feb 1, 2008 the two closing weights differ. Test actual displayed weights.
       keyboard("Home");
@@ -297,7 +297,7 @@ async function check() {
       "true",
     );
     $("scales").firstElementChild.click();
-    assert.match($("changes").textContent, /Shadow Only/);
+    assert.match($("changes").textContent, /Comparison only/);
     keyboard("Home");
     assert.match($("cursorNote").textContent, /Oct 9, 2007/);
     assert.equal(
@@ -437,7 +437,7 @@ async function check() {
     base.click();
     assert(!$("inception").hidden && !$("benchmarkFlag").hidden);
     assert.equal(requests.length, fullRequests);
-    assert(!/Shadow Only/.test($("changes").textContent));
+    assert(!/Comparison only/.test($("changes").textContent));
     async function custom(a, b) {
       $("fromDay").value = a;
       $("toDay").value = b;

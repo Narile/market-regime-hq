@@ -66,11 +66,17 @@ function diffTable(s) {
   const calendarChange = () => {
     if (current.calPts === p.cal) return false;
     if (!p.archive)
-      return p.rate === current.ratePts && p.projection === current.projected_share_pct;
+      return (
+        p.rate === current.ratePts &&
+        p.projection === current.projected_share_pct
+      );
     const trend = s.shadow ? p.count >= 26 : p.trend >= 0;
-    if (trend !== current.trend || (p.credit > 0) !== current.credit) return false;
+    if (trend !== current.trend || p.credit > 0 !== current.credit)
+      return false;
     const priorPoints = p.cal === 0 ? 0 : p.cal + current.ratePts;
-    return p.score === current.floor + Math.round((priorPoints / 30) * current.span);
+    return (
+      p.score === current.floor + Math.round((priorPoints / 30) * current.span)
+    );
   };
   const cause = (key, a, b) =>
     a == null || b == null
@@ -122,6 +128,41 @@ const workbench = (() => {
     edits = { spy: 0, credit: 0 },
     installed = false;
   const tabs = ["delta", "rule", "case"];
+  let linkRequested = location.hash === "#sim",
+    waitingForClose = false;
+  function openLinkedSandbox() {
+    if (!linkRequested || !fresh || clientView() || sim) return;
+    linkRequested = false;
+    setSimulatorExpanded(true);
+    waitingForClose = !allowed(fresh) && !base;
+    if (waitingForClose) {
+      $("caseView").hidden = false;
+      $("casePending").hidden = false;
+      $("caseView").classList.add("waiting-close");
+      $("deltaView").hidden = $("ruleView").hidden = true;
+      for (const key of tabs)
+        $(key + "Tab").setAttribute("aria-selected", String(key === "case"));
+    } else select(2);
+    requestAnimationFrame(() =>
+      $("workbench").scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")
+          .matches
+          ? "auto"
+          : "smooth",
+      }),
+    );
+  }
+  window.addEventListener("hashchange", () => {
+    linkRequested = location.hash === "#sim";
+    if (
+      linkRequested &&
+      clientView() &&
+      !new URLSearchParams(location.search).has("mode")
+    )
+      $("viewQuant")?.click();
+    openLinkedSandbox();
+  });
   const allowed = (s) => s?.agree && !s.blocked && s.settled && s.share != null;
   function renderCase() {
     if (!base) return;
@@ -155,6 +196,9 @@ const workbench = (() => {
   }
   function select(n) {
     if (n === 2 && !base && !allowed(fresh)) return;
+    waitingForClose = false;
+    $("casePending").hidden = true;
+    $("caseView").classList.remove("waiting-close");
     const entering = n === 2 && tab !== n;
     tab = n;
     for (const [idx, k] of tabs.entries()) {
@@ -260,7 +304,9 @@ const workbench = (() => {
           ? "A verified close is required for scenarios."
           : "Isolated scenario · No orders";
       }
+      if (waitingForClose) linkRequested = true;
       select(tab);
+      openLinkedSandbox();
     },
   };
 })();

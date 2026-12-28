@@ -12,7 +12,8 @@ function readerText(value) {
       /\bFDRXX\b(?: \(Fidelity Government Cash Reserves\))?/gi,
       "T-Bills",
     )
-    .replaceAll("Core Base (ME)", "Month-End Regime Model")
+    .replaceAll("Core Base (ME)", "Month-End model")
+    .replace(/\b(?:Core )?Base\b/g,"Month-End")
     .replace(/Extra-Patient( \(ME\))?/gi, "Low-Turnover Model")
     .replaceAll("extra_patient_me", "Low-Turnover Model")
     .replaceAll("base_me", "Month-End Regime Model")

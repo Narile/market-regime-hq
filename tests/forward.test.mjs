@@ -115,6 +115,7 @@ test("Read-only projection extension refuses clients and never settles", async (
     through: i.day,
     engine: "v4.6.5",
     captures: [],
+    shadow_log: [],
   });
   assert.equal(count(), start);
 });

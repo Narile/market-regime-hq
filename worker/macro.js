@@ -22,13 +22,16 @@ export function macroSample(calendar, t, sources) {
   const values = [],
     ages = [],
     anchors = [],
-    observed = [];
-  let real = null;
+    observed = [],
+    endpoints = [];
+  let real = null,
+    premium = null,
+    premiumAge = null;
   for (const [k, key] of ["DFII10", "THREEFYTP10", "GLD", "DBC"].entries()) {
     const series = sources[key],
       fred = k < 2;
     function at(i) {
-      for (let age = 0; age <= 15 && i - age >= 0; age++) {
+      for (let age = 0; age <= 60 && i - age >= 0; age++) {
         const date = calendar[i - age],
           value = series?.get(date);
         if (Number.isFinite(value) && (fred || value > 0))
@@ -40,6 +43,20 @@ export function macroSample(calendar, t, sources) {
       now = at(end),
       base = at(end - 126);
     if (k === 0) real = now.value;
+    if (k === 1) {
+      premium = now.value;
+      premiumAge = now.date
+        ? Math.round(
+            (Date.parse(calendar[t]) - Date.parse(now.date)) / 86400000,
+          )
+        : null;
+    }
+    endpoints.push({
+      as_of: now.date,
+      level: now.value,
+      baseline: base.date,
+      baseline_level: base.value,
+    });
     ages.push(now.age);
     anchors.push(base.age);
     observed.push(now.date);
@@ -52,15 +69,28 @@ export function macroSample(calendar, t, sources) {
           : Number((now.value / base.value - 1).toFixed(12)),
     );
   }
-  return { values, ages, anchors, observed, real };
+  return {
+    values,
+    ages,
+    anchors,
+    observed,
+    real,
+    premium,
+    premiumAge,
+    endpoints,
+  };
 }
 function macroFresh(input, idx) {
   return idx.every(
     (k) =>
+      !!input.observed[k] &&
       Number.isFinite(input.values[k]) &&
       [input.ages[k], input.anchors[k]].every(
-        (age) => Number.isInteger(age) && age >= 0 && age <= 2,
-      ),
+        (age) => Number.isInteger(age) && age >= 0 && age <= (k === 1 ? 7 : 2),
+      ) &&
+      (k !== 1 ||
+        input.premiumAge == null ||
+        (input.premiumAge >= 0 && input.premiumAge <= 10)),
   );
 }
 function forecastState(raw, prev, n, reset) {
@@ -77,6 +107,11 @@ function forecastState(raw, prev, n, reset) {
   return { raw, state, up, down };
 }
 export function macroStep(day, input, prior = null) {
+  if (input.observed[1])
+    input = {
+      ...input,
+      premiumAge: (Date.parse(day) - Date.parse(input.observed[1])) / 86400000,
+    };
   const [d_dfii126, d_tp126, gld_126, dbc_126] = input.values;
   const valid10 = macroFresh(input, [0, 1]),
     valid11 = macroFresh(input, [2, 3]);
@@ -112,6 +147,16 @@ export function macroStep(day, input, prior = null) {
   ["DFII10", "THREEFYTP10", "GLD", "DBC"].forEach((k, i) => {
     sources[k] = {
       date: input.observed[i],
+      limit_sessions: i === 1 ? 7 : 2,
+      ...(i === 1
+        ? {
+            value: input.premium ?? null,
+            lag_calendar_days: input.premiumAge ?? null,
+            limit_calendar_days: 10,
+          }
+        : i === 0
+          ? { value: input.real ?? null }
+          : {}),
       shift: i < 2 ? 1 : 0,
       lag: input.ages[i],
       baseline_lag: input.anchors[i],
@@ -148,6 +193,7 @@ export function macroPack(input, prior) {
     counters(prior?.tile10),
     counters(prior?.tile11),
     input.real ?? null,
+    input.premium ?? null,
   ];
 }
 export function macroUnpack(day, row) {
@@ -157,7 +203,7 @@ export function macroUnpack(day, row) {
     p && { state: p[0], up: p[1], down: p[2], premium_streak: p[3] };
   return macroStep(
     day,
-    { values, ages, anchors, observed },
+    { values, ages, anchors, observed, real: row[6], premium: row[7] },
     { tile10: restore(a), tile11: restore(b) },
   );
 }

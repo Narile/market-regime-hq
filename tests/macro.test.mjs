@@ -79,14 +79,14 @@ test("Holiday shift at both ends, same-session adjusted ETF closes, no look-ahea
   assert.equal(macroStep(day, missing).tile10.halted, true);
   assert.equal(macroStep(day, missing).tile11.halted, false);
 });
-test("Any lag beyond two sessions halts only the affected vote and interrupts its counter", () => {
+test("Any lag beyond the applicable SLA halts only the affected vote and interrupts its counter", () => {
   const prior = streak(5);
   for (let i = 0; i < 4; i++)
     for (const k of ["ages", "anchors"]) {
       const f = sample();
-      f[k][i] = 2;
+      f[k][i] = i===1?7:2;
       assert.deepEqual(macroStep(day, f, prior).matrix, prior.matrix);
-      f[k][i] = 3;
+      f[k][i]++;
       const m = macroStep(day, f, prior);
       const t = i < 2 ? "tile10" : "tile11";
       assert.equal(m[t].state, "STALE — HALTED");
@@ -125,16 +125,18 @@ test("Same stored state in the API, replay and immutable first 2027 print", asyn
       assert.equal(result.macro.matrix.tantrumQualifier, true);
     else {
       assert.equal(result.macro.sources.THREEFYTP10.lag, 3);
-      assert.equal(result.macro.matrix.rateRepricingVote, null);
+      assert.equal(result.macro.matrix.rateRepricingVote, 1);
+      assert.equal(result.macro.sources.THREEFYTP10.value,0.8779);
       assert.equal(result.macro.tile11.state, "Watch");
     }
   }
   const start = sessions.findIndex(([s]) => s === "2027-01-04");
+  const on=d=>({...sample(),observed:[sessions[sessions.findIndex(x=>x[0]===d)-1][0],sessions[sessions.findIndex(x=>x[0]===d)-1][0],d,d]});
   for (const [d] of sessions.slice(start, start + 5)) {
     const now = ts(d + "T23:14:00Z"),
       snap = datedReading(d);
     await api.captureIntelligence(env, snap, 1, 2, [], now, async () => ({
-      macroInput: sample(),
+      macroInput: on(d),
     }));
   }
   const date = sessions[start + 4][0],
@@ -152,7 +154,7 @@ test("Same stored state in the API, replay and immutable first 2027 print", asyn
   assert.equal(m.tile11.raw, "Alert");
   assert.equal(m.tile11.state, "Alert");
   assert.equal(m.tile10.d_dfii126, 0.26);
-  assert.deepEqual(m, macroUnpack(date, macroPack(sample(), streak(4))));
+  assert.deepEqual(m, macroUnpack(date, macroPack(on(date), streak(4))));
   await api.captureIntelligence(
     env,
     datedReading(date),

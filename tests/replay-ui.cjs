@@ -97,7 +97,7 @@ async function run() {
       d.title,
       "Historical Snapshot · " +
         $("asOfDate").value +
-        " · Market Regime HQ · v6.6.0",
+        " · Market Regime HQ · v6.6.1",
     );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
@@ -192,7 +192,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.6.0", "Engine v4.6.5"],
+      ["UI v6.6.1", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -218,7 +218,7 @@ async function run() {
     assert($("observationConflict").hidden);
     jump("2026-03-23");
     assert.equal(text("decisionEra"),"Reconstructed Backtest");
-    assert.equal(text("observationConflict"),"Conflicting Signals: Breadth Washout + Options Inversion");
+    assert.equal(text("observationConflict"),"Breadth + volatility · see outlook");
     click("btnEP");
     assert(!$("observationConflict").hidden);
     click("btnBase");

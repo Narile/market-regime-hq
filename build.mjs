@@ -145,6 +145,7 @@ const worker = [
   "intelligence",
   "macro-feeds",
   "intelligence-feeds",
+  "forecast-audit",
   "intelligence-store",
   "observation-pack",
   "replay",

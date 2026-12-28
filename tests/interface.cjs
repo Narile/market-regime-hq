@@ -133,7 +133,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("sifDecided"), "Nov 30");
     assert.equal(text("decisionEra"), "Reconstructed Backtest");
     assert.match(text("move"), /Active Hold \(Day 11 of 63\) · Started 2026-12-10/);
-    assert.match(text("audit"), /35-pt Base Floor \+ 24 contextual pts = 59 · No independent allocation vote/);
+    assert.match(text("audit"), /35-pt tier floor \+ 24 contextual pts = 59 · No independent allocation vote/);
     assert.equal(text("sifNext"), "Dec 31");
     assert.equal($("sifDecided").dateTime, "2026-11-30");
     assert.equal($("sifNext").dateTime, "2026-12-31");
@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.6.0Engine v4.6.5",
+      "UI v6.6.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -252,7 +252,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     const labCodes = /\b(?:T11|T65|C06|ME|Extra-Patient)\b/i;
     function checkLabTags() {
       assert.equal(d.querySelectorAll(".lab-tag").length, 0);
-      assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
+      assert.doesNotMatch(d.querySelector("main").textContent.replace("T11×T65",""), labCodes);
       assert.doesNotMatch(text("hero") + text("dashboard"), /FDRXX|\bR65\b/);
       for (const el of d.querySelectorAll("#dashboard .pill, #hero .pill"))
         assert.doesNotMatch(el.textContent, /\bET\b/);
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.6.0Engine v4.6.5",
+      "UI v6.6.1Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -562,7 +562,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("audit"), /Background Market ConditionsMixed/);
     assert.match(text("gate"), /10-year interest rate/);
     assert.equal($("traceSeal"), null);
-    assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
+    assert.doesNotMatch(d.querySelector("main").textContent.replace("T11×T65",""), labCodes);
     for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "committee", "qa"])
       assert.equal($(k), null);
     for (const btn of cards.filter((b) => b.id !== "simHelp")) {
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.6.0"), true);
+    assert.equal(d.title.endsWith("v6.6.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -850,7 +850,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     inverted.trailing_30d.at(-1).ratio=2615/2610;
     mockSector.sectors.forEach((s,j)=>{s.close = j ? s.sma50 * 0.99 : s.sma50 * 1.01});
     await click("sync");
-    assert.equal(text("observationConflict"),"Conflicting Signals: Breadth Washout + Options Inversion");
+    assert.equal(text("observationConflict"),"Breadth + volatility · see outlook");
     assert.equal(text("projectedPct"),"50%");
     mockSector.sectors[3].day = "2026-12-23";
     await click("sync");

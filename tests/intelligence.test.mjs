@@ -226,6 +226,6 @@ test("I7/I8 · Only derived observations, append once in 2027, no corrections to
   assert.match(c[3].primary[0], /IEF−GLD/);
   assert.doesNotMatch(
     JSON.stringify([log, payload]),
-    /email|account|broker|credential|api_key|CA396|CA14\b|THREEFYTP10/i,
+    /email|account|broker|credential|api_key|CA396|CA14\b/i,
   );
 });

@@ -3,12 +3,15 @@ import argparse
 import csv
 import hashlib
 import io
+import json
 from pathlib import Path
 
 
 def verify(stream, head=None):
     rows = csv.reader(stream, strict=True)
     fields = next(rows)
+    extension = ["raw_features", "data_vintage", "app_version", "frozen_forecasts", "matured_outcomes"]
+    extra = fields[-5:] == extension
     digest = fields.index("row_sha256")
     parent = "0" * 64
     count = 0
@@ -17,6 +20,13 @@ def verify(stream, head=None):
         if len(values) != len(fields):
             raise ValueError(f"Wrong column count at {count}")
         row = dict(zip(fields, values))
+        if extra:
+            # These columns join the separately immutable research log. Their
+            # shape is checked here. The settlement seal only covers the original prefix.
+            for name in extension:
+                if name != "app_version" and not isinstance(json.loads(row[name]), (type(None), dict)):
+                    raise ValueError("Malformed research field " + name)
+            values = values[:-len(extension)]
         if (row["chainVersion"] not in ("HQ/ledger/2", "HQ/ledger/3") or row["row_id"] != str(count)
                 or row["previous_sha256"] != parent):
             raise ValueError(f"Broken link at {count}")

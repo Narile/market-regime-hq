@@ -27,7 +27,7 @@ function tearSheetData(key) {
         headings: ["Model / test", "Drawdown and outcome"],
         rows: [
           [
-            "Month-End Model (Base)",
+            "Month-End",
             dd[0][1] + " month-end · " + dd[1][1] + " avg",
             dd[2][1] + " worst offset · " + share.trips + " defensive trips",
             "2008–09 saved " + share.savings,
@@ -72,8 +72,8 @@ function tearSheetData(key) {
         caption: "U.S. trend study · 1996–2026 · 5 bp per leg",
         headings: ["Strategy", "30-Yr MaxDD"],
         rows: [
-          ["Core Base · month-end", drawdowns30Y.base],
-          ["Core Base · 21-date median", drawdowns30Y.median21],
+          ["Month-End", drawdowns30Y.base],
+          ["Month-End · 21-date median", drawdowns30Y.median21],
           ["Low-Turnover Model", drawdowns30Y.lowTurnover],
           ["SPY buy & hold", drawdowns30Y.spy],
         ],
@@ -290,7 +290,7 @@ function tearSheet(key) {
     esc(study.verdict) +
     "</p>" +
     (study.timing
-      ? '<p class="delay-line"><b>Execution delay · Archived Base MaxDD (BIL)</b>' +
+      ? '<p class="delay-line"><b>Execution delay · Archived Month-End MaxDD (BIL)</b>' +
         esc(study.timing) +
         "</p>"
       : "") +

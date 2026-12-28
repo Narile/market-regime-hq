@@ -319,6 +319,7 @@ function renderDesk(v) {
   );
   $("move").innerHTML = t11Card(s, r);
   $("move").dataset.state = r.move_status;
+  combinedBadge(r,clientView(),Number.isFinite(s.t65));
   renderScenario();
 }
 function decorateContext(v) {

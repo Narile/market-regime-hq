@@ -17,7 +17,7 @@ function hqDeadline(ms) {
     /* The view still works with browser storage disabled. */
   }
   document.documentElement.dataset.viewMode =
-    [requested, saved].find((v) => v === "client" || v === "quant") || "quant";
+    [requested,location.hash==="#sim"?"quant":null,saved].find((v) => v === "client" || v === "quant") || "quant";
 })();
 
 // Mirror the current view for the read-only research routes. It is a display

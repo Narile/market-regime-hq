@@ -162,9 +162,9 @@ function allocationStudy() {
     '<div class="study-box"><h4>' +
     (clientView() ? "Largest peak-to-trough loss" : "Maximum drawdown") +
     '</h4><table class="drawdowns"><thead><tr><th scope="col">Timing</th><th scope="col">' +
-    (clientView() ? "Month-End" : "Base") +
+    (clientView() ? "Month-End" : "Month-End") +
     '</th><th scope="col">' +
-    (clientView() ? "Low-Turnover" : "Extra-Patient") +
+    (clientView() ? "Low-Turnover" : "Low-Turnover") +
     "</th></tr></thead><tbody>" +
     drawdowns
       .map(
@@ -204,7 +204,7 @@ function allocationStudy() {
     '<div class="study-box"><h4>' +
     (clientView()
       ? "Month-End losses by trading time"
-      : "Base drawdown by execution time") +
+      : "Month-End drawdown by execution time") +
     "</h4>" +
     delays
       .map(([label, value]) =>

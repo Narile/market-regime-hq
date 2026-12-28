@@ -3,8 +3,11 @@
 const macroTitles = ["Real Yield Pressure", "Physical Inflation Shock"];
 const macroKeys = ["DFII10", "THREEFYTP10", "GLD", "DBC"];
 const macroNames = ["Real yield", "Term premium", "Gold", "Commodities"];
-const macroBps = (v) =>
-  Number.isFinite(v) ? signed(v * 100, 2).replace(/\.00$/, "") + " bps" : "—";
+const macroBps = (v, plain = false) =>
+  Number.isFinite(v)
+    ? signed(v * 100, 2).replace(/\.00$/, "") +
+      (plain ? " basis points" : " bps")
+    : "—";
 const macroReturn = (v) => (Number.isFinite(v) ? pct(100 * v) : "—");
 function macroChip(m) {
   return m.matrix.tantrumQualifier
@@ -19,42 +22,65 @@ function macroMatrix(m) {
     row(macroTitles[0], vote(m.matrix.rateRepricingVote)) +
     macroChip(m) +
     row(macroTitles[1], vote(m.matrix.inflationVote)) +
-    "<p>Each forecast casts at most one vote. Term premium only qualifies the real yield reading. These observations leave the attention level and model signal unchanged.</p></section>"
+    "<p>Research Preview through 2027. Each forecast casts at most one diagnostic vote. Term premium only qualifies the real yield reading. These observations leave the attention level and model signal unchanged.</p></section>"
   );
 }
-function macroSummary(m, i) {
+function macroSummary(m, i, plain) {
   const t = i ? m.tile11 : m.tile10;
-  if (t.halted) {
-    const k = macroKeys.findIndex(
-      (key, n) => Math.floor(n / 2) === i && !m.sources[key].usable,
-    );
-    const s = m.sources[macroKeys[k]];
+  const dates = macroKeys.slice(i * 2, i * 2 + 2).map((k, j) => {
+    const x = m.sources[k];
     return (
-      (macroNames[k] || "Input") +
-      (s?.lag > 2
-        ? " last reported " + briefDate(s.date) + "."
-        : s?.lag == null
-          ? " unavailable."
-          : " lacks a valid comparison close.") +
-      " Forecast excluded."
+      macroNames[i * 2 + j] +
+      " " +
+      (x.date
+        ? briefDate(x.date, false) +
+          " · lag " +
+          x.lag +
+          (x.lag === 1 ? " session" : " sessions")
+        : "unavailable") +
+      (x.usable ? "" : " · excluded")
     );
-  }
-  if (i) {
-    if (t.state === "Alert")
-      return "Hard assets historically beat 60/40 by 1.9% over 63 sessions.";
-    if (t.state === "Watch")
-      return t.raw === "Alert"
-        ? "Both markets are up. Waiting for five closes."
-        : "Only one market is up. No broad inflation signal.";
-    return "No broad commodity inflation shock.";
-  }
-  if (m.matrix.tantrumQualifier)
-    return "Elevated bond risk. The worst 5% of stock outcomes averaged −15.0% since 2009.";
-  if (t.state === "Alert")
-    return "Stocks historically returned 2.2 points less over 63 sessions.";
-  if (t.state === "Watch")
-    return "Real yields are on watch. No confirmed surge.";
-  return "Real rates are stable. No equity headwind from this measure.";
+  });
+  const status = t.halted
+    ? "INCOMPLETE EVIDENCE · Forecast excluded."
+    : t.state === "Alert"
+      ? t.down
+        ? "Reset " + t.down + " of " + (i ? 5 : 3) + "."
+        : i
+          ? "Both returns positive for five closes."
+          : t.raw === "Alert"
+            ? "Above +25 bps for three closes."
+            : "Alert held until reset."
+      : t.up
+        ? "Alert pending · " + t.up + " of " + (i ? 5 : 3) + " closes."
+        : i
+          ? t.state === "Watch"
+            ? "One positive return."
+            : t.raw === "Watch"
+              ? "Five-close reset."
+              : "Neither return is positive."
+          : t.state === "Watch"
+            ? t.down
+              ? "Reset " + t.down + " of 3."
+              : "Above +10 bps, at most +25 bps."
+            : "At or below +10 bps.";
+  return (
+    (plain ? status.replaceAll(" bps", " basis points") : status) +
+    " " +
+    dates.join(" / ")
+  );
+}
+function premiumPrint(m) {
+  const p = m.sources.THREEFYTP10;
+  return (
+    '<span class="premium-print">Term Prem: ' +
+    esc(
+      Number.isFinite(p.value)
+        ? pct(p.value) + " (" + briefDate(p.date, false) + ")"
+        : "unavailable",
+    ) +
+    "</span>"
+  );
 }
 function macroCard(m, i, plain) {
   const t = i ? m.tile11 : m.tile10;
@@ -69,21 +95,25 @@ function macroCard(m, i, plain) {
     '<span class="macro-leg">' +
     (plain ? macroNames[k] : macroKeys[k]) +
     " <strong>" +
-    (m.sources[macroKeys[k]].usable
-      ? macroReturn(k === 2 ? t.gld_126 : t.dbc_126)
-      : "—") +
+    (m.sources[macroKeys[k]].usable ? "" : '<span class="last-print">') +
+    macroReturn(k === 2 ? t.gld_126 : t.dbc_126) +
+    (m.sources[macroKeys[k]].usable ? "" : "</span>") +
     "</strong></span>";
   const metrics = i
     ? leg(2) + leg(3)
     : "<span>" +
       (plain ? "Real yield" : "DFII10") +
       " <strong>" +
-      (m.sources.DFII10.usable ? macroBps(t.d_dfii126) : "—") +
+      (m.sources.DFII10.usable
+        ? macroBps(t.d_dfii126, plain)
+        : '<span class="last-print">' +
+          macroBps(t.d_dfii126, plain) +
+          "</span>") +
       "</strong></span>" +
       '<span class="macro-leg' +
       (t.termPremBadge === "Tantrum" ? " macro-stress" : "") +
-      '">Term Prem: ' +
-      esc(t.termPremBadge ?? "—") +
+      '">Premium · ' +
+      esc(t.termPremBadge ?? "Excluded") +
       "</span>";
   return (
     '<button class="macro-card" id="macro' +
@@ -97,9 +127,10 @@ function macroCard(m, i, plain) {
     '<span class="macro-values"><span>126d</span>' +
     metrics +
     "</span>" +
+    (i ? "" : premiumPrint(m)) +
     macroChip(m) +
     '<span class="macro-summary">' +
-    esc(macroSummary(m, i)) +
+    esc(macroSummary(m, i, plain)) +
     "</span></button>"
   );
 }
@@ -133,7 +164,7 @@ function macroResearch(i) {
         .join("") +
       "</tbody></table><p>Term premium alone occurred 3.0% of the time. In 2009–2026 the 63-session stock return in that state was +4.81%. It has no separate vote.</p>";
   return (
-    "<section><h3>35-year evidence · 1991–2026</h3>" +
+    "<section><h3>Static backtest context · 1991–2026</h3>" +
     stats +
     "<p>Supplied research on forward outcomes. The study used 2,000 circular bootstrap samples with 63-session blocks. Correlation between the two forecasts was −0.22. The research period extends beyond the available replay history.</p></section>"
   );
@@ -149,8 +180,8 @@ function macroDetail(m, i, plain) {
       const k = i * 2 + j,
         s = m.sources[key];
       const value = [
-        macroBps(m.tile10.d_dfii126),
-        macroBps(m.tile10.d_tp126),
+        macroBps(m.tile10.d_dfii126, plain),
+        macroBps(m.tile10.d_tp126, plain),
         macroReturn(m.tile11.gld_126),
         macroReturn(m.tile11.dbc_126),
       ][k];
@@ -159,7 +190,9 @@ function macroDetail(m, i, plain) {
         value +
           " · " +
           (s.date ?? "Missing") +
-          (s.lag != null ? " · " + s.lag + " late" : "") +
+          (s.lag != null
+            ? " · " + s.lag + (s.lag === 1 ? " session lag" : " sessions lag")
+            : "") +
           (s.usable ? "" : " · Excluded"),
       );
     })
@@ -170,10 +203,12 @@ function macroDetail(m, i, plain) {
     " · 0% allocation weight</h3>" +
     macroChip(m) +
     "<p>" +
-    esc(macroSummary(m, i)) +
+    esc(macroSummary(m, i, plain)) +
     "</p>" +
     prints +
-    (i ? "" : row("Term premium", t.termPremBadge ?? "Unavailable")) +
+    (i
+      ? ""
+      : premiumPrint(m) + row("Term premium", t.termPremBadge ?? "Excluded")) +
     (!t.halted
       ? row("Single close", t.raw) +
         row("Alert streak", t.up + " / " + (i ? 5 : 3)) +
@@ -185,7 +220,7 @@ function macroDetail(m, i, plain) {
     (i
       ? "Yahoo Finance adjusted closes include distributions. Each return divides today’s close by the close 126 sessions earlier and subtracts one."
       : "FRED real yield and term premium enter one trading session after the observation date.") +
-    " Lag counts trading sessions after expected availability. More than two sessions of lag at either end, or a missing input, halts this forecast. Historical data may include revisions.</p></section>" +
+    " Lag counts trading sessions after expected availability. Daily feeds allow two sessions. Weekly term premium allows seven sessions, up to ten calendar days. Beyond the limit the affected forecast is excluded. Historical data may include revisions.</p></section>" +
     macroResearch(i) +
     "</div>"
   );
@@ -205,7 +240,7 @@ function paintMacro(m, plain, historical) {
   root.innerHTML =
     '<div class="macro-heading"><h2>Macro Regime Forecasters</h2><span>' +
     esc(briefDate(m.day, false)) +
-    " close · 0% weight</span>" +
+    " close · Research Preview through 2027 · 0% weight</span>" +
     (plain
       ? ""
       : '<button id="macroMatrix" type="button" aria-haspopup="dialog">Decision Matrix <span aria-hidden="true">↗</span></button>') +

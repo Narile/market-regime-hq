@@ -6,7 +6,7 @@ const referenceReports = {
       "30-Year U.S. & Multi-Country Out-of-Sample Trend Audit (1996–2026) + 98-Year Century Check (1929–2026)",
     horizon: "1996–2026 · 5 bps per leg",
     kpis: [
-      ["30Y Core Base", "9.93% CAGR"],
+      ["30Y Month-End", "9.93% CAGR"],
       ["Core MaxDD", research.trend.drawdowns30Y.base, "SPY " + research.trend.drawdowns30Y.spy],
       ["Low-Turnover CAGR", "11.24%", "0.707 Sharpe · p = 0.0087 vs. SPY"],
       ["Global OOS", "4/4 markets", "Beat buy & hold"],
@@ -16,7 +16,7 @@ const referenceReports = {
     rows: [
       ["SPY Buy & Hold", "9.83%", "0.468", research.trend.drawdowns30Y.spy, "Baseline"],
       [
-        "Month-End Model (Core Base)",
+        "Month-End",
         "9.93%",
         "0.661",
         research.trend.drawdowns30Y.base,
@@ -27,13 +27,13 @@ const referenceReports = {
         "11.24%",
         "0.707",
         research.trend.drawdowns30Y.lowTurnover,
-        "p = 0.43 vs. Base",
+        "p = 0.43 vs. Month-End",
         "No significant advantage",
       ],
     ],
     weight: "50% · Binding Core leg",
     verdict:
-      "The model more than halved the S&P 500 drawdown and beat buy & hold in all four international markets. In Japan’s 34-year bear market (1990–2024), the pure trend leg limited Core Base drawdown to -52.1%, versus -67.6% for Low-Turnover and -81.8% for the Nikkei.",
+      "The model more than halved the S&P 500 drawdown and beat buy & hold in all four international markets. In Japan’s 34-year bear market (1990–2024), the pure trend leg limited Month-End drawdown to -52.1%, versus -67.6% for Low-Turnover and -81.8% for the Nikkei.",
     pdf: "1hC73or35wicXiyJWhs9R-VXS8WyqOrp2",
   },
   credit: {
@@ -79,7 +79,7 @@ const referenceReports = {
     caption: "Equity VIX vs. Treasury MOVE · " + research.move.controls[0][1] + " vs. VIX alone, depending on specification",
     last: "Control test",
     rows: [
-      ["Core Base (Month-End)", "10.36%", "0.795", "-17.7%", "2022 DD -12.6%"],
+      ["Month-End", "10.36%", "0.795", "-17.7%", "2022 DD -12.6%"],
       [
         "Core + Daily Systemic Override",
         "9.18%",
@@ -110,12 +110,12 @@ const referenceReports = {
       ["Unconditional veto drag", research.gate.oldVeto.drag, "Reported in veto audit"],
       ["Amber-gated MaxDD", "-13.54%"],
       ["Amber-gated GFC DD", "-9.9%"],
-      ["vs. Core Base", "p = 0.600", "Not significant"],
+      ["vs. Month-End", "p = 0.600", "Not significant"],
     ],
     caption: "10-year Treasury rate stress",
     last: "Switches/yr",
     rows: [
-      ["Core Base (Locked)", "10.39%", "0.796", "-17.68%", "3.41"],
+      ["Month-End (Locked)", "10.39%", "0.796", "-17.68%", "3.41"],
       ["Old Unconditional Rate Veto", research.gate.oldVeto.cagr, "—", research.gate.oldVeto.maxDD, "—"],
       [
         "Amber-Only Rate Gate (Shadow)",
@@ -128,7 +128,7 @@ const referenceReports = {
     ],
     weight: "0% · Observational context",
     verdict:
-      "The veto audit reported a drag of " + research.gate.oldVeto.drag + ". The gated study found no statistically significant improvement over Core Base. Dashes indicate figures unavailable for the revised veto test.",
+      "The veto audit reported a drag of " + research.gate.oldVeto.drag + ". The gated study found no statistically significant improvement over Month-End. Dashes indicate figures unavailable for the revised veto test.",
     pdf: "1LCKmBY7cdW_Ejx9tbnqesRAPAorlTG3C",
   },
   breadth: {
@@ -144,7 +144,7 @@ const referenceReports = {
     caption: "Live ETF test · At most 1 of 9 sectors above its 50-day average",
     last: "Switches/yr",
     rows: [
-      ["Core Base (Locked)", "10.39%", "0.796", "-17.68%", "3.41"],
+      ["Month-End (Locked)", "10.39%", "0.796", "-17.68%", "3.41"],
       [
         "Core + Washout Boost (Shadow)",
         "10.83%",

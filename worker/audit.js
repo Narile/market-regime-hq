@@ -528,7 +528,7 @@ function recordOf(r) {
   return { ...JSON.parse(r.payload), row_sha256: r.row_sha256 };
 }
 async function auditCSV(db, latestOnly = false) {
-  const lines = [auditFields.join(",")];
+  const lines = [[...auditFields,...forecastFields].join(",")];
   const head = await auditTip(db);
   let after = latestOnly && head ? head.audit_id - 1 : -1;
   while (head && after < head.audit_id) {
@@ -541,9 +541,12 @@ async function auditCSV(db, latestOnly = false) {
         .all()
     ).results;
     ensure(batch.length);
+    const days=batch.map(r=>recordOf(r).reading_date_et).sort();
+    const observations=await forecastRows(db,days[0],days.at(-1));
     for (const r of batch) {
       ensure(r.audit_id === after + 1);
-      lines.push(auditLine(recordOf(r)));
+      const entry=recordOf(r);
+      lines.push(auditLine(entry)+","+forecastCSV(entry,observations));
       after = r.audit_id;
     }
   }

@@ -320,6 +320,13 @@ async function receipts(db) {
   ).results;
   return { latest_verified, recent };
 }
+function receiptLabel(x){
+  if(x.status==="skipped"){
+    const d=new Date(x.market_date+"T12:00:00Z").getUTCDay();
+    return d===0||d===6?"Weekend · scheduled skip":!indexByDay.has(x.market_date)?"Exchange holiday · scheduled skip":"Different close schedule · skipped";
+  }
+  return x.status==="failed"?"Run failed · review feeds and job logs":x.status;
+}
 function receiptPanel(log) {
   const last = log.latest_verified;
   return (
@@ -333,7 +340,7 @@ function receiptPanel(log) {
             last.symbols_verified +
             " symbols verified",
         )
-      : "Awaiting the first verified scheduled run.") +
+      : "No verified scheduled close yet. Weekends, exchange holidays and inapplicable early-close checks are expected skips. Failed runs require review.") +
     "</p><details><summary>Automation run log</summary>" +
     log.recent
       .map(
@@ -344,7 +351,7 @@ function receiptPanel(log) {
               x.job_name,
               x.run_at_et,
               "Market date " + x.market_date,
-              x.status,
+              receiptLabel(x),
               x.symbols_verified + " symbols verified",
             ].join(" · "),
           ) +

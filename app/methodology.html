@@ -22,9 +22,13 @@
         <p>Standalone market-regime research tool. Users decide how or whether to apply the signal.</p>
         <div class="handoff"><strong>Model signal: 0%, 50%, or 100% Equities vs. Short-Term T-Bills.</strong>
         <p>At month-end, equity trend and credit each contribute 50 percentage points when they pass. The model target takes effect at the next NYSE close.</p></div>
+        <h2>Attention and evidence</h2>
+        <p>INCOMPLETE EVIDENCE names missing or delayed inputs. VB2 remains UNAVAILABLE / EXCLUDED until a verified rule is approved. RV20 percentile ranks 20-session annualized volatility from log returns (sample variance divisor 19) against available closes since July 2007, including the current close only after it is observed.</p>
+        <p><a href="/files/attention-episodes.csv">Attention episodes (CSV)</a> group consecutive closes with the same published attention level. Flags and excluded fields are the union over each episode. The 21- and 63-session drawdowns measure peak-to-trough change in unadjusted SPY from the first close, including that close. Blank outcomes have no complete window. The active episode has no end date. Historical levels are reconstructed and provisional.</p>
+        <p>The original settlement seals cover the first 64 ledger columns under the applicable chain version. Five research columns begin with verified 2027 closes. First prints and subsequent outcomes are stored separately and cannot rewrite a settlement. A missing close leaves the corresponding outcome empty.</p>
         <h2>Macro regime forecasters</h2>
         <p>Real yield pressure and physical inflation each have 0% weight. A 126-session rise above 25 basis points in real yields needs three closes. A term premium rise of at least 35 basis points for three closes adds context without another vote. Both gold and broad commodities must have positive 126-session total returns for five closes to confirm inflation pressure.</p>
-        <p>FRED data enter one trading session after the observation date. Yahoo adjusted closes enter on the same date. More than two additional sessions of lag halt the affected forecast. Historical readings use current data vintages and may include revisions.</p>
+        <p>FRED data enter one trading session after the observation date. Yahoo adjusted closes enter on the same date. Daily inputs allow two additional trading sessions. Weekly term premium allows seven sessions and at most ten calendar days from the observation. Beyond either limit the affected forecast halts. Both forecasts are Research Preview through 2027 with zero allocation weight. Historical readings use current data vintages and may include revisions.</p>
       </section>
       <section class="card">
         <h2>Historical stress test</h2>

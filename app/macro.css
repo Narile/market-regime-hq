@@ -163,3 +163,122 @@
     display: none;
   }
 }
+.evidence-notice {
+  padding: 10px 18px;
+  border-block: 1px solid var(--line);
+  background: color-mix(in srgb, var(--amber) 5%, var(--panel));
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.evidence-notice strong {
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  margin-right: 10px;
+  color: var(--amber);
+}
+#intelligence :is(.intel-echo, .intel-conflict) a,
+.pillar-bar a {
+  color: var(--sky);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.intel-echo,
+.premium-print {
+  color: var(--muted);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+.intel-echo {
+  margin: 8px 0;
+}
+.premium-print {
+  display: block;
+  margin-top: -6px;
+}
+#workspace .pillar-bar {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+#workspace .pillar-bar #observationConflict:not([hidden]) {
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  border: none;
+  color: var(--amber);
+  font-weight: 500;
+}
+.pillar-list summary {
+  color: var(--sky);
+  padding: 4px 0;
+  cursor: pointer;
+}
+.pillar-list[open] {
+  width: 100%;
+}
+.pillar-list > div {
+  display: flex;
+  gap: 3px 16px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.pillar-list b {
+  min-width: 205px;
+  color: var(--ink);
+}
+#volRate {
+  font-weight: 550;
+}
+#volRate a {
+  color: var(--ink);
+  text-decoration: none;
+}
+#volRate a:hover {
+  text-decoration: underline;
+}
+#workspace :is(.tile, #intelligence, #workbench, #macroForecasts, .macro-card) {
+  scroll-margin-top: 95px;
+}
+#workspace :target {
+  outline: 2px solid var(--sky);
+  outline-offset: 2px;
+}
+#workspace #caseView.waiting-close > *:not(#casePending) {
+  display: none;
+}
+#casePending {
+  padding: 16px;
+  color: var(--amber);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+@media (max-width: 620px) {
+  .pillar-list b {
+    width: 100%;
+  }
+  #workspace .pillar-bar {
+    font-size: 0.81rem;
+  }
+  .evidence-notice {
+    padding: 10px 13px;
+  }
+  .evidence-notice strong {
+    display: block;
+  }
+}
+
+.macro-values .last-print {
+  color: var(--muted);
+  font-weight: 400;
+}

@@ -38,8 +38,8 @@
    </div>
    <div class="series-select" role="group" aria-label="Series and ending balances">
     <label data-key="spy"><input type="checkbox" id="spyOn" checked>S&amp;P 500 Buy &amp; Hold<strong id="spyBalance"></strong></label>
-    <label data-key="base"><input type="checkbox" id="baseOn">Base Core<strong id="baseBalance"></strong></label>
-    <label data-key="shadow"><input type="checkbox" id="shadowOn">Extra-Patient <small>Shadow Only</small><strong id="shadowBalance" aria-live="polite"></strong></label>
+    <label data-key="base"><input type="checkbox" id="baseOn">Month-End<strong id="baseBalance"></strong></label>
+    <label data-key="shadow"><input type="checkbox" id="shadowOn">Low-Turnover <small>Comparison only</small><strong id="shadowBalance" aria-live="polite"></strong></label>
    </div>
    <div id="plots" tabindex="0" role="group" aria-label="Inspect both charts with left and right arrows. Home and End jump to the first and last sessions. Escape clears the crosshair.">
     <svg id="growth" role="img" aria-label="Daily portfolio value in dollars"></svg>
@@ -76,7 +76,7 @@
      </dl>
     </div>
     <div id="steadyMix" hidden>
-     <div><h4>Equal-Stock Steady Mix</h4><small>Fixed at 74% SPY and 26% T-Bills to match Base’s average stock exposure without timing changes.</small></div>
+     <div><h4>Equal-Stock Steady Mix</h4><small>Fixed at 74% SPY and 26% T-Bills to match Month-End’s average stock exposure without timing changes.</small></div>
      <dl>
       <div><dt>CAGR</dt><dd>8.5%</dd></div>
       <div><dt>Max drawdown</dt><dd>−44%</dd></div>
@@ -89,13 +89,13 @@
   <section id="protection" class="lab-panel" aria-labelledby="protectionTitle" tabindex="-1">
    <div class="lab-row">
     <div><h3 id="protectionTitle">Cost of Protection Report</h3>
-     <p>Month-End Base vs. SPY · <span id="protectionDates"></span></p>
+     <p>Month-End vs. SPY · <span id="protectionDates"></span></p>
     </div>
     <button type="button" id="studyAll">Use full study period</button>
    </div>
    <div class="protectionPair">
     <div>
-     <h4>How often did Base trail SPY?</h4>
+     <h4>How often did Month-End trail SPY?</h4>
      <p id="shortStudy" hidden>A 252-session return needs 253 closes. Select a longer period to compare rolling returns.</p>
      <div id="hitRate">
       <small id="windowCount"></small>
@@ -110,7 +110,7 @@
     <div>
      <h4>How deep was the worst loss?</h4>
      <small>Maximum drawdown from each series’ own peak</small>
-     <div class="depthRow"><span>Base</span><i aria-hidden="true"><b id="baseDepth"></b></i><strong id="basePeakLoss"></strong></div>
+     <div class="depthRow"><span>Month-End</span><i aria-hidden="true"><b id="baseDepth"></b></i><strong id="basePeakLoss"></strong></div>
      <div class="depthRow"><span>SPY</span><i aria-hidden="true"><b id="spyDepth"></b></i><strong id="spyPeakLoss"></strong></div>
     </div>
    </div>
@@ -122,22 +122,22 @@
    <p id="noLag" hidden>No lag after a market low was observed within these dates.</p>
    <details id="lagDetails">
     <summary>Catch-up after SPY declines <span id="lagCounts"></span></summary>
-    <p>For each decline from a new SPY high, we restart both series at the SPY low, identified in hindsight. We record the first time Base trails before or at SPY’s recovery. Sessions run from that day until Base first matches or beats SPY, or until the study ends. Catch-up periods can overlap.</p>
+    <p>For each decline from a new SPY high, we restart both series at the SPY low, identified in hindsight. We record the first time Month-End trails before or at SPY’s recovery. Sessions run from that day until Month-End first matches or beats SPY, or until the study ends. Catch-up periods can overlap.</p>
     <div class="lagScroll" role="region" aria-label="Lag periods by largest SPY decline" tabindex="0">
      <table aria-label="Catch-up periods"><thead><tr><th scope="col">SPY low</th><th scope="col">SPY loss</th><th scope="col">First lag</th><th scope="col">Caught up</th><th scope="col">Sessions</th></tr></thead><tbody id="lagRows"></tbody></table>
     </div>
    </details>
-   <p id="studyDisclosure">Rolling 252-session windows overlap and do not establish future odds. These simulations reinvest dividends and use a T-bill cash proxy. Results are gross of taxes, trading costs and slippage.</p>
+   <p id="studyDisclosure">The separate outlook flags missing inputs as INCOMPLETE EVIDENCE. Neither outlook nor forecasts affect these returns. Rolling 252-session windows overlap and do not establish future odds. These simulations reinvest dividends and use a T-bill cash proxy. Results are gross of taxes, trading costs and slippage.</p>
   </section>
   <section class="lab-panel" id="disagreements" tabindex="-1" data-quant-only aria-labelledby="eventTitle"></section>
   <details class="lab-panel" id="switchLog"><summary>Regime switch log <span id="logCount"></span></summary><div id="changes"></div></details>
   <details class="lab-panel" id="rules">
    <summary>Replay assumptions &amp; benchmark checks</summary>
-   <p>Both models inherit the last executed allocation. Each month-end, trend and credit each control 50%. Trend passes when the unadjusted SPY close is at or above its 200-day average. Extra-Patient needs 26 or more such closes in 126 sessions. Credit passes when the 63-session HYG total return exceeds 0.42 × the LQD total return.</p>
-   <p>A change at the next trading close (T+1) first affects the following session’s return. Shading shows the equity weight held into each return. It follows Base Core when selected, or Extra-Patient when it is the only model shown. Switches count executed changes, excluding first initialization. Average equity uses known closing weights only.</p>
+   <p>Both models inherit the last executed allocation. Each month-end, trend and credit each control 50%. Trend passes when the unadjusted SPY close is at or above its 200-day average. Low-Turnover needs 26 or more such closes in 126 sessions. Credit passes when the 63-session HYG total return exceeds 0.42 × the LQD total return.</p>
+   <p>A change at the next trading close (T+1) first affects the following session’s return. Shading shows the equity weight held into each return. It follows Month-End when selected, or Low-Turnover when it is the only model shown. Switches count executed changes, excluding first initialization. Average equity uses known closing weights only.</p>
    <p>SPY returns use Yahoo Finance dividend-adjusted prices. Cash earns the daily equivalent of the ^IRX annual yield less 0.37% per year, floored at zero. No taxes, trading costs or slippage are modeled. Historical vendor adjustments may change. <span id="rateGaps"></span></p>
    <p>Each window starts at $100,000. Drawdowns reset at the start. CAGR uses 252 trading days per year and elapsed return intervals. Volatility and excess Sharpe use sample standard deviation. Sharpe uses cash as the benchmark.</p>
-   <p>The Full Live ETF Era starts at the first regular target on Aug 1, 2007. Choose Jul 11, 2007 to include the opening allocation. In the Jul 11, 2007 – Dec 24, 2026 archive, all 233 month-end decisions match the frozen engine for both models. Average equity was 74.20% for Base and 80.99% for Shadow, compared with 74.4% and 81.2% in the reference. Maximum drawdowns were −18.23% and −19.15%, compared with −18.50% and −19.51%. Excess Sharpe was 0.796 and 0.860, compared with 0.78 and 0.84. Both 2020 and 2022 crisis windows reproduced reference drawdowns within 0.15 percentage points.</p>
+   <p>The Full Live ETF Era starts at the first regular target on Aug 1, 2007. Choose Jul 11, 2007 to include the opening allocation. In the Jul 11, 2007 – Dec 24, 2026 archive, all 233 month-end decisions match the frozen engine for both models. Average equity was 74.20% for Month-End and 80.99% for Low-Turnover, compared with 74.4% and 81.2% in the reference. Maximum drawdowns were −18.23% and −19.15%, compared with −18.50% and −19.51%. Excess Sharpe was 0.796 and 0.860, compared with 0.78 and 0.84. Both 2020 and 2022 crisis windows reproduced reference drawdowns within 0.15 percentage points.</p>
   </details>
  </div>
  <footer class="dock">

@@ -151,6 +151,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p==="/files/attention-episodes.csv")return get?attentionEpisodes(db):send({error:"Read only."},405);
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
     try{return await intelligenceRead(db,url.searchParams.get("date"));}
@@ -167,7 +168,9 @@ async function route(request, env, ctx, now, clock = () => now) {
     const data = await new Response(stream).json();
     const captures = data.captured.filter(row => row.day > initial.day)
       .map(({inputs: {day,spy,hyg,lqd}}) => ({day,spy,hyg,lqd}));
-    return send({ engine:data.version, through, captures });
+    const first=dates[Math.max(0,indexByDay.get(through)-19)];
+    const shadow_log=[...(await forecastRows(db,first,through)).values()].sort((a,b)=>b.market_date.localeCompare(a.market_date));
+    return send({ engine:data.version, through, captures,shadow_log });
   }
   if (lab === "/stress-test" || lab === "/api/stress-test") {
     const api = lab.startsWith("/api/");

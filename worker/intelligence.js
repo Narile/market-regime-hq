@@ -1,4 +1,4 @@
-import {macroUnpack} from "./macro.js";
+import { macroUnpack } from "./macro.js";
 // Pure, read-only attention rules. No clock, market requests, orders or model imports.
 export function computeRawLevel(s) {
   const cA = s.core_trend === 0 || s.rv20_pct >= 80 || s.vix_ratio >= 1;
@@ -143,6 +143,125 @@ const intelNumber = (v, n = 2, suffix = "", sign = false) =>
   Number.isFinite(v)
     ? (sign && v > 0 ? "+" : "") + v.toFixed(n) + suffix
     : "unavailable";
+// One contract for the dated briefing, history, episodes and first prints.
+export function intelligenceEvidence(s, macro, delays = []) {
+  const missing_inputs = [],
+    stale_sources = [...delays];
+  const requireInput = (id, ok) => {
+    if (!ok) missing_inputs.push(id);
+  };
+  requireInput("vb2", false);
+  requireInput(
+    "breadth",
+    Number.isInteger(s.c06_cnt) && s.c06_cnt >= 0 && s.c06_cnt <= 9,
+  );
+  requireInput("options.vix", Number.isFinite(s.vix_gap));
+  requireInput(
+    "options.vix3m",
+    Number.isFinite(s.vix_ratio) && s.vix_ratio > 0,
+  );
+  requireInput(
+    "options.move",
+    Number.isFinite(s.move) && s.move > 0 && Number.isFinite(s.move_gap),
+  );
+  requireInput("rv20", Number.isFinite(s.rv20) && Number.isFinite(s.rv20_pct));
+  requireInput("SPY", Number.isFinite(s.trend_diff));
+  requireInput("credit", Number.isFinite(s.credit_spread));
+  requireInput("T10Y3M", Number.isFinite(s.t10y3m));
+  requireInput("yield_range", Number.isFinite(s.t65));
+  requireInput("IWM/SPY", Number.isFinite(s.iwm_spy));
+  requireInput("XLI/XLU", Number.isFinite(s.xli_xlu));
+  requireInput(
+    "hedge_triangle",
+    [s.spy_ief, s.spy_gld, s.ief_gld].every(Number.isFinite),
+  );
+  for (const id of ["DFII10", "THREEFYTP10", "GLD", "DBC"]) {
+    const x = macro?.sources[id];
+    if (!x?.date || x.lag == null) missing_inputs.push(id);
+    else if (!x.usable) {
+      if (x.baseline_lag == null) missing_inputs.push(id + ".baseline");
+      if (
+        x.lag > x.limit_sessions ||
+        x.lag_calendar_days > 10 ||
+        x.baseline_lag > x.limit_sessions
+      )
+        stale_sources.push({
+          id,
+          as_of: x.date,
+          lag_sessions: x.lag,
+          lag_calendar_days: x.lag_calendar_days,
+          baseline_lag: x.baseline_lag,
+          halted: true,
+        });
+      else if (x.baseline_lag != null) missing_inputs.push(id + ".change");
+    }
+  }
+  return {
+    evidence_status:
+      missing_inputs.length || stale_sources.length
+        ? "INCOMPLETE_EVIDENCE"
+        : "COMPLETE",
+    missing_inputs,
+    stale_sources,
+    attention_note:
+      "Evaluated on available verified inputs only. Missing and stale inputs excluded.",
+  };
+}
+export function intelligenceTriggers(s) {
+  const f = [];
+  if (s.core_trend === 0) f.push("trend_below_average");
+  if (s.core_credit === 0) f.push("credit_nonpositive");
+  if (Number.isInteger(s.c06_cnt) && s.c06_cnt <= 2)
+    f.push(s.c06_cnt <= 1 ? "breadth_washout" : "breadth_narrow");
+  if (s.rv20_pct >= 80) f.push(s.rv20_pct >= 90 ? "rv20_90" : "rv20_80");
+  if (s.vix_ratio >= 1) f.push("options_inversion");
+  if (s.t65 > 80) f.push("high_yield_range");
+  if (Number.isFinite(s.t10y3m) && s.t10y3m < 0) f.push("curve_inversion");
+  if (s.move_gap >= 15) f.push("bond_volatility");
+  if (s.spy_ief >= 0.15 && s.spy_gld >= 0.15) f.push("weak_diversification");
+  return f;
+}
+function sessionExplanation(s, h) {
+  const n = intelNumber;
+  const lines = [
+    "Stocks " +
+      n(s.trend_diff, 2, "% ", true) +
+      (s.core_trend ? "at or above" : "below") +
+      " the 200-day average",
+    "credit " +
+      n(s.credit_spread, 2, "%", true) +
+      (s.core_credit ? " above" : " at or below") +
+      " zero",
+    Number.isInteger(s.c06_cnt)
+      ? s.c06_cnt +
+        "/9 sectors above trend" +
+        (s.c06_cnt <= 1
+          ? " (washout at 1 or fewer)"
+          : s.c06_cnt === 2
+            ? " (narrow at 2)"
+            : "")
+      : "sector count unavailable",
+  ];
+  if (s.rv20_pct >= 80)
+    lines.push(
+      "20-day volatility at percentile " +
+        n(s.rv20_pct, 1) +
+        " (≥" +
+        (s.rv20_pct >= 90 ? 90 : 80) +
+        ")",
+    );
+  if (s.vix_ratio >= 1)
+    lines.push("short-to-long volatility " + n(s.vix_ratio, 3) + " (≥1)");
+  if (s.t65 > 80) lines.push("yield range " + n(s.t65, 1, "%") + " (>80%)");
+  if (Number.isFinite(s.t10y3m) && s.t10y3m < 0)
+    lines.push("yield curve " + n(s.t10y3m, 2, "%") + " (<0%)");
+  if (s.move_gap >= 15)
+    lines.push("bond volatility " + n(s.move_gap, 1) + " above average (≥15)");
+  if (s.spy_ief >= 0.15 && s.spy_gld >= 0.15)
+    lines.push("both stock correlations at least +0.15");
+  return lines.join(" · ") + ".";
+}
+
 export function intelligenceSnapshot(record, table) {
   const { day, inputs: s, state: h, prior_level, prior_lights } = record;
   const n = intelNumber,
@@ -162,8 +281,9 @@ export function intelligenceSnapshot(record, table) {
     s.move_gap >= 15;
   const D = s.spy_ief >= 0.15 && s.spy_gld >= 0.15;
   const joint = jointLeadership(s.xli_xlu, s.iwm_spy);
-  const macro=record.macro?macroUnpack(day,record.macro):null;
-  const real = !!macro?.sources.DFII10.usable && Number.isFinite(record.macro[6]);
+  const macro = record.macro ? macroUnpack(day, record.macro) : null;
+  const real =
+    !!macro?.sources.DFII10.usable && Number.isFinite(record.macro[6]);
   const rateBadge = real
     ? "DFII10 " + p(record.macro[6]) + " · " + macro.sources.DFII10.date
     : "DFII10 unavailable";
@@ -194,7 +314,8 @@ export function intelligenceSnapshot(record, table) {
   const availableC = C || [s.t65, s.move_gap, s.t10y3m].every(Number.isFinite);
   const clusters = {
     A_trend_vol: {
-      stressed: A,
+      stressed:
+        A || [s.rv20_pct, s.vix_ratio].every(Number.isFinite) ? A : null,
       primary: [
         "SPY " + p(s.trend_diff) + " vs 200d",
         "RV20 percentile " + n(s.rv20_pct, 1),
@@ -207,11 +328,11 @@ export function intelligenceSnapshot(record, table) {
       ],
     },
     B_credit_breadth: {
-      stressed: B,
+      stressed: B || Number.isInteger(s.c06_cnt) ? B : null,
       primary: [
         "Credit " + p(s.credit_spread),
         breadthLine,
-        "VB2 " + flag(s.vb2_alert),
+        "VB2 · UNAVAILABLE / EXCLUDED",
         "Joint XLI/IWM · " + joint,
       ],
       nested: [
@@ -222,7 +343,7 @@ export function intelligenceSnapshot(record, table) {
           : s.iwm_status === "historical"
             ? "IWM · historical adjusted prices"
             : "IWM comparison unavailable",
-        "VB2 is excluded when no audited alert is supplied.",
+        "VB2 is unavailable and excluded until a verified rule is approved.",
       ],
       joint_state: joint,
       iwm_status: s.iwm_status,
@@ -279,18 +400,20 @@ export function intelligenceSnapshot(record, table) {
       : narrow
         ? breadthLine + " sectors above trend. Watch for broader participation."
         : s.core_credit === 0
-          ? "Credit remains below its pass threshold at " +
-            p(s.credit_spread) +
-            "."
+          ? "Credit is at or below zero at " + p(s.credit_spread) + "."
           : A
-            ? "Check whether equity volatility subsides."
+            ? s.core_trend === 0
+              ? "Stocks are below trend by " +
+                n(Math.abs(s.trend_diff), 2, "%") +
+                "."
+              : "Check whether equity volatility subsides."
             : C
               ? "Review rates and the yield curve."
               : "Monitor the two signals through the next month-end.",
     confirm_vs_contradict: conflict
       ? "Weak breadth coincides with an inverted volatility curve."
       : A && B
-        ? "Both the trend and credit groups flag stress."
+        ? sessionExplanation(s, h)
         : A !== B
           ? "The two primary risk groups disagree."
           : stressNames.length
@@ -323,6 +446,14 @@ export function intelligenceSnapshot(record, table) {
   return {
     as_of_et: day,
     macro,
+    ...intelligenceEvidence(s, macro, record.delays),
+    active_flags: intelligenceTriggers(s),
+    observed: sessionExplanation(s, h),
+    prior_attention: prior_level == null ? null : attentionNames[prior_level],
+    prior_lights,
+    trend_ok: s.core_trend === 1,
+    credit_ok: s.core_credit === 1,
+    breadth_washout: narrow,
     allocation_authority_pct: 0,
     attention,
     conflict_banner,
@@ -330,10 +461,12 @@ export function intelligenceSnapshot(record, table) {
     seven_questions,
     matched_config,
     coverage: {
-      vb2: s.vb2_alert != null,
-      rv20: Number.isFinite(s.rv20_pct),
+      vb2: false,
+      rv20: Number.isFinite(s.rv20) && Number.isFinite(s.rv20_pct),
       breadth: Number.isInteger(s.c06_cnt),
-      options: Number.isFinite(s.vix_ratio),
+      options: [s.vix_ratio, s.vix_gap, s.move, s.move_gap].every(
+        Number.isFinite,
+      ),
     },
   };
 }

@@ -15,7 +15,7 @@ function protectionReport({ dates, base_equity: base, spy_equity: spy }) {
     const b = base[end] / base[start] - 1,
       s = spy[end] / spy[start] - 1;
     counts[Math.abs(b - s) <= eps ? "tied" : b < s ? "behind" : "ahead"]++;
-    // Compare like portions only. If Base lost 5% and SPY gained 10%,
+    // Compare like portions only. If Month-End lost 5% and SPY gained 10%,
     // missed upside is 10 pp, not the entire 15 pp relative gap.
     const gain = s - Math.max(0, b),
       loss = Math.min(0, b) - s;

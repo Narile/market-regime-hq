@@ -15,7 +15,7 @@ const stale = /7\.31 pp|−?406 bp|6\.33%|20\.94%|25\.4%|31\.5%|3\.5 days\/yr|19
 test("Research cards use the corrected studies in both summary and quick view", () => {
   const required = {
     share: ["-19.0%", "-26.7%", "3.41", "3.40", "19.3", "−18.23%", "$369,558"],
-    trend: ["-19.0%", "-24.8%", "-55.2%", "-26.7%", "p = 0.43 vs. Base"],
+    trend: ["-19.0%", "-24.8%", "-55.2%", "-26.7%", "p = 0.43 vs. Month-End"],
     credit: ["3.41", "3.40", "19.3"],
     move: ["+3.5 to +5.8 pp", "76 days in 2022 and 0 in 2023"],
     calendar: ["+1.2 to +1.4 pp/yr", "0%"],

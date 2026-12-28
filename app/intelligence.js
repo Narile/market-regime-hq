@@ -41,46 +41,137 @@ function validIntelligence(s) {
     })
   );
 }
-function intelBadge(a, plain) {
+function intelBadge(a, plain, incomplete = false) {
   return (
     '<span class="intel-badge"><span aria-hidden="true" class="intel-meter">' +
     [0, 1, 2, 3]
       .map((i) => '<i class="' + (i <= a.level_id ? "filled" : "") + '"></i>')
       .join("") +
     "</span>" +
-    esc(plain ? clientLevels[a.level_id] : a.level) +
+    esc(
+      plain
+        ? incomplete && !a.level_id
+          ? "Limited data"
+          : clientLevels[a.level_id]
+        : a.level,
+    ) +
     "</span>"
   );
 }
+function evidenceNotice(s) {
+  const failed = s?.evidence_status !== "COMPLETE";
+  if (!failed) return "";
+  const detail = (s?.missing_inputs ?? ["intelligence snapshot"]).map((k) =>
+    k === "vb2" ? "VB2 unavailable · excluded" : k + " missing",
+  );
+  for (const x of s?.stale_sources ?? []) {
+    detail.push(
+      x.id +
+        " · " +
+        x.as_of +
+        " · " +
+        x.lag_sessions +
+        " sessions late" +
+        (x.lag_calendar_days != null
+          ? " · " + x.lag_calendar_days + " calendar days"
+          : "") +
+        (x.baseline_lag > 2 ? " · comparison lag " + x.baseline_lag : "") +
+        " · excluded",
+    );
+  }
+  return (
+    '<div class="evidence-notice" role="status"><strong>INCOMPLETE EVIDENCE</strong> ' +
+    esc(detail.join(" · ")) +
+    "</div>"
+  );
+}
+function intelNotice(s) {
+  return (
+    evidenceNotice(s) +
+    (s.conflict_banner
+      ? '<div role="status" class="intel-conflict"><strong>Conflicting signals</strong> <a href="#breadth">Narrow sector breadth</a> and <a href="#curve">inverted volatility curve</a> at the same close.</div>'
+      : "")
+  );
+}
 function clientIntelligence(s) {
-  const a = s.attention,
-    groups = s.clusters;
-  const first = s.conflict_banner
-    ? "Few sectors are doing well and investors are preparing for near-term swings."
-    : groups.A_trend_vol.stressed && groups.B_credit_breadth.stressed
-      ? "Prices and market participation both show signs of strain."
-      : groups.B_credit_breadth.stressed
-        ? "Lending or broad market participation looks weak."
-        : groups.A_trend_vol.stressed
-          ? "Stock prices or market swings call for attention."
-          : "The main market checks show little strain.";
-  const second = a.up_streak
-    ? "Conditions have worsened for one close."
+  const a = s.attention;
+  const step = a.up_streak
+    ? "Higher for " + a.up_streak + " of 2 closes."
     : a.dn_streak
-      ? "Signs of strain are easing. We wait for several closes before lowering caution."
-      : "We look for lasting changes unless market swings are unusually sharp.";
+      ? "Lower for " + a.dn_streak + " of 3 closes."
+      : "Day " + a.days_in_state + " at this level.";
   return (
     "<header><h2>Market outlook</h2>" +
-    intelBadge(a, true) +
-    '</header><div class="intel-client">' +
+    intelBadge(a, true, s.evidence_status !== "COMPLETE") +
+    "</header>" +
+    intelNotice(s) +
+    '<div class="intel-client">' +
     [
-      briefDate(s.as_of_et, false) + " close · " + first,
-      second,
+      briefDate(s.as_of_et, false) + " close · " + s.observed,
+      step,
       "Your long-term portfolio rules remain unchanged.",
     ]
       .map((x) => "<p>" + esc(x) + "</p>")
       .join("") +
     "</div>"
+  );
+}
+const intelSources = {
+  A_trend_vol: [
+    ["trend", "Equity Trend"],
+    ["curve", "Fast-Crash Radar"],
+  ],
+  B_credit_breadth: [
+    ["credit", "Credit Health"],
+    ["breadth", "Sector Breadth"],
+  ],
+  C_rates_bondvol: [
+    ["slope", "Yield Curve"],
+    ["gate", "10-Year Yield"],
+    ["move", "Volatility Stress"],
+    ["macro10", "Real Yield Pressure"],
+  ],
+  D_hedge_efficacy: [["triangle", "Stocks, Bonds & Gold"]],
+};
+function echoLine(k) {
+  return (
+    '<div class="intel-echo">Same source as ' +
+    intelSources[k]
+      .map(([id, name]) => '<a href="#' + id + '">' + name + "</a>")
+      .join(" · ") +
+    "</div>"
+  );
+}
+function intelSession(s) {
+  const a = s.attention;
+  return (
+    "<section><h3>Why this reading</h3>" +
+    evidenceNotice(s) +
+    "<p>" +
+    esc(s.observed) +
+    "</p>" +
+    row(
+      "Previous close → now",
+      (s.prior_attention ?? "First close") + " → " + a.level,
+    ) +
+    row(
+      "Passing signals · previous → now",
+      (s.prior_lights ?? "—") + " → " + (+s.trend_ok + +s.credit_ok) + " of 2",
+    ) +
+    row("Unsmoothed reading", a.raw_level) +
+    row(
+      "Current streak",
+      a.up_streak
+        ? a.up_streak + " of 2 higher closes"
+        : a.dn_streak
+          ? a.dn_streak + " of 3 lower closes"
+          : "Day " + a.days_in_state + " at this level",
+    ) +
+    "<p>" +
+    esc(s.seven_questions.strengthen_vs_invalidate) +
+    " " +
+    esc(s.attention_note) +
+    "</p></section>"
   );
 }
 function intelCluster(s, k) {
@@ -103,7 +194,8 @@ function intelCluster(s, k) {
     (g.stressed === null ? "Unavailable" : g.stressed ? "Stressed" : "Clear") +
     "</span></div>" +
     '<div class="intel-readings">' +
-    g.primary
+    echoLine(k) +
+    (k === "D_hedge_efficacy" ? [] : g.primary)
       .map(
         (x) =>
           "<span>" +
@@ -162,13 +254,15 @@ function intelEvidenceBody(s, historical) {
     ? s.shadow_log.filter((r) => r && typeof r === "object")
     : [];
   return (
-    '<div class="intel-evidence"><section><h3>Conditional evidence</h3>' +
+    '<div class="intel-evidence">' +
+    intelSession(s) +
+    '<section class="conditional-study"><h3>Conditional evidence</h3>' +
     stats +
     "<p>Fewer than 15 independent episodes, a reversal out of sample or missing research prevents a published estimate. No values are interpolated.</p></section>" +
     macroMatrix(s.macro) +
     "<section><h3>How attention changes</h3><p>Each group counts once. Trend and credit groups drive attention. Rates and diversification add context. The higher level normally needs two closes. Critical can take effect immediately when the volatility ratio reaches 1.05 and the critical rule is met.</p>" +
     "<p>Three consecutive lower closes reduce attention by one level. The count resets when the reading returns to the current level.</p>" +
-    "<p>Provisional reconstruction. The volatility rank uses an expanding history of daily observations. No verified VB2 rule was supplied. The research distribution has not been reproduced.</p></section>" +
+    "<p>Provisional reconstruction. RV20 percentile uses 20 log returns, sample standard deviation (divisor 19) and an expanding history since July 2007. VB2 is UNAVAILABLE / EXCLUDED until a verified rule is approved. The research distribution has not been reproduced.</p></section>" +
     "<section><h3>Prospective Model-Only Ledger (Jan 2027+)</h3>" +
     (historical
       ? "<p>Historical reconstruction. Prospective records are available from the live dashboard.</p>"
@@ -193,7 +287,14 @@ function intelEvidenceBody(s, historical) {
                   .join("") +
                 row("Joint leadership", r.joint_state) +
                 row("Real yield", r.dfii10_badge) +
-                (r.macro ? row("Real yield pressure",r.macro.tile10.state) + row("Term premium",r.macro.tile10.termPremBadge ?? "Unavailable") + row("Physical inflation shock",r.macro.tile11.state) : "") +
+                (r.macro
+                  ? row("Real yield pressure", r.macro.tile10.state) +
+                    row(
+                      "Term premium",
+                      r.macro.tile10.termPremBadge ?? "Unavailable",
+                    ) +
+                    row("Physical inflation shock", r.macro.tile11.state)
+                  : "") +
                 "</details>",
             )
             .join("")) +
@@ -201,10 +302,16 @@ function intelEvidenceBody(s, historical) {
   );
 }
 function openIntelEvidence(s, historical) {
-  openResearchSheet("Protocol v2.15 · Evidence",intelEvidenceBody(s,historical),s.as_of_et,historical);
+  openResearchSheet(
+    "Protocol v2.15 · Evidence",
+    intelEvidenceBody(s, historical),
+    s.as_of_et,
+    historical,
+  );
 }
-function openResearchSheet(title,html,day,historical){
-  if(!historical)return dialog(title,"<p>"+briefDate(day)+" close</p>"+html);
+function openResearchSheet(title, html, day, historical) {
+  if (!historical)
+    return dialog(title, "<p>" + briefDate(day) + " close</p>" + html);
   $("drawerTabs").hidden = true;
   $("drawerTabs").replaceChildren();
   $("dialogTitle").textContent = title;
@@ -220,7 +327,11 @@ function paintIntelligence(
   plain,
   { early = false, historical = false, waiting = false } = {},
 ) {
-  paintMacro(early || validIntelligence(s) ? s?.macro : null,plain,historical);
+  paintMacro(
+    early || validIntelligence(s) ? s?.macro : null,
+    plain,
+    historical,
+  );
   const root = $("intelligence");
   root.hidden = early || waiting;
   if (root.hidden) {
@@ -230,11 +341,13 @@ function paintIntelligence(
   }
   if (!validIntelligence(s)) {
     root.innerHTML =
+      evidenceNotice(null) +
       '<p class="intel-off">Market outlook unavailable for this close. Portfolio rules remain unchanged.</p>';
     paintedIntel = null;
     return;
   }
-  const identity = s.as_of_et + "|" + plain + "|" + JSON.stringify(s);
+  const identity =
+    mode + "|" + s.as_of_et + "|" + plain + "|" + JSON.stringify(s);
   if (paintedIntel === identity) return;
   paintedIntel = identity;
   const a = s.attention;
@@ -265,11 +378,7 @@ function paintIntelligence(
     '<button id="intelEvidence" type="button" aria-haspopup="dialog">' +
     glyph("M4 5h16v15H4zM8 9h8M8 13h8M8 17h4", 16) +
     "Evidence</button></header>" +
-    (s.conflict_banner
-      ? '<div role="status" class="intel-conflict"><strong>Conflicting signals</strong> ' +
-        esc(s.conflict_banner) +
-        "</div>"
-      : "") +
+    intelNotice(s) +
     '<dl class="intel-brief">' +
     Object.entries(intelLabels)
       .map(
@@ -290,13 +399,13 @@ function paintIntelligence(
       .map((k) => intelCluster(s, k))
       .join("") +
     "</div></details>" +
-    '<div class="intel-foot"><span>Month-End model · ' +
+    '<div class="intel-foot"><span>' +
+    (mode === "extra_patient_me"
+      ? "Low-Turnover model · comparison"
+      : "Month-End model") +
+    " · " +
     esc(s.as_of_et) +
-    "</span><span>Provisional · " +
-    (!s.coverage?.vb2 ? "VB2 unavailable" : "Research review pending") +
-    (!s.coverage?.breadth ? " · Breadth missing" : "") +
-    (!s.coverage?.options ? " · Options missing" : "") +
-    (!s.coverage?.rv20 ? " · Volatility history incomplete" : "") +
+    "</span><span>Provisional · Attention uses Month-End inputs" +
     "</span></div>";
   $("intelEvidence").onclick = () => openIntelEvidence(s, historical);
 }

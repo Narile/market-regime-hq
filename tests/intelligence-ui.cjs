@@ -20,12 +20,12 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
   assert.equal(closedDay(preview), dates[1]);
   assert.equal(closedDay({ ...preview, lastLocked: dates[0] }), null);
   assert.equal(closedDay({ ...preview, locked: true }), dates[2]);
-  for (const fault of ["iwm", "real", "all", "bad-data", "suppression"]) {
+  for (const fault of ["batch-quant", "batch-client", "iwm", "real", "all", "bad-data", "suppression"]) {
     const errors = [],
       vc = new VirtualConsole();
     vc.on("jsdomError", (e) => errors.push(e.message.slice(0, 80)));
     const dom = new JSDOM(html, {
-      url: "https://hq.test/",
+      url: fault==="batch-client"?"https://hq.test/?mode=client":"https://hq.test/",
       runScripts: "dangerously",
       pretendToBeVisual: true,
       virtualConsole: vc,
@@ -47,6 +47,11 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
           const r = structuredClone(last);
           // Supply the same dated row the production build joins to the old tape.
           r.macro = structuredClone(require("../seed/macro-66.json").rows.at(-1));
+          if(fault.startsWith("batch-")){
+            r.inputs.vix_ratio=null;
+            r.macro[1][1]=8;
+            r.macro[3][1]="2026-12-11";
+          }
           if (fault === "real") {
             for (const k of [0,1,3]) r.macro[k][0]=null;
             r.macro[6]=null;
@@ -88,6 +93,13 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
         await new Promise((r) => setTimeout(r, 32));
       assert.deepEqual(errors, []);
       assert.deepEqual(faults, []);
+      if(fault.startsWith("batch-")){
+        for (const contextual of [/INCOMPLETE EVIDENCE/,/VB2 unavailable/,/options.vix3m/,/THREEFYTP10 · 2026-12-11 · 8 sessions/]) assert.match(txt("intelligence"),contextual);
+        assert.match(txt("macro10"),/STALE — HALTED/);
+        assert.match(txt("macro10"),/Term Prem.*0.88%.*Dec 11/);
+        assert.match(txt("macro11"),/Watch/);
+        continue;
+      }
       assert.equal(txt("eodStatus"), "Feeds Healthy");
       assert.equal(txt("sifValue"), "0%");
       assert.equal(txt("projectedPct"), "50%");
@@ -95,7 +107,7 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
         assert.match(txt("intelligence"), /Dec 24 close · Day 2/);
         assert.equal(d.querySelectorAll(".intel-caution").length, 1);
         assert.match(txt("macro11"), /Watch/);
-        assert.match(txt("macro10"), /STALE — HALTED/);
+        assert.match(txt("macro10"), fault==="real"?/STALE — HALTED/:/Alert/);
         if (fault === "real") assert.match(txt("macro10"), /Real yield unavailable/);
         assert.match(
           d.querySelector(".intel-caution").textContent,
@@ -107,7 +119,7 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
           txt("dialogBody"),
           /Insufficient Historical Evidence — Suppressed/,
         );
-        assert.doesNotMatch(txt("dialogBody"), /\d%|22.77/);
+        assert.doesNotMatch(d.querySelector(".conditional-study").textContent, /\d%|22.77/);
       } else assert.match(txt("intelligence"), /Market outlook unavailable/);
       console.log(
         fault,

@@ -9,7 +9,7 @@ async function writeIntelligenceShadow(db, record, now) {
   );
   await db
     .prepare(
-      "INSERT INTO intelligence_shadow_log (market_date,logged_at_utc,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge,macro_json) SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM intelligence_shadow_log WHERE market_date=?)",
+      "INSERT INTO intelligence_shadow_log (market_date,logged_at_utc,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge,macro_json,raw_features,data_vintage,app_version,frozen_forecasts) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM intelligence_shadow_log WHERE market_date=?)",
     )
     .bind(
       record.day,
@@ -19,9 +19,11 @@ async function writeIntelligenceShadow(db, record, now) {
       c.B_credit_breadth.joint_state,
       c.C_rates_bondvol.context_badge,
       JSON.stringify(snap.macro ?? null),
+      ...forecastPayload(record, snap, now),
       record.day,
     )
     .run();
+  await matureForecasts(db, record.day, now);
 }
 async function captureIntelligence(
   env,
@@ -79,10 +81,14 @@ async function captureIntelligence(
     triangle = dayOf(observations[1]?.corr_triangle),
     curve = dayOf(observations[2]?.vix_curve_radar),
     slope = dayOf(observations[3]?.yield_curve);
+  // Observe the two-session evidence allowance independently of the
+  // stricter same-day settlement rules and the separate yield-curve tile.
+  const billSpread = slope?.T10Y3M;
+  const billLag = t - indexByDay.get(billSpread?.date);
   const s = snap.inputs,
     r = dailyState(s).results.base_me,
     m = triangle?.metrics;
-  const {macroInput, ...feeds} = await getFeeds(env, day).catch(() => ({
+  const { macroInput, ...feeds } = await getFeeds(env, day).catch(() => ({
     iwm_status: "unavailable",
     iwm_spy: null,
     ief_worst_day: null,
@@ -103,7 +109,7 @@ async function captureIntelligence(
     t65: s.t65,
     move: s.move,
     move_gap: positive(s.move) && positive(s.moveMA) ? s.move - s.moveMA : null,
-    t10y3m: slope?.T10Y3M?.value ?? null,
+    t10y3m: billLag >= 0 && billLag <= 2 ? billSpread.value : null,
     spy_ief: m?.corr_spy_ief_63d ?? null,
     spy_gld: m?.corr_spy_gld_63d ?? null,
     ief_gld: m?.corr_ief_gld_63d ?? null,
@@ -122,8 +128,61 @@ async function captureIntelligence(
       days_in_state: 0,
     };
   const record = packIntel(day, input, prior);
-  const previousMacro=prior.day===dates[t-1]?macroUnpack(prior.day,prior.macro):null;
-  record.macro=macroPack(macroInput??macroSample(dates,t,{}),previousMacro);
+  const previousMacro =
+    prior.day === dates[t - 1] ? macroUnpack(prior.day, prior.macro) : null;
+  record.macro = macroPack(
+    macroInput ?? macroSample(dates, t, {}),
+    previousMacro,
+  );
+  const priceDates = snap.diagnostics?.price_dates ?? {};
+  record.prints = {
+    ...Object.fromEntries(
+      [
+        "spy",
+        "sma",
+        "epPassCount",
+        "vix",
+        "move",
+        "moveMA",
+        "vixMA",
+        "y10",
+        "t65",
+      ].map((k) => [k, s[k] ?? null]),
+    ),
+    hyg: snap.diagnostics?.credit?.HYG?.end_adj ?? null,
+    lqd: snap.diagnostics?.credit?.LQD?.end_adj ?? null,
+    hyg_tr63: s.hyg,
+    lqd_tr63: s.lqd,
+    vix3m: curve?.metrics.vix3m_close ?? null,
+  };
+  record.asOf = {
+    spy: priceDates.SPY,
+    hyg: priceDates.HYG,
+    lqd: priceDates.LQD,
+    vix: priceDates["^VIX"],
+    move: priceDates["^MOVE"],
+    y10: priceDates["^TNX"],
+    t10y3m: observations[3]?.yield_curve?.T10Y3M?.date,
+    vix3m: observations[2]?.vix_curve_radar?.as_of_live,
+  };
+  record.asOf = JSON.parse(JSON.stringify(record.asOf));
+  record.endpoints = macroInput?.endpoints ?? null;
+  const sourceDates = {
+    ...priceDates,
+    VIX3M: record.asOf.vix3m,
+    T10Y3M: record.asOf.t10y3m,
+  };
+  record.delays = Object.entries(sourceDates)
+    .filter(([, d]) => d && t - indexByDay.get(d) > 2)
+    .map(([id, d]) => ({
+      id: id.replace(/^\^/, ""),
+      as_of: d,
+      lag_sessions: t - indexByDay.get(d),
+      halted: true,
+    }));
+  if (!prior || prior.day !== dates[t - 1])
+    record.prior_lights = record.prior_level = null;
+
   const saved = await db
     .prepare(
       "INSERT INTO intelligence_daily(day,revision,spy,rv,record) VALUES(?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET revision=excluded.revision,spy=excluded.spy,rv=excluded.rv,record=excluded.record WHERE excluded.revision>intelligence_daily.revision",
@@ -153,10 +212,7 @@ async function intelligenceRead(db, date) {
     return send({ error: "Invalid close date" }, 400);
   let row;
   if (date && date < initial.day) {
-    const body = new Response(
-      Uint8Array.from(atob(intelSeed.tape), (x) => x.charCodeAt(0)),
-    ).body.pipeThrough(new DecompressionStream("gzip"));
-    const rows = await new Response(body).json();
+    const rows = await archivedIntelligence();
     row = rows.findLast((r) => r.day <= date);
   } else {
     const last = await db
@@ -175,5 +231,15 @@ async function intelligenceRead(db, date) {
     )
     .bind(row.day)
     .all();
-  return send({ ...result, shadow_log: results.map(({macro_json,...r})=>({...r,macro:macro_json?JSON.parse(macro_json):null})) });
+  const prints = results.length
+    ? await forecastRows(db, results.at(-1).market_date, row.day)
+    : new Map();
+  return send({
+    ...result,
+    shadow_log: results.map(({ macro_json, ...r }) => ({
+      ...r,
+      ...prints.get(r.market_date),
+      macro: macro_json ? JSON.parse(macro_json) : null,
+    })),
+  });
 }

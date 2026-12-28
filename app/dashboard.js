@@ -1047,7 +1047,7 @@ $("fields").oninput = (event) => {
 function preset(i) {
   saveUndo();
   scenarioBreadth = null;
-  // Test vectors specify the Base test. The EP button then uses its own trend rule.
+  // Test vectors specify the Month-End test. The EP button then uses its own trend rule.
   mode = "base_me";
   const x = fixture[i];
   populate({
@@ -1370,7 +1370,7 @@ function inspection(key) {
       };
     case "trend":
       return {
-        title: ep ? "Extra-Patient trend" : "SPY Trend",
+        title: ep ? "Low-Turnover trend" : "SPY Trend",
         measure:
           head(
             "SPY vs. its 200-session average",
@@ -1388,8 +1388,8 @@ function inspection(key) {
           para(
             "The average includes the current session. " +
               (ep
-                ? "Base uses the latest close alone."
-                : "Extra-Patient requires at least 26 of the last 126 closes at or above their respective averages."),
+                ? "Month-End uses the latest close alone."
+                : "Low-Turnover requires at least 26 of the last 126 closes at or above their respective averages."),
           ) +
           para(
             sim
