@@ -52,6 +52,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockLive,
       mockReceipt,
       mockTriangle,
+      mockSlope,
       mockCurve,
       mockGrowth,
       mockSector;
@@ -66,6 +67,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         w.innerHeight = width === 390 ? 844 : 800;
         w.fetch = (p, o) => {
           networkCalls++;
+          if (mockSlope && p === "/api/yield-curve") return Response.json(mockSlope);
           if (mockCurve && p === "/api/vix-curve-radar") return Response.json(mockCurve);
           if (mockTriangle && p === "/api/corr-triangle") return Response.json(mockTriangle);
           if (mockGrowth && p === "/api/growth-dollar") return Response.json(mockGrowth);
@@ -150,7 +152,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.3.3Engine v4.6.5",
+      "UI v6.4.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -219,7 +221,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     const ban =
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
-    assert.equal(d.querySelectorAll("#radar button").length, 6);
+    assert.equal(d.querySelectorAll("#radar button").length, 7);
     assert.match(text("breadth"), /Sector Breadth/);
     assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
@@ -295,8 +297,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
-    assert.equal(cards.length, 12);
-    assert.equal(d.querySelectorAll(".context-zone .tile").length, 8);
+    assert.equal(cards.length, 13);
+    assert.equal(d.querySelectorAll(".context-zone .tile").length, 9);
     assert.match(text("growth"),/Growth vs. DollarQ4.*−10\.42%.*\+5\.33%.*Q4 · 2026-11-30.*2026-12-24/);
     for (const button of cards) {
       if (button.id !== "simHelp")
@@ -305,6 +307,19 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(button.id);
       assert($("sheet").open);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
+      if(button.id==="slope") {
+        assert.match(text("slope"),/Yield-Curve Regime \(CA127\)Bull Flattener.*T10Y2Y \+0\.19%.*−0\.17 pp.*5\.032%.*−0\.152 pp.*T10Y3M \+0\.58%.*POSITIVE.*2026-12-24.*0% Live Weight · Observational/);
+        assert.equal($("slope").querySelectorAll(".slope-map circle").length,1);
+        assert(!$("researchPanel").hidden);
+        assert.equal($("researchPanel").querySelectorAll(".slope-matrix .study-kpi").length,4);
+        assert.match($("researchPanel").querySelector("[aria-current]").textContent,/Bull Flattener.*60% SPY/);
+        assert.match(text("researchPanel"),/0\.847.*0\.907.*p = 0\.105/s);
+        await click("overviewTab");
+        assert.match(text("overviewPanel"),/POSITIVE \(UN-INVERTED\).*T10Y2Y · 2026-12-24.*2026-09-25/s);
+        assert.equal($("overviewPanel").querySelectorAll(".slope-map g[stroke] path").length,62);
+        await click("dismiss");
+        continue;
+      }
       if(button.id==="curve") {
         assert.match(text("curve"),/Fast-Crash RadarCalm Contango0\.795d Δ −0\.13Daily Close: 2026-12-24/);
         assert($("curve").querySelector(".needle .shock-tick"));
@@ -517,7 +532,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.3.3Engine v4.6.5",
+      "UI v6.4.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -547,6 +562,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(btn.id);
       assert.equal($("drawerTabs").hidden,true);
       assert.equal($("researchTab"),null);
+      if(btn.id==="slope") {
+        assert.match(text("slope"),/Interest-Rate WeatherRates Steady to Lower · Calm/);
+        assert.match(text("dialogBody"),/Balanced backdrop for both stocks and bonds/);
+        assert.doesNotMatch(text("slope")+text("dialogBody"),/T10Y|CA127|2SC|TNX|\d\.\d|Δ|Flattener|Sharpe/);
+        assert.equal($("slope").querySelector(".slope-map"),null);
+        await click("dismiss");
+        continue;
+      }
       if(btn.id==="curve") {
         assert.match(text("curve"),/Fast-Crash RadarCalmDaily close/);
         assert.match(text("dialogBody"),/sudden short-term shock/);
@@ -593,7 +616,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.3.3"), true);
+    assert.equal(d.title.endsWith("v6.4.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -755,6 +778,26 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     assert.match(text("curve"),/Inverted · Caution1\.0799/);
     mockCurve=null;
+    const validSlope=require("../seed/slope.json").reading;
+    for (const change of [
+      {status:"stale",stale:true,reason:"T10Y3M"},
+      {allocation_authority_pct:50}, {TNX:{date:"2026-12-24",value:null}},
+      {dc:0}, {quadrant:"BEAR_STEEPENER"}, {tail:[]},
+      {T10Y2Y:{date:"2026-12-28",value:0.19}},
+      {T10Y3M:{date:"2026-12-18",value:0.58}}
+    ]) {
+      mockSlope={yield_curve:{...validSlope,...change}};
+      await click("sync");
+      assert.match(text("slope"), /DATA STALE — VERIFYBull Flattener · Held/);
+      assert($("slope").querySelector(".pill.inactive"));
+      assert.match(text("decisionLine"),/No change pending/);
+      assert.equal(text("sifValue"),"0%");
+      assert.equal(text("projectedPct"),"50%");
+      assert.equal(text("eodStatus"),"Feeds Healthy");
+    }
+    mockSlope=null;
+    await click("sync");
+    assert.doesNotMatch(text("slope"), /STALE/);
     mockGrowth = structuredClone(require("../seed/growth-dollar.json"));
     Object.assign(mockGrowth.growth_dollar_quad, {
       as_of_live: "2026-12-22", stale: true, stale_days: 2, status: "stale",
@@ -1116,7 +1159,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, both views, eleven two-tab drawers, simulator help, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, both views, twelve two-tab drawers, simulator help, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

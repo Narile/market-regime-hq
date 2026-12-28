@@ -1,8 +1,18 @@
-# Market Regime HQ · UI v6.3.3
+# Market Regime HQ · UI v6.4.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.4.0 · Treasury yield curve
+
+UI v6.4.0 adds Yield-Curve Regime in Quant and Interest-Rate Weather in Client. It compares changes in the slope of the Treasury curve and the 10-year yield. The observation carries zero allocation weight, uses public data and collects no personal information. Engine v4.6.5, the existing feed checks and ledger remain unchanged.
+
+- Target the first release window after January 4, 2027. Recheck the calendar, live version and active ledger before publication. The preceding release is v6.3.3 (Sites 46). It ignores migration 0016, which adds one replaceable cache row. Keep all seals, jobs and settings in place on rollback.
+- `GET /api/yield-curve` adds `yield_curve` with `id`, `tier`, `allocation_authority_pct`, `checked_through`, `as_of`, `status`, `stale`, optional `reason`, dated `T10Y2Y`, `T10Y3M`, `TNX`, `baseline`, `dc`, `dr`, `quadrant`, `shape` and `tail`. No fields changed or were removed from other endpoints. The tile reads the archived Yahoo ^TNX chart and subsequent sealed daily readings. It never requests a replacement 10-year print. The December 24 sealed 5.032% differs from a later 5.028% Yahoo chart response. The app retains the sealed value.
+- The worker uses the existing close jobs and on-demand cache. Each FRED series skips blanks, dots and non-session dates. The last observation at or before each session carries forward up to three sessions. Exact print dates remain visible. If either series is older, the last valid quadrant stays on the tile with a stale warning. A missing current ^TNX reading also holds the tile. Only this observation is affected. Delayed releases can update the cache on a later request. History replay stays separate.
+- Each change compares levels 63 NYSE sessions apart in percentage points. A flat spread change counts as steepening and an unchanged 10-year yield counts as falling. Either negative spread indicates inversion. For each of the last 63 sessions, the plot uses only observations dated through that session. The plot uses the latest published series, not a vintage backtest. Research results and reference sleeves in Quant come from the handoff and have no effect on the governing policy.
+- To reproduce the seed, save FRED CSV responses for [T10Y2Y](https://fred.stlouisfed.org/graph/fredgraph.csv?id=T10Y2Y) and [T10Y3M](https://fred.stlouisfed.org/graph/fredgraph.csv?id=T10Y3M) as `.tmp/yield/<series>.csv`, then run `node scripts/seed-slope.mjs`. The December 18 handoff fixture uses +0.27% at the start and produces −0.10 pp. September 21, exactly 63 sessions earlier, prints +0.20% in the retrieved FRED series and gives −0.03 pp. Both give +0.016 pp on ^TNX, Bear Flattener and a positive curve. The test covers both inputs. The feed remains unmodified.
 
 ## v6.3.3 · Fast-Crash Radar
 

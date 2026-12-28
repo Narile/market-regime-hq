@@ -397,6 +397,7 @@ function render() {
   renderGrowth();
   renderTriangle();
   renderCurve();
+  renderSlope();
   decorateContext(v);
   renderPilot(v);
   if(!sim)applyExperience(activeBrief,clientView());
@@ -768,6 +769,7 @@ async function refresh(manual = false) {
     }
     render();
     void refreshCurve();
+    void refreshSlope();
     if (candidate && !failed) loadReference(candidate);
   }
 }
@@ -1631,6 +1633,7 @@ function inspection(key) {
   }
 }
 function inspectionContent(key) {
+  if (key==="slope")return slopeInspection();
   if (key==="curve")return curveInspection();
   if (key==="triangle")return triangleInspection();
   if (key==="growth")return growthInspection();

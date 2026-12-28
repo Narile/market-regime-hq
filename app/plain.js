@@ -1,7 +1,7 @@
 // Presentation only. This view reads the same captured values and decisions
 // as Quant, without recomputing the two checks or saving a portfolio.
 const plainNames={
-  curve:"Fast-Crash Radar",triangle:"Stock–Bond–Gold Cushion",growth:"Growth vs. Dollar",
+  slope:"Interest-Rate Weather",curve:"Fast-Crash Radar",triangle:"Stock–Bond–Gold Cushion",growth:"Growth vs. Dollar",
   trend:"Stock Market Trend",credit:"Corporate Lending Mood",score:"Background Market Conditions",
   move:"Stock vs. Bond Nervousness",gate:"Interest Rate Pressure",breadth:"Market Participation",
   calendar:"Time-of-Year Patterns",share:"Official stock target",review:"Next monthly review"
@@ -12,6 +12,7 @@ const plainShare=s=>s.share==null?"Stock target unavailable":s.share+"% stocks";
 const inDoubt=s=>!!(s.blocked||s.disputed||(!s.replay&&eod?.state==="warning"));
 let publicBreadth;
 function plainDetail(s,k){
+  if(k==="slope")return slopeClientDetail();
   if(k==="curve")return curveClientDetail();
   if(k==="triangle")return triangleClientDetail();
   if(k==="growth")return growthClientDetail();

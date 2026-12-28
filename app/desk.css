@@ -672,7 +672,7 @@
 #workspace #audit {
   border-radius: 12px 0 0 12px;
 }
-#workspace :is(#curve, #breadth:last-child) {
+#workspace :is(#slope, #breadth:last-child) {
   border-right: 1px solid var(--line);
   border-radius: 0 12px 12px 0;
 }
@@ -1096,7 +1096,7 @@ body.briefing .dashboard-home .dock {
     border-top: 1px solid var(--line);
     border-radius: 12px 12px 0 0;
   }
-  #workspace :is(#curve, #breadth:last-child) {
+  #workspace :is(#slope, #breadth:last-child) {
     border-top: 0;
     border-radius: 0 0 12px 12px;
   }
@@ -1787,19 +1787,19 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   .quad-months {grid-template-columns:repeat(4,minmax(0,1fr))}
   .quad-grid .study-kpi{padding:10px; font-size:.79rem}
 }
-/* Four equal panels per row on wide screens. The original
-   single-column layout remains in place on smaller screens. */
+/* Three equal columns for nine live observations. Replay keeps its own grid. */
 @media screen and (min-width:960px), print {
-  #workspace .context-zone:has(#curve) {
-    --observation-count:4;
+  #workspace .context-zone:has(#slope) {
+    --observation-count:3;
     row-gap:0;
   }
-  #workspace .context-zone:has(#curve) .group-heading {margin-bottom:10px}
-  #workspace .context-zone:has(#curve) #audit {border-radius:12px 0 0}
-  #workspace .context-zone:has(#curve) #gate {border-radius:0 12px 0 0;border-right:1px solid var(--line)}
-  #workspace .context-zone:has(#curve) :is(#breadth,#growth,#triangle,#curve) {border-top:0}
-  #workspace .context-zone:has(#curve) #breadth {border-radius:0 0 0 12px}
-  #workspace .context-zone #curve {border-radius:0 0 12px}
+  #workspace .context-zone:has(#slope) .group-heading {margin-bottom:10px}
+  #workspace .context-zone:has(#slope) #audit {border-radius:12px 0 0}
+  #workspace .context-zone:has(#slope) :is(#move,#growth) {border-right:1px solid var(--line)}
+  #workspace .context-zone:has(#slope) #move {border-radius:0 12px 0 0}
+  #workspace .context-zone:has(#slope) :is(#gate,#breadth,#growth,#triangle,#curve,#slope) {border-top:0}
+  #workspace .context-zone:has(#slope) #triangle {border-radius:0 0 0 12px}
+  #workspace .context-zone #slope {border-radius:0 0 12px}
 }
 .rho-line,.rho-dates,#rhoCaption {font-variant-numeric:tabular-nums}
 .rho-line {
@@ -1847,3 +1847,32 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 .curve-matrix p {margin:0}
 .curve-matrix .study-kpi[aria-current] {border-color:var(--sky);background:color-mix(in srgb,var(--sky) 7%,var(--panel))}
 .curve-matrix [aria-current] strong {color:var(--sky)}
+
+/* Display zero-weight slope observations without changing the other signals. */
+#slope[data-tone="inactive"] {--tone:var(--muted)}
+#slope[data-tone="sky"] {--tone:var(--slope-blue)}
+#slope .signal-head .pill.sky {color:var(--slope-blue);background:color-mix(in srgb,var(--slope-blue) 10%,var(--panel))}
+:root {--slope-blue:#a6bde7}
+:root:is([data-theme="daylight"],[data-theme="ft-paper"]) {--slope-blue:#425f8f}
+#slope .signal-data, .slope-chart {font-variant-numeric:tabular-nums;min-width:0}
+.slope-read {display:grid;grid-template-columns:minmax(0,1fr) 24%;align-items:center;gap:5px;line-height:1.65}
+.slope-read b {font-weight:590;color:var(--ink)}
+.slope-map {display:block;width:100%;height:auto;aspect-ratio:8/5;stroke:none;border:1px solid var(--line);border-radius:6px}
+.slope-map rect {opacity:.09}
+.slope-date {display:block;margin-block:4px;line-height:1.4}
+.slope-chip {display:inline-block;font-size:.72rem;font-weight:560;line-height:1.4;padding:2px 6px;color:var(--muted);background:var(--raised);border:1px solid var(--line);border-radius:8px}
+.slope-chart {margin:14px auto;max-width:440px}
+.slope-chart figcaption {display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;color:var(--muted);font-size:.8rem;margin:5px 0}
+.slope-chart strong {color:var(--ink)}
+.slope-matrix .study-kpi {justify-content:flex-start}
+.slope-matrix [aria-current] {border-color:var(--sky);background:color-mix(in srgb,var(--sky) 7%,var(--panel))}
+@media screen and (min-width:720px) and (max-width:959px) {
+  #workspace .context-zone #slope {grid-template-columns:24px 1fr minmax(310px,1.7fr) 125px}
+}
+@media screen and (max-width:719px) {
+  #workspace .context-zone #slope .signal-head .pill {max-width:134px;overflow-wrap:anywhere}
+  #workspace .context-zone #slope .signal-title {overflow-wrap:anywhere}
+}
+@media screen and (max-width:374px) {
+  #workspace .context-zone #slope .signal-head .pill {max-width:112px}
+}
