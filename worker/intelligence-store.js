@@ -88,7 +88,7 @@ async function captureIntelligence(
   const s = snap.inputs,
     r = dailyState(s).results.base_me,
     m = triangle?.metrics;
-  const { macroInput, ...feeds } = await getFeeds(env, day).catch(() => ({
+  const { macroInput, goldDistance, ...feeds } = await getFeeds(env, day).catch(() => ({
     iwm_status: "unavailable",
     iwm_spy: null,
     ief_worst_day: null,
@@ -167,6 +167,13 @@ async function captureIntelligence(
   };
   record.asOf = JSON.parse(JSON.stringify(record.asOf));
   record.endpoints = macroInput?.endpoints ?? null;
+  record.context67 = {
+    gold:goldDistance??null,usd:growth?.metrics.usd_up??null,
+    usdDistance:growth?.metrics.uup_dist_ma126_pct??null,
+    verification:growth?observations[0].verification:null,
+    // Archive only crypto candles available at this NYSE close, including on early closes.
+    coin:await liquidityReading(db,sessions[t][2],null).catch(()=>null),
+  };
   const sourceDates = {
     ...priceDates,
     VIX3M: record.asOf.vix3m,

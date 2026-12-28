@@ -22,6 +22,7 @@ function macroMatrix(m) {
     row(macroTitles[0], vote(m.matrix.rateRepricingVote)) +
     macroChip(m) +
     row(macroTitles[1], vote(m.matrix.inflationVote)) +
+    matrix67()+
     "<p>Research Preview through 2027. Each forecast casts at most one diagnostic vote. Term premium only qualifies the real yield reading. These observations leave the attention level and model signal unchanged.</p></section>"
   );
 }
@@ -227,6 +228,8 @@ function macroDetail(m, i, plain) {
 }
 function paintMacro(m, plain, historical) {
   const root = $("macroForecasts");
+  const day = m?.day ?? (historical ? selectedPanels?.as_of_date : bundle?.day);
+  if (plain != null) renderSmall67(plain, historical, day);
   if (!root) return;
   root.hidden = true;
   root.replaceChildren();
@@ -235,8 +238,17 @@ function paintMacro(m, plain, historical) {
     !m.tile10 ||
     !m.tile11 ||
     !macroKeys.every((k) => m.sources?.[k])
-  )
+  ) {
+    // A delay in a separate macro feed cannot erase these independent readings.
+    if (plain == null || !day) return;
+    root.innerHTML =
+      '<div class="macro-heading"><h2>Macro Regime Forecasters</h2><span>0% weight</span></div>' +
+      '<div class="macro-grid">' + contextCard67("metal", plain) + contextCard67("coin", plain) + "</div>";
+    attachPanel67($("macro12"), "metal", plain, historical, day);
+    attachPanel67($("macro13"), "coin", plain, historical, day);
+    root.hidden = false;
     return;
+  }
   root.innerHTML =
     '<div class="macro-heading"><h2>Macro Regime Forecasters</h2><span>' +
     esc(briefDate(m.day, false)) +
@@ -248,9 +260,10 @@ function paintMacro(m, plain, historical) {
     '<div class="macro-grid">' +
     macroCard(m, 0, plain) +
     macroCard(m, 1, plain) +
+    contextCard67("metal",plain)+contextCard67("coin",plain)+
     "</div>";
   root
-    .querySelectorAll(".macro-card")
+    .querySelectorAll(".macro-card:not(.context67)")
     .forEach(
       (b, i) =>
         (b.onclick = () =>
@@ -261,6 +274,8 @@ function paintMacro(m, plain, historical) {
             historical,
           )),
     );
+  attachPanel67($("macro12"),"metal",plain,historical,m.day);
+  attachPanel67($("macro13"),"coin",plain,historical,m.day);
   if (!plain)
     $("macroMatrix").onclick = () =>
       openResearchSheet(

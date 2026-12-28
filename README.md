@@ -1,6 +1,20 @@
-# Market Regime HQ · UI v6.6.1
+# Market Regime HQ · UI v6.7.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
+
+## v6.7.0 · Observational research
+
+Small-Cap Breadth, Dollar & Gold Weather and Global Liquidity Pulse carry zero allocation weight. The Decision Matrix shows the last two as diagnostics only. The frozen v4.6.5 engine, monthly decisions and shadow ledger are independent of all three endpoints.
+
+| GET | Inputs | Halt threshold |
+| --- | --- | --- |
+| `/api/smallcap-breadth` | Adjusted IWM/SPY relative return over 63 NYSE sessions. Zero counts as broad. | More than 2 NYSE sessions |
+| `/api/dollar-gold-quad` | The dollar observation from Growth vs. Dollar and GLD's distance from its 126-session average, paired by date. Only two strictly positive distances indicate stress. | More than 2 NYSE sessions |
+| `/api/btc-liquidity` | Completed Yahoo BTC-USD bars sampled once per NYSE session against a 200-session simple average. The separate source clock runs through weekends and holidays. | More than 3 UTC calendar days |
+
+The Bitcoin card distinguishes the equity session, UTC bar date, first eligible time and latest feed date. Yahoo stamps a daily candle at the start of its UTC day. Its Eastern calendar label is the previous date. The close is available only after the candle ends. For example, the December 24 label uses the December 25 UTC candle, first eligible December 26 at 00:00 UTC. Time Machine only includes candles complete at the selected close. The 11.7-year badge identifies the study window. Historical charts require a full 200-session warm-up.
+
+Run `node tests/context67.test.mjs` for the December 24 references, parity with the existing dollar reading, timing boundaries, zero weights and isolation from ledger writes. Data is bundled in `seed/context67.json`. Verified ETF closes extend the observations via the existing research records. Only BTC-USD uses a new feed, with its own cache in migration 0020. The previous build is preserved at tag `v6.6.1` and Sites version 53.
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
 

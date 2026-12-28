@@ -82,7 +82,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
-      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -102,6 +102,10 @@ const file = (name) => {
 const intelRows=json("seed/intelligence-65.json").rows;
 const intelPrices=json("seed/history_daily_v465.json");
 const macroTape=json("seed/macro-66.json"), replayTape=json("seed/time-machine.json");
+const {gold,points,...contextSeed}=json("seed/context67.json");
+if(contextSeed.latest.day!==replayTape.dates.at(-1)||gold.length!==replayTape.dates.length)throw Error("Context calendar");
+replayTape.gold=gold;
+replayTape.coins=points;
 const offset=replayTape.dates.indexOf(intelRows[0].day);
 if(macroTape.start!==replayTape.dates[0]||macroTape.through!==replayTape.dates.at(-1)||macroTape.rows.length!==replayTape.dates.length)throw Error("Macro calendar");
 for(const [i,r] of intelRows.entries()){
@@ -143,6 +147,7 @@ const worker = [
   "vintage",
   "decision-reference",
   "intelligence",
+  "observational-rules","context67",
   "macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
@@ -255,7 +260,7 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
-  read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
+  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/briefing.js") +
@@ -430,6 +435,7 @@ const replayScript = [
   "const historicalBytes='" + gzipSync(JSON.stringify({...replayTape,intelligence:intelRows}),{level:9}).toString("base64") + "';",
   read("worker/slope-rules.js"),
   intelRules, "const intelEvidence="+JSON.stringify(intelEvidence)+";",
+  read("worker/observational-rules.js"),read("app/context67.js"),read("app/replay67.js"),
   read("app/macro.js"),
   read("app/intelligence.js"),
   read("app/time-machine.js"),
@@ -627,6 +633,7 @@ const code =
   ",curveSeed=" + read("seed/curve.json") +
   ",triangleSeed=" + read("seed/triangle.json") +
   ",growthSeed=" + read("seed/growth-dollar.json") +
+  ",contextSeed="+JSON.stringify(contextSeed)+
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +

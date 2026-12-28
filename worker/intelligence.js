@@ -333,7 +333,6 @@ export function intelligenceSnapshot(record, table) {
         "Credit " + p(s.credit_spread),
         breadthLine,
         "VB2 · UNAVAILABLE / EXCLUDED",
-        "Joint XLI/IWM · " + joint,
       ],
       nested: [
         "XLI/XLU 63d " + p(s.xli_xlu),

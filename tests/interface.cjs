@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.6.1Engine v4.6.5",
+      "UI v6.7.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -224,7 +224,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     const ban =
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
-    assert.equal(d.querySelectorAll("#radar button").length, 7);
+    assert.equal(d.querySelectorAll("#radar button").length, 8);
     assert.match(text("breadth"), /Sector Breadth/);
     assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
@@ -301,7 +301,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
     assert.equal(cards.length, 13);
-    assert.equal(d.querySelectorAll(".context-zone .tile").length, 9);
+    assert.equal(d.querySelectorAll(".context-zone .tile").length, 10);
     assert.match(text("growth"),/Growth vs. DollarQ4.*−10\.42%.*\+5\.33%.*Q4 · 2026-11-30.*2026-12-24/);
     for (const button of cards) {
       if (button.id !== "simHelp")
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.6.1Engine v4.6.5",
+      "UI v6.7.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.6.1"), true);
+    assert.equal(d.title.endsWith("v6.7.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

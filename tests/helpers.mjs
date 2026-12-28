@@ -21,7 +21,7 @@ const api = Function(
   "triangleSeed",
   "curveSeed",
   "slopeSeed",
-  "intelSeed","intelEvidence",
+  "contextSeed","intelSeed","intelEvidence",
   [
     "model",
     "validation",
@@ -45,7 +45,7 @@ const api = Function(
     "ledger",
     "launch",
     "vintage", "decision-reference",
-    "macro","intelligence","macro-feeds","intelligence-feeds","forecast-audit","intelligence-store",
+    "observational-rules","context67","macro","intelligence","macro-feeds","intelligence-feeds","forecast-audit","intelligence-store",
     "observation-pack",
   "replay",
     "stress",
@@ -54,14 +54,14 @@ const api = Function(
     .map((k) => read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))
     .join("\n")
     .split("export default")[0] +
-    ";return {matureForecasts,forecastRows,macroYahoo,writeIntelligenceShadow,captureIntelligence,intelligenceFeeds,realYieldObservation,packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {growthWindow,etfPanel67,liquidityReading,completeCoinBars,visibleLiquidity,coinSeries,smallPanel,metalPanel,goldAverage67,matureForecasts,forecastRows,macroYahoo,writeIntelligenceShadow,captureIntelligence,intelligenceFeeds,realYieldObservation,packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts, {
   "/data/history_daily_v465.json.gz": [
     "application/gzip",
     gzipSync(read("seed/history_daily_v465.json")).toString("base64"),
     true,
   ],
-}, data("seed/stress_daily_v465"), data("seed/growth-dollar"), data("seed/triangle"),data("seed/curve"), data("seed/slope"), (()=> {
+}, data("seed/stress_daily_v465"), data("seed/growth-dollar"), data("seed/triangle"),data("seed/curve"), data("seed/slope"), data("seed/context67"), (()=> {
  const rows=data("seed/intelligence-65").rows,history=data("seed/history_daily_v465");
  const macro=data("seed/macro-66").rows.slice(-rows.length);
  rows.forEach((r,i)=>r.macro=macro[i]);
@@ -91,6 +91,7 @@ export function setup() {
   db.exec(read("drizzle/0017_intelligence.sql"));
   db.exec(read("drizzle/0018_macro_forecasts.sql"));
   db.exec(read("drizzle/0019_evidence.sql"));
+  db.exec(read("drizzle/0020_liquidity.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

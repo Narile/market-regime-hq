@@ -124,6 +124,7 @@ async function intelligenceFeeds(
     iwm_spy,
     ief_worst_day,
     ...realYieldObservation(csv, day),
+    goldDistance:goldAverage67(GLD,day),
     macroInput:macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:macroFred(term,"THREEFYTP10"),GLD,DBC}),
   };
 }

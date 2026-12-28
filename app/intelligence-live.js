@@ -23,6 +23,7 @@ function paintLiveIntel() {
     $("intelligence").replaceChildren();
     paintedIntel = null;
     paintMacro(null);
+    $("smallcap").hidden = true;
     return;
   }
   const item =

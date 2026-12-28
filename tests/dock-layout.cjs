@@ -71,7 +71,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         await page.evaluate(() => document.fonts.ready);
         if(path==="/") {
           await page.locator("#growth .signal-data b").first().waitFor();
-          assert.equal(await page.locator(".context-zone .tile").count(),9);
+          assert.equal(await page.locator(".context-zone .tile").count(),10);
           assert.match(await page.locator("#growth").innerText(),view==="quant"?/Q4/:/Cooling Growth · Tighter Dollar/i);
         }
         if(path!=="/stress-test")await page.locator("#intelligence .intel-badge").waitFor();
@@ -141,7 +141,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.6\.1\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.7\.0\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -167,11 +167,47 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         }
         if (path !== "/stress-test") {
           const macro=page.locator("#macroForecasts");
-          assert.equal(await macro.locator(".macro-card").count(),2);
+          assert.equal(await macro.locator(".macro-card").count(),4);
           assert.match(await macro.innerText(),/Real Yield Pressure.*Alert.*0\.88%.*Physical Inflation Shock.*Watch/is);
           assert(await macro.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
           if(view==="client")assert.doesNotMatch(await macro.innerText(),/DFII10|GLD|DBC|CA367|CA477/);
+          const names = /CA(?:242|222|542)/i;
+          const plain = view === "client";
+          assert.doesNotMatch(await page.locator("#workspace").innerText(), names);
+          assert.match(await page.locator("#smallcap").innerText(), /0\.85%.*Month-end/is);
+          assert.match(await page.locator("#macro12").innerText(), /5\.325%.*11\.165%/s);
+          assert.equal(await page.locator("#macro12 [aria-current]").count(), 1);
+          assert.equal(await page.locator("#macro13 .sample67").innerText(),"11.7y history (2015–2026)");
+          if (path === "/") assert.match(await page.locator("#macro13").innerText(),/28\.71%/);
+          const geometry = await page.evaluate(() => {
+            const cards = [...document.querySelectorAll("#macroForecasts .macro-card")];
+            const bounds = cards.map(card => card.getBoundingClientRect());
+            return [new Set(bounds.map(r=>r.left)).size, new Set(bounds.map(r=>r.top)).size,
+              bounds.every(r=>r.width>0 && r.height>0)];
+          });
+          assert.deepEqual(geometry, width === 390 ? [1,4,true] : [2,2,true], label);
           await macro.screenshot({path:dest+"-macro.png",animations:"disabled"});
+          for (const [id, code, phrase] of [
+            ["smallcap", "CA242", "4.5% vs. 2.1%"],
+            ["macro12", "CA222", "6.6%"],
+            ["macro13", "CA542", "8.3% vs. 2.1%"],
+          ]) {
+            const card = page.locator("#"+id);
+            assert(await card.evaluate(e => e.scrollWidth<=e.clientWidth+1));
+            await card.click();
+            const body = page.locator("#dialogBody");
+            assert((await body.innerText()).includes(phrase));
+            if (plain) assert.doesNotMatch(await page.locator("#sheet").innerHTML(), names);
+            else assert((await body.innerText()).includes(code));
+            assert(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+            if(theme==="original")await page.locator("#sheet").screenshot({path:dest+"-"+id+".png"});
+            await page.keyboard.press("Escape");
+          }
+          if(!plain) {
+            await page.locator("#macroMatrix").click();
+            assert.match(await page.locator("#dialogBody").innerText(),/Read-only diagnostics.*0% weight.*Dollar x Gold.*Global Liquidity/s);
+            await page.keyboard.press("Escape");
+          }
           for(const k of [10,11]){
             await page.locator("#macro"+k).click();
             const report=page.locator("#dialogBody");
@@ -397,7 +433,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           }
           for(const day of ["2006-06-30","2008-10-15","2020-03-23","2022-06-30","2026-12-24"]){
             await keyDate(day);
-            assert.equal(await page.locator(".context-zone .tile:visible").count(),day.startsWith("2006")?4:9);
+            assert.equal(await page.locator(".context-zone .tile:visible").count(),day.startsWith("2006")?4:10);
             for (const selector of ["#hero",".projection","#living"])
               assert.equal(await page.locator(selector).isVisible(),!day.startsWith("2006"),selector+" "+day);
             if (day.startsWith("2006")) assert.equal(await page.locator("#projectedPct").textContent(),"");
@@ -457,7 +493,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.6\.1$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.7\.0$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

@@ -124,6 +124,7 @@ const intelSources = {
   B_credit_breadth: [
     ["credit", "Credit Health"],
     ["breadth", "Sector Breadth"],
+    ["smallcap", "Small-Cap Breadth"],
   ],
   C_rates_bondvol: [
     ["slope", "Yield Curve"],

@@ -572,6 +572,7 @@ async function refresh(manual = false) {
   if (sim && (manual || baseline?.day !== closingSession())) reset();
   syncing = true;
   void refreshGrowth();
+  void fetchContext67();
   void refreshTriangle();
   clearTimeout(eodRetry);
   $("sync").disabled = true;
@@ -1196,8 +1197,13 @@ $("qa").onclick = async () => {
   const panel = document.createElement("div");
   panel.innerHTML = t11Card(calm, hold);
   const display =
+    // "Tightening" is valid in the new research panels, never in a Core status.
     [$("hero"), $("dashboard"), $("warnings")]
-      .map((e) => e.innerText || e.textContent)
+      .map((e) => {
+        const content = e.cloneNode(true);
+        content.querySelectorAll(".context67").forEach((node) => node.remove());
+        return content.textContent;
+      })
       .join(" ") + summary(current);
   checks.push(
     [

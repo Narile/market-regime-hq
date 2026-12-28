@@ -506,6 +506,7 @@ function show(request) {
     $("hero").hidden = document.querySelector(".projection").hidden = early;
     view=early?null:replay.snapshot(request,mode);
     renderHistoricalPanels(day);
+    historical67(day,early);
     const intel=machine.intelligence.get(day);
     paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):early?{macro:macroUnpack(day,machine.macroWarmup[machine.index.get(day)])}:null,client(),{historical:true,early});
     if(early){
@@ -564,6 +565,10 @@ async function bootReplay() {
   const historyColumns=await new Response(columns).json();
   machine=createObservationalArchive(historyColumns,data.captured,replay);
   machine.macroWarmup=historyColumns.macroWarmup;
+  machine.gold=historyColumns.gold;
+  machine.coins=historyColumns.coins;
+  machine.lastSeed67=historyColumns.dates[machine.gold.length-1];
+  machine.monthDates67=historyColumns.dates.filter((d,i,a)=>a[i+1]&&a[i+1].slice(0,7)!==d.slice(0,7));
   machine.intelligence=new Map(historyColumns.intelligence.map(row=>[row.day,row]));
   for(const c of data.captured)if(c.intelligence?.day===c.day)machine.intelligence.set(c.day,c.intelligence);
   picker.min = machine.first;

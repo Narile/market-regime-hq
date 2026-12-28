@@ -202,6 +202,8 @@ async function route(request, env, ctx, now, clock = () => now) {
     if (!(await signedJob(request, env, name, now)))
       return send({ error: "Job authentication required" }, 403);
     const result=await runScheduled(env, now, ctx, clock, name);
+    if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status))
+      ctx.waitUntil(liquidityReading(db,now).catch(()=>null));
     // Isolated side cache. No additional jobs, receipt changes or core writes.
     // Verified EOD replay publishes these same four readings once.
     const replaying=name.endsWith("_verification") && result.receipt.status==="verified" &&
@@ -327,6 +329,8 @@ async function route(request, env, ctx, now, clock = () => now) {
     return send(await curveEnvelope(env, now));
   if (get && p === "/api/corr-triangle")
     return send(await triangleReading(env,now));
+  const panel67={"/api/smallcap-breadth":"small","/api/dollar-gold-quad":"metal","/api/btc-liquidity":"coin"}[p];
+  if(panel67)return get?researchResponse67(env,now,panel67):send({allocation_authority_pct:0,error:"Read only."},405);
   if (get && p === "/api/growth-dollar")
     return send(await growthReading(env,now));
   if (get && p === "/api/sector-breadth")
