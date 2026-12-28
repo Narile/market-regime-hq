@@ -73,10 +73,10 @@ function quadCells67(r, plain) {
 function researchDetail67(key, r, plain) {
   const explanation = {
     small:
-      "Compares small US companies against the S&P 500 over 3 months. When small stocks lag, double-digit market pullbacks have historically been twice as likely (4.5% vs. 2.1%).",
+      "Compares smaller U.S. companies with the S&P 500 over three months. When smaller companies lagged, the historical rate was 4.5% vs. 2.1% otherwise. The same small-cap reading in the market outlook counts only once.",
     metal:
-      "Compares the dollar and gold with their own six-month averages. When both were above average, a 10% or larger stock market decline over the following three months occurred 6.6% of the time, compared with 2.1% otherwise.",
-    coin: "Bitcoin has no earnings or central bank backstop, making it a sensitive barometer of global marginal liquidity. When it trades below its 200-day average, 3-month S&P 500 10%+ drop odds have historically quadrupled (8.3% vs. 2.1%).",
+      "Compares the dollar and gold with their six-month averages. When both were above average, the historical rate was 6.6% vs. 2.1% otherwise. This measure and Physical Inflation Shock share the same gold price (GLD), so they are not independent evidence.",
+    coin: "Bitcoin can be sensitive to changes in global liquidity. Below its 200-day average, the historical rate was 8.3% vs. 2.1% otherwise.",
   }[key];
   const m = r?.metrics;
   let detail = "",
@@ -96,7 +96,7 @@ function researchDetail67(key, r, plain) {
     rule =
       "Change in the IWM/SPY ratio over 63 NYSE sessions using dividend- and split-adjusted closes. Zero or higher indicates broad participation. Month-end is the reference frequency.";
     stats =
-      row("10% drawdown within 63 sessions", "4.5% vs. 2.1% · 2.1×") +
+      row("63-session ending drop >=10%", "4.5% vs. 2.1% · 2.1×") +
       row("Reference Sharpe", "1.072") +
       row("Bootstrap p vs. 60/40", "0.049");
   } else if (key === "metal") {
@@ -118,7 +118,7 @@ function researchDetail67(key, r, plain) {
         (r.verification.checked ? " · cross-checked." : ".");
     stats =
       row(
-        "10% drawdown within 63 sessions · Q3 vs. others",
+        "63-session ending drop >=10% · Q3 vs. others",
         "6.6% vs. 2.1% · 3.2×",
       ) +
       row("Reference Sharpe", "0.998") +
@@ -142,7 +142,7 @@ function researchDetail67(key, r, plain) {
     rule =
       "BTC-USD close divided by its 200-session NYSE average, minus one. A negative distance flags tightening. Yahoo dates bars at midnight UTC. The Eastern date of that timestamp labels the session. The daily close is eligible only after the bar ends. Weekend prices do not add extra sessions. The feed halts after three calendar days without a complete print.";
     stats =
-      row("10% drawdown within 63 sessions", "8.3% vs. 2.1% · 4.0×") +
+      row("63-session ending drop >=10%", "8.3% vs. 2.1% · 4.0×") +
       row("63-session forward spread", "+2.76%") +
       row("2022", "−3.3%");
   }
@@ -156,6 +156,7 @@ function researchDetail67(key, r, plain) {
         " · Excluded from diagnostics</p>"
       : "") +
     "<p>" +
+    "<strong>63-session ending drop &gt;=10%</strong> · The S&amp;P 500 closed at least 10% below its starting close on session 63. Earlier declines, including intraday lows, do not count on their own.</p><p>" +
     esc(explanation) +
     "</p>" +
     detail +
@@ -262,6 +263,12 @@ function contextCard67(key, plain) {
           : ""),
     ) +
     "</span>";
+  if (!metal && r) {
+    html += '<span class="macro-summary btc-timing">Bar · <time datetime="' +
+      esc(r.bar_date_utc) + '">' + esc(r.bar_date_utc) + ' UTC</time><br>Usable · <time datetime="' +
+      esc(r.available_at_utc) + '">' +
+      esc(r.available_at_utc.replace("T", " ").replace("Z"," UTC")) + '</time></span>';
+  }
   html += '<span class="sample67">' + (metal ? etfSample : liquiditySample) + "</span>";
   return html + "</button>";
 }

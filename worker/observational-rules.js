@@ -59,6 +59,7 @@ function liquidityPanel(observation, lastPrint, utc, week) {
     bar_date_utc: bar,
     available_at_utc: dateShift67(bar, 1) + "T00:00:00Z",
     lag_calendar_days,
+    availability_lag_calendar_days: age(dateShift67(bar, 1)),
     feed_lag_calendar_days,
     halted: feed_lag_calendar_days > 3,
     metrics: {

@@ -152,6 +152,7 @@ const worker = [
   "macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
+  "hedge-rules", "hedge-sources", "hedge-log",
   "intelligence-store",
   "observation-pack",
   "replay",

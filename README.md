@@ -2,6 +2,23 @@
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
+## v6.7.1 · Research revision
+
+This revision keeps the same public UI number. Sites version 55 and tag v6.7.1 are the rollback point. Preserve the database on rollback. The additional research table has no links to either allocation book.
+
+The 63-session risk frequencies use the ending S&P 500 close. They do not count an earlier temporary breach. The Bitcoin card shows the UTC bar day and first usable instant. The two UTC age fields are distinct from the feed heartbeat. The evidence API distinguishes excluded inputs from outages and returns `attention_uncertain` when missing data could mask an escalation.
+
+### Private monthly study
+
+The signed 20:15 Eastern correction job takes the first print at month-end, starting December 31, 2026. There is no public route or dashboard control. The first NYSE close in the following month is the entry cutoff. A late task records a missed cutoff and cannot backfill predictions. Both verification jobs check for matured outcomes. A missing outcome bar leaves a pending event for retry. The study continues for at least 36 months. Abstentions are not forecasts.
+
+- Configure the original monthly_features.csv as an operator-controlled private HTTPS source using the server-only HQ_MONTHLY_FEATURES_URL binding, or as literal CSV in HQ_MONTHLY_FEATURES_CSV. No redirect is followed. Keep the location and raw file outside Git, the dashboard and public assets.
+- Use a date column with exact NYSE month-end dates (YYYY-MM-DD), followed by the original 13 numeric predictors in their original order. Other predictor columns are ignored. An optional available_at_utc column after those 13 supplies the row vintage. Otherwise the logger records when it observed the dated row. Supply historical rows for calibration and update the source before each month-end job. New dates, revised prices and updated CSVs cannot replace a frozen forecast.
+- Missing, stale or incomplete inputs produce an abstention. The source file is not bundled. Do not substitute sample predictors or move the study into the operational ledger.
+- Yahoo adjusted SPY and IEF returns determine the 64-session reference inputs and realized outcome. The stress flag compares the month-end adjusted SPY close with its running daily peak since inception. The model standardizes predictors with population SD, fits an unpenalized intercept and ridge penalty 10 separately for each model, then averages predictions. The gold and Bitcoin readings are observations only.
+- The first return starts after the execution close. The last ends at the next execution close. Sort daily SPY total returns ascending with earlier sessions first on ties. Average the corresponding IEF returns on the worst ceiling of 10% of sessions. Predictions, outcomes and absolute errors use decimal returns. Squared errors use their squares.
+- Inspect hedge_forecast_log through authorized database access only. Events are freeze, outcome_pending and outcome. The first record seals the input vintage and any predictions. Later outcomes append separately. Test locally with `node tests/hedge.test.mjs` using an isolated in-memory database.
+
 ## v6.7.1 · Market Backdrop
 
 The four-pillar strip below the Core has zero allocation authority. Dollar and gold tightening is distinct from joint global stress. Only the global stress quadrant counts toward the stress total. December 24 is Mixed. Halted observations cannot supply support.

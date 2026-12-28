@@ -179,6 +179,9 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(await page.locator("#macro12 [aria-current]").count(), 1);
           assert.equal(await page.locator("#macro13 .sample67").innerText(),"11.7y history (2015–2026)");
           if (path === "/") assert.match(await page.locator("#macro13").innerText(),/28\.71%/);
+          const timing = page.locator("#macro13 .btc-timing");
+          assert.match(await timing.innerText(),/Bar · 2026-12-\d\d UTC.*Usable · 2026-12-\d\d 00:00:00 UTC/s);
+          if(path==="/")assert.match(await timing.innerText(),/2026-12-25.*2026-12-26/s);
           const geometry = await page.evaluate(() => {
             const cards = [...document.querySelectorAll("#macroForecasts .macro-card")];
             const bounds = cards.map(card => card.getBoundingClientRect());
@@ -197,6 +200,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await card.click();
             const body = page.locator("#dialogBody");
             assert((await body.innerText()).includes(phrase));
+            assert((await body.innerText()).includes("63-session ending drop >=10%"));
+            if (id==="macro12")assert.match(await body.innerText(),/Physical Inflation Shock.*GLD/);
             assert.doesNotMatch(await page.locator("#sheet").innerText(), names, code);
             assert(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
             if(theme==="original")await page.locator("#sheet").screenshot({path:dest+"-"+id+".png"});

@@ -35,6 +35,7 @@ test("December 24 observations, shared adjusted dollar, and read-only authority"
   assert.equal(g.verification.uup_divergence_warning, true);
   assert.equal(c.bar_date_utc, "2026-12-25");
   assert.equal(c.lag_calendar_days, 3);
+  assert.equal(c.availability_lag_calendar_days, 2);
   assert.equal(c.feed_lag_calendar_days, 1);
   assert.equal(before.latest.mode, "base_me");
   assert.deepEqual(before.latest_governing, before.latest);

@@ -296,12 +296,26 @@ async function runScheduled(env, now, ctx, clock, name) {
     .run();
   // Build only after the full verification receipt. A display cache fault
   // must never change the receipt, decision, ledger or job response.
+  let publish;
   if (verification && receipt.status === "verified" && local > initial.day) {
-    const publish = refreshReplay(env, now, local).catch(() =>
+    publish = refreshReplay(env, now, local).catch(() =>
       console.warn("Replay update unavailable", local),
     );
     if (ctx?.waitUntil) ctx.waitUntil(publish);
     else await publish;
+  }
+  // Share the existing refresh with research so it cannot race the BTC cache lease.
+  // This worker only appends research records. It cannot affect the job response.
+  if (ctx?.waitUntil) {
+    const bitcoin = ["verified","pending","review"].includes(receipt.status)
+      ? liquidityReading(env.DB,now).catch(()=>null) : null;
+    if (bitcoin) ctx.waitUntil(bitcoin);
+    if (verification && local>=hedgeStart && !["outside_window","skipped"].includes(receipt.status)) {
+      const inputs = (...args) => hedgeInputs(...args, publish, bitcoin);
+      ctx.waitUntil(runHedgeResearch(env,now,clock,name,inputs).catch(() => {
+        console.error("Research log write failed", local);
+      }));
+    }
   }
   return { ...result, receipt };
 }

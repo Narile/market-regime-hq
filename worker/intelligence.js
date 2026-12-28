@@ -196,7 +196,21 @@ export function intelligenceEvidence(s, macro, delays = []) {
       else if (x.baseline_lag != null) missing_inputs.push(id + ".change");
     }
   }
+  // Only missing inputs used by the attention rule can mask an escalation.
+  // Report uncertainty separately. Never edit the raw or smoothed levels.
+  const affected = new Set(missing_inputs.filter(id =>
+    ["options.vix3m", "breadth", "rv20", "SPY", "credit"].includes(id)));
+  for (const x of stale_sources) {
+    if (["VIX", "VIX3M", "SPY", "HYG", "LQD", "breadth", "rv20", "options.vix3m"].includes(x.id))
+      affected.add(x.id);
+  }
   return {
+    excluded_inputs: ["vb2"],
+    attention_uncertain: affected.size > 0,
+    attention_uncertainty: {
+      could_understate: affected.size > 0,
+      affected_inputs: [...affected],
+    },
     evidence_status:
       missing_inputs.length || stale_sources.length
         ? "INCOMPLETE_EVIDENCE"

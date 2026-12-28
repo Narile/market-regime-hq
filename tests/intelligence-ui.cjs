@@ -94,7 +94,7 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
       assert.deepEqual(errors, []);
       assert.deepEqual(faults, []);
       if(fault.startsWith("batch-")){
-        for (const contextual of [/INCOMPLETE EVIDENCE/,/options.vix3m/,/THREEFYTP10 · 2026-12-11 · 8 sessions/]) assert.match(txt("intelligence"),contextual);
+        for (const contextual of [/INCOMPLETE EVIDENCE/,/attention level too low/,/options.vix3m/,/THREEFYTP10 · 2026-12-11 · 8 sessions/]) assert.match(txt("intelligence"),contextual);
         assert.match(txt("macro10"),/STALE — HALTED/);
         assert.match(txt("macro10"),/Term Prem.*0.88%.*Dec 11/);
         assert.match(txt("macro11"),/Watch/);

@@ -81,6 +81,9 @@ function evidenceNotice(s) {
   }
   return (
     '<div class="evidence-notice" role="status"><strong>INCOMPLETE EVIDENCE</strong> ' +
+    (s?.attention_uncertain
+      ? "A missing or delayed input could make the attention level too low. "
+      : "") +
     esc(detail.join(" · ")) +
     "</div>"
   );
