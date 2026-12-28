@@ -51,6 +51,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockEod,
       mockLive,
       mockReceipt,
+      mockTriangle,
       mockGrowth,
       mockSector;
     const dom = new JSDOM(html, {
@@ -64,6 +65,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         w.innerHeight = width === 390 ? 844 : 800;
         w.fetch = (p, o) => {
           networkCalls++;
+          if (mockTriangle && p === "/api/corr-triangle") return Response.json(mockTriangle);
           if (mockGrowth && p === "/api/growth-dollar") return Response.json(mockGrowth);
           return shortHistory && p.startsWith("/api/chart/CORE_TREND")
             ? Response.json({
@@ -146,7 +148,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.3.1Engine v4.6.5",
+      "UI v6.3.2Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -215,7 +217,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     const ban =
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
-    assert.equal(d.querySelectorAll("#radar button").length, 4);
+    assert.equal(d.querySelectorAll("#radar button").length, 5);
     assert.match(text("breadth"), /Sector Breadth/);
     assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
@@ -291,8 +293,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
-    assert.equal(cards.length, 10);
-    assert.equal(d.querySelectorAll(".context-zone .tile").length, 6);
+    assert.equal(cards.length, 11);
+    assert.equal(d.querySelectorAll(".context-zone .tile").length, 7);
     assert.match(text("growth"),/Growth vs. DollarQ4.*−10\.42%.*\+5\.33%.*Q4 · 2026-11-30.*2026-12-24/);
     for (const button of cards) {
       if (button.id !== "simHelp")
@@ -301,6 +303,21 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(button.id);
       assert($("sheet").open);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
+      if(button.id === "triangle") {
+        assert.match(text("triangle"),/Stock–Bond–Gold CushionBonds Diversifying.*−0\.41.*\+0\.49.*2026-11-30.*2026-12-24/);
+        assert.equal($("triangle").querySelectorAll(".rho-track").length,2);
+        assert(!$("researchPanel").hidden);
+        assert.equal($("researchPanel").querySelectorAll(".rho-months button").length,12);
+        assert.equal($("researchPanel").querySelectorAll(".study-comparison tbody tr").length,3);
+        assert.match(text("researchPanel"), /−0\.88.*\+0\.20.*CB\+CA117.*0\.800.*1\.000/s);
+        const first=$("researchPanel").querySelector(".rho-months button");
+        first.click();
+        assert.equal(text("rhoCaption"),first.title);
+        await click("overviewTab");
+        assert.match(text("overviewPanel"),/Offsetting.*Co-Moving.*Tiingo.*64 aligned/s);
+        await click("dismiss");
+        continue;
+      }
       if (button.id === "growth") {
         assert(!$("researchPanel").hidden);
         assert.equal($("researchPanel").querySelectorAll(".quad-months time").length,12);
@@ -484,7 +501,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.3.1Engine v4.6.5",
+      "UI v6.3.2Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -514,6 +531,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(btn.id);
       assert.equal($("drawerTabs").hidden,true);
       assert.equal($("researchTab"),null);
+      if(btn.id==="triangle"){
+        assert.match(text("triangle"),/Bond Cushion Working/);
+        assert.match(text("dialogBody"),/Informational only and does not change the core portfolio plan/);
+        assert.doesNotMatch(text("triangle")+text("dialogBody"),/\b(SPY|IEF|GLD)\b|CB\+CA117|−?0\.\d|BOND_HEDGE|GOLD_HEDGE|CO_MOVE/);
+        assert.equal($("triangle").querySelector(".rho-track"),null);
+        await click("dismiss");
+        continue;
+      }
       const numbers=$("dialogBody").querySelector("details");
       assert(numbers&&!numbers.open);
       numbers.querySelector("summary").click();
@@ -544,7 +569,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.3.1"), true);
+    assert.equal(d.title.endsWith("v6.3.2"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -633,6 +658,39 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     assert.match(text("decisionLine"),/App updated on server — reload this page/);
     mockLive = null;
+    mockTriangle=structuredClone(require("../seed/triangle.json"));
+    Object.assign(mockTriangle.corr_triangle,{as_of_live:"2026-12-22",stale:true,stale_days:2,status:"stale"});
+    await click("sync");
+    assert.match(text("triangle"), /STALE.*Bonds Diversifying · 2 sessions behind/);
+    assert.match(text("decisionLine"), /No change pending/);
+    assert.equal(text("eodStatus"),"Feeds Healthy");
+    assert.equal(text("sifValue"),"0%");
+    assert.equal(text("projectedPct"),"50%");
+    assert.doesNotMatch(text("growth"),/STALE/);
+    mockTriangle.corr_triangle.status="error";
+    mockTriangle.corr_triangle.metrics.corr_spy_ief_63d=null;
+    await click("sync");
+    assert.match(text("triangle"),/Unavailable/);
+    assert.doesNotMatch(text("triangle"),/NaN|null/);
+    assert.match(text("decisionLine"),/No change pending/);
+    mockTriangle=structuredClone(require("../seed/triangle.json"));
+    const triangle=mockTriangle.corr_triangle;
+    triangle.metrics.corr_spy_ief_63d=-0.15;
+    triangle.metrics.corr_spy_gld_63d=0.15;
+    triangle.live_state="CO_MOVE";
+    await click("sync");
+    assert.match(text("triangle"),/Hedges Co-Moving w\/ Stocks/);
+    assert($("triangle").querySelector(".pill.red"));
+    triangle.metrics.corr_spy_gld_63d=0.14999;
+    triangle.live_state="GOLD_HEDGE";
+    await click("sync");
+    assert.match(text("triangle"),/Bonds Co-Moving · Gold Low-Corr/);
+    assert($("triangle").querySelector(".pill.amber"));
+    triangle.allocation_authority_pct=50;
+    await click("sync");
+    assert.match(text("triangle"),/Unavailable/);
+    assert.equal(text("sifValue"),"0%");
+    mockTriangle=null;
     mockGrowth = structuredClone(require("../seed/growth-dollar.json"));
     Object.assign(mockGrowth.growth_dollar_quad, {
       as_of_live: "2026-12-22", stale: true, stale_days: 2, status: "stale",

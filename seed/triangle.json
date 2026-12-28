@@ -1,0 +1,98 @@
+{
+  "corr_triangle": {
+    "id": "corr_triangle_63d",
+    "tier": "observational",
+    "allocation_authority_pct": 0,
+    "status": "ok",
+    "stale": false,
+    "stale_days": 0,
+    "as_of_live": "2026-12-24",
+    "as_of_month_end": "2026-11-30",
+    "metrics": {
+      "corr_spy_ief_63d": -0.40966379386428187,
+      "corr_spy_gld_63d": 0.4911283516309164,
+      "delta_spy_ief_vs_63d_ago": -0.8784077748272358,
+      "delta_spy_gld_vs_63d_ago": 0.1970174107891836
+    },
+    "live_state": "BOND_HEDGE",
+    "month_end_state": "BOND_HEDGE",
+    "last_12_month_ends": [
+      {
+        "month": "2025-12",
+        "state": "CO_MOVE",
+        "corr_spy_ief": -0.11375971605744394,
+        "corr_spy_gld": 0.1721619722412154
+      },
+      {
+        "month": "2026-01",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.17683396153406328,
+        "corr_spy_gld": 0.17560761671099315
+      },
+      {
+        "month": "2026-02",
+        "state": "GOLD_HEDGE",
+        "corr_spy_ief": -0.05843147891766756,
+        "corr_spy_gld": 0.11397449096263407
+      },
+      {
+        "month": "2026-03",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.24769557149750762,
+        "corr_spy_gld": 0.2594746095682674
+      },
+      {
+        "month": "2026-04",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.2725139040338281,
+        "corr_spy_gld": 0.33124483130329263
+      },
+      {
+        "month": "2026-05",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.6020415329797807,
+        "corr_spy_gld": 0.5299262028590701
+      },
+      {
+        "month": "2026-06",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.4789821180199727,
+        "corr_spy_gld": 0.736042665768747
+      },
+      {
+        "month": "2026-07",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.5138841063214925,
+        "corr_spy_gld": 0.635489930931303
+      },
+      {
+        "month": "2026-08",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.4332728040550856,
+        "corr_spy_gld": 0.46989554886124596
+      },
+      {
+        "month": "2026-09",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.551782795676707,
+        "corr_spy_gld": 0.3853577187251228
+      },
+      {
+        "month": "2026-10",
+        "state": "CO_MOVE",
+        "corr_spy_ief": 0.1896470460930399,
+        "corr_spy_gld": 0.47258500367283496
+      },
+      {
+        "month": "2026-11",
+        "state": "BOND_HEDGE",
+        "corr_spy_ief": -0.1562829469365264,
+        "corr_spy_gld": 0.5515445687713582
+      }
+    ]
+  },
+  "verification": {
+    "checked": true,
+    "source": "Tiingo"
+  }
+}

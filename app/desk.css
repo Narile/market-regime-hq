@@ -672,7 +672,7 @@
 #workspace #audit {
   border-radius: 12px 0 0 12px;
 }
-#workspace :is(#growth, #breadth:last-child) {
+#workspace :is(#triangle, #breadth:last-child) {
   border-right: 1px solid var(--line);
   border-radius: 0 12px 12px 0;
 }
@@ -1096,7 +1096,7 @@ body.briefing .dashboard-home .dock {
     border-top: 1px solid var(--line);
     border-radius: 12px 12px 0 0;
   }
-  #workspace :is(#growth, #breadth:last-child) {
+  #workspace :is(#triangle, #breadth:last-child) {
     border-top: 0;
     border-radius: 0 0 12px 12px;
   }
@@ -1775,7 +1775,6 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 }
 
 /* The historical workspace keeps its five archived readings. */
-.dashboard-home .context-zone:has(#growth) { --observation-count: 6; }
 #workspace .context-zone #growth .signal-data > span { display:block; font-variant-numeric:tabular-nums; }
 #growth .signal-data time {white-space:nowrap}
 #growth .signal-data b { color:var(--ink); font-weight:580; white-space:nowrap }
@@ -1788,12 +1787,46 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   .quad-months {grid-template-columns:repeat(4,minmax(0,1fr))}
   .quad-grid .study-kpi{padding:10px; font-size:.79rem}
 }
-@media screen and (min-width:960px) and (max-width:1160px) {
-  .dashboard-home #workspace .context-zone:has(#growth) {--observation-count:3;row-gap:0}
-  .dashboard-home #workspace .context-zone:has(#growth) .group-heading{margin-bottom:10px}
-  .dashboard-home #workspace .context-zone:has(#growth) #audit{border-radius:12px 0 0}
-  .dashboard-home #workspace .context-zone:has(#growth) #move{border-radius:0 12px 0 0;border-right:1px solid var(--line)}
-  .dashboard-home #workspace .context-zone:has(#growth) #gate{border-radius:0 0 0 12px}
-  .dashboard-home #workspace .context-zone #growth{border-radius:0 0 12px}
-  .dashboard-home #workspace .context-zone:has(#growth) :is(#gate,#breadth,#growth){border-top:none}
+/* Four and three equal panels per row on wide screens. The original
+   single-column layout remains in place on smaller screens. */
+@media screen and (min-width:960px), print {
+  #workspace .context-zone:has(#triangle) {
+    --observation-count:12;
+    row-gap:0;
+  }
+  #workspace .context-zone:has(#triangle) .group-heading {margin-bottom:10px}
+  #workspace .context-zone:has(#triangle) .tile {grid-column:span 3}
+  #workspace .context-zone:has(#triangle) #audit {border-radius:12px 0 0}
+  #workspace .context-zone:has(#triangle) #gate {border-radius:0 12px 0 0;border-right:1px solid var(--line)}
+  #workspace .context-zone:has(#triangle) :is(#breadth,#growth,#triangle) {grid-column:span 4;border-top:0}
+  #workspace .context-zone:has(#triangle) #breadth {border-radius:0 0 0 12px}
+  #workspace .context-zone #triangle {border-radius:0 0 12px}
+}
+.rho-line,.rho-dates,#rhoCaption {font-variant-numeric:tabular-nums}
+.rho-line {
+  display:grid;
+  grid-template-columns:auto minmax(34px,1fr) 3.5em;
+  align-items:center;
+  gap:8px;
+  line-height:1.6;
+}
+.rho-line b {text-align:right;font-weight:600;color:var(--ink)}
+.rho-track {position:relative;background:var(--line);height:5px;border-radius:4px}
+.rho-track:after {content:"";position:absolute;left:50%;top:-3px;height:11px;width:1px;background:var(--muted)}
+.rho-track i {position:absolute;background:var(--sky);height:100%;border-radius:3px}
+.rho-dates {display:flex;gap:0 12px;margin-top:4px;flex-wrap:wrap}
+.rho-dates span {white-space:nowrap}
+.rho-months {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));
+  gap:4px;
+}
+.rho-months button {display:grid;place-items:center;gap:3px;background:transparent;color:var(--muted);padding:5px 0;border:1px solid transparent;border-radius:8px;font-size:.78rem}
+.rho-months button:is(:hover,:focus) {border-color:var(--sky)}
+.rho-months .pill {font-size:.69rem;letter-spacing:0;padding:4px 6px}
+#rhoCaption {text-align:center;font-size:.83rem}
+#triangle .signal-data {min-width:0}
+@media screen and (min-width:720px) and (max-width:959px), print {
+  .context-zone #triangle .rho-line {grid-template-columns:1fr auto;gap:0 5px}
+  .context-zone #triangle .rho-track {grid-row:2;grid-column:1/-1;margin:3px 0 6px}
 }

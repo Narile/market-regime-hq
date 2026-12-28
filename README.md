@@ -1,8 +1,18 @@
-# Market Regime HQ · UI v6.3.1
+# Market Regime HQ · UI v6.3.2
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.3.2 · Stock–Bond–Gold Cushion
+
+UI v6.3.2 adds the Stock–Bond–Gold Cushion to show whether Treasuries and gold have moved with stocks. It uses public adjusted closes only, collects no personal data and has zero allocation weight. Engine v4.6.5 and the ledger are unchanged.
+
+- The live Quant drawer shows two correlations, their changes over 63 sessions, the threshold table and the last 12 completed month-ends. Hover, focus or tap a month to see both coefficients. Client uses plain language. The replay archive does not import live observations.
+- A window contains 65 consecutive adjusted daily closes on the NYSE calendar and 64 aligned simple returns. Pearson correlations use the unrounded values. A stock–Treasury reading below −0.15 selects the bond state. Otherwise a stock–gold reading below +0.15 selects the gold state. The other readings fall in the co-moving state. A flat series gives an error. A lag of two sessions holds the last reading on this tile only.
+- `GET /api/corr-triangle` adds `corr_triangle` and `verification`. The endpoint and existing close jobs share an independent D1 cache (migration 0014). No fields were removed or renamed. The first observation can use Yahoo adjusted history 15 minutes after the close. From 5:30 PM Eastern the worker claims at most one Tiingo history per symbol, including a separate SPY total-return series. If the closing prices match within 10 basis points for SPY and 25 for IEF and GLD, the calculation uses the complete Tiingo windows. The new tile adds at most three Tiingo requests per market date. There is no separate schedule or change to the existing checks.
+- To regenerate the derived snapshot, put adjusted-close maps in `.tmp/triangle/{yahoo,tiingo}-{SPY,IEF,GLD}.json` through the seed close, then run `node scripts/seed-triangle.mjs`. Raw series stay outside the repository. The December 24 seed has matching states at all 12 completed month-ends. The research note quotes the supplied handoff. No wrapper model is implemented.
+- Restore Sites version 44 (UI v6.3.1) for rollback. That worker ignores the new cache.
 
 ## v6.3.1 · Growth vs. Dollar
 

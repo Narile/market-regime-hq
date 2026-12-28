@@ -100,8 +100,8 @@ function growthQuad(series, day, prior = null) {
     day,
   );
 }
-async function growthYahoo(symbol, day) {
-  ensure(growthSymbols.includes(symbol));
+async function observationYahoo(symbol, day) {
+  ensure(growthSymbols.includes(symbol) || triangleSymbols.includes(symbol));
   const response = await fetchVendor(
     "https://query1.finance.yahoo.com/v8/finance/chart/" +
       symbol +
@@ -114,13 +114,14 @@ async function growthYahoo(symbol, day) {
     ),
   );
 }
-async function growthTiingo(key, day) {
+async function observationTiingo(key, day, symbol="UUP") {
+  ensure(symbol==="UUP" || triangleSymbols.includes(symbol));
   const start = dates[indexByDay.get(day) - 400];
   const controller = new AbortController(),
     timer = setTimeout(() => controller.abort(), 7200);
   try {
     const response = await fetch(
-      "https://api.tiingo.com/tiingo/daily/UUP/prices?startDate=" + start,
+      "https://api.tiingo.com/tiingo/daily/" + symbol + "/prices?startDate=" + start,
       {
         headers: { Authorization: "Token " + key, Accept: "application/json" },
         signal: controller.signal,
@@ -154,7 +155,7 @@ function growthEnvelope(saved, day) {
 async function growthReading(
   env,
   now,
-  sources = { yahoo: growthYahoo, tiingo: growthTiingo },
+  sources = { yahoo: observationYahoo, tiingo: observationTiingo },
 ) {
   const day = sectorDay(now),
     db = env.DB;

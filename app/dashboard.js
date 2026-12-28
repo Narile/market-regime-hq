@@ -395,6 +395,7 @@ function render() {
   if ($("settingsFeed")) $("settingsFeed").innerHTML = eodDetails();
   renderBreadth();
   renderGrowth();
+  renderTriangle();
   decorateContext(v);
   renderPilot(v);
   if(!sim)applyExperience(activeBrief,clientView());
@@ -586,6 +587,7 @@ async function refresh(manual = false) {
   if (sim && (manual || baseline?.day !== closingSession())) reset();
   syncing = true;
   void refreshGrowth();
+  void refreshTriangle();
   clearTimeout(eodRetry);
   $("sync").disabled = true;
   breadthBusy = true;
@@ -1627,6 +1629,7 @@ function inspection(key) {
   }
 }
 function inspectionContent(key) {
+  if (key==="triangle")return triangleInspection();
   if (key==="growth")return growthInspection();
   if(!sim && (key==="score" && current.result.score==null ||
       key==="gate" && bundle.quality?.rate || key==="move" && bundle.quality?.vol))
