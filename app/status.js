@@ -11,7 +11,10 @@ function presentStatus(v) {
       "Device clock differs from server time by more than 60 seconds. Check your clock.",
     );
   if (bundle.quality?.shadow && !plain)
-    notes.push("Low-Turnover unavailable · comparison failed validation.");
+    notes.push("Low-Turnover unavailable · " + ({
+      discrepancy: "comparison vendors disagree.",
+      unavailable: "vendor count missing or invalid.",
+    }[bundle.quality.comparison] || "comparison failed validation."));
   notice.hidden = !notes.length;
   notice.textContent = notes.join(" ");
   line.hidden = plain && s.kind === "normal";

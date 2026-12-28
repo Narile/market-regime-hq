@@ -125,6 +125,10 @@ function renderCurve() {
   const tile = $("curve"),
     plain = clientView(),
     g = shownCurve();
+  const aligned = g && !g.stale && !g.stale_days && !breadthFromCache &&
+    !sim && !bundle.hold && !bundle.suspended && !bundle.offline &&
+    breadth?.day === g.as_of_live && matchesCurveClose(g);
+  showObservationConflict(aligned ? breadth.count : null, g?.metrics.vix_ratio, g?.cross_read_key);
   const label = curveLabel(g, plain),
     tag = g?.stale ? (plain ? "Delayed" : "STALE") : label;
   const tone = !g ? "sky" : g.stale ? "amber" : curveNames[g.live_state][2];
@@ -239,22 +243,19 @@ function curveSpark(g) {
     "</figure>"
   );
 }
+function matchesCurveClose(g) {
+  return g.core_lights !== null && g.as_of_live === bundle.lastLocked &&
+    (bundle.day !== g.as_of_live || bundle.daily.results.base_me.lights === g.core_lights);
+}
 function curveMatrix(g) {
-  const aligned =
-    !g.stale &&
-    !g.stale_days &&
-    !bundle.suspended &&
-    !bundle.hold &&
-    g.core_lights !== null &&
-    g.as_of_live === bundle.lastLocked &&
-    (bundle.day !== g.as_of_live ||
-      bundle.daily.results.base_me.lights === g.core_lights);
+  const aligned = !g.stale && !g.stale_days && !bundle.suspended &&
+    !bundle.hold && matchesCurveClose(g);
   const rows = [
     [
       "FAST_CRASH",
       "Fast-crash signature",
       "≥ 1.00 · 1 or 2 pass",
-      "Options show sudden stress. Avoid rushing new cash into dips until the ratio falls below 1.00.",
+      "Near-term volatility is at least as high as three-month volatility. This observation has no allocation vote.",
     ],
     [
       "FULL_CRISIS",

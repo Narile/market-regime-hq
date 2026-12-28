@@ -54,6 +54,7 @@
    <span id="targetReason"></span><span class="dates">
     <span>Decided <time id="sifDecided"></time></span><span aria-hidden="true">·</span><span id="targetCaveat">Execution unverified</span>
    </span>
+   <span class="decision-era" id="decisionEra"></span>
   </span>
   </button>
   <section class="projection" aria-labelledby="projectionTitle">
@@ -68,6 +69,7 @@
     <span><strong id="projectedCash"></strong> T-Bills</span>
    </span>
    <span id="projectionNote"></span>
+   <span class="decision-era" id="pendingEra"></span>
   </span>
   <div class="steps"><div><span>Review</span><time id="sifNext"></time></div><div><span id="nextLabel">Order window</span><span id="nextWindow"></span></div></div>
   </section>
@@ -109,6 +111,7 @@
   </div></section>
   <section aria-labelledby="context-title" class="signal-group context-zone">
    <div class="group-heading"><h2 id="context-title">Observational Context</h2><span class="no-authority">Zero Allocation Authority</span></div>
+   <div id="observationConflict" role="status" hidden></div>
    <div class="signal-grid">
     <button class="tile" type="button" data-inspect="score" aria-haspopup="dialog" id="audit"></button>
     <button class="tile" type="button" data-inspect="calendar" aria-haspopup="dialog" id="calendar"></button>

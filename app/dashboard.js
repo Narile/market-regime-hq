@@ -145,6 +145,7 @@ function eodDetails() {
   return (
     para(feedScope()) +
     row("ETF cross-check", eodLabel(eod)) +
+    row("Low-Turnover · Comparison only", bundle?.quality?.comparison || "not checked") +
     (eod?.checked_at
       ? row(
           "Checked",
@@ -246,7 +247,7 @@ function signalCard(title, status, line, primary = "") {
     "</span>" +
     (primary ? '<span class="primary-value">' + esc(primary) + "</span>" : "") +
     '<span class="signal-data">' +
-    esc(line).replace(/\b\d+-day\b/g, '<span class="lookback">$&</span>') +
+    esc(line).replace(/\b(?:\d+-day|\d{4}-\d\d-\d\d)\b/g, '<span class="lookback">$&</span>') +
     (primary ? ' · <span class="core-weight">50% wt</span>' : "") +
     "</span>"
   );
@@ -285,7 +286,8 @@ function t11Card(s, r) {
         : readerText(r.move_status),
       tone,
     ),
-    "VIX " + fmt(s.vix, 1) + " / MOVE " + fmt(s.move, 1),
+    (active ? volatilityPhase(r) + " · " : "") +
+      "VIX " + fmt(s.vix, 1) + " / MOVE " + fmt(s.move, 1),
   );
 }
 function coreSource() {
@@ -402,6 +404,8 @@ function render() {
   renderPilot(v);
   if(!sim)applyExperience(activeBrief,clientView());
   presentStatus(v);
+  $("decisionEra").textContent = decisionEra(v.decision.decision_date_et);
+  $("pendingEra").textContent = decisionEra(!sim && v.decision.pending?.day);
   if(!sim) for(const [id,missing] of [["move",bundle.quality?.vol],["gate",bundle.quality?.rate],["audit",r.score==null],["breadth",!breadth]]){
     const el=$(id);
     if(missing){
@@ -722,7 +726,7 @@ async function refresh(manual = false) {
           if (!sim) mode = liveMode;
         }
         lastValid = candidate;
-        bundle = displayBundle(candidate);
+        bundle = displayBundle(candidate, verified);
         bundle.clockWarning=exchangeClock(candidate,now()).drift;
         if(!bundle.quality.shadow&&!bundle.quality.scores.size&&!bundle.quality.faults.length)
           cache(storeKey, JSON.stringify(candidate));
@@ -1462,7 +1466,7 @@ function inspection(key) {
           "0% allocation weight. The score is not a percentage of stock. The radar adds zero points.",
         ),
         run: para(
-          "Use the score to compare conditions within the current tier. Only a verified Core decision changes the share.",
+          "The score has zero independent voting weight. The two allocation signals set the floor. Context adjusts the score within that tier.",
         ),
       };
     case "calendar":
@@ -1724,7 +1728,7 @@ function watchMarkup() {
         ? '<div id="alertVolatility" data-state="' +
           esc(bundle.daily.results.base_me.move_status) +
           '">' +
-          row("Volatility Divergence (VIX/MOVE)", readerText(x) + " · Observational only") +
+          row("Volatility Divergence (VIX/MOVE)", [readerText(x), volatilityPhase(bundle.daily.results.base_me), "Observational only"].filter(Boolean).join(" · ")) +
           "</div>"
         : row(readerText(k), readerText(x)),
     )

@@ -45,7 +45,7 @@ test("2027 observer counts verified decision pairs only and honors subsequent co
   const {DatabaseSync}=await import("node:sqlite");
   const {adapter}=await import("../sqlite.mjs");
   const memory=new DatabaseSync(":memory:"),db=adapter(memory);
-  memory.exec(`CREATE TABLE book45(row_id INTEGER PRIMARY KEY,reading_date_et TEXT,mode TEXT,projected_share_pct INTEGER,decision INTEGER,correction_of_row_id INTEGER);
+  memory.exec(`CREATE TABLE book45(row_id INTEGER PRIMARY KEY,reading_date_et TEXT,mode TEXT,projected_share_pct INTEGER,decision INTEGER,correction_of_row_id INTEGER,snapshot TEXT);
     CREATE TABLE journal465(audit_id INTEGER PRIMARY KEY,core_id INTEGER,payload TEXT);
     CREATE TABLE discrepancies46(day TEXT,reviewed INTEGER);`);
   let ok=true,n=0;
@@ -55,7 +55,7 @@ test("2027 observer counts verified decision pairs only and honors subsequent co
       async()=>({verified:ok,chain_valid:true,rows_verified:n,rows:n}),
       row=>JSON.parse(row.payload),dates,d=>dates.includes(d));
   function put(id,day,mode,target,status="verified",replaces=null,decision=1){
-    memory.prepare("INSERT OR IGNORE INTO book45 VALUES(?,?,?,?,?,?)").run(id,day,mode,target,decision,replaces);
+    memory.prepare("INSERT OR IGNORE INTO book45 VALUES(?,?,?,?,?,?,NULL)").run(id,day,mode,target,decision,replaces);
     memory.prepare("INSERT INTO journal465 VALUES(?,?,?)").run(n++,id,JSON.stringify({
       mode,reading_date_et:day,projected_share_pct:target,coreRowId:id,source:"locked_core",crossCheckStatus:status
     }));
@@ -69,6 +69,10 @@ test("2027 observer counts verified decision pairs only and honors subsequent co
   assert.deepEqual(await live(),{through:dates[1],count:1,observed:1,examined:2});
   put(4,dates[1],"extra_patient_me",0);
   assert.equal((await live()).observed,2);
+  memory.prepare("UPDATE book45 SET snapshot=? WHERE row_id=2").run(
+    JSON.stringify({diagnostics:{cross_check:{comparison_status:"discrepancy"}}}));
+  assert.equal((await live()).observed,1);
+  assert.equal((await live()).count,0);
   put(6,dates[0],"extra_patient_me",50,"verified",2);
   assert.equal((await live()).count,0);
   put(4,dates[1],"extra_patient_me",0,"divergence");

@@ -293,7 +293,7 @@ function renderDesk(v) {
                 AMBER: "Mixed market conditions",
                 GREEN: "Favorable market conditions",
               }[r.tier]
-            : "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 pts",
+            : scoreAttribution(r),
         );
   const year = Number(v.date.slice(0, 4)) % 4 || 4;
   $("calendar").innerHTML = signalCard(
@@ -373,11 +373,11 @@ function deskSummary() {
           (100 - d.share_in_force_pct) +
           "% T-Bills") +
       " · Decided " +
-      d.decision_date_et,
+      d.decision_date_et + " · " + decisionEra(d.decision_date_et),
     current.withheld
       ? null
       : d.pending && !sim
-        ? "Pending " + d.pending.share + "% Equities · Locked " + d.pending.day
+        ? "Pending " + d.pending.share + "% Equities · Locked " + d.pending.day + " · " + decisionEra(d.pending.day)
         : (sim ? "Scenario " + s.day : "Month-end projection") +
           " · " +
           r.projected_share_pct +
@@ -754,6 +754,7 @@ function showWhy() {
     "Why this target holds",
     para($("targetReason").textContent) +
       row("Decision", d.decision_date_et) +
+      row("Decision record", decisionEra(d.decision_date_et)) +
       row("Next review", d.next_decision_date_et) +
       para(
         "Only a verified month-end decision can schedule a target. The new model target takes effect at the following session’s close, assuming execution. Changes in the context score have no authority over it.",

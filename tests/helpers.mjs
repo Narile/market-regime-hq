@@ -30,6 +30,7 @@ const api = Function(
     "providers",
     "sectors",
     "growth",
+    "triangle-rules",
     "triangle",
     "slope-rules",
     "slope",

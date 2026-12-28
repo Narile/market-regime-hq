@@ -131,6 +131,9 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     assert.match(text("sifValue"), /^0%$/);
     assert.equal(text("sifDecided"), "Nov 30");
+    assert.equal(text("decisionEra"), "Reconstructed Backtest");
+    assert.match(text("move"), /Active Hold \(Day 11 of 63\) · Started 2026-12-10/);
+    assert.match(text("audit"), /35-pt Base Floor \+ 24 contextual pts = 59 · No independent allocation vote/);
     assert.equal(text("sifNext"), "Dec 31");
     assert.equal($("sifDecided").dateTime, "2026-11-30");
     assert.equal($("sifNext").dateTime, "2026-12-31");
@@ -152,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.4.0Engine v4.6.5",
+      "UI v6.4.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -335,17 +338,21 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         continue;
       }
       if(button.id === "triangle") {
-        assert.match(text("triangle"),/Stock–Bond–Gold CushionBonds Diversifying.*−0\.41.*\+0\.49.*2026-11-30.*2026-12-24/);
-        assert.equal($("triangle").querySelectorAll(".rho-track").length,2);
+        assert.match(text("triangle"),/Stocks, Bonds & GoldBonds opposite stocks.*−0\.41.*\+0\.49.*2026-11-30.*2026-12-24/);
+        assert.equal($("triangle").querySelectorAll(".rho-track").length,3);
         assert(!$("researchPanel").hidden);
         assert.equal($("researchPanel").querySelectorAll(".rho-months button").length,12);
-        assert.equal($("researchPanel").querySelectorAll(".study-comparison tbody tr").length,3);
+        assert.equal($("researchPanel").querySelectorAll(":scope > .study-comparison tbody tr").length,3);
         assert.match(text("researchPanel"), /−0\.88.*\+0\.20.*CB\+CA117.*0\.800.*1\.000/s);
         const first=$("researchPanel").querySelector(".rho-months button");
         first.click();
         assert.equal(text("rhoCaption"),first.title);
+        $("researchPanel").querySelector('time[datetime="2026-02"]').click();
+        assert.match(text("rhoCaption"), /Near Zero \/ Weak Link.*−0\.058.*\+0\.114.*IEF–GLD/);
+        assert.doesNotMatch(text("rhoCaption"),/Cushion/);
+        assert.match(text("researchPanel"), /33\.3% \(2\/6\).*16\.7% \(1\/6\)/s);
         await click("overviewTab");
-        assert.match(text("overviewPanel"),/Offsetting.*Co-Moving.*Tiingo.*64 aligned/s);
+        assert.match(text("overviewPanel"),/Opposite.*Together.*Tiingo.*64 aligned/s);
         await click("dismiss");
         continue;
       }
@@ -532,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.4.0Engine v4.6.5",
+      "UI v6.4.1Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -549,7 +556,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       text("dashboard"),
       /HYG|LQD|\b(?:pp|bp|bps)\b|Record #|Tier |of range|VIX 14|MOVE 82/,
     );
-    assert.match(text("move"), /Stocks and bonds showed different levels/);
+    assert.match(text("move"), /Active Hold \(Day 11 of 63\) · Started 2026-12-10/);
     assert.match(text("growth"), /Cooling Growth · Tighter Dollar/);
     assert.doesNotMatch(text("growth"), /CA266|XLI|XLU|UUP|Q[1-4]|Sharpe/);
     assert.match(text("audit"), /Background Market ConditionsMixed/);
@@ -579,7 +586,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         continue;
       }
       if(btn.id==="triangle"){
-        assert.match(text("triangle"),/Bond Cushion Working/);
+        assert.match(text("triangle"),/Bonds opposite stocks/);
         assert.match(text("dialogBody"),/Informational only and does not change the core portfolio plan/);
         assert.doesNotMatch(text("triangle")+text("dialogBody"),/\b(SPY|IEF|GLD)\b|CB\+CA117|−?0\.\d|BOND_HEDGE|GOLD_HEDGE|CO_MOVE/);
         assert.equal($("triangle").querySelector(".rho-track"),null);
@@ -616,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.4.0"), true);
+    assert.equal(d.title.endsWith("v6.4.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -626,6 +633,19 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     const key = "regime:630:verified",
       saved = win.localStorage.getItem(key);
     assert(saved);
+    for (const comparison_status of ["discrepancy","unavailable"]) {
+      mockLive = JSON.parse(saved);
+      mockLive.diagnostics.cross_check.comparison_status = comparison_status;
+      await click("sync");
+      assert.equal(text("sifValue"),"0%");
+      assert.equal(text("projectedPct"),"50%");
+      assert.equal(text("eodStatus"),"Feeds Healthy");
+      assert.equal($("btnEP").disabled,true);
+      assert.match(text("clockNote"), /Low-Turnover unavailable/);
+    }
+    mockLive = null;
+    await click("sync");
+    assert.equal($("btnEP").disabled,false);
     for (const [mutate, expected] of [
       [(b) => (b.activeEquityPct = 150), "activeEquityPct"],
       [
@@ -708,7 +728,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     mockTriangle=structuredClone(require("../seed/triangle.json"));
     Object.assign(mockTriangle.corr_triangle,{as_of_live:"2026-12-22",stale:true,stale_days:2,status:"stale"});
     await click("sync");
-    assert.match(text("triangle"), /STALE.*Bonds Diversifying · 2 sessions behind/);
+    assert.match(text("triangle"), /STALE.*Bonds opposite stocks · 2 sessions behind/);
     assert.match(text("decisionLine"), /No change pending/);
     assert.equal(text("eodStatus"),"Feeds Healthy");
     assert.equal(text("sifValue"),"0%");
@@ -722,17 +742,22 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("decisionLine"),/No change pending/);
     mockTriangle=structuredClone(require("../seed/triangle.json"));
     const triangle=mockTriangle.corr_triangle;
-    triangle.metrics.corr_spy_ief_63d=-0.15;
+    triangle.metrics.corr_spy_ief_63d=0.15;
     triangle.metrics.corr_spy_gld_63d=0.15;
     triangle.live_state="CO_MOVE";
     await click("sync");
-    assert.match(text("triangle"),/Hedges Co-Moving w\/ Stocks/);
-    assert($("triangle").querySelector(".pill.red"));
+    assert.match(text("triangle"),/Moving together/);
+    assert($("triangle").querySelector(".pill.sky"));
     triangle.metrics.corr_spy_gld_63d=0.14999;
-    triangle.live_state="GOLD_HEDGE";
+    triangle.live_state="WEAK_LINK";
     await click("sync");
-    assert.match(text("triangle"),/Bonds Co-Moving · Gold Low-Corr/);
-    assert($("triangle").querySelector(".pill.amber"));
+    assert.match(text("triangle"),/Near Zero \/ Weak Link/);
+    assert($("triangle").querySelector(".pill.sky"));
+    triangle.metrics.corr_spy_ief_63d=-0.3;
+    triangle.metrics.corr_spy_gld_63d=-0.2;
+    triangle.live_state="BOTH_INVERSE";
+    await click("sync");
+    assert.match(text("triangle"),/Bonds & gold opposite/);
     triangle.allocation_authority_pct=50;
     await click("sync");
     assert.match(text("triangle"),/Unavailable/);
@@ -818,10 +843,21 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     mockSector.count = 0;
     await click("sync");
     assert.match(text("breadth"), /NORMAL/);
+    mockCurve=example();
+    const inverted=mockCurve.vix_curve_radar;
+    Object.assign(inverted,{live_state:"MILD_INVERSION",core_lights:1,cross_read_key:"FAST_CRASH"});
+    Object.assign(inverted.metrics,{vix_close:26.15,vix3m_close:26.1,vix_ratio:2615/2610,delta_5d:2615/2610-inverted.trailing_30d.at(-6).ratio});
+    inverted.trailing_30d.at(-1).ratio=2615/2610;
+    mockSector.sectors.forEach((s,j)=>{s.close = j ? s.sma50 * 0.99 : s.sma50 * 1.01});
+    await click("sync");
+    assert.equal(text("observationConflict"),"Conflicting Signals: Breadth Washout + Options Inversion");
+    assert.equal(text("projectedPct"),"50%");
     mockSector.sectors[3].day = "2026-12-23";
     await click("sync");
     assert.match(text("breadth"), /UNAVAILABLE/);
+    assert($("observationConflict").hidden);
     assert.match(text("decisionLine"), /No change pending/);
+    mockCurve = null;
     mockSector = null;
     mockEod = structuredClone(verified);
     mockEod.checks.at(-1).tiingoDate = "2026-12-23";
@@ -948,7 +984,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.doesNotMatch(text("move"), /Shadow-Tracked Radar · 0% Live Weight/);
     const rate = $("in_t65_pct").value;
     fill("in_t65_pct", "80.01");
-    assert.match(text("move"), /NEUTRALIZED BY RATES/);
+    assert.match(text("move"), /NEUTRALIZED BY RATES.*Suppressed by T65/);
     fill("in_t65_pct", "80");
     await click("move");
     assert.match(text("dialogBody"), /Rates clear/);

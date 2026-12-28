@@ -1,16 +1,24 @@
 // Read-only dashboard panel. Payloads never enter the model or simulation.
-const triangleTitle = "Stock–Bond–Gold Cushion";
+const triangleTitle = "Stocks, Bonds & Gold";
 const triangleNames = {
-  BOND_HEDGE: ["Bonds Diversifying", "Bond Cushion Working", "green"],
-  GOLD_HEDGE: [
-    "Bonds Co-Moving · Gold Low-Corr",
-    "Gold Cushion Only · Bonds Moving w/ Stocks",
-    "amber",
-  ],
-  CO_MOVE: ["Hedges Co-Moving w/ Stocks", "Both Cushions Weakened", "red"],
+  BOTH_INVERSE: "Bonds & gold opposite",
+  BOND_INVERSE: "Bonds opposite stocks",
+  GOLD_INVERSE: "Gold opposite stocks",
+  WEAK_LINK: "Near Zero / Weak Link",
+  CO_MOVE: "Moving together",
 };
 const trianglePlain =
-  "Shows whether Treasuries and gold have moved opposite stocks over the last 3 months (cushion working) or in the same direction (cushion weakened). Informational only and does not change the core portfolio plan.";
+  "This compares how stocks, Treasury bonds and gold moved over about three months. Moving in opposite directions does not guarantee a gain when stocks fall. Informational only and does not change the core portfolio plan.";
+const movement = (r) => r < -0.15 ? "Opposite" : r < 0.15 ? "Near Zero / Weak Link" : "Together";
+const rhoValue = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(3);
+function validDownside(d) {
+  const count = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+  return d && count(d.down_sessions, 64) && d.worst_sessions === 7 &&
+    count(d.matched_months, 12) && count(d.down_months, d.matched_months) &&
+    [d.IEF, d.GLD].every(a => a && (a.beta === null ||
+      (Number.isFinite(a.beta) && d.down_sessions > 1)) &&
+      Number.isFinite(a.worst_mean_pct) && count(a.cash_wins, d.down_months));
+}
 const signedRho = (n) =>
   !Number.isFinite(n)
     ? "—"
@@ -22,10 +30,10 @@ function validateTriangle(payload) {
   const g = payload?.corr_triangle,
     m = g?.metrics,
     h = g?.last_12_month_ends;
-  const valid = (state, bond, gold) =>
-    [bond, gold].every((n) => Number.isFinite(n) && Math.abs(n) <= 1) &&
-    state ===
-      (bond < -0.15 ? "BOND_HEDGE" : gold < 0.15 ? "GOLD_HEDGE" : "CO_MOVE");
+  const valid = (state, bond, gold, pair, downside) =>
+    [bond, gold, pair].every((n) => Number.isFinite(n) && Math.abs(n) <= 1) &&
+    1 + 2 * bond * gold * pair - bond ** 2 - gold ** 2 - pair ** 2 >= -1e-9 &&
+    state === triangleState(bond, gold) && validDownside(downside);
   if (
     g?.id !== "corr_triangle_63d" ||
     g.tier !== "observational" ||
@@ -35,8 +43,8 @@ function validateTriangle(payload) {
     g.stale_days < 0 ||
     g.stale !== g.stale_days >= 2 ||
     g.status !== (g.stale ? "stale" : "ok") ||
-    !valid(g.live_state, m?.corr_spy_ief_63d, m?.corr_spy_gld_63d) ||
-    ![m.delta_spy_ief_vs_63d_ago, m.delta_spy_gld_vs_63d_ago].every(
+    !valid(g.live_state, m?.corr_spy_ief_63d, m?.corr_spy_gld_63d, m?.corr_ief_gld_63d, g.downside) ||
+    ![m.delta_ief_gld_vs_63d_ago, m.delta_spy_ief_vs_63d_ago, m.delta_spy_gld_vs_63d_ago].every(
       (n) => n === null || (Number.isFinite(n) && Math.abs(n) <= 2),
     ) ||
     !Array.isArray(h) ||
@@ -47,7 +55,7 @@ function validateTriangle(payload) {
   if (
     h.some(
       (r, i) =>
-        !valid(r?.state, r?.corr_spy_ief, r?.corr_spy_gld) ||
+        !valid(r?.state, r?.corr_spy_ief, r?.corr_spy_gld, r?.corr_ief_gld, r?.downside) ||
         !ends.some((d) => r.month === d.slice(0, 7)) ||
         (i > 0 && r.month <= h[i - 1].month),
     ) ||
@@ -93,8 +101,8 @@ function shownTriangle() {
 }
 function triangleBars(g) {
   const m = g.metrics;
-  function bar(ticker, n, role) {
-    const name = "SPY vs. " + ticker + " (63d)";
+  function bar(name, n) {
+    const role = movement(n);
     const label =
       name + " " + (n >= 0 ? "+" : "") + n.toFixed(5) + " · " + role;
     return (
@@ -111,26 +119,17 @@ function triangleBars(g) {
       50 * Math.abs(n) +
       '%"></i></span>' +
       "<b>" +
-      signedRho(n) +
+      rhoValue(n) +
       "</b></span>"
     );
   }
-  return (
-    bar(
-      "IEF",
-      m.corr_spy_ief_63d,
-      m.corr_spy_ief_63d < -0.15 ? "Offsetting" : "Co-Moving",
-    ) +
-    bar(
-      "GLD",
-      m.corr_spy_gld_63d,
-      m.corr_spy_gld_63d < 0.15 ? "Low-Corr" : "Co-Moving",
-    )
-  );
+  return bar("SPY vs. IEF", m.corr_spy_ief_63d) +
+    bar("SPY vs. GLD", m.corr_spy_gld_63d) +
+    bar("IEF vs. GLD", m.corr_ief_gld_63d);
 }
-function triangleStatus(g, plain) {
+function triangleStatus(g) {
   return g
-    ? triangleNames[g.live_state][plain ? 1 : 0]
+    ? triangleNames[g.live_state]
     : trianglePending
       ? "Checking"
       : "Unavailable";
@@ -139,16 +138,13 @@ function renderTriangle() {
   const tile = $("triangle"),
     g = shownTriangle(),
     plain = clientView();
-  const label = triangleStatus(g, plain);
+  const label = triangleStatus(g);
   const status = g?.stale ? (plain ? "Delayed" : "STALE") : label;
   tile.innerHTML =
     glyph("M4 18 12 4l8 14H4Zm0 0 8-5 8 5M12 4v9", 21) +
     signalCard(
       triangleTitle,
-      badge(
-        status,
-        !g ? "sky" : g.stale ? "amber" : triangleNames[g.live_state][2],
-      ),
+      badge(status, g?.stale ? "amber" : "sky"),
       "",
     );
   const body = tile.querySelector(".signal-data");
@@ -185,8 +181,11 @@ function triangleClientDetail() {
   return (
     '<div class="everyday"><h3>How this works</h3><strong>' +
     (g?.stale ? "Delayed · " : "") +
-    triangleStatus(g, true) +
-    "</strong><p>" +
+    triangleStatus(g) +
+    "</strong>" +
+    (g ? "<p>Bonds vs. stocks · " + movement(g.metrics.corr_spy_ief_63d) +
+      "<br>Gold vs. stocks · " + movement(g.metrics.corr_spy_gld_63d) +
+      "<br>Bonds vs. gold · " + movement(g.metrics.corr_ief_gld_63d) + "</p>" : "") + "<p>" +
     trianglePlain +
     "</p></div>"
   );
@@ -195,11 +194,10 @@ function triangleHistory(g) {
   const months = g?.last_12_month_ends ?? [];
   if (!months.length) return para("Month-end history unavailable.");
   const caption = (h) =>
-    h.month +
-    " · SPY–IEF " +
-    signedRho(h.corr_spy_ief) +
-    " · SPY–GLD " +
-    signedRho(h.corr_spy_gld);
+    h.month + " · " + triangleNames[h.state] +
+    " · SPY–IEF " + rhoValue(h.corr_spy_ief) + " (" + movement(h.corr_spy_ief) + ")" +
+    " · SPY–GLD " + rhoValue(h.corr_spy_gld) + " (" + movement(h.corr_spy_gld) + ")" +
+    " · IEF–GLD " + rhoValue(h.corr_ief_gld);
   return (
     '<div class="rho-months">' +
     months
@@ -209,61 +207,58 @@ function triangleHistory(g) {
           '<button type="button" title="' +
           tip +
           '" aria-label="' +
-          h.state +
-          " · " +
           tip +
           '"><time datetime="' +
           h.month +
           '">' +
           h.month +
           "</time>" +
-          badge(h.state, triangleNames[h.state][2]) +
+          badge(triangleNames[h.state], "sky") +
           "</button>"
         );
       })
       .join("") +
     '</div><p id="rhoCaption" aria-live="polite">' +
     caption(months.at(-1)) +
-    "</p>"
+    '</p><div id="rhoPayoff">' + payoffTable(months.at(-1).downside) + '</div>'
   );
 }
 // A keyboard or touch selection exposes the same figures as mouse hover.
 for (const event of ["focusin", "click", "pointerover"])
   document.addEventListener(event, (e) => {
     const chip = e.target.closest?.(".rho-months button");
-    if (chip && $("rhoCaption")) $("rhoCaption").textContent = chip.title;
+    if (chip && $("rhoCaption") && $("rhoCaption").textContent !== chip.title) {
+      const month = shownTriangle()?.last_12_month_ends.find(h => h.month === chip.querySelector("time").dateTime);
+      if (!month) return;
+      $("rhoCaption").textContent = chip.title;
+      $("rhoPayoff").innerHTML = payoffTable(month.downside);
+    }
   });
+function payoffTable(d) {
+  const stat = (label, fn) => '<tr><th scope="row">' + label + "</th><td>" +
+    fn(d.IEF) + "</td><td>" + fn(d.GLD) + "</td></tr>";
+  return '<table class="study-comparison"><caption>Downside results</caption><thead><tr><th>Measure</th><th>IEF</th><th>GLD</th></tr></thead><tbody>' +
+    stat("Downside beta · " + d.down_sessions + " days", a => signedRho(a.beta)) +
+    stat("Mean return · worst " + d.worst_sessions + " SPY days", a => signedRho(a.worst_mean_pct) + "%") +
+    stat("Beat cash · down months", a => d.down_months ?
+      (100 * a.cash_wins / d.down_months).toFixed(1) + "% (" + a.cash_wins + "/" + d.down_months + ")" : "—") +
+    "</tbody></table>" + para(d.matched_months + " of 12 completed months matched. A dash means insufficient data.");
+}
 function triangleInspection() {
   const g = shownTriangle(),
     m = g?.metrics,
     proof = triangleData?.verification;
   const status = para(
     (g?.stale ? "STALE · " + g.stale_days + " sessions behind · " : "") +
-      triangleStatus(g, false) +
+      triangleStatus(g) +
       (g ? " · " + g.as_of_live : ""),
   );
   const summary = para(
-    "Measures whether intermediate Treasuries (IEF) and gold (GLD) have moved opposite or alongside U.S. equities (SPY) over the trailing 63 trading days. Stocks and bonds can move in opposite directions during deflationary shocks, as in 2020, and together during inflation or rate shocks, as in 2022. Observational context only. Engine v4.6.5 remains frozen.",
+    "Each pair uses the same 64 aligned daily simple returns from 65 adjusted closes. Pearson correlations below −0.15 indicate opposite movement. From −0.15 to below +0.15 the link is weak. A negative correlation alone does not establish downside protection.",
+  ) + para(
+    "Downside beta is the regression slope on days SPY fell. The worst decile uses the seven lowest SPY returns, rounding up. Cash comparisons use matched month-ends when SPY fell, against compounded 13-week bill returns net of 0.37% per year. All measures have 0% allocation weight.",
   );
-  const table =
-    '<table class="study-comparison"><caption>Reading the two correlations</caption><thead><tr><th>State</th><th>SPY–IEF</th><th>SPY–GLD</th></tr></thead><tbody>' +
-    [
-      ["Bonds Diversifying", "&lt; −0.15", "Any"],
-      ["Bonds Co-Moving · Gold Low-Corr", "≥ −0.15", "&lt; +0.15"],
-      ["Hedges Co-Moving w/ Stocks", "≥ −0.15", "≥ +0.15"],
-    ]
-      .map(
-        ([label, bond, gold]) =>
-          '<tr><th scope="row">' +
-          label +
-          "</th><td>" +
-          bond +
-          "</td><td>" +
-          gold +
-          "</td></tr>",
-      )
-      .join("") +
-    "</tbody></table>";
+  const table = g ? payoffTable(g.downside) : "";
   const delta = g
     ? "<h3>Δ vs. 63d ago</h3>" +
       row(
@@ -277,23 +272,23 @@ function triangleInspection() {
         signedRho(m.corr_spy_gld_63d) +
           " · Δ " +
           signedRho(m.delta_spy_gld_vs_63d_ago),
-      )
+      ) + row("IEF vs. GLD", signedRho(m.corr_ief_gld_63d) +
+        " · Δ " + signedRho(m.delta_ief_gld_vs_63d_ago))
     : "";
   const locked = g?.month_end_state
     ? row(
         "Month-End: " + g.as_of_month_end,
-        triangleNames[g.month_end_state][0],
+        triangleNames[g.month_end_state],
       )
     : "";
   const overview =
     status +
     (g
       ? triangleBars(g) +
-        row(
-          "Treasuries",
-          m.corr_spy_ief_63d < -0.15 ? "Offsetting" : "Co-Moving",
-        ) +
-        row("Gold", m.corr_spy_gld_63d < 0.15 ? "Low-Corr" : "Co-Moving") +
+        row("Bonds vs. stocks", movement(m.corr_spy_ief_63d)) +
+        row("Gold vs. stocks", movement(m.corr_spy_gld_63d)) +
+        row("Bonds vs. gold", movement(m.corr_ief_gld_63d)) +
+        table +
         locked +
         para(
           "Adjusted closes from " +
@@ -306,15 +301,14 @@ function triangleInspection() {
                 : "Single-source reading."),
         )
       : "") +
-    para(
-      "Each bar runs from −1 to +1, with zero in the center. The 63-session span uses 64 aligned daily simple returns from 65 completed NYSE closes. The calculation uses Pearson correlation before rounding. This gauge has 0% allocation authority.",
-    );
+    summary;
   const research =
     status +
-    summary +
+    (g ? triangleBars(g) : "") +
+    table +
     delta +
     locked +
-    table +
+    summary +
     "<h3>Completed month-ends</h3>" +
     triangleHistory(g) +
     '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal extracted from the CB+CA117 correlation triangle. The wrapper strategy is excluded from the dashboard (0.85 correlation to 2SC, 2022 return −18.4%, p = 0.800 vs. 2SC, Holm p = 1.000).</p></aside>';

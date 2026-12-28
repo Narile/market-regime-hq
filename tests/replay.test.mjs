@@ -261,3 +261,15 @@ test("The EOD replay cache can advance, correct and reject a regressing close wi
   assert.deepEqual(await api.verifyLedger(env.DB), before);
   assert.equal(db.prepare("select count(*) n from replay510").get().n, 1);
 });
+
+test("Reproduce the audit's concurrent breadth and fast-crash observations without changing the allocation", () => {
+  const ratios = json("seed/options-inversions.json");
+  const cross = Function("positive", read("worker/curve-rules.js","utf8") + ";return curveCross")(n=>n>0);
+  const historical = Object.entries(ratios).map(([d, ratio]) =>
+    [replay.snapshot(d, "base_me"), ratio]);
+  const fast = historical.filter(([v, r]) => cross(r, v.result.lights) === "FAST_CRASH");
+  assert.equal(fast.length, 216);
+  const overlap = fast.filter(([v]) => v.breadth !== null && v.breadth <= 1);
+  assert.equal(overlap.length, 95);
+  assert.equal(overlap.find(([v])=>v.day==="2026-03-23")[1].toFixed(3),"1.002");
+});

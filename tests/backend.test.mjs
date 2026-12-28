@@ -439,7 +439,17 @@ test("A5 inclusive near-tie requests independent quotes only on decision days", 
     }),
     /Independent confirmation pending/,
   );
-  for (const patch of [{ spy: 99.99 }, { hyg: 0.01 }, { epPct: 0 }])
+  for (const [patch, flag] of [
+    [{epPct: 0, epPassCount: 0}, "discrepancy"],
+    [{epPct: null, epPassCount: null}, "unavailable"],
+    [{epPct: 0, epPassCount: 127}, "unavailable"]
+  ]) {
+    await api.confirmPrices(s, {}, true, async (d, x) =>
+      api.compareLights(x, { ...x, ...patch }, "source B"));
+    assert.equal(s.diagnostics.cross_check.status, "verified");
+    assert.equal(s.diagnostics.cross_check.comparison_status, flag);
+  }
+  for (const patch of [{ spy: 99.99 }, { hyg: 0.01 }])
     await assert.rejects(
       api.confirmPrices(s, {}, true, async (d, x) =>
         api.compareLights(x, { ...x, ...patch }, "source B"),

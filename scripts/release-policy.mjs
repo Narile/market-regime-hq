@@ -20,8 +20,8 @@ export function verifyCore(spec, read = readFileSync) {
     lock.governanceAndVectors,
     "Allocation policy or validation fixtures changed",
   );
-  // Only the v6.3 input guards, skipped-month recovery and alert filters
-  // have an approved delta. Check both the complete reviewed files and
+  // v6.3 safety fixes and the v6.4.1 provider comparison have scoped deltas.
+  // Check both the complete reviewed files and
   // the original digests. The frozen model itself has no exceptions.
   const safety = json("evidence/safety-v63.json");
   const approved = [
@@ -30,6 +30,10 @@ export function verifyCore(spec, read = readFileSync) {
     "worker/operations.js",
   ];
   assert.deepEqual(Object.keys(safety), approved);
+  const comparison = json("evidence/verification-v641.json");
+  assert.deepEqual(Object.keys(comparison), ["worker/providers.js"]);
+  Object.assign(safety, comparison);
+  approved.push("worker/providers.js");
   for (const [file, digest] of Object.entries(lock.files)) {
     const guard = approved.includes(file) && safety[file];
     if (guard)

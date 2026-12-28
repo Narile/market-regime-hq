@@ -11,83 +11,305 @@
     "metrics": {
       "corr_spy_ief_63d": -0.40966379386428187,
       "corr_spy_gld_63d": 0.4911283516309164,
+      "corr_ief_gld_63d": 0.0323155244893246,
+      "delta_ief_gld_vs_63d_ago": -0.3489020777343726,
       "delta_spy_ief_vs_63d_ago": -0.8784077748272358,
       "delta_spy_gld_vs_63d_ago": 0.1970174107891836
     },
-    "live_state": "BOND_HEDGE",
-    "month_end_state": "BOND_HEDGE",
+    "downside": {
+      "down_sessions": 32,
+      "worst_sessions": 7,
+      "matched_months": 12,
+      "down_months": 6,
+      "IEF": {
+        "beta": -0.17744991444107652,
+        "worst_mean_pct": 0.432222912387452,
+        "cash_wins": 2
+      },
+      "GLD": {
+        "beta": 0.3750955096483217,
+        "worst_mean_pct": -1.6779571513681208,
+        "cash_wins": 1
+      }
+    },
+    "live_state": "BOND_INVERSE",
+    "month_end_state": "BOND_INVERSE",
     "last_12_month_ends": [
       {
         "month": "2025-12",
-        "state": "CO_MOVE",
+        "state": "WEAK_LINK",
         "corr_spy_ief": -0.11375971605744394,
-        "corr_spy_gld": 0.1721619722412154
+        "corr_spy_gld": 0.1721619722412154,
+        "corr_ief_gld": -0.04277420913974886,
+        "downside": {
+          "down_sessions": 27,
+          "worst_sessions": 7,
+          "matched_months": 7,
+          "down_months": 0,
+          "IEF": {
+            "beta": -0.1253773974074364,
+            "worst_mean_pct": 0.037375583936236814,
+            "cash_wins": 0
+          },
+          "GLD": {
+            "beta": -0.6343417533207405,
+            "worst_mean_pct": 0.2575523421405666,
+            "cash_wins": 0
+          }
+        }
       },
       {
         "month": "2026-01",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.17683396153406328,
-        "corr_spy_gld": 0.17560761671099315
+        "corr_spy_gld": 0.17560761671099315,
+        "corr_ief_gld": -0.04977998061043729,
+        "downside": {
+          "down_sessions": 28,
+          "worst_sessions": 7,
+          "matched_months": 8,
+          "down_months": 0,
+          "IEF": {
+            "beta": 0.012600240140668961,
+            "worst_mean_pct": -0.10821162170289676,
+            "cash_wins": 0
+          },
+          "GLD": {
+            "beta": -0.7798597931689122,
+            "worst_mean_pct": 0.6538162954348364,
+            "cash_wins": 0
+          }
+        }
       },
       {
         "month": "2026-02",
-        "state": "GOLD_HEDGE",
+        "state": "WEAK_LINK",
         "corr_spy_ief": -0.05843147891766756,
-        "corr_spy_gld": 0.11397449096263407
+        "corr_spy_gld": 0.11397449096263407,
+        "corr_ief_gld": -0.07453018544569134,
+        "downside": {
+          "down_sessions": 30,
+          "worst_sessions": 7,
+          "matched_months": 9,
+          "down_months": 1,
+          "IEF": {
+            "beta": -0.10008473824741154,
+            "worst_mean_pct": 0.13825119959462046,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": -0.5780099719821296,
+            "worst_mean_pct": 1.160880370064596,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-03",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.24769557149750762,
-        "corr_spy_gld": 0.2594746095682674
+        "corr_spy_gld": 0.2594746095682674,
+        "corr_ief_gld": 0.15116558959873821,
+        "downside": {
+          "down_sessions": 36,
+          "worst_sessions": 7,
+          "matched_months": 10,
+          "down_months": 2,
+          "IEF": {
+            "beta": 0.10885230418761448,
+            "worst_mean_pct": -0.32265382543206844,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 0.06837911748872903,
+            "worst_mean_pct": -1.1605834304681473,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-04",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.2725139040338281,
-        "corr_spy_gld": 0.33124483130329263
+        "corr_spy_gld": 0.33124483130329263,
+        "corr_ief_gld": 0.2567636805551398,
+        "downside": {
+          "down_sessions": 32,
+          "worst_sessions": 7,
+          "matched_months": 11,
+          "down_months": 2,
+          "IEF": {
+            "beta": 0.05792206669924298,
+            "worst_mean_pct": -0.27494633271573554,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 0.3194998603598334,
+            "worst_mean_pct": -1.4749216701526133,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-05",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.6020415329797807,
-        "corr_spy_gld": 0.5299262028590701
+        "corr_spy_gld": 0.5299262028590701,
+        "corr_ief_gld": 0.5161798055011222,
+        "downside": {
+          "down_sessions": 28,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 2,
+          "IEF": {
+            "beta": 0.2189205401892867,
+            "worst_mean_pct": -0.4761923689069982,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 0.5793059224188178,
+            "worst_mean_pct": -1.3105233757144892,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-06",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.4789821180199727,
-        "corr_spy_gld": 0.736042665768747
+        "corr_spy_gld": 0.736042665768747,
+        "corr_ief_gld": 0.4954247615417571,
+        "downside": {
+          "down_sessions": 24,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 3,
+          "IEF": {
+            "beta": 0.18771241114099899,
+            "worst_mean_pct": -0.2608120315096051,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 1.2352349566091836,
+            "worst_mean_pct": -2.0207355619691025,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-07",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.5138841063214925,
-        "corr_spy_gld": 0.635489930931303
+        "corr_spy_gld": 0.635489930931303,
+        "corr_ief_gld": 0.44890805234290987,
+        "downside": {
+          "down_sessions": 28,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 3,
+          "IEF": {
+            "beta": 0.1664255358476865,
+            "worst_mean_pct": -0.3585114034974255,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 1.225574671877657,
+            "worst_mean_pct": -2.2607290939946516,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-08",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.4332728040550856,
-        "corr_spy_gld": 0.46989554886124596
+        "corr_spy_gld": 0.46989554886124596,
+        "corr_ief_gld": 0.3107837398858479,
+        "downside": {
+          "down_sessions": 32,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 3,
+          "IEF": {
+            "beta": 0.12094098775399528,
+            "worst_mean_pct": -0.22655247209024268,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 1.495717824879996,
+            "worst_mean_pct": -1.793964508522567,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-09",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.551782795676707,
-        "corr_spy_gld": 0.3853577187251228
+        "corr_spy_gld": 0.3853577187251228,
+        "corr_ief_gld": 0.4154993086883343,
+        "downside": {
+          "down_sessions": 36,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 4,
+          "IEF": {
+            "beta": 0.1556301276377129,
+            "worst_mean_pct": -0.41624122381412626,
+            "cash_wins": 1
+          },
+          "GLD": {
+            "beta": 1.6963858737056081,
+            "worst_mean_pct": -1.2301386713510105,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-10",
         "state": "CO_MOVE",
         "corr_spy_ief": 0.1896470460930399,
-        "corr_spy_gld": 0.47258500367283496
+        "corr_spy_gld": 0.47258500367283496,
+        "corr_ief_gld": 0.18721783836992392,
+        "downside": {
+          "down_sessions": 35,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 5,
+          "IEF": {
+            "beta": -0.3122754591576866,
+            "worst_mean_pct": -0.013136349549080554,
+            "cash_wins": 2
+          },
+          "GLD": {
+            "beta": 2.1570842738126865,
+            "worst_mean_pct": -1.880130736767541,
+            "cash_wins": 1
+          }
+        }
       },
       {
         "month": "2026-11",
-        "state": "BOND_HEDGE",
+        "state": "BOND_INVERSE",
         "corr_spy_ief": -0.1562829469365264,
-        "corr_spy_gld": 0.5515445687713582
+        "corr_spy_gld": 0.5515445687713582,
+        "corr_ief_gld": 0.1355723826900797,
+        "downside": {
+          "down_sessions": 37,
+          "worst_sessions": 7,
+          "matched_months": 12,
+          "down_months": 6,
+          "IEF": {
+            "beta": -0.20872595234226957,
+            "worst_mean_pct": 0.47872452790072156,
+            "cash_wins": 2
+          },
+          "GLD": {
+            "beta": 0.2861511460939535,
+            "worst_mean_pct": -1.6594937017554674,
+            "cash_wins": 1
+          }
+        }
       }
     ]
   },

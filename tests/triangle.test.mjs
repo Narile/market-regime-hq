@@ -29,14 +29,14 @@ const providers = (m) => ({
 });
 const near = (a, b) => assert(Math.abs(a - b) < 1e-12, a + " vs " + b);
 // Independent raw-moments reference over exactly the 64 return dates.
-function reference(prices, symbol, t) {
+function reference(prices, symbol, t, base = "SPY") {
   const r = (k) =>
     Array.from(
       { length: 64 },
       (_, j) =>
         prices[k].get(dates[t - 63 + j]) / prices[k].get(dates[t - 64 + j]) - 1,
     );
-  const a = r("SPY"),
+  const a = r(base),
     b = r(symbol),
     sum = (x) => x.reduce((s, v) => s + v, 0);
   const cov = (x, y) => 64 * sum(x.map((v, j) => v * y[j])) - sum(x) * sum(y);
@@ -46,6 +46,7 @@ test("aligned simple returns include both endpoints, 63-session deltas, no looka
   const m = market("2027-01-04");
   const result = api.triangleResult(m, day),
     v = result.metrics;
+  near(v.corr_ief_gld_63d, reference(m, "GLD", i, "IEF"));
   for (const k of ["IEF", "GLD"]) {
     const n = reference(m, k, i);
     near(v["corr_spy_" + k.toLowerCase() + "_63d"], n);
@@ -73,10 +74,12 @@ test("aligned simple returns include both endpoints, 63-session deltas, no looka
 });
 test("the unrounded negative cutoff is strict and the positive cutoff is inclusive", () => {
   for (const [a, b, expected] of [
-    [-0.1500001, 1, "BOND_HEDGE"],
-    [-0.15, 0.1499999, "GOLD_HEDGE"],
-    [-0.15, 0.15, "CO_MOVE"],
-    [0, 0, "GOLD_HEDGE"],
+    [-0.1500001, 1, "BOND_INVERSE"],
+    [-0.15, 0.1499999, "WEAK_LINK"],
+    [-0.15, 0.15, "WEAK_LINK"],
+    [0, 0, "WEAK_LINK"],
+    [0.2, -0.2, "GOLD_INVERSE"],
+    [-0.9, -0.18, "BOTH_INVERSE"],
     [0.5, 0.15, "CO_MOVE"],
   ])
     assert.equal(api.triangleState(a, b), expected);
@@ -151,6 +154,17 @@ test("two-session gold or Treasury lag freezes only the observation, no decision
     const initial = (await (await send("/api/corr-triangle")).json())
       .corr_triangle;
     assert.equal(initial.allocation_authority_pct, 0);
+    const feb = initial.last_12_month_ends.find(h => h.month === "2026-02");
+    assert.equal(feb.state, "WEAK_LINK");
+    assert.equal(feb.corr_spy_ief.toFixed(3), "-0.058");
+    assert.equal(feb.corr_spy_gld.toFixed(3), "0.114");
+    near(initial.metrics.corr_ief_gld_63d, 0.032315524489326425);
+    const {down_sessions, worst_sessions, matched_months, down_months, IEF, GLD} = initial.downside;
+    assert.deepEqual([down_sessions,worst_sessions,matched_months,down_months,IEF.cash_wins,GLD.cash_wins], [32,7,12,6,2,1]);
+    near(IEF.beta, -0.17744991444107652);
+    near(GLD.beta, 0.3750955096483217);
+    near(IEF.worst_mean_pct, 0.432222912387452);
+    near(GLD.worst_mean_pct, -1.6779571513681208);
     assert.equal(initial.as_of_live, "2026-12-24");
     const m = market();
     m[symbol].delete(day);

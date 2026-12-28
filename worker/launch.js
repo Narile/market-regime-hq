@@ -14,7 +14,7 @@ function observedPrint(symbol, rows, day, at) {
     close: q.close,
     adjClose: q.adj,
   };
-  if (symbol === "SPY") return { ...print, ...trend(rows, i) };
+  if (symbol === "SPY") return { ...print, ...verificationTrend(rows, i) };
   const start = dates[i - 63],
     prior = rows.get(start);
   ensure(positive(prior?.adj));
@@ -36,6 +36,9 @@ function nearTieEvidence(snap, q) {
     slot: q.slot,
     yahoo: snap.diagnostics.yahoo_prints,
     tiingo: q.tiingoPrints,
+    comparison_status: comparisonEvidenceStatus(snap.inputs, {
+      yahoo: snap.diagnostics.yahoo_prints, tiingo: q.tiingoPrints,
+    }),
   };
 }
 function verifyTie(snap, evidence, now) {
@@ -62,15 +65,7 @@ function verifyTie(snap, evidence, now) {
         missing,
       );
       if (symbol === "SPY")
-        ensure(
-          p.spy === p.close &&
-            positive(p.sma) &&
-            Number.isInteger(p.epPassCount) &&
-            p.epPassCount >= 0 &&
-            p.epPassCount <= 126 &&
-            p.epPct === (100 * p.epPassCount) / 126,
-          missing,
-        );
+        ensure(p.spy === p.close && positive(p.sma), missing);
       else
         ensure(
           p.start === dates[indexByDay.get(day) - 63] &&
@@ -84,7 +79,6 @@ function verifyTie(snap, evidence, now) {
     const raw = {
       spy: SPY.close,
       sma: SPY.sma,
-      epPct: SPY.epPct,
       hyg: HYG.return_pct,
       lqd: LQD.return_pct,
     };
@@ -102,7 +96,7 @@ function verifyTie(snap, evidence, now) {
       source,
       trend_diff: percentChange(raw.spy, raw.sma),
       credit_spread: adjustedSpread(raw.hyg, raw.lqd),
-      epPct: raw.epPct,
+      epPct: SPY.epPct,
     });
   }
   const [primary, secondary] = readings;
@@ -112,8 +106,7 @@ function verifyTie(snap, evidence, now) {
     (isME(day) &&
       dailyState(s).results.base_me.near_tie &&
       (primary.trend_diff >= 0 !== secondary.trend_diff >= 0 ||
-        primary.credit_spread > 0 !== secondary.credit_spread > 0 ||
-        primary.epPct >= 20 !== secondary.epPct >= 20))
+        primary.credit_spread > 0 !== secondary.credit_spread > 0))
   )
     throw Object.assign(new Error(mismatchMessage), {
       code: "POLARITY",

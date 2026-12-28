@@ -136,6 +136,8 @@ function allocation() {
       : "Model target at this close";
   tag("sifDecided", dateText(decided));
   $("sifDecided").dateTime = decided || "";
+  tag("decisionEra", decisionEra(decided));
+  tag("pendingEra", decisionEra(day === review && day));
   tag(
     "targetCaveat",
     "Effective " + dateText(effective) + " · Execution not verified in HQ",
@@ -258,6 +260,9 @@ function changesAtClose() {
 }
 function contextCards() {
   const { inputs: s, result: r, breadth: b, hasVol, hasRate, day } = view;
+  const ratio = replayInversions[day];
+  const base = ep() ? replay.snapshot(day, "base_me") : view;
+  showObservationConflict(b, ratio, curveCross(ratio, base.result.lights));
   const c = client();
   const cell = (id, key, status, line, tone = "sky") => {
     $(id).innerHTML =
@@ -282,7 +287,7 @@ function contextCards() {
           RED: "Unfavorable conditions",
           GREEN: "Favorable conditions",
         }[r.tier]
-      : "Tier " + r.range.join("–") + " · " + r.rawCtx + "/30 pts",
+      : scoreAttribution(r),
     hasRate ? r.tier.toLowerCase() : "sky",
   );
   cell(
@@ -306,7 +311,7 @@ function contextCards() {
     "move",
     "move",
     hasVol ? vol : null,
-    (r.move_status === T11_NEUTRALIZED ? "Offset by rates · " : "") +
+    (active ? volatilityPhase(r,c) + " · " : "") +
       (c
         ? danger
           ? "Both volatility measures elevated"
@@ -353,7 +358,7 @@ function explain(key) {
       share == null
         ? "No complete prior month-end decision is available."
         : "Decided " +
-          dateText(decided) +
+          dateText(decided) + " · " + decisionEra(decided) +
           " · Effective " +
           dateText(effective) +
           " at the close. This is a model target for the 20% volatility-sensitive cohort. Actual trades are unverified.",
@@ -385,7 +390,7 @@ function explain(key) {
           r.span +
           ") = " +
           r.score +
-          ". The score describes the climate within the two-signal tier."
+          ". The score has no independent allocation vote."
         : "The rate window is incomplete.",
     ],
     calendar: [

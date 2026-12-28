@@ -295,10 +295,10 @@ function committeeText(s, plain = false) {
       " · " +
       allocationWords(s.share, plain) +
       " · Decided " +
-      briefDate(s.decided),
+      briefDate(s.decided) + (s.decided ? " · " + decisionEra(s.decided) : ""),
     ...(s.pending
       ? [
-          "Pending target · " +
+          decisionEra(s.pending.day) + " · Pending target · " +
             allocationWords(s.pending.share, plain) +
             " · " +
             briefDate(s.due),

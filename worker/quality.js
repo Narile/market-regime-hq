@@ -131,9 +131,37 @@ function assessReading(b, now, previous = null) {
   assessments.set(b, scope);
   return b;
 }
-function displayBundle(b) {
-  const q = assessments.get(b);
-  if (!q) return b;
+// Secondary count checks never participate in the two Base gates.
+function comparisonCheck(primary, secondary) {
+  const valid = p => Number.isInteger(p?.epPassCount) && p.epPassCount >= 0 &&
+    p.epPassCount <= 126 && p.epPct === (100 * p.epPassCount) / 126;
+  if (!valid(primary) || !valid(secondary)) return "unavailable";
+  return (primary.epPassCount >= 26) === (secondary.epPassCount >= 26)
+    ? "verified" : "discrepancy";
+}
+function comparisonEvidenceStatus(primary, proof) {
+  const yahoo = proof.yahoo?.SPY;
+  if (!yahoo || yahoo.epPassCount !== primary.epPassCount ||
+      yahoo.epPct !== primary.epPct) return "unavailable";
+  return comparisonCheck(primary, proof.tiingo?.SPY);
+}
+function comparisonHealth(b, eod) {
+  const flags = [b.diagnostics.cross_check?.comparison_status];
+  const proof = b.diagnostics.near_tie_quotes;
+  if (proof) flags.push(comparisonEvidenceStatus(b.inputs, proof));
+  if (eod?.day === b.day && b.locked && eod.tiingoPrints) {
+    const print = eod.tiingoPrints.SPY;
+    flags.push(print?.day === b.day && print.source === "Tiingo EOD"
+      ? comparisonCheck(b.inputs, print) : "unavailable");
+  }
+  return ["discrepancy", "unavailable", "verified"].find(v => flags.includes(v)) || "not checked";
+}
+function displayBundle(b, eod) {
+  const assessment = assessments.get(b);
+  if (!assessment) return b;
+  const comparison = comparisonHealth(b, eod);
+  const q = {...assessment, comparison,
+    shadow: assessment.shadow || ["discrepancy", "unavailable"].includes(comparison)};
   const inputs = { ...b.inputs },
     results = {};
   if (q.rate) inputs.y10 = inputs.t65 = null;

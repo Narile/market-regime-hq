@@ -338,7 +338,9 @@ async function run() {
         "Next eligible review",
       ])
         assert(copied.includes(key));
-      assert.doesNotMatch(copied, /@|account number|CAGR|backtest/i);
+      const era = " · Decided Nov 30, 2026 · Reconstructed Backtest";
+      assert(copied.includes(era));
+      assert.doesNotMatch(copied.replace(era,""), /@|account number|CAGR|backtest/i);
       press(dialog, "Escape");
       done(19, "Frozen export across refresh, full fields");
       d.querySelector('[data-proof="credit"]').click();

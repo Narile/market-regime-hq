@@ -1,8 +1,5 @@
 // Independent observation. No allocation, model or ledger dependencies.
 const triangleSymbols = ["SPY", "IEF", "GLD"];
-function triangleState(bonds, gold) {
-  return bonds < -0.15 ? "BOND_HEDGE" : gold < 0.15 ? "GOLD_HEDGE" : "CO_MOVE";
-}
 function trianglePearson(a, b) {
   if (
     a.length !== 64 ||
@@ -29,7 +26,52 @@ function trianglePearson(a, b) {
 }
 // t-64 ... t are 65 *consecutive* closes. Do not fill or compact gaps.
 // Reuse returns by trading date across overlapping windows in one read.
-function triangleWindows(series) {
+function triangleWindows(series, book = stressSeed) {
+  const cash = new Map(book.dates.map((d, j) => [d, book.cash[j]]));
+  const intervals = new Map();
+  // Use the same vendor, month pairs and net cash series for both assets.
+  function month(from, to) {
+    if (intervals.has(to)) return intervals.get(to);
+    const returns = [];
+    for (const ticker of triangleSymbols) {
+      const a = series[ticker].get(from), b = series[ticker].get(to);
+      if (!positive(a) || !positive(b)) return null;
+      returns.push(b / a - 1);
+    }
+    let wealth = 1;
+    for (let j = indexByDay.get(from) + 1; j <= indexByDay.get(to); j++) {
+      const rate = cash.get(dates[j]);
+      if (!Number.isFinite(rate)) return null;
+      wealth *= 1 + rate;
+    }
+    const value = {returns, cash: wealth - 1};
+    intervals.set(to, value);
+    return value;
+  }
+  function downside(bars, end) {
+    const spy = bars[0], order = spy.map((_, i) => i).sort((a, b) => spy[a] - spy[b]);
+    const down = order.filter((i) => spy[i] < 0);
+    const worst = order.slice(0, Math.ceil(spy.length * 0.1));
+    const closes = monthEnds.filter((d) => d <= dates[end]).slice(-13);
+    const months = closes.slice(1).map((to, j) => month(closes[j], to)).filter(Boolean);
+    const losses = months.filter((m) => m.returns[0] < 0);
+    const mean = (x, ids) => ids.reduce((a, i) => a + x[i], 0) / ids.length;
+    function asset(k) {
+      const y = bars[k];
+      let beta = null;
+      if (down.length > 1 && down.some((i) => spy[i] !== spy[down[0]])) {
+        const x0 = mean(spy, down), y0 = mean(y, down);
+        const cov = down.reduce((s, i) => s + (spy[i] - x0) * (y[i] - y0), 0);
+        const variance = down.reduce((s, i) => s + (spy[i] - x0) ** 2, 0);
+        if (Number.isFinite(cov / variance)) beta = cov / variance;
+      }
+      return {beta, worst_mean_pct: 100 * mean(y, worst),
+        cash_wins: losses.filter((m) => m.returns[k] > m.cash).length};
+    }
+    return {down_sessions: down.length, worst_sessions: worst.length,
+      matched_months: months.length, down_months: losses.length,
+      IEF: asset(1), GLD: asset(2)};
+  }
   const cache = triangleSymbols.map(() => new Map());
   return function at(end) {
     if (end < 64 || !dates[end] || dates[end - 64] < "2004-11-18") return null;
@@ -45,12 +87,15 @@ function triangleWindows(series) {
         bars[k].push(cache[k].get(i));
       }
     const bonds = trianglePearson(bars[0], bars[1]),
-      gold = trianglePearson(bars[0], bars[2]);
-    if (bonds == null || gold == null) return { error: true };
+      gold = trianglePearson(bars[0], bars[2]),
+      pair = trianglePearson(bars[1], bars[2]);
+    if (bonds == null || gold == null || pair == null) return { error: true };
     return {
       state: triangleState(bonds, gold),
       corr_spy_ief: bonds,
       corr_spy_gld: gold,
+      corr_ief_gld: pair,
+      downside: downside(bars, end),
     };
   };
 }
@@ -70,7 +115,7 @@ function ageTriangle(g, day, lag = 0) {
   const stale = stale_days >= 2;
   return { ...g, stale_days, stale, status: stale ? "stale" : g.status };
 }
-function triangleResult(series, day, prior = null) {
+function triangleResult(series, day, prior = null, book = stressSeed) {
   const end = indexByDay.get(day);
   if (end === undefined) return null;
   const lags = triangleSymbols.map((k) => growthLag(series[k], day));
@@ -79,7 +124,7 @@ function triangleResult(series, day, prior = null) {
   if (lags.includes(null) || (lag > 0 && saved)) return saved;
   const t = end - lag,
     live = dates[t],
-    at = triangleWindows(series);
+    at = triangleWindows(series, book);
   const now = at(t);
   if (!now) return null;
   const previous = at(t - 63);
@@ -111,9 +156,12 @@ function triangleResult(series, day, prior = null) {
       metrics: {
         corr_spy_ief_63d: now.corr_spy_ief ?? null,
         corr_spy_gld_63d: now.corr_spy_gld ?? null,
+        corr_ief_gld_63d: now.corr_ief_gld ?? null,
+        delta_ief_gld_vs_63d_ago: delta("corr_ief_gld"),
         delta_spy_ief_vs_63d_ago: delta("corr_spy_ief"),
         delta_spy_gld_vs_63d_ago: delta("corr_spy_gld"),
       },
+      downside: now.downside ?? null,
       live_state: now.state ?? null,
       month_end_state: history.at(-1)?.state ?? null,
       last_12_month_ends: history,
@@ -152,7 +200,12 @@ async function triangleReading(
       )
       .bind(day)
       .first();
-    if (row?.payload) saved = triangleEnvelope(JSON.parse(row.payload), day);
+    if (row?.payload) {
+      const cached = JSON.parse(row.payload);
+      // An older two-leg cache cannot establish the third correlation.
+      if ("corr_ief_gld_63d" in (cached.corr_triangle?.metrics ?? {}))
+        saved = triangleEnvelope(cached, day);
+    }
     const current = row?.day === day;
     const claim =
       !!env.TIINGO_API_KEY &&
@@ -216,7 +269,8 @@ async function triangleReading(
         },
       };
     } else {
-      const reading = triangleResult(checked ? tiingo : yahoo, day, g);
+      const {book} = await readStressBook(db).catch(() => ({book: stressSeed}));
+      const reading = triangleResult(checked ? tiingo : yahoo, day, g, book);
       if (
         reading &&
         reading.as_of_live === day &&

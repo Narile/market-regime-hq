@@ -46,7 +46,8 @@ async function liveStudy(db,through) {
   // month-end decision. A corrected but unverified replacement stays out.
   const q=await db.prepare(`
     SELECT a.*, b.reading_date_et AS day, b.mode AS model,
-           b.projected_share_pct AS target
+           b.projected_share_pct AS target,
+           json_extract(b.snapshot,'$.diagnostics.cross_check.comparison_status') AS comparison_status
     FROM book45 b INNER JOIN journal465 a ON a.core_id=b.row_id
     WHERE b.decision=1 AND b.reading_date_et BETWEEN '2027-01-01' AND ?
       AND b.reading_date_et<'2028-01-01'
@@ -60,6 +61,12 @@ async function liveStudy(db,through) {
     if(row.audit_id>=seal.rows)return null;
     const r=recordOf(row), day=r.reading_date_et;
     if(!isME(day)||day!==row.day||r.mode!==row.model||r.projected_share_pct!==row.target||r.coreRowId!==row.core_id)return null;
+    if (["unavailable","discrepancy"].includes(row.comparison_status)) continue;
+    if (r.near_tie_quotes) {
+      const proof = JSON.parse(r.near_tie_quotes);
+      if (["unavailable", "discrepancy"].includes(proof.comparison_status) ||
+          comparisonCheck(proof.yahoo?.SPY, proof.tiingo?.SPY) !== "verified") continue;
+    }
     const entry=pairs.get(day)||{};
     entry[r.mode]=r;
     pairs.set(day,entry);

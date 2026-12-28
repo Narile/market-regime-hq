@@ -7,13 +7,14 @@ const day = data("seed/close.json").day;
 const { triangleResult, trianglePair } = Function(
   "spec",
   "sessions",
+  "stressSeed",
   read("worker/model.js") +
     "\nconst positive=n=>Number.isFinite(n)&&n>0;\n" +
     read("worker/growth.js") +
     "\n" +
-    read("worker/triangle.js") +
+    read("worker/triangle-rules.js") + "\n" + read("worker/triangle.js") +
     "\nreturn {triangleResult,trianglePair};",
-)(data("seed/spec.json"), data("seed/sessions.json"));
+)(data("seed/spec.json"), data("seed/sessions.json"), data("seed/stress_daily_v465.json"));
 const load = (v) =>
   Object.fromEntries(
     ["SPY", "IEF", "GLD"].map((k) => [

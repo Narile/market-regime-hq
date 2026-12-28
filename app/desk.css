@@ -1804,12 +1804,12 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 .rho-line,.rho-dates,#rhoCaption {font-variant-numeric:tabular-nums}
 .rho-line {
   display:grid;
-  grid-template-columns:auto minmax(34px,1fr) 3.5em;
+  grid-template-columns:auto minmax(24px,1fr) max-content;
   align-items:center;
   gap:8px;
   line-height:1.6;
 }
-.rho-line b {text-align:right;font-weight:600;color:var(--ink)}
+.rho-line b {white-space:nowrap;text-align:right;font-weight:600;color:var(--ink)}
 .rho-track {position:relative;background:var(--line);height:5px;border-radius:4px}
 .rho-track:after {content:"";position:absolute;left:50%;top:-3px;height:11px;width:1px;background:var(--muted)}
 .rho-track i {position:absolute;background:var(--sky);height:100%;border-radius:3px}
@@ -1817,7 +1817,7 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 .rho-dates span {white-space:nowrap}
 .rho-months {
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(162px,100%),1fr));
   gap:4px;
 }
 .rho-months button {display:grid;place-items:center;gap:3px;background:transparent;color:var(--muted);padding:5px 0;border:1px solid transparent;border-radius:8px;font-size:.78rem}
@@ -1876,3 +1876,35 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
 @media screen and (max-width:374px) {
   #workspace .context-zone #slope .signal-head .pill {max-width:112px}
 }
+
+/* Distinguish the decision's origin from the day being viewed. */
+#workspace .decision-era:not(:empty) {
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  margin-top:6px;
+  color:var(--muted);
+  border:1px solid var(--line);
+  border-radius:7px;
+  padding:3px 7px;
+  font-size:.75rem;
+  font-weight:560;
+  line-height:1.35;
+  white-space:normal;
+}
+#workspace #observationConflict:not([hidden]) {
+  grid-column:1/-1;
+  margin:0 0 10px;
+  padding:11px 14px;
+  border:1px solid var(--line);
+  border-left:3px solid var(--amber);
+  border-radius:10px;
+  background:var(--tile);
+  color:var(--ink);
+  font-size:.89rem;
+  line-height:1.45;
+  font-weight:600;
+}
+#workspace .context-zone #audit .signal-data { font-variant-numeric:tabular-nums; }
+#workspace .context-zone #triangle .rho-line {font-size:.95em}
+.rho-months .pill {white-space:normal;text-align:center}

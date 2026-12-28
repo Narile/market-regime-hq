@@ -23,7 +23,7 @@ function summariseEvents(group){
     `<small>${pairs.length} complete · ${group.length-pairs.length} pending · ${ties} tied</small>`;
 }
 function eventLink(d){
-  return `<a class="event-link" href="/history?date=${d.day}&amp;mode=quant&amp;theme=${root.dataset.theme}">${date(d.day)}</a>`;
+  return `<a class="event-link" href="/history?date=${d.day}&amp;mode=quant&amp;theme=${root.dataset.theme}">${date(d.day)}</a><small class="event-era">${decisionEra(d.day)}</small>`;
 }
 function eventCells(d){
   const one=d.outcomes[1],three=d.outcomes[3];
@@ -69,7 +69,7 @@ function showDisagreements(a){
   const live=a.live;
   host.innerHTML=`<div class="lab-row"><div><h3 id="eventTitle">Model disagreement analysis</h3>
     <p>Fixed decision cohort · ${date(a.start)} – ${date(a.through)} · Independent of the test window</p></div>
-    <span class="research-scope">Historical simulation</span></div>
+    <span class="research-scope">Reconstructed Backtest</span></div>
     <div class="study-stat"><strong>${n} of ${a.total}</strong><span>${reportFmt(n/a.total*100)}% of month-ends · ${episodes} episodes</span></div>
     <div class="lab-row">${options("cluster","Grouping",[[false,"All "+n+" month-ends"],[true,"Grouped by market episode"]])}
       ${options("horizon","Forward horizon",[[1,"1M"],[3,"3M"],[6,"6M"]])}</div>
@@ -79,7 +79,7 @@ function showDisagreements(a){
     <div class="event-scroll" tabindex="0" role="region" aria-label="Model disagreement ledger"><table><thead><tr><th scope="col">Decision date</th><th scope="col">Base / Shadow</th><th scope="col">SPY vs. 200-DMA · EP</th><th scope="col">1M · Base / Shadow</th><th scope="col">3M · Base / Shadow</th><th scope="col">3M max drawdown<br>Base / Shadow</th></tr></thead><tbody id="eventTable"></tbody></table></div>
     <p>Each window runs from the next trading close to the corresponding execution close 1, 3 or 6 decisions later. Both models follow their own subsequent signals. Returns through ${date(a.returnsThrough)}. Pending windows are excluded. Ties remain in the denominator.</p>
     <p>Consecutive disagreements form one episode. The first decision sets its direction, filter and forward results. Open the group to inspect later dates. Windows can overlap. These comparisons are descriptive and do not establish a predictive advantage.</p>
-    <section class="oos"><div class="lab-row"><h4>2027 evaluation · Pre-registered Dec 27, 2026</h4><strong>2027 live disagreements observed &nbsp; ${live?live.count:"Unavailable"}</strong></div>
+    <section class="oos"><span class="research-scope">Prospective Model-Only Ledger (Jan 2027+)</span><div class="lab-row"><h4>2027 evaluation · Pre-registered Dec 27, 2026</h4><strong>2027 live disagreements observed &nbsp; ${live?live.count:"Unavailable"}</strong></div>
       <p><b>Month-End (Core Base) remains the sole governing model through 2027.</b> Low-Turnover is a research comparison only. No result automatically changes policy.</p>
       <ol><li>Require the full 2027 out-of-sample year and all 12 paired, verified month-end decisions before judging. Missing or unresolved records defer evaluation.</li>
       <li>First compare maximum drawdown and losses during declines. A higher compound annual growth rate cannot offset worse downside protection.</li>

@@ -1,0 +1,6 @@
+{
+  "worker/providers.js": {
+    "before": "5f81f1815ce6cf121852c8425af267400210c6bc55136655232f0490f1081a9d",
+    "after": "6c5e665dbb8c31e78b27fd83df8d30d75a82abf67b3cfe4b03fc94b6265c2edb"
+  }
+}

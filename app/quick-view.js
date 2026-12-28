@@ -154,7 +154,7 @@ const referenceReports = {
         "p = 0.595",
       ],
     ],
-    weight: "0% · Context for waiting cash",
+    weight: "0% · Sector participation",
     verdict:
       "Breadth identifies short-term capitulation. A mechanical buy rule trailed a plain 5% dip control and deepened drawdowns. The shadow test gives no reason to change Core.",
     pdf: "1gfzZhsIgXRwT09GooRlYn4HUzhVpaUZl",

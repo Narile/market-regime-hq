@@ -172,12 +172,20 @@ async function alternate(sym, day) {
   rows.source = "Nasdaq";
   return rows;
 }
+// A comparison needs 125 older closes beyond the Base window.
+function verificationTrend(rows, i) {
+  const prices = dayWindow(rows, i, 200).map(v => v.close);
+  const older = dates.slice(i - 324, i - 199);
+  if (older.length === 125 && older.every(d => positive(rows.get(d)?.close)))
+    return trend(rows, i);
+  return { spy: prices.at(-1), sma: mean(prices), epPct: null, epPassCount: null };
+}
 async function crossCheck(day, inputs, events) {
   const i = indexByDay.get(day);
   const [spy, hyg, lqd] = await Promise.all(
     ["SPY", "HYG", "LQD"].map((sym) => alternate(sym, day)),
   );
-  const altTrend = trend(spy, i);
+  const altTrend = verificationTrend(spy, i);
   function total(sym, rows) {
     const x = dayWindow(rows, i, 64);
     let tr = 1;
@@ -203,12 +211,9 @@ function compareLights(inputs, other, source) {
     trend_diff: b.trend_diff,
     credit_spread: b.credit_spread,
     epPct: other.epPct,
+    comparison_status: comparisonCheck(inputs, other),
   };
-  if (
-    a.credit !== b.credit ||
-    a.trend !== b.trend ||
-    inputs.epPct >= 20 !== other.epPct >= 20
-  ) {
+  if (a.credit !== b.credit || a.trend !== b.trend) {
     throw Object.assign(new Error(mismatchMessage), {
       code: "POLARITY",
       details: {

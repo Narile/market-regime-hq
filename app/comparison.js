@@ -215,6 +215,7 @@ function showHistory() {
             "% T-Bills",
         ) +
         row("Decision", x.decision_date_et) +
+        row("Decision record", decisionEra(x.decision_date_et)) +
         (x.entryType === "GENESIS_HANDOFF"
           ? para(
               "Manual starting allocation. No market prints were sealed for this handoff.",

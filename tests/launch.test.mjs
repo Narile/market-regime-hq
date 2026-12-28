@@ -428,3 +428,24 @@ test("HQ-04 and fixture 12: append a real v2 pair without rewriting the sealed v
   const newYear = await snapshot(send, ts("2027-01-01T06:00Z"));
   assert.equal(newYear.vintage.versions.base_me.prior.score, v2.result.score);
 });
+
+test("Base near-tie uses all 200 prices without requiring the extra 125 or matching comparison votes", () => {
+  const obs = observation(), yahoo = obs.diagnostics.yahoo_prints;
+  const tiingo = prints("Tiingo EOD", first);
+  const check = () => api.verifyTie(obs, {day, slot: 1, yahoo, tiingo}, first);
+  Object.assign(tiingo.SPY, {epPassCount: 0, epPct: 0});
+  assert.equal(check(), true);
+  const end = sessions.findIndex(x => x[0] === day);
+  const rows = new Map(sessions.slice(end-199, end+1).map(([d]) =>
+    [d, {close: 100, adj: 100, bar_at: d + "T00:00:00.000Z"}]));
+  rows.source = "Tiingo EOD";
+  tiingo.SPY = api.observedPrint("SPY", rows, day, stamp(first));
+  assert.equal(tiingo.SPY.epPassCount, null);
+  assert.equal(check(), true);
+  const evidence = api.nearTieEvidence(obs, {day, slot:1, tiingoPrints:tiingo});
+  assert.equal(evidence.comparison_status, "unavailable");
+  tiingo.SPY.sma += 0.01;
+  assert.throws(check, /VENDOR DISCREPANCY/);
+  rows.delete(sessions[end-199][0]);
+  assert.throws(() => api.observedPrint("SPY", rows, day, stamp(first)), /price is missing/);
+});

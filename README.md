@@ -1,8 +1,18 @@
-# Market Regime HQ · UI v6.4.0
+# Market Regime HQ · UI v6.4.1
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.4.1 · December 28 audit fixes
+
+The Base verification gate checks the 200 SPY closes and the two adjusted credit legs independently of the comparison count. A missing or disagreeing vendor count flags Low-Turnover separately. Core inputs, dates, evidence, sign and tolerance checks still gate Base. The primary snapshot validator remains strict. The scoped provider change has its own before and after digests in `evidence/verification-v641.json`.
+
+- Stocks, Bonds & Gold describes each pair independently, including simultaneous inverse relationships. It makes no claim of guaranteed protection. Downside beta uses an intercept on negative SPY sessions. The worst decile uses the seven lowest of 64 aligned simple returns. The cash comparison uses up to 12 completed, matched monthly intervals and the existing net bill series. Counts travel with the results. Empty samples show a dash.
+- History uses the archived VIX and date-matched Yahoo VIX3M closes from `scripts/seed-inversions.mjs`. The existing Base fast-crash definition and a washout coincide 95 times across 216 fast-crash sessions. Replay 2026-03-23 to inspect the combined notice. No live series is substituted for a missing historical date.
+- The score shows its tier floor and rounded contextual contribution. The 63-session clock counts the trigger as day one. The decision date determines the record label. December 2026 is a handoff between reconstructed decisions and the prospective model-only series that begins January 2027.
+- Run `node scripts/verify-audit641.mjs` with the v6.4.0 history available in Git. All 233 paired outputs, including next-close targets, matched Sites 47 byte for byte. SHA-256 of the paired JSON is `175c6990132fc7dc7a68dcc40c476f0fd74f745f88db63a73de6607a570115d3`. Engine v4.6.5 is unchanged. This release adds no migrations, user records, trade activity, secrets or new scheduled jobs.
+- For rollback, redeploy Sites version 47 (Git tag `v6.4.0`, commit `99a166cb8949`) to the same project. Retain the database, ledger, secrets and scheduler. Verify the ledger head against the pre-rollback value. Do not restore a database backup over newer seals.
 
 ## v6.4.0 · Treasury yield curve
 

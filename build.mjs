@@ -107,6 +107,7 @@ const worker = [
   "providers",
   "sectors",
   "growth",
+  "triangle-rules",
   "triangle",
   "slope-rules",
   "slope",
@@ -207,6 +208,7 @@ const pageScript =
   ";\n" +
   shared +
   "\n" +
+  read("app/attribution.js") + "\n" + read("app/observations.js") + "\n" +
   read("app/clarity.js") +
   "\n" +
   read("app/client-drivers.js") +
@@ -239,7 +241,7 @@ const pageScript =
   read("app/comparison.js") +
   "\n" +
   read("worker/slope-rules.js") + "\n" + read("app/slope.js") + "\n" +
-  read("worker/curve-rules.js") + "\n" + read("app/curve.js") + "\n" + read("app/triangle.js") + "\n" + read("app/growth.js") + "\n" + read("app/status.js") + "\n" + read("app/dashboard.js") +
+  read("worker/curve-rules.js") + "\n" + read("app/curve.js") + "\n" + read("worker/triangle-rules.js") + "\n" + read("app/triangle.js") + "\n" + read("app/growth.js") + "\n" + read("app/status.js") + "\n" + read("app/dashboard.js") +
   "\n})();";
 const html = file("index").replace("/*APP_JS*/", () =>
   pageScript.replaceAll("</script", "<\\/script"),
@@ -392,6 +394,11 @@ const replayShared = [
 ].join("\n");
 const replayScript = [
   replayShared,
+  read("app/attribution.js"),
+  read("app/observations.js"),
+  "const positive = n => Number.isFinite(n) && n > 0;",
+  read("worker/curve-rules.js"),
+  "const replayInversions=" + read("seed/options-inversions.json") + ";",
   read("app/briefing.js"),
   read("app/plain.js"),
   read("app/replay.js"),
@@ -447,7 +454,7 @@ const stressPage = file("stress")
     component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("/*STRESS_JS*/", () =>
-    read("app/stress.js").replace("/*STUDY_JS*/",()=>read("app/disagreement.js")).replace("/*PROTECTION_JS*/", () => read("app/protection.js")).replaceAll("</script", "<\\/script"),
+    read("app/attribution.js") + "\n" + read("app/stress.js").replace("/*STUDY_JS*/",()=>read("app/disagreement.js")).replace("/*PROTECTION_JS*/", () => read("app/protection.js")).replaceAll("</script", "<\\/script"),
   );
 const stress = read("seed/stress_daily_v465.json");
 const stressProof = json("evidence/stress520.json");

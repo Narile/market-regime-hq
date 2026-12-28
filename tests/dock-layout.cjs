@@ -140,7 +140,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.4\.0\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.4\.1\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -224,9 +224,12 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
           assert.equal(new URL(page.url()).searchParams.get("mode"),view);
           const triangle=page.locator("#triangle");
-          assert.match(await triangle.innerText(),view==="quant"?/Bonds Diversifying/i:/Bond Cushion Working/i);
-          assert.equal(await triangle.locator(".rho-track").count(),view==="quant"?2:0);
+          assert.match(await triangle.innerText(),view==="quant"?/Bonds opposite stocks/i:/Bonds opposite stocks/i);
+          assert.equal(await triangle.locator(".rho-track").count(),view==="quant"?3:0);
           assert(await triangle.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+          if (view === "quant") assert(await triangle.locator(".rho-line b").evaluateAll(nodes =>
+            nodes.length === 3 && nodes.every(n => n.scrollWidth <= n.clientWidth+1 &&
+              n.offsetHeight < 1.5*parseFloat(getComputedStyle(n).lineHeight))));
           await triangle.click();
           const body=page.locator("#dialogBody");
           if(view==="quant"){
@@ -337,7 +340,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.4\.0$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.4\.1$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

@@ -1,7 +1,7 @@
 // Presentation only. This view reads the same captured values and decisions
 // as Quant, without recomputing the two checks or saving a portfolio.
 const plainNames={
-  slope:"Interest-Rate Weather",curve:"Fast-Crash Radar",triangle:"Stock–Bond–Gold Cushion",growth:"Growth vs. Dollar",
+  slope:"Interest-Rate Weather",curve:"Fast-Crash Radar",triangle:"Stocks, Bonds & Gold",growth:"Growth vs. Dollar",
   trend:"Stock Market Trend",credit:"Corporate Lending Mood",score:"Background Market Conditions",
   move:"Stock vs. Bond Nervousness",gate:"Interest Rate Pressure",breadth:"Market Participation",
   calendar:"Time-of-Year Patterns",share:"Official stock target",review:"Next monthly review"
@@ -28,11 +28,11 @@ function plainDetail(s,k){
     credit:["This compares riskier company bonds with safer ones over about three months. When lenders favor safer borrowers, it can be a sign of strain.",
       "Over 63 trading days, the riskier fund returned "+n(i.hyg)+" and the safer fund returned "+n(i.lqd)+", including income. Subtracting 42% of the safer fund’s return gives "+n(r.credit_bps/100)+". Only a result above zero passes."],
     score:["The two main checks set the range of this background reading. Interest rates and calendar patterns help place it within that range, but the reading cannot change the stock target.",
-      r.score==null?"Reading unavailable":r.score+" out of 100 · "+feel(r)],
+      r.score==null?"Reading unavailable":scoreAttribution(r,true)],
     gate:["A sudden rise in long-term borrowing costs can put pressure on companies. This compares the 10-year U.S. government interest rate with its recent high and low.",
       "10-year rate "+plainNum(i.y10,3)+" · "+plainNum(i.t65,1)+" of the way from the low to the high over 63 trading days."],
     move:["This compares expected swings in stocks and bonds. A jump in stock market fear while bonds stay relatively calm can suggest the pressure is more isolated.",
-      "Stock nervousness "+plainNum(i.vix,2,"")+" versus average "+plainNum(i.vixMA,2,"")+" · Bond nervousness "+plainNum(i.move,2,"")+" versus average "+plainNum(i.moveMA,2,"")],
+      (volatilityPhase(r,true)?volatilityPhase(r,true)+" · ":"")+"Stock nervousness "+plainNum(i.vix,2,"")+" versus average "+plainNum(i.vixMA,2,"")+" · Bond nervousness "+plainNum(i.move,2,"")+" versus average "+plainNum(i.moveMA,2,"")],
     calendar:["Some months and parts of the four-year presidential cycle have behaved differently in the past. These patterns give background information only.",
       r.t18?"September pattern":r.t62?"First half of the third year in the presidential cycle":"No special time-of-year pattern"],
     breadth:["This counts how many of nine large U.S. industry groups are above their own 50-day averages. It shows how widely market strength is shared.",
@@ -131,11 +131,11 @@ function plainSurface(s,count){
     if(icon)el.prepend(icon);
     el.title=plainNames[key]+" · How this works";
   };
-  card("score",feel(r),r.score==null?"sky":r.tier.toLowerCase(),"The overall picture from the two checks, rates and calendar.");
+  card("score",feel(r),r.score==null?"sky":r.tier.toLowerCase(),r.score==null?"Background reading unavailable.":scoreAttribution(r,true));
   const score=document.createElement("span");score.hidden=true;score.id="scoreVal";score.textContent=r.score??"";$("audit").append(score);
   card("calendar",r.t18?"September":r.t62?"Year three":"Usual",r.t18?"amber":"sky","How the month and the presidential cycle compare with past patterns.");
   const move=r.move_status||"",active=move.startsWith("ACTIVE"),missing=/MISSING/.test(move)||!Number.isFinite(i.move)||!Number.isFinite(i.vix);
-  card("move",missing?"Unavailable":active?"Different":"No alert",active?"amber":"sky",missing?"One of the two readings is missing.":active?"Stocks and bonds showed different levels of fear recently.":"Compares how nervous stock and bond investors are.");
+  card("move",missing?"Unavailable":active?"Different":"No alert",active?"amber":"sky",missing?"One of the two readings is missing.":active?volatilityPhase(r,true):"Compares how nervous stock and bond investors are.");
   card("gate",!Number.isFinite(i.t65)?"Unavailable":i.t65>80?"High":"In range",i.t65>80?"amber":"sky","Where the 10-year interest rate sits in its recent range.");
   card("breadth",count==null?"Unavailable":count+" of 9",count!=null&&count<=1?"amber":"sky",count==null?"The count is incomplete.":"Industry groups above their 50-day averages.");
   for(const k of ["trend","credit"]){

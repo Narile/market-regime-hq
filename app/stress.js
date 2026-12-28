@@ -363,6 +363,9 @@
           percent(e.from_weight, 0) + " → " + percent(e.to_weight, 0),
           e.reason,
         ]);
+        const era = document.createElement("small");
+        era.textContent = decisionEra(e.signal_date);
+        tr.cells[0].append(era);
         if (selected.includes("shadow")) {
           const badge = document.createElement("small");
           badge.textContent = e.model === "base" ? "Base Core" : "Shadow Only";
