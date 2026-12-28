@@ -31,6 +31,7 @@ let bundle,
   sim = null,
   current,
   eod = null,
+  validatedClose = null,
   eodRetry,
   syncing = false,
   toasting,
@@ -716,6 +717,9 @@ async function refresh(manual = false) {
         bundle = { ...displayBundle(lastValid), offline: true, suspended: true };
       }
       if (computed) cache(breadthKey, JSON.stringify(computed));
+      // The current preview can never display yesterday's green verification.
+      // Retain the validated close separately for the sealed CSV comparison.
+      validatedClose = candidate && verified?.state === "verified" ? verified : null;
       eod = verified || { state: "single" };
       if (manual)
         note(
@@ -1115,7 +1119,18 @@ async function verifyHeader() {
   ensure(response.ok);
   const last = ledgerTail(await response.text());
   const seal = await verifiedLedger();
-  const pill = $("eodStatus").dataset.sourceLabel;
+  // Compare a prior receipt only with its own strictly validated EOD evidence.
+  // A preview retains its unverified label. No promotion, lock or extra fetch.
+  const preview = bundle.locked === false;
+  const evidence = preview ? validatedClose : eod;
+  if (preview && (!evidence || evidence.state !== "verified" ||
+      evidence.day !== closingSession() || evidence.day !== bundle.lastLocked ||
+      evidence.day !== dates[indexByDay.get(bundle.day) - 1] ||
+      evidence.day !== seal.latest.reading_date_et ||
+      bundle.hold || bundle.stale || current.health.stale || quarantineReason ||
+      bundle.issues.length || bundle.staleSeries.length || bundle.quality?.faults.length))
+    return false;
+  const pill = preview ? eodLabel(evidence) : $("eodStatus").dataset.sourceLabel;
   const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)");
   const warning = pill.startsWith("Yahoo + Tiingo · Check required");
   const single =
@@ -1125,7 +1140,7 @@ async function verifyHeader() {
   return (
     (dual || warning || single) &&
     !$("eodStatus").hidden &&
-    last.reading_date_et === eod?.day &&
+    last.reading_date_et === evidence?.day &&
     !bundle.offline &&
     !bundle.suspended &&
     "v" + bundle.version === spec.engineVersion &&
@@ -1224,7 +1239,8 @@ $("qa").onclick = async () => {
           "started 2026-12-10 · last re-triggered 2026-12-16",
         ),
     ],
-    ["Ledger CSV · Engine, SHA-256 seal, vendors and status verified", matches],
+    ["Ledger CSV · Engine, SHA-256 seal, vendors and status verified" +
+      (matches && !bundle.locked ? " · " + bundle.lastLocked + " close only" : ""), matches],
   );
   const count = checks.filter((c) => c[1]).length;
   $("qaResult").hidden = false;

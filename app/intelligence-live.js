@@ -2,6 +2,13 @@
 let latestIntel = null,
   intelRequest = 0,
   intelFailed = false;
+// A live preview has no close yet. Only the immediately preceding locked
+// session may supply its EOD brief. Never advance hysteresis on intraday data.
+function intelligenceClose(source) {
+  if (source?.locked) return source.day;
+  const previous = dates[indexByDay.get(source?.day) - 1];
+  return previous && source?.lastLocked === previous ? previous : null;
+}
 function paintLiveIntel() {
   if (
     !bundle ||
@@ -9,7 +16,7 @@ function paintLiveIntel() {
     quarantineReason ||
     bundle.suspended ||
     bundle.offline ||
-    !bundle.locked ||
+    !intelligenceClose(bundle) ||
     current?.health?.stale
   ) {
     $("intelligence").hidden = true;
@@ -17,7 +24,8 @@ function paintLiveIntel() {
     paintedIntel = null;
     return;
   }
-  const item = latestIntel?.as_of_et === bundle.day ? latestIntel : null;
+  const item =
+    latestIntel?.as_of_et === intelligenceClose(bundle) ? latestIntel : null;
   paintIntelligence(item, clientView(), { waiting: !item && !intelFailed });
 }
 async function refreshIntelligence() {
@@ -31,7 +39,10 @@ async function refreshIntelligence() {
     if (!res.ok) throw Error();
     const snapshot = await res.json();
     if (id !== intelRequest) return;
-    if (snapshot.as_of_et !== bundle.day || !validIntelligence(snapshot))
+    if (
+      snapshot.as_of_et !== intelligenceClose(bundle) ||
+      !validIntelligence(snapshot)
+    )
       throw Error();
     latestIntel = snapshot;
     intelFailed = false;

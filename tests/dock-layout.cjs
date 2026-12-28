@@ -141,7 +141,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.5\.0\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.5\.1\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -428,7 +428,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.5\.0$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.5\.1$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

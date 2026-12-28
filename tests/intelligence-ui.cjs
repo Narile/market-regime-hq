@@ -8,6 +8,18 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
   const last = require("../seed/intelligence-65.json").rows.at(-1),
     table = require("../seed/cond_probs_v215.json");
   const html = await (await get("/", "quant")).text();
+  const { readFileSync } = require("node:fs");
+  const dates = ["2026-12-23", "2026-12-24", "2026-12-28"];
+  const closedDay = Function(
+    "dates",
+    "indexByDay",
+    readFileSync("app/intelligence-live.js", "utf8") +
+      ";return intelligenceClose;",
+  )(dates, new Map(dates.map((day, i) => [day, i])));
+  const preview = { day: dates[2], lastLocked: dates[1], locked: false };
+  assert.equal(closedDay(preview), dates[1]);
+  assert.equal(closedDay({ ...preview, lastLocked: dates[0] }), null);
+  assert.equal(closedDay({ ...preview, locked: true }), dates[2]);
   for (const fault of ["iwm", "real", "all", "bad-data", "suppression"]) {
     const errors = [],
       vc = new VirtualConsole();
@@ -74,6 +86,7 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
       assert.equal(txt("sifValue"), "0%");
       assert.equal(txt("projectedPct"), "50%");
       if (fault === "iwm" || fault === "real") {
+        assert.match(txt("intelligence"), /Dec 24 close · Day 2/);
         assert.equal(d.querySelectorAll(".intel-caution").length, 1);
         assert.match(
           d.querySelector(".intel-caution").textContent,

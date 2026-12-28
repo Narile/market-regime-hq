@@ -73,7 +73,11 @@ function clientIntelligence(s) {
     "<header><h2>Market outlook</h2>" +
     intelBadge(a, true) +
     '</header><div class="intel-client">' +
-    [first, second, "Your long-term portfolio rules remain unchanged."]
+    [
+      briefDate(s.as_of_et, false) + " close · " + first,
+      second,
+      "Your long-term portfolio rules remain unchanged.",
+    ]
       .map((x) => "<p>" + esc(x) + "</p>")
       .join("") +
     "</div>"
@@ -196,7 +200,11 @@ function intelEvidenceBody(s, historical) {
 }
 function openIntelEvidence(s, historical) {
   const html = intelEvidenceBody(s, historical);
-  if (!historical) return dialog("Protocol v2.15 · Evidence", html);
+  if (!historical)
+    return dialog(
+      "Protocol v2.15 · Evidence",
+      "<p>Attention at the " + briefDate(s.as_of_et) + " close</p>" + html,
+    );
   $("drawerTabs").hidden = true;
   $("drawerTabs").replaceChildren();
   $("dialogTitle").textContent = "Protocol v2.15 · Evidence";
@@ -247,7 +255,9 @@ function paintIntelligence(
   root.innerHTML =
     "<header><h2>Market attention</h2>" +
     intelBadge(a, false) +
-    '<span class="intel-progress">Day ' +
+    '<span class="intel-progress">' +
+    briefDate(s.as_of_et, false) +
+    " close · Day " +
     a.days_in_state +
     " · " +
     progress +
@@ -280,7 +290,7 @@ function paintIntelligence(
       .map((k) => intelCluster(s, k))
       .join("") +
     "</div></details>" +
-    '<div class="intel-foot"><span>Month-End · ' +
+    '<div class="intel-foot"><span>Month-End model · ' +
     esc(s.as_of_et) +
     "</span><span>Provisional · " +
     (!s.coverage?.vb2 ? "VB2 unavailable" : "Research review pending") +

@@ -1,14 +1,14 @@
-# Market Regime HQ · UI v6.5.0
+# Market Regime HQ · UI v6.5.1
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
 
-## v6.5.0 · Market attention (provisional)
+## v6.5.1 · Market attention (provisional)
 
 [Quant](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/?mode=quant) · [Client](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/?mode=client) · [Critical replay](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2026-12-18&mode=quant) · [Conflict replay](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2026-03-23&mode=quant)
 
-The open brief, four expandable risk groups and evidence sheet describe the Month-End model. They carry **0% allocation weight**. Client view shows three short sentences. The live module hides during simulation, quarantine or stale data. Engine v4.6.5, model weights, lock cadence and the 12-symbol audit remain unchanged.
+The open brief, four expandable risk groups and evidence sheet describe the Month-End model. They carry **0% allocation weight**. Client view shows three short sentences. The live module hides during simulation, quarantine or stale data. During a live session the dated brief uses the immediately preceding locked session. Intraday changes never advance the attention counter. For an intraday preview, the dashboard CSV check compares the last sealed record to that session’s validated 12-symbol EOD evidence. The preview remains unverified. Engine v4.6.5, model weights, lock cadence and the 12-symbol audit remain unchanged.
 
 ### Research coverage
 
