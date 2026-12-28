@@ -396,6 +396,7 @@ function render() {
   renderBreadth();
   renderGrowth();
   renderTriangle();
+  renderCurve();
   decorateContext(v);
   renderPilot(v);
   if(!sim)applyExperience(activeBrief,clientView());
@@ -766,6 +767,7 @@ async function refresh(manual = false) {
       populateLive();
     }
     render();
+    void refreshCurve();
     if (candidate && !failed) loadReference(candidate);
   }
 }
@@ -1629,6 +1631,7 @@ function inspection(key) {
   }
 }
 function inspectionContent(key) {
+  if (key==="curve")return curveInspection();
   if (key==="triangle")return triangleInspection();
   if (key==="growth")return growthInspection();
   if(!sim && (key==="score" && current.result.score==null ||

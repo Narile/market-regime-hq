@@ -52,6 +52,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockLive,
       mockReceipt,
       mockTriangle,
+      mockCurve,
       mockGrowth,
       mockSector;
     const dom = new JSDOM(html, {
@@ -65,6 +66,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         w.innerHeight = width === 390 ? 844 : 800;
         w.fetch = (p, o) => {
           networkCalls++;
+          if (mockCurve && p === "/api/vix-curve-radar") return Response.json(mockCurve);
           if (mockTriangle && p === "/api/corr-triangle") return Response.json(mockTriangle);
           if (mockGrowth && p === "/api/growth-dollar") return Response.json(mockGrowth);
           return shortHistory && p.startsWith("/api/chart/CORE_TREND")
@@ -148,7 +150,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.3.2Engine v4.6.5",
+      "UI v6.3.3Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -217,7 +219,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     }
     const ban =
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
-    assert.equal(d.querySelectorAll("#radar button").length, 5);
+    assert.equal(d.querySelectorAll("#radar button").length, 6);
     assert.match(text("breadth"), /Sector Breadth/);
     assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
     assert.match(text("breadth"), /NORMAL/);
@@ -293,8 +295,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
-    assert.equal(cards.length, 11);
-    assert.equal(d.querySelectorAll(".context-zone .tile").length, 7);
+    assert.equal(cards.length, 12);
+    assert.equal(d.querySelectorAll(".context-zone .tile").length, 8);
     assert.match(text("growth"),/Growth vs. DollarQ4.*−10\.42%.*\+5\.33%.*Q4 · 2026-11-30.*2026-12-24/);
     for (const button of cards) {
       if (button.id !== "simHelp")
@@ -303,6 +305,20 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(button.id);
       assert($("sheet").open);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
+      if(button.id==="curve") {
+        assert.match(text("curve"),/Fast-Crash RadarCalm Contango0\.795d Δ −0\.13Daily Close: 2026-12-24/);
+        assert($("curve").querySelector(".needle .shock-tick"));
+        assert(!$("researchPanel").hidden);
+        const research=$("researchPanel");
+        assert.equal(research.querySelectorAll(".curve-history circle").length,30);
+        assert.equal(research.querySelectorAll(".curve-matrix .study-kpi").length,4);
+        assert.match(research.querySelector("[aria-current]").textContent,/Slow-grind signature/);
+        assert.match(research.textContent,/0\.7921.*−0\.13.*CA151.*10\.74%.*0\.929.*−19\.5%.*−0\.2%.*24\.7%.*−16\.2%.*0\.829/s);
+        await click("overviewTab");
+        assert.match(text("overviewPanel"),/14\.82.*18\.71.*2026-11-30Normal Slope/);
+        await click("dismiss");
+        continue;
+      }
       if(button.id === "triangle") {
         assert.match(text("triangle"),/Stock–Bond–Gold CushionBonds Diversifying.*−0\.41.*\+0\.49.*2026-11-30.*2026-12-24/);
         assert.equal($("triangle").querySelectorAll(".rho-track").length,2);
@@ -501,7 +517,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.3.2Engine v4.6.5",
+      "UI v6.3.3Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -531,6 +547,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click(btn.id);
       assert.equal($("drawerTabs").hidden,true);
       assert.equal($("researchTab"),null);
+      if(btn.id==="curve") {
+        assert.match(text("curve"),/Fast-Crash RadarCalmDaily close/);
+        assert.match(text("dialogBody"),/sudden short-term shock/);
+        assert.doesNotMatch(text("curve")+text("dialogBody"),/VIX|CA151|2SC|\d\.\d|Δ|Contango|inversion/i);
+        assert.equal($("curve").querySelector(".needle"),null);
+        await click("dismiss");
+        continue;
+      }
       if(btn.id==="triangle"){
         assert.match(text("triangle"),/Bond Cushion Working/);
         assert.match(text("dialogBody"),/Informational only and does not change the core portfolio plan/);
@@ -569,7 +593,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.3.2"), true);
+    assert.equal(d.title.endsWith("v6.3.3"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -691,6 +715,46 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("triangle"),/Unavailable/);
     assert.equal(text("sifValue"),"0%");
     mockTriangle=null;
+    const example = () => {
+      const m = structuredClone(require("../seed/curve.json"));
+      Object.assign(m.vix_curve_radar,{core_lights:null,cross_read_key:null});
+      return m;
+    };
+    mockCurve=example();
+    Object.assign(mockCurve.vix_curve_radar,{stale_days:2,stale:true,status:"stale"});
+    await click("sync");
+    assert.match(text("curve"),/STALECalm Contango · 2 sessions behind/);
+    assert.match(text("decisionLine"),/No change pending/);
+    assert.equal(text("sifValue"),"0%");
+    assert.equal(text("projectedPct"),"50%");
+    assert.equal(text("eodStatus"),"Feeds Healthy");
+    assert.doesNotMatch(text("triangle"),/STALE/);
+    for (const x of [0,-1,null]){
+      mockCurve=example();
+      mockCurve.vix_curve_radar.metrics.vix3m_close=x;
+      await click("sync");
+      assert.match(text("curve"),/Unavailable/);
+      assert.doesNotMatch(text("curve"),/NaN|Infinity|null/);
+      assert.equal(text("sifValue"),"0%");
+    }
+    for(const [ratio,state,tone] of [[0.9,"NORMAL","inactive"],[1,"MILD_INVERSION","amber"],[1.08,"PANIC_BACKWARDATION","red"]]) {
+      mockCurve=example();
+      const g=mockCurve.vix_curve_radar;
+      g.live_state=state;
+      Object.assign(g.metrics,{vix_close:ratio*100,vix3m_close:100,vix_ratio:ratio,delta_5d:ratio-g.trailing_30d.at(-6).ratio});
+      g.trailing_30d.at(-1).ratio=ratio;
+      await click("sync");
+      assert($("curve").querySelector(".pill."+tone));
+      assert.match(text("decisionLine"),/No change pending/);
+    }
+    mockCurve=example();
+    const nearCutoff=mockCurve.vix_curve_radar;
+    nearCutoff.live_state="MILD_INVERSION";
+    Object.assign(nearCutoff.metrics,{vix_close:107.99,vix3m_close:100,vix_ratio:1.0799,delta_5d:1.0799-nearCutoff.trailing_30d.at(-6).ratio});
+    nearCutoff.trailing_30d.at(-1).ratio=1.0799;
+    await click("sync");
+    assert.match(text("curve"),/Inverted · Caution1\.0799/);
+    mockCurve=null;
     mockGrowth = structuredClone(require("../seed/growth-dollar.json"));
     Object.assign(mockGrowth.growth_dollar_quad, {
       as_of_live: "2026-12-22", stale: true, stale_days: 2, status: "stale",
@@ -1052,7 +1116,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     console.log(
       "DOM",
       width,
-      "· modes, dates, 10/10 checks, both views, eight two-tab drawers, simulator help, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
+      "· modes, dates, 10/10 checks, both views, eleven two-tab drawers, simulator help, tool dialogs, C06 details, Escape, calendar pills, Tiingo status and warnings, edit and undo, V6, simulator precision, T11 rolling hold and averages, missing data, discrepancy warning and clipboard passed",
     );
   }
   assert.deepEqual(errors, []);

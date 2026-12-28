@@ -71,7 +71,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         await page.evaluate(() => document.fonts.ready);
         if(path==="/") {
           await page.locator("#growth .signal-data b").first().waitFor();
-          assert.equal(await page.locator(".context-zone .tile").count(),7);
+          assert.equal(await page.locator(".context-zone .tile").count(),8);
           assert.match(await page.locator("#growth").innerText(),view==="quant"?/Q4/:/Cooling Growth · Tighter Dollar/i);
         }
         const dock = page.locator("footer.dock");
@@ -140,7 +140,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.3\.2\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.3\.3\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -165,6 +165,40 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await btn.evaluate((el) => document.activeElement === el));
         }
         if (path === "/") {
+          const curve=page.locator("#curve");
+          await curve.locator(".pill.green").waitFor();
+          assert.match(await curve.innerText(),view==="quant"?/Calm Contango/i:/Calm/i);
+          assert.equal(await curve.locator(".curve-gauge .shock-tick").count(),view==="quant"?1:0);
+          assert(await page.locator(".context-zone .tile").evaluateAll(list=>list.every(n=>n.scrollWidth<=n.clientWidth+1)));
+          await curve.click();
+          const curveSheet=page.locator("#dialogBody");
+          if(view==="quant"){
+            assert.equal(await curveSheet.locator(".curve-matrix .study-kpi").count(),4);
+            assert.match(await curveSheet.locator(".curve-matrix [aria-current]").innerText(),/Slow-grind signature/i);
+            assert.equal(await curveSheet.locator(".curve-history circle").count(),30);
+            // A horizontal SVG line has zero bounding-box height. Inspect its painted stroke.
+            assert(await curveSheet.locator(".curve-history svg").isVisible());
+            assert(await curveSheet.locator(".curve-history line[stroke-dasharray]").evaluate(el=>
+              el.getTotalLength()>300 && getComputedStyle(el).stroke!=="none" &&
+              el.y1.baseVal.value===el.y2.baseVal.value && el.y1.baseVal.value>0 && el.y1.baseVal.value<96));
+            assert.match(await curveSheet.innerText(),/CA151/);
+          }else{
+            assert.match(await curveSheet.innerText(),/sudden short-term shock/);
+            assert.doesNotMatch(await curveSheet.innerText()+await curve.innerText(),/VIX|CA151|2SC|0\.\d|1\.0|Δ|Contango/i);
+          }
+          assert(await curveSheet.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+          await page.locator("#sheet").screenshot({path:dest+"-curve.png",animations:"disabled"});
+          if(view==="quant"){
+            await curveSheet.locator(".curve-matrix").evaluate(el=>el.scrollIntoView({block:"center"}));
+            await page.locator("#sheet").screenshot({path:dest+"-curve-matrix.png",animations:"disabled"});
+            await page.locator("#overviewTab").click();
+            assert.match(await curveSheet.innerText(),/14\.82.*18\.71/s);
+            await page.locator("#sheet").screenshot({path:dest+"-curve-detail.png",animations:"disabled"});
+          }
+          await page.locator("#sheet [data-home]").click();
+          await page.locator("#curve .pill.green").waitFor();
+          assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
+          assert.equal(new URL(page.url()).searchParams.get("mode"),view);
           const triangle=page.locator("#triangle");
           assert.match(await triangle.innerText(),view==="quant"?/Bonds Diversifying/i:/Bond Cushion Working/i);
           assert.equal(await triangle.locator(".rho-track").count(),view==="quant"?2:0);
@@ -279,7 +313,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.3\.2$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.3\.3$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

@@ -672,7 +672,7 @@
 #workspace #audit {
   border-radius: 12px 0 0 12px;
 }
-#workspace :is(#triangle, #breadth:last-child) {
+#workspace :is(#curve, #breadth:last-child) {
   border-right: 1px solid var(--line);
   border-radius: 0 12px 12px 0;
 }
@@ -1096,7 +1096,7 @@ body.briefing .dashboard-home .dock {
     border-top: 1px solid var(--line);
     border-radius: 12px 12px 0 0;
   }
-  #workspace :is(#triangle, #breadth:last-child) {
+  #workspace :is(#curve, #breadth:last-child) {
     border-top: 0;
     border-radius: 0 0 12px 12px;
   }
@@ -1787,20 +1787,19 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   .quad-months {grid-template-columns:repeat(4,minmax(0,1fr))}
   .quad-grid .study-kpi{padding:10px; font-size:.79rem}
 }
-/* Four and three equal panels per row on wide screens. The original
+/* Four equal panels per row on wide screens. The original
    single-column layout remains in place on smaller screens. */
 @media screen and (min-width:960px), print {
-  #workspace .context-zone:has(#triangle) {
-    --observation-count:12;
+  #workspace .context-zone:has(#curve) {
+    --observation-count:4;
     row-gap:0;
   }
-  #workspace .context-zone:has(#triangle) .group-heading {margin-bottom:10px}
-  #workspace .context-zone:has(#triangle) .tile {grid-column:span 3}
-  #workspace .context-zone:has(#triangle) #audit {border-radius:12px 0 0}
-  #workspace .context-zone:has(#triangle) #gate {border-radius:0 12px 0 0;border-right:1px solid var(--line)}
-  #workspace .context-zone:has(#triangle) :is(#breadth,#growth,#triangle) {grid-column:span 4;border-top:0}
-  #workspace .context-zone:has(#triangle) #breadth {border-radius:0 0 0 12px}
-  #workspace .context-zone #triangle {border-radius:0 0 12px}
+  #workspace .context-zone:has(#curve) .group-heading {margin-bottom:10px}
+  #workspace .context-zone:has(#curve) #audit {border-radius:12px 0 0}
+  #workspace .context-zone:has(#curve) #gate {border-radius:0 12px 0 0;border-right:1px solid var(--line)}
+  #workspace .context-zone:has(#curve) :is(#breadth,#growth,#triangle,#curve) {border-top:0}
+  #workspace .context-zone:has(#curve) #breadth {border-radius:0 0 0 12px}
+  #workspace .context-zone #curve {border-radius:0 0 12px}
 }
 .rho-line,.rho-dates,#rhoCaption {font-variant-numeric:tabular-nums}
 .rho-line {
@@ -1830,3 +1829,21 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   .context-zone #triangle .rho-line {grid-template-columns:1fr auto;gap:0 5px}
   .context-zone #triangle .rho-track {grid-row:2;grid-column:1/-1;margin:3px 0 6px}
 }
+
+#curve .signal-data {min-width:0;font-variant-numeric:tabular-nums}
+#curve[data-tone="inactive"] {--tone:var(--muted)}
+.curve-values,.curve-history figcaption,.curve-history div {
+  display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;
+}
+.curve-values b {font-weight:630;color:var(--ink);font-size:.95rem}
+.curve-hold {display:block}
+.needle.curve-gauge {margin:12px 5px 14px}
+.curve-gauge .shock-tick {position:absolute;left:66%;width:2px;height:14px;top:-5px;background:var(--red)}
+.curve-history {margin:16px 0 20px;color:var(--muted);font-size:.84rem;font-variant-numeric:tabular-nums}
+.curve-history strong {color:var(--ink)}
+.curve-history svg {display:block;width:100%;max-height:145px;fill:currentColor;color:var(--sky);margin:5px auto}
+.curve-matrix .study-kpi {justify-content:flex-start;overflow-wrap:anywhere}
+.curve-matrix span {font-variant-numeric:tabular-nums;color:var(--muted)}
+.curve-matrix p {margin:0}
+.curve-matrix .study-kpi[aria-current] {border-color:var(--sky);background:color-mix(in srgb,var(--sky) 7%,var(--panel))}
+.curve-matrix [aria-current] strong {color:var(--sky)}

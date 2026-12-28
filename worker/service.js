@@ -197,6 +197,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     // Isolated side cache. No additional jobs, receipt changes or core writes.
     if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)) {
       ctx.waitUntil(growthReading(env,now).catch(()=>null));
+      ctx.waitUntil(curveReading(env,now).catch(()=>null));
       ctx.waitUntil(triangleReading(env,now).catch(()=>null));
     }
     return send(result);
@@ -308,6 +309,8 @@ async function route(request, env, ctx, now, clock = () => now) {
       return send({ state: "single", day: sectorDay(now) });
     }
   }
+  if (get && p === "/api/vix-curve-radar")
+    return send(await curveEnvelope(env, now));
   if (get && p === "/api/corr-triangle")
     return send(await triangleReading(env,now));
   if (get && p === "/api/growth-dollar")

@@ -1,8 +1,18 @@
-# Market Regime HQ · UI v6.3.2
+# Market Regime HQ · UI v6.3.3
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.3.3 · Fast-Crash Radar
+
+UI v6.3.3 adds Fast-Crash Radar so readers can compare short-term options stress with the two allocation signals. The radar uses public index closes, collects no personal data and has zero allocation weight. Engine v4.6.5 and the ledger are unchanged.
+
+- The eighth observation compares 30-day and 90-day S&P 500 implied volatility. Quant includes the daily ratio, its change over five exchange sessions, a 30-session plot and a comparison with the sealed Month-End signals for the same day. Client shows a plain-language status. Replay stays separate from live data.
+- `GET /api/vix-curve-radar` adds `vix_curve_radar` and `sources`. No fields were removed or renamed. The worker uses the existing close jobs and on-demand refresh after 4:15 PM Eastern (1:15 PM on early closes). It reads unadjusted Yahoo index closes at published precision. Cboe daily CSVs fill absent dates. Migration 0015 adds only the independent daily cache. Missing dates never compress the five-session lookback. Two missed sessions or an invalid index print freeze the last valid reading with a tile-local warning.
+- Classification uses the unrounded decimal quotient. Boundaries at 0.90, 1.00 and 1.08 belong to the higher band. The cross-read uses the sealed Base projection for the observation date, with no simulator or comparison input. It stays unhighlighted when that record is unavailable, when the curve is held, or for the two combinations outside the four defined research cases (0.90 to below 1 with both passing, 1 to below 1.08 with both failing). Research figures come from the handoff. No wrapper strategy runs in HQ.
+- To reproduce the seed, place the two Yahoo six-month daily chart JSON responses and Cboe daily history CSVs in `.tmp/curve/{VIX,VIX3M}.{json,csv}`. Run `node scripts/seed-curve.mjs`. Both sources agreed on the December 24, 2026 metrics and November month-end state. Yahoo VIX values differed from Cboe on November 27 and 30 and December 1 and 2. Only December 2 crossed a threshold (Yahoo 0.9077, Normal vs. Cboe 0.8993, Calm). The historical line follows the specified primary source.
+- For rollback restore Sites version 45 (UI v6.3.2). It ignores the separate curve cache.
 
 ## v6.3.2 · Stock–Bond–Gold Cushion
 
