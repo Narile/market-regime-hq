@@ -1,3 +1,4 @@
+import {macroUnpack} from "./macro.js";
 // Pure, read-only attention rules. No clock, market requests, orders or model imports.
 export function computeRawLevel(s) {
   const cA = s.core_trend === 0 || s.rv20_pct >= 80 || s.vix_ratio >= 1;
@@ -161,10 +162,10 @@ export function intelligenceSnapshot(record, table) {
     s.move_gap >= 15;
   const D = s.spy_ief >= 0.15 && s.spy_gld >= 0.15;
   const joint = jointLeadership(s.xli_xlu, s.iwm_spy);
-  const real =
-    Number.isFinite(s.real_yield) && s.real_lag >= 0 && s.real_lag <= 5;
+  const macro=record.macro?macroUnpack(day,record.macro):null;
+  const real = !!macro?.sources.DFII10.usable && Number.isFinite(record.macro[6]);
   const rateBadge = real
-    ? "DFII10 " + p(s.real_yield) + " · " + s.real_date
+    ? "DFII10 " + p(record.macro[6]) + " · " + macro.sources.DFII10.date
     : "DFII10 unavailable";
   const count = Number.isInteger(s.c06_cnt) ? s.c06_cnt + "/9" : "unavailable";
   const level = attentionNames[h.level];
@@ -237,7 +238,7 @@ export function intelligenceSnapshot(record, table) {
       real_yield_available: real,
       nested: [
         "Flag if the yield range exceeds 80%, the curve inverts or MOVE reaches 15 points over its 756-day mean.",
-        "Real yield is contextual. The last five trading sessions are eligible.",
+        "Real yield is contextual. A one-session publication shift applies. More than two sessions of delay halts the related forecast.",
       ],
     },
     D_hedge_efficacy: {
@@ -321,6 +322,7 @@ export function intelligenceSnapshot(record, table) {
   };
   return {
     as_of_et: day,
+    macro,
     allocation_authority_pct: 0,
     attention,
     conflict_banner,

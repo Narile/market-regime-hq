@@ -1,4 +1,4 @@
-// A mark contains exactly one public market reading. No sleeve data is saved.
+// A mark contains exactly one public market reading. No portfolio data is saved.
 const reviewMark = (() => {
   const store = "hq_reviewed_close_63";
   let mark = null,

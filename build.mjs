@@ -82,7 +82,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
-      (name !== "stress" ? "\n" + read("app/intelligence.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -101,6 +101,14 @@ const file = (name) => {
 };
 const intelRows=json("seed/intelligence-65.json").rows;
 const intelPrices=json("seed/history_daily_v465.json");
+const macroTape=json("seed/macro-66.json"), replayTape=json("seed/time-machine.json");
+const offset=replayTape.dates.indexOf(intelRows[0].day);
+if(macroTape.start!==replayTape.dates[0]||macroTape.through!==replayTape.dates.at(-1)||macroTape.rows.length!==replayTape.dates.length)throw Error("Macro calendar");
+for(const [i,r] of intelRows.entries()){
+ if(r.day!==replayTape.dates[i+offset])throw Error("Macro alignment");
+ r.macro=macroTape.rows[i+offset];
+}
+replayTape.macroWarmup=macroTape.rows.slice(0,offset);
 const intelSeed={
  latest:intelRows.at(-1),
  closes:intelPrices.days.slice(-20).map((d,i)=>[d,intelPrices.spy.at(i-20)]),
@@ -109,7 +117,7 @@ const intelSeed={
 };
 if(intelSeed.latest.day!==intelPrices.days.at(-1)||intelRows.some((row,i)=>row.day!==intelPrices.days[i]))throw Error("Intelligence calendar");
 const intelEvidence=json("seed/cond_probs_v215.json");
-const intelRules=read("worker/intelligence.js").replace(/^export /gm,"");
+const intelRules=(read("worker/macro.js")+"\n"+read("worker/intelligence.js").replace(/^import .*macro\.js.*$/gm,"")).replace(/^export /gm,"");
 const worker = [
   "model",
   "validation",
@@ -135,6 +143,7 @@ const worker = [
   "vintage",
   "decision-reference",
   "intelligence",
+  "macro-feeds",
   "intelligence-feeds",
   "intelligence-store",
   "observation-pack",
@@ -245,7 +254,7 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
-  read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
+  read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/briefing.js") +
@@ -417,9 +426,10 @@ const replayScript = [
   "const positive = n => Number.isFinite(n) && n > 0;",
   read("worker/curve-rules.js"),
   "const historicalPanels=true;",
-  "const historicalBytes='" + gzipSync(JSON.stringify({...json("seed/time-machine.json"),intelligence:intelRows}),{level:9}).toString("base64") + "';",
+  "const historicalBytes='" + gzipSync(JSON.stringify({...replayTape,intelligence:intelRows}),{level:9}).toString("base64") + "';",
   read("worker/slope-rules.js"),
   intelRules, "const intelEvidence="+JSON.stringify(intelEvidence)+";",
+  read("app/macro.js"),
   read("app/intelligence.js"),
   read("app/time-machine.js"),
   read("app/panel-parts.js"),

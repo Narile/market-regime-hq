@@ -1,4 +1,4 @@
-// Full decision cohort. Filters change the event set, never the study clock.
+// Full decision sample. Filters change the event set, never the study clock.
 let analysisBook, cluster=false, filter="all", horizon=1;
 const reportFmt=(n,p=1)=>Number.isFinite(n)?n.toFixed(p).replace("-","−"):"—";
 const rPct=n=>reportFmt(100*n,2)+"%";
@@ -68,7 +68,7 @@ function showDisagreements(a){
   const n=a.rows.length, episodes=new Set(a.rows.map(d=>d.episode)).size;
   const live=a.live;
   host.innerHTML=`<div class="lab-row"><div><h3 id="eventTitle">Model disagreement analysis</h3>
-    <p>Fixed decision cohort · ${date(a.start)} – ${date(a.through)} · Independent of the test window</p></div>
+    <p>Fixed decision sample · ${date(a.start)} – ${date(a.through)} · Independent of the test window</p></div>
     <span class="research-scope">Reconstructed Backtest</span></div>
     <div class="study-stat"><strong>${n} of ${a.total}</strong><span>${reportFmt(n/a.total*100)}% of month-ends · ${episodes} episodes</span></div>
     <div class="lab-row">${options("cluster","Grouping",[[false,"All "+n+" month-ends"],[true,"Grouped by market episode"]])}

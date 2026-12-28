@@ -7,28 +7,24 @@ const slopeLabels = {
     "Rates Falling · Growth Cooling",
     "green",
     "Bonds are acting as a cushion again.",
-    "50% SPY / 40% TLT / 10% IEF",
   ],
   BEAR_STEEPENER: [
     "Bear Steepener",
     "Long Rates Rising · Inflation Watch",
     "amber",
     "Long-term bonds face pressure. Cash and gold tend to hold up better.",
-    "45% SPY / 30% GLD / 25% SHY",
   ],
   BULL_FLATTENER: [
     "Bull Flattener",
     "Rates Steady to Lower · Calm",
     "sky",
     "Balanced backdrop for both stocks and bonds.",
-    "60% SPY / 40% IEF",
   ],
   BEAR_FLATTENER: [
     "Bear Flattener",
     "Rates Tightening · Caution",
     "red",
-    "Borrowing costs are leaning higher. Keep bond maturities short.",
-    "35% SPY / 25% SHY / 25% BIL / 15% GLD",
+    "Borrowing costs are leaning higher. Short maturities are less sensitive to rate changes.",
   ],
 };
 const slopeStale = "DATA STALE — VERIFY";
@@ -188,7 +184,7 @@ function slopeClientDetail() {
     "</strong><p>" +
     labels[3] +
     "</p><p>" +
-    "This compares changes in long-term borrowing costs with changes in the gap between long and short rates over about three months. It does not change your portfolio target.</p><p>" +
+    "This compares changes in long-term borrowing costs with changes in the gap between long and short rates over about three months. It does not change the model signal.</p><p>" +
     slopeDates(g, true) +
     "</p></div>"
   );
@@ -262,18 +258,18 @@ function slopeInspection() {
           " · " +
           (key.endsWith("STEEPENER") ? "Spread Δ ≥ 0" : "Spread Δ < 0") +
           "</span><span>" +
-          v[4] +
+          v[1] +
           "</span></div>",
       )
       .join("") +
     "</div>" +
     para(
-      "Reference portfolios only. The 63-session changes compare T10Y2Y and ^TNX with " +
+      "The 63-session changes compare T10Y2Y and ^TNX with " +
         base.session +
-        ". These sleeves never enter the allocation engine.",
+        ". The yield curve has no allocation weight.",
     ) +
     (historicalPanels ? "" : '<aside class="study-verdict"><h3>CA127 research · 2009-01-02 to 2026-12-18</h3><p>The supplied backtest used T+2 execution and 5 bps per trade each way. CA127 ended at $47,272 with 9.05% CAGR, 9.16% volatility, 0.847 Sharpe (60/40 was 0.823), −17.24% maximum drawdown and 0.52 Calmar. In 2022 it returned −8.5% against −16.4% for 60/40.</p>' +
-    "<p>Blending 80% Core with 20% CA127 moved Sharpe from 0.873 to 0.907, maximum drawdown from −13.81% to −13.11%, Calmar from 0.83 to 0.84 and 2022 return from −11.3% to −10.7%. The difference from Core was not statistically significant at 5% (p = 0.105).</p></aside>");
+    "</aside>");
   return {
     title,
     html: panel("overview", overview) + panel("research", research),

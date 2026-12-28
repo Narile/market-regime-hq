@@ -18,84 +18,24 @@
       <section class="card">
         <div class="eyebrow sky">Market Regime HQ · Protocol v2.14</div>
         <h1>Methodology &amp; Validation</h1>
-        <h2>Portfolio architecture and cohort firewall</h2>
-        <p>
-          The two Core lights measure equity trend and credit. At month-end,
-          zero, one or two passing lights set the unlevered equity allocation to
-          <strong>0%, 50% or 100%</strong> at the next NYSE close.
-        </p>
-        <div class="handoff">
-          <strong>Only the 20% Volatility-Sensitive cohort is gated.</strong>
-          <p>
-            Market-Tracker 80/20 uses 100% T-Bills for defensive parking. The
-            static All-Weather (60/10/30) and Tail-Fortress (40/20/40) sleeves
-            remain permanently ungated.
-          </p>
-        </div>
+        <h2>Standalone signal</h2>
+        <p>Standalone market-regime research tool. Users decide how or whether to apply the signal.</p>
+        <div class="handoff"><strong>Model signal: 0%, 50%, or 100% Equities vs. Short-Term T-Bills.</strong>
+        <p>At month-end, equity trend and credit each contribute 50 percentage points when they pass. The model target takes effect at the next NYSE close.</p></div>
+        <h2>Macro regime forecasters</h2>
+        <p>Real yield pressure and physical inflation each have 0% weight. A 126-session rise above 25 basis points in real yields needs three closes. A term premium rise of at least 35 basis points for three closes adds context without another vote. Both gold and broad commodities must have positive 126-session total returns for five closes to confirm inflation pressure.</p>
+        <p>FRED data enter one trading session after the observation date. Yahoo adjusted closes enter on the same date. More than two additional sessions of lag halt the affected forecast. Historical readings use current data vintages and may include revisions.</p>
       </section>
       <section class="card">
         <h2>Historical stress test</h2>
-        <p>The historical backtest used BIL as its cash proxy. The T-Bills label represents the defensive allocation held in a government money market fund.</p>
-        <p class="muted">The Market-Tracker 80/20 study below gates only the 20% sleeve
-          and charges 5 bp per leg. Stress Test Lab replays 100% Base Core with
-          ^IRX less 37 bp per year for cash, floored at zero, and no trading costs.
-          Its drawdowns start at the selected window’s first close.</p>
-        <p>
-          Protocol v2.14 reports a 14-year historical stress test using
-          total-return closes, T+1 close execution and retail ETF costs of 5 bps
-          per leg.
-        </p>
+        <p>The historical backtest used BIL as its cash proxy. Stress Test Lab uses ^IRX less 37 bp per year for cash, floored at zero, and no trading costs. Drawdowns start at the selected window’s first close.</p>
+        <p>Protocol v2.14 benchmark results use total-return closes, T+1 close execution and retail ETF costs of 5 bps per leg.</p>
         <table class="study">
-          <caption>
-            Full period · 2013–2026
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Measure</th>
-              <th scope="col">Market-Tracker<br />80/20</th>
-              <th scope="col">60/40<br />SPY/IEF</th>
-            </tr>
-          </thead>
+          <caption>60/40 SPY/IEF benchmark</caption>
+          <thead><tr><th scope="col">Period</th><th scope="col">CAGR</th><th scope="col">Excess Sharpe</th><th scope="col">Max drawdown</th></tr></thead>
           <tbody>
-            <tr>
-              <th scope="row">CAGR</th>
-              <td>10.46%</td>
-              <td>9.37%</td>
-            </tr>
-            <tr>
-              <th scope="row">Excess Sharpe</th>
-              <td>0.93</td>
-              <td>0.77</td>
-            </tr>
-            <tr>
-              <th scope="row">Max drawdown</th>
-              <td>−11.88%</td>
-              <td>−21.02%</td>
-            </tr>
-          </tbody>
-        </table>
-        <table class="study">
-          <caption>
-            Nominal overheating · 2021–2022
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Measure</th>
-              <th scope="col">Market-Tracker<br />80/20</th>
-              <th scope="col">60/40<br />SPY/IEF</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">CAGR</th>
-              <td>+5.75%</td>
-              <td>−1.91%</td>
-            </tr>
-            <tr>
-              <th scope="row">Max drawdown</th>
-              <td>−8.84%</td>
-              <td>−21.02%</td>
-            </tr>
+            <tr><th scope="row">2013–2026</th><td>9.37%</td><td>0.77</td><td>−21.02%</td></tr>
+            <tr><th scope="row">2021–2022</th><td>−1.91%</td><td>—</td><td>−21.02%</td></tr>
           </tbody>
         </table>
         <p class="sub">

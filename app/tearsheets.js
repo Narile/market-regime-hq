@@ -33,7 +33,7 @@ function tearSheetData(key) {
             "2008–09 saved " + share.savings,
           ],
           [
-            "Low-Turnover Sleeve",
+            "Low-Turnover Model",
             dd[0][2] + " month-end · " + dd[1][2] + " avg",
             dd[2][2] + " worst offset · " + share.lowTurnoverCagr + " CAGR",
           ],
@@ -74,7 +74,7 @@ function tearSheetData(key) {
         rows: [
           ["Core Base · month-end", drawdowns30Y.base],
           ["Core Base · 21-date median", drawdowns30Y.median21],
-          ["Low-Turnover Sleeve", drawdowns30Y.lowTurnover],
+          ["Low-Turnover Model", drawdowns30Y.lowTurnover],
           ["SPY buy & hold", drawdowns30Y.spy],
         ],
         verdict:

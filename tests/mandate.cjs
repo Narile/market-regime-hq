@@ -221,7 +221,7 @@ async function run() {
       assert.equal(bridge.get().share, 50);
       assert.match(txt("livingText"), /50% equity/);
       assert($("marketNotice").hidden);
-      assert.match(txt("targetCaveat"), /Verify fills in Fidelity/);
+      assert.match(txt("targetCaveat"), /Verify any trades independently/);
       done(2, "Verified quiet close");
       const newYear = {
         ...v,

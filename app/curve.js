@@ -1,4 +1,4 @@
-// Independent of the selected comparison sleeve and hypothetical inputs.
+// Independent of the selected comparison model and hypothetical inputs.
 const curveTitle = "Fast-Crash Radar";
 const curveNames = {
   CALM_CONTANGO: ["Calm Contango", "Calm", "green"],
@@ -7,7 +7,7 @@ const curveNames = {
   PANIC_BACKWARDATION: ["Deep Inversion · Shock", "Acute Stress", "red"],
 };
 const curvePlain =
-  "Checks whether markets are pricing a sudden short-term shock right now. Informational only and does not change the core portfolio plan.";
+  "Checks whether markets are pricing a sudden short-term shock right now. Informational only and does not change the model signal.";
 let curvePayload = null,
   curvePending = true,
   curveRequest = 0;

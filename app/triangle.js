@@ -8,7 +8,7 @@ const triangleNames = {
   CO_MOVE: "Moving together",
 };
 const trianglePlain =
-  "This compares how stocks, Treasury bonds and gold moved over about three months. Moving in opposite directions does not guarantee a gain when stocks fall. Informational only and does not change the core portfolio plan.";
+  "This compares how stocks, Treasury bonds and gold moved over about three months. Moving in opposite directions does not guarantee a gain when stocks fall. Informational only and does not change the model signal.";
 const movement = (r) => r < -0.15 ? "Opposite" : r < 0.15 ? "Near Zero / Weak Link" : "Together";
 const rhoValue = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(3);
 function validDownside(d) {

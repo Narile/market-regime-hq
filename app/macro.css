@@ -1,0 +1,165 @@
+#workspace #macroForecasts {
+  grid-column: 1/-1;
+  min-width: 0;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.macro-heading,
+.macro-top,
+.macro-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.macro-heading {
+  margin: 5px 0 12px;
+  color: var(--muted);
+  font-size: 0.81rem;
+}
+#macroForecasts h2 {
+  margin: 0 auto 0 0;
+  color: var(--ink);
+  font-size: 1.04rem;
+  letter-spacing: -0.018em;
+  text-transform: none;
+}
+#macroMatrix {
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  border: none;
+  color: var(--sky);
+  padding: 5px 0 5px 6px;
+}
+.macro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+#macroForecasts .macro-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 13px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 18px 20px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.macro-top {
+  justify-content: space-between;
+}
+.macro-top > strong {
+  font-size: 1rem;
+  letter-spacing: -0.018em;
+}
+.macro-top .pill {
+  white-space: nowrap;
+  font-size: 0.73rem;
+}
+.macro-values {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.macro-values > span:first-child {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.macro-values strong {
+  font-weight: 650;
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.macro-leg,
+.macro-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 4px 10px;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+.macro-chip,
+.macro-stress {
+  color: var(--amber);
+  align-self: flex-start;
+  background: color-mix(in srgb, var(--amber) 8%, var(--panel));
+  font-weight: 650;
+}
+.macro-summary {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.macro-detail table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(0.73rem, 2.8vw, 0.88rem);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.macro-detail caption {
+  text-align: left;
+  font-weight: 650;
+}
+.macro-detail :is(th, td) {
+  padding: 8px 3px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: normal;
+}
+.macro-detail :is(th, td):first-child {
+  text-align: left;
+}
+.macro-detail :is(th, td):nth-child(2) {
+  width: 17%;
+}
+.macro-detail .metric strong {
+  white-space: normal;
+}
+#macroForecasts button:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #macroForecasts .macro-card:hover {
+    border-color: var(--sky);
+    transform: translateY(-2px);
+  }
+}
+@media (max-width: 800px) {
+  .macro-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #macroForecasts .macro-card {
+    padding: 16px;
+  }
+  .macro-heading {
+    justify-content: space-between;
+  }
+  .macro-heading h2 {
+    width: 100%;
+  }
+}
+@media print {
+  #macroForecasts {
+    break-inside: avoid;
+  }
+  #macroMatrix {
+    display: none;
+  }
+}

@@ -22,6 +22,7 @@ function paintLiveIntel() {
     $("intelligence").hidden = true;
     $("intelligence").replaceChildren();
     paintedIntel = null;
+    paintMacro(null);
     return;
   }
   const item =

@@ -9,7 +9,7 @@ async function writeIntelligenceShadow(db, record, now) {
   );
   await db
     .prepare(
-      "INSERT INTO intelligence_shadow_log (market_date,logged_at_utc,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge) SELECT ?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM intelligence_shadow_log WHERE market_date=?)",
+      "INSERT INTO intelligence_shadow_log (market_date,logged_at_utc,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge,macro_json) SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM intelligence_shadow_log WHERE market_date=?)",
     )
     .bind(
       record.day,
@@ -18,6 +18,7 @@ async function writeIntelligenceShadow(db, record, now) {
       ...flags,
       c.B_credit_breadth.joint_state,
       c.C_rates_bondvol.context_badge,
+      JSON.stringify(snap.macro ?? null),
       record.day,
     )
     .run();
@@ -81,7 +82,7 @@ async function captureIntelligence(
   const s = snap.inputs,
     r = dailyState(s).results.base_me,
     m = triangle?.metrics;
-  const feeds = await getFeeds(env, day).catch(() => ({
+  const {macroInput, ...feeds} = await getFeeds(env, day).catch(() => ({
     iwm_status: "unavailable",
     iwm_spy: null,
     ief_worst_day: null,
@@ -121,6 +122,8 @@ async function captureIntelligence(
       days_in_state: 0,
     };
   const record = packIntel(day, input, prior);
+  const previousMacro=prior.day===dates[t-1]?macroUnpack(prior.day,prior.macro):null;
+  record.macro=macroPack(macroInput??macroSample(dates,t,{}),previousMacro);
   const saved = await db
     .prepare(
       "INSERT INTO intelligence_daily(day,revision,spy,rv,record) VALUES(?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET revision=excluded.revision,spy=excluded.spy,rv=excluded.rv,record=excluded.record WHERE excluded.revision>intelligence_daily.revision",
@@ -168,9 +171,9 @@ async function intelligenceRead(db, date) {
   const result = intelligenceSnapshot(row, intelEvidence);
   const { results } = await db
     .prepare(
-      "SELECT market_date,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date DESC LIMIT 20",
+      "SELECT market_date,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge,macro_json FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date DESC LIMIT 20",
     )
     .bind(row.day)
     .all();
-  return send({ ...result, shadow_log: results });
+  return send({ ...result, shadow_log: results.map(({macro_json,...r})=>({...r,macro:macro_json?JSON.parse(macro_json):null})) });
 }

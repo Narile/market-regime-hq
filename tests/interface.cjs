@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.5.1Engine v4.6.5",
+      "UI v6.6.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -185,13 +185,13 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("projectionNote"), "No projected change.");
     assert(!text("projectionNote").startsWith("Effective"));
     await click("hero");
-    assert.match(text("dialogBody"), /Low-Turnover Sleeve/);
+    assert.match(text("dialogBody"), /Low-Turnover Model/);
     await click("dismiss");
     assert.match(text("sifValue"), /^50%$/);
     await click("copy");
     assert.match(
       clip,
-      /Comparison Only · Low-Turnover Sleeve.*\nComparison Only · 50%/,
+      /Comparison Only · Low-Turnover Model.*\nComparison Only · 50%/,
     );
     await click("btnBase");
     await click("simToggle");
@@ -315,8 +315,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         assert.equal($("slope").querySelectorAll(".slope-map circle").length,1);
         assert(!$("researchPanel").hidden);
         assert.equal($("researchPanel").querySelectorAll(".slope-matrix .study-kpi").length,4);
-        assert.match($("researchPanel").querySelector("[aria-current]").textContent,/Bull Flattener.*60% SPY/);
-        assert.match(text("researchPanel"),/0\.847.*0\.907.*p = 0\.105/s);
+        assert.match($("researchPanel").querySelector("[aria-current]").textContent,/Bull Flattener.*Rates Steady/);
+        assert.match(text("researchPanel"),/0\.847.*0\.823/s);
         await click("overviewTab");
         assert.match(text("overviewPanel"),/POSITIVE \(UN-INVERTED\).*T10Y2Y · 2026-12-24.*2026-09-25/s);
         assert.equal($("overviewPanel").querySelectorAll(".slope-map g[stroke] path").length,62);
@@ -360,8 +360,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         assert(!$("researchPanel").hidden);
         assert.equal($("researchPanel").querySelectorAll(".quad-months time").length,12);
         assert.equal($("researchPanel").querySelectorAll(".quad-grid .study-kpi").length,4);
-        assert.equal($("researchPanel").querySelectorAll(".study-comparison tbody tr").length,3);
-        assert.match(text("researchPanel"), /10\.44%.*8\.42%.*0\.126.*0\.361.*2027/s);
+        assert.equal($("researchPanel").querySelectorAll(".study-comparison tbody tr").length,2);
+        assert.match(text("researchPanel"), /10\.44%.*8\.42%.*0\.361.*2027/s);
         await click("overviewTab");
         assert.match(text("overviewPanel"),/Utilities Leading.*Tightening.*Tiingo.*2\.94%/s);
         await click("dismiss");
@@ -436,8 +436,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       }
       assert.match(text("dialogBody"), /This reading is not an order/);
       assert.match(
-        text("cohort"),
-        /20% Volatility-Sensitive cohort.*100% T-Bills/,
+        text("modelScope"),
+        /Standalone market-regime research tool.*Users decide/,
       );
       assert.match(text("fill"), /T\+1 close, 3:45–3:55 PM ET/);
       assert.match(
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.5.1Engine v4.6.5",
+      "UI v6.6.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -587,7 +587,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       }
       if(btn.id==="triangle"){
         assert.match(text("triangle"),/Bonds opposite stocks/);
-        assert.match(text("dialogBody"),/Informational only and does not change the core portfolio plan/);
+        assert.match(text("dialogBody"),/Informational only and does not change the model signal/);
         assert.doesNotMatch(text("triangle")+text("dialogBody"),/\b(SPY|IEF|GLD)\b|CB\+CA117|−?0\.\d|BOND_HEDGE|GOLD_HEDGE|CO_MOVE/);
         assert.equal($("triangle").querySelector(".rho-track"),null);
         await click("dismiss");
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.5.1"), true);
+    assert.equal(d.title.endsWith("v6.6.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

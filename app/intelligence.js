@@ -165,6 +165,7 @@ function intelEvidenceBody(s, historical) {
     '<div class="intel-evidence"><section><h3>Conditional evidence</h3>' +
     stats +
     "<p>Fewer than 15 independent episodes, a reversal out of sample or missing research prevents a published estimate. No values are interpolated.</p></section>" +
+    macroMatrix(s.macro) +
     "<section><h3>How attention changes</h3><p>Each group counts once. Trend and credit groups drive attention. Rates and diversification add context. The higher level normally needs two closes. Critical can take effect immediately when the volatility ratio reaches 1.05 and the critical rule is met.</p>" +
     "<p>Three consecutive lower closes reduce attention by one level. The count resets when the reading returns to the current level.</p>" +
     "<p>Provisional reconstruction. The volatility rank uses an expanding history of daily observations. No verified VB2 rule was supplied. The research distribution has not been reproduced.</p></section>" +
@@ -192,6 +193,7 @@ function intelEvidenceBody(s, historical) {
                   .join("") +
                 row("Joint leadership", r.joint_state) +
                 row("Real yield", r.dfii10_badge) +
+                (r.macro ? row("Real yield pressure",r.macro.tile10.state) + row("Term premium",r.macro.tile10.termPremBadge ?? "Unavailable") + row("Physical inflation shock",r.macro.tile11.state) : "") +
                 "</details>",
             )
             .join("")) +
@@ -199,17 +201,14 @@ function intelEvidenceBody(s, historical) {
   );
 }
 function openIntelEvidence(s, historical) {
-  const html = intelEvidenceBody(s, historical);
-  if (!historical)
-    return dialog(
-      "Protocol v2.15 · Evidence",
-      "<p>Attention at the " + briefDate(s.as_of_et) + " close</p>" + html,
-    );
+  openResearchSheet("Protocol v2.15 · Evidence",intelEvidenceBody(s,historical),s.as_of_et,historical);
+}
+function openResearchSheet(title,html,day,historical){
+  if(!historical)return dialog(title,"<p>"+briefDate(day)+" close</p>"+html);
   $("drawerTabs").hidden = true;
   $("drawerTabs").replaceChildren();
-  $("dialogTitle").textContent = "Protocol v2.15 · Evidence";
-  $("dialogContext").textContent =
-    "Historical close · " + briefDate(s.as_of_et);
+  $("dialogTitle").textContent = title;
+  $("dialogContext").textContent = "Historical close · " + briefDate(day);
   $("dialogBody").innerHTML = html;
   $("dialogBody").scrollTop = 0;
   $("sheet").showModal();
@@ -221,6 +220,7 @@ function paintIntelligence(
   plain,
   { early = false, historical = false, waiting = false } = {},
 ) {
+  paintMacro(early || validIntelligence(s) ? s?.macro : null,plain,historical);
   const root = $("intelligence");
   root.hidden = early || waiting;
   if (root.hidden) {

@@ -352,7 +352,7 @@ function explain(key) {
           dateText(decided) + " · " + decisionEra(decided) +
           " · Effective " +
           dateText(effective) +
-          " at the close. This is a model target for the 20% volatility-sensitive cohort. Actual trades are unverified.",
+          " at the close. Standalone model target. Actual trades are unverified.",
     ],
     trend: [
       money(s.spy) + " / " + money(s.sma) + " · " + tr,
@@ -506,7 +506,7 @@ function show(request) {
     view=early?null:replay.snapshot(request,mode);
     renderHistoricalPanels(day);
     const intel=machine.intelligence.get(day);
-    paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):null,client(),{historical:true,early});
+    paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):early?{macro:macroUnpack(day,machine.macroWarmup[machine.index.get(day)])}:null,client(),{historical:true,early});
     if(early){
       activeBrief=null;
       for (const id of ["projectedPct","projectedCash","signalCount","sifValue","cashLabel","projectionNote"])
@@ -561,6 +561,7 @@ async function bootReplay() {
   const columns=new Response(compressed).body.pipeThrough(new DecompressionStream("gzip"));
   const historyColumns=await new Response(columns).json();
   machine=createObservationalArchive(historyColumns,data.captured,replay);
+  machine.macroWarmup=historyColumns.macroWarmup;
   machine.intelligence=new Map(historyColumns.intelligence.map(row=>[row.day,row]));
   for(const c of data.captured)if(c.intelligence?.day===c.day)machine.intelligence.set(c.day,c.intelligence);
   picker.min = machine.first;

@@ -117,7 +117,7 @@ function overviewContent(key, item) {
   const weight = !governing()
     ? "Comparison only · 0% live weight"
     : key === "share"
-      ? "Applies to 20% of the portfolio"
+      ? "Standalone model signal"
       : core
         ? "50% of the allocation decision"
         : "Observation only · 0% weight";

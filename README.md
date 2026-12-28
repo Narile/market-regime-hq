@@ -1,8 +1,22 @@
-# Market Regime HQ · UI v6.5.1
+# Market Regime HQ · UI v6.6.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.6.0 · Macro Regime Forecasters
+
+[Live close](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/?mode=quant) · [Joint alert on March 31, 2025](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2025-03-31&mode=quant)
+
+This is a standalone market-regime research tool. Users decide how or whether to apply the signal. Only the two original model inputs determine the 0%, 50% or 100% equity signal vs. short-term T-Bills. The two forecasts, their matrix and the term premium have no allocation authority.
+
+- Open either tile below the yield curve to inspect its dates, changes, persistence, reset rules and the supplied 1991–2026 research. The statistical results come from the v6.6 handoff. They are separate from the shorter observed history in Time Machine.
+- Both FRED series enter the NYSE calendar one trading session after observation. Subtract the level 126 sessions earlier using the same shift. Real yields above +25 bp for three closes raise an alert. A move above +10 through +25 bp puts the reading on watch. Three closes at or below +10 bp clear an alert. A term premium rise of at least 35 bp for three closes qualifies a concurrent alert as a confirmed bond tantrum without another vote.
+- Gold and broad commodities each use Yahoo adjusted close divided by the adjusted close 126 sessions earlier, minus one. Both returns must exceed zero for five consecutive closes to trigger an alert. Five closes with at least one nonpositive leg reset it. One positive leg indicates Watch outside a hold or reset.
+- An observation at either end of the window more than two sessions late after its publication allowance halts only that forecast. Missing data and skipped sessions interrupt streaks. The matrix stores null for an excluded vote, zero for an eligible inactive vote and one for an alert. It does not change the provisional v6.5 attention calculation.
+- The macro field in GET /api/intelligence-snapshot contains source dates, lags, changes, raw and persisted states, streaks and the matrix. Migration 0018 adds macro_json to the same first-print shadow insert beginning January 2027. The existing guards prohibit edits, deletes and replacements. It does not touch the allocation ledger.
+- For a research rebuild put DFII10 and THREEFYTP10 FRED CSVs (no extension) and GLD.json and DBC.json Yahoo daily chart responses in .tmp/66. Run node scripts/seed-macro.mjs then npm run build. Keep source responses out of Git. The 5,679-session derived tape starts June 1, 2004 and includes warm-up. Observations may reflect later vendor revisions. This is a publication-delay model, not a vintage archive.
+- Rollback uses saved Sites version 51 (tag v6.5.1, commit 7eb0c377c8ae752c009a1afa55ae9044682a663e). Redeploy that saved version to the same project and leave the additive column and all sealed rows intact.
 
 ## v6.5.1 · Market attention (provisional)
 
@@ -20,7 +34,7 @@ The open brief, four expandable risk groups and evidence sheet describe the Mont
 
 ### Operation and rollback
 
-- `GET /api/intelligence-snapshot` reads the most recent stored snapshot. Optional `?date=YYYY-MM-DD` returns the nearest available close on or before the date. The Time Machine uses its embedded series and the existing archive request. The optional adapters in `worker/intelligence-feeds.js` isolate IWM (Yahoo and Tiingo, 25 bp tolerance) and DFII10 (FRED, up to five trading sessions of lag). Vendor credentials stay on the server.
+- `GET /api/intelligence-snapshot` reads the most recent stored snapshot. Optional `?date=YYYY-MM-DD` returns the nearest available close on or before the date. The Time Machine uses its embedded series and the existing archive request. The optional adapters in `worker/intelligence-feeds.js` isolate IWM (Yahoo and Tiingo, 25 bp tolerance) and DFII10 (FRED, see v6.6 timing above). Vendor credentials stay on the server.
 - Migration 0017 adds a revision-aware daily cache and an insert-only prospective log. The verified close job writes the first reading per trading day from January 2027. Later revisions can update the cache only. The sheet displays up to 20 recent entries. Public reads never write entries.
 - Normal builds use the checked-in derived tape. For an offline rebuild, run `node scripts/seed-intelligence.mjs` with historical Yahoo chart JSON at `.tmp/machine/{SPY,IEF}.json` and `.tmp/65/IWM`, FRED DFII10 CSV at `.tmp/65/DFII10`, and the matching IWM Tiingo daily array at `.tmp/65/check`. Keep all source extracts outside Git.
 - Run `node scripts/verify-audit641.mjs` against commit `99a166cb8949`, `node tests/intelligence.test.mjs`, and the normal release and rendered layout suites. To roll back, redeploy Sites version **49** (v6.4.2, commit `20035f085bda`) on the existing project with its database, scheduler and secrets preserved. The prior reader ignores additive intelligence fields. Retain all ledger history.
@@ -54,7 +68,7 @@ UI v6.4.0 adds Yield-Curve Regime in Quant and Interest-Rate Weather in Client. 
 - Target the first release window after January 4, 2027. Recheck the calendar, live version and active ledger before publication. The preceding release is v6.3.3 (Sites 46). It ignores migration 0016, which adds one replaceable cache row. Keep all seals, jobs and settings in place on rollback.
 - `GET /api/yield-curve` adds `yield_curve` with `id`, `tier`, `allocation_authority_pct`, `checked_through`, `as_of`, `status`, `stale`, optional `reason`, dated `T10Y2Y`, `T10Y3M`, `TNX`, `baseline`, `dc`, `dr`, `quadrant`, `shape` and `tail`. No fields changed or were removed from other endpoints. The tile reads the archived Yahoo ^TNX chart and subsequent sealed daily readings. It never requests a replacement 10-year print. The December 24 sealed 5.032% differs from a later 5.028% Yahoo chart response. The app retains the sealed value.
 - The worker uses the existing close jobs and on-demand cache. Each FRED series skips blanks, dots and non-session dates. The last observation at or before each session carries forward up to three sessions. Exact print dates remain visible. If either series is older, the last valid quadrant stays on the tile with a stale warning. A missing current ^TNX reading also holds the tile. Only this observation is affected. Delayed releases can update the cache on a later request. History replay stays separate.
-- Each change compares levels 63 NYSE sessions apart in percentage points. A flat spread change counts as steepening and an unchanged 10-year yield counts as falling. Either negative spread indicates inversion. For each of the last 63 sessions, the plot uses only observations dated through that session. The plot uses the latest published series, not a vintage backtest. Research results and reference sleeves in Quant come from the handoff and have no effect on the governing policy.
+- Each change compares levels 63 NYSE sessions apart in percentage points. A flat spread change counts as steepening and an unchanged 10-year yield counts as falling. Either negative spread indicates inversion. For each of the last 63 sessions, the plot uses only observations dated through that session. The plot uses the latest published series, not a vintage backtest. Research results in Quant come from the handoff and have no effect on the governing policy.
 - To reproduce the seed, save FRED CSV responses for [T10Y2Y](https://fred.stlouisfed.org/graph/fredgraph.csv?id=T10Y2Y) and [T10Y3M](https://fred.stlouisfed.org/graph/fredgraph.csv?id=T10Y3M) as `.tmp/yield/<series>.csv`, then run `node scripts/seed-slope.mjs`. The December 18 handoff fixture uses +0.27% at the start and produces −0.10 pp. September 21, exactly 63 sessions earlier, prints +0.20% in the retrieved FRED series and gives −0.03 pp. Both give +0.016 pp on ^TNX, Bear Flattener and a positive curve. The test covers both inputs. The feed remains unmodified.
 
 ## v6.3.3 · Fast-Crash Radar
@@ -216,7 +230,7 @@ Run `npm install --ignore-scripts` to install the test-only DOM dependency, then
 
 The dashboard uses the validated server snapshot for all live signals, allocations, watch states and calendar points. A passive GET /api/decision-history reads the last 63 chart observations plus journal rows within the five-year chart horizon, keyed by the verified chain head. The interface keeps missing readings blank and identifies reconstructed chart comparisons. Historical drivers never set an allocation. The existing chart routes load up to 1,260 sessions on demand. The sources and units appear beside the two-date readout.
 
-The Month-End model and Low-Turnover sleeve have separate decision timelines. The Month-End model governs in v6.0.0. Simulation changes stay in browser memory. A model effective time assumes execution. Independent holdings and broker fills are unavailable.
+The Month-End model and Low-Turnover model have separate decision timelines. The Month-End model governs in v6.0.0. Simulation changes stay in browser memory. A model effective time assumes execution. Independent holdings and broker fills are unavailable.
 
 The self-hosted Inter Latin variable font comes from @fontsource-variable/inter 6.0.0. Its SIL Open Font License is in client/Inter-OFL.txt.
 
@@ -267,7 +281,7 @@ Before captured rate quotes, the Treasury and Context Score graphs use historica
 
 Use the model switch in the header to compare the active allocation and the shadow benchmark. The verification pill opens the feed and ledger audit. Select any card for its full breakdown. The footer contains the theme menu, alerts, settings, summary, files and refresh controls. Expand Simulator & Checks for the scenario editor, V1–V6, dashboard checks and feedback. Collapsing the simulator preserves an active scenario and its warning. Reset to live exits the scenario.
 
-The month-end model alone controls the 20% volatility-sensitive cohort. The low-turnover sleeve tracks a comparison. The nested projection uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
+The standalone month-end model sets the signal. Low-Turnover provides a comparison. The nested projection uses the exchange calendar and the confirmed pending share when available. The regular 4:00–4:30 PM Eastern settlement message applies only to a routine one-session delay. Data holds, quarantines and outages retain their warnings.
 
 Open the market data pill to inspect exact feed differences and the latest SHA-256 ledger head. Each card's details show its audit references. The Treasury signal tracks the 10-year yield in its 63-session range. The trend signal uses the 200-session average, with a 126-session pass count for the shadow benchmark.
 

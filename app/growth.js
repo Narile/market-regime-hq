@@ -4,25 +4,25 @@ const growthNames = {
     "Expansion / Easing USD",
     "Growth Leading · Easier Conditions",
     "green",
-    "50% SPY / 20% IWD / 20% GLD / 10% IEF",
+    "Industrials lead · Dollar easing",
   ],
   Q2: [
     "Expansion / Tight USD",
     "Growth Leading · Stronger Dollar",
     "sky",
-    "55% SPY / 15% UUP / 15% GLD / 15% BIL",
+    "Industrials lead · Dollar firming",
   ],
   Q3: [
     "Slowdown / Easing USD",
     "Defensive Shift · Easier Dollar",
     "amber",
-    "35% SPY / 30% GLD / 25% IEF / 10% BIL",
+    "Utilities lead · Dollar easing",
   ],
   Q4: [
     "Slowdown / Tight USD",
     "Cooling Growth · Tighter Dollar",
     "red",
-    "25% SPY / 25% GLD / 25% UUP / 25% BIL",
+    "Utilities lead · Dollar firming",
   ],
 };
 const growthStudy = {
@@ -47,15 +47,9 @@ const growthStudy = {
       "MaxDD −23.7% · GFC −9.8%",
       "Correlation to 2-Signal Core 0.66",
     ],
-    [
-      "2001–2026 · 50/50 with 2-Signal Core",
-      "8.86% CAGR · 9.3% vol",
-      "Sharpe 0.769 · p=0.126 vs 100% Core",
-      "MaxDD −16.6% · 2022 −6.1%",
-    ],
   ],
   verdict:
-    "Did not clear Protocol v2.15 (p=0.361 vs REF_B). Paper tracking and observational context only through December 2027.",
+    "Did not clear Protocol v2.15 (p=0.361 against the study benchmark). Paper tracking and observational context only through December 2027.",
 };
 let growthData = null,
   growthRequest = 0,
@@ -153,7 +147,7 @@ function growthClientDetail() {
     (g
       ? (g.stale ? "Delayed · " : "") + growthNames[g.live_quad][1]
       : "Reading unavailable") +
-    "</strong><p>Tracks whether industrial companies are outperforming utilities and whether the U.S. dollar is strengthening or easing. Informational only and does not change the core portfolio plan.</p>" +
+    "</strong><p>Tracks whether industrial companies are outperforming utilities and whether the U.S. dollar is strengthening or easing. Informational only and does not change the model signal.</p>" +
     "<details><summary>See the underlying numbers</summary>" +
     (g
       ? row(
@@ -190,16 +184,16 @@ function growthInspection() {
       (g ? " · " + g.as_of_live : ""),
   );
   const matrix =
-    '<section><h3>Paper reference mixes · 0% authority</h3><div class="quad-grid">' +
+    '<section><h3>Market conditions · 0% authority</h3><div class="quad-grid">' +
     Object.entries(growthNames)
       .map(
-        ([key, [name, , color, mix]]) =>
+        ([key, [name, , color, conditions]]) =>
           '<div class="study-kpi">' +
           badge(key, color) +
           "<strong>" +
           name +
           "</strong><span>" +
-          mix +
+          conditions +
           "</span></div>",
       )
       .join("") +

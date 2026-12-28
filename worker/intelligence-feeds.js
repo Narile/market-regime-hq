@@ -72,16 +72,21 @@ async function intelligenceFeeds(
     yahoo: intelligenceYahoo,
     check: intelligenceIwm,
     real: intelligenceReal,
+    term: macroTerm,
+    asset: macroYahoo,
   },
 ) {
   const optional = (fn) =>
     Promise.resolve()
       .then(fn)
       .catch(() => null);
-  const [iwm, spy, ief, secondary, csv] = await Promise.all([
+  const [iwm, spy, ief, secondary, csv, term, GLD, DBC] = await Promise.all([
     ...["IWM", "SPY", "IEF"].map((k) => optional(() => provider.yahoo(k, day))),
     optional(() => provider.check(env.TIINGO_API_KEY, day)),
     optional(() => provider.real(day)),
+    optional(() => provider.term(day)),
+    optional(() => provider.asset("GLD",day)),
+    optional(() => provider.asset("DBC",day)),
   ]);
   const t = indexByDay.get(day),
     start = dates[t - 63],
@@ -119,5 +124,6 @@ async function intelligenceFeeds(
     iwm_spy,
     ief_worst_day,
     ...realYieldObservation(csv, day),
+    macroInput:macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:macroFred(term,"THREEFYTP10"),GLD,DBC}),
   };
 }

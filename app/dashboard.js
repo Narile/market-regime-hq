@@ -131,7 +131,7 @@ function governing(m = mode) {
   return (bundle?.governingPolicy ?? "base_me") === m;
 }
 function policyName(m) {
-  return m === "base_me" ? "Month-End Model" : "Low-Turnover Sleeve";
+  return m === "base_me" ? "Month-End Model" : "Low-Turnover Model";
 }
 function eodDetails() {
   return (
@@ -1261,8 +1261,8 @@ const sectionNames = [
   "Authority & Weight",
   "How to Run It & Disclosures",
 ];
-const firewall =
-  "Applies only to the 20% Volatility-Sensitive cohort · Defensive parking: 100% T-Bills · Static All-Weather (60/10/30) and Tail-Fortress (40/20/40) remain ungated.";
+const modelScope =
+  "Standalone market-regime research tool. Users decide how or whether to apply the signal.";
 const taxes =
   "Historical backtests are pre-tax. Historical after-tax return gap vs. SPY: 1.2%–2.4%/yr (primarily cash drag; taxes add under 1.0%/yr).";
 const tieNote =
@@ -1286,11 +1286,11 @@ function executionNotes(d, h) {
     '<p class="detail" id="fill">' +
     esc(executionText(d)) +
     "</p>" +
-    '<p class="detail" id="cohort">' +
-    esc(firewall) +
+    '<p class="detail" id="modelScope">' +
+    esc(modelScope) +
     "</p>" +
     para(
-      "T-Bills labels the defensive allocation. The account holds this portion in a government money market fund.",
+      "Model signal: 0%, 50%, or 100% Equities vs. Short-Term T-Bills.",
     ) +
     para(taxes)
   );
@@ -1643,7 +1643,7 @@ function inspectionContent(key) {
   const detail = inspection(key);
   if (key !== "sim") return personaCard(key, detail);
   const disclosures =
-    "<details><summary>Execution, cohort and tax details</summary>" +
+    "<details><summary>Execution and tax details</summary>" +
     executionNotes(current.decision, current.health) +
     "</details>";
   const parts = [

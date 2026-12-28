@@ -45,6 +45,12 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
           if (fault === "all")
             return Response.json({ error: "offline" }, { status: 503 });
           const r = structuredClone(last);
+          // Supply the same dated row the production build joins to the old tape.
+          r.macro = structuredClone(require("../seed/macro-66.json").rows.at(-1));
+          if (fault === "real") {
+            for (const k of [0,1,3]) r.macro[k][0]=null;
+            r.macro[6]=null;
+          }
           if (fault === "real")
             Object.assign(r.inputs, {
               real_yield: null,
@@ -88,6 +94,9 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
       if (fault === "iwm" || fault === "real") {
         assert.match(txt("intelligence"), /Dec 24 close · Day 2/);
         assert.equal(d.querySelectorAll(".intel-caution").length, 1);
+        assert.match(txt("macro11"), /Watch/);
+        assert.match(txt("macro10"), /STALE — HALTED/);
+        if (fault === "real") assert.match(txt("macro10"), /Real yield unavailable/);
         assert.match(
           d.querySelector(".intel-caution").textContent,
           fault === "iwm" ? /IWM check unavailable/ : /DFII10 unavailable/,

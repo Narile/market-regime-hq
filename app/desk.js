@@ -164,7 +164,7 @@ function renderDesk(v) {
       ? "SPY, HYG and LQD verified by Yahoo and Tiingo"
       : "Yahoo Finance · " + $("eodStatus").textContent,
     "VIX, MOVE and 10Y single-source",
-    "20% volatility-sensitive cohort only",
+    "Standalone market-regime research tool. Users decide how or whether to apply the signal.",
     "Holdings and fills unverified",
     "Engine " + spec.engineVersion,
   ].join(" · ");

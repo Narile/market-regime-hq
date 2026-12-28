@@ -23,7 +23,7 @@ const referenceReports = {
         "21-date median DD " + research.trend.drawdowns30Y.median21,
       ],
       [
-        "Low-Turnover Sleeve",
+        "Low-Turnover Model",
         "11.24%",
         "0.707",
         research.trend.drawdowns30Y.lowTurnover,

@@ -122,7 +122,7 @@ function snapshotBrief(v, b, feed, time) {
     : shadow
       ? "Comparison only · No live authority"
       : blocked
-        ? "Hold prior allocation · Verify fills in Fidelity"
+        ? "Hold prior allocation · Verify any trades independently"
         : pending
           ? "Pending T+1 execution · " +
             briefDate(due, false) +
@@ -131,7 +131,7 @@ function snapshotBrief(v, b, feed, time) {
             " PM ET (Not yet verified)"
           : due === calendar
             ? "Effective today · Execution not verified in HQ"
-            : "Model target only · Verify fills in Fidelity";
+            : "Model target only · Verify any trades independently";
   const a = held?.details.primary,
     z = held?.details.secondary;
   const contested = held

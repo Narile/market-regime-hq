@@ -13,8 +13,8 @@ function readerText(value) {
       "T-Bills",
     )
     .replaceAll("Core Base (ME)", "Month-End Regime Model")
-    .replace(/Extra-Patient( \(ME\))?/gi, "Low-Turnover Sleeve")
-    .replaceAll("extra_patient_me", "Low-Turnover Sleeve")
+    .replace(/Extra-Patient( \(ME\))?/gi, "Low-Turnover Model")
+    .replaceAll("extra_patient_me", "Low-Turnover Model")
     .replaceAll("base_me", "Month-End Regime Model")
     .replaceAll("NEUTRALIZED BY T65", "NEUTRALIZED BY RATES")
     .replace(/\bT65\b/gi, signalNames.gate)
