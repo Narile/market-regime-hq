@@ -122,6 +122,7 @@ const worker = [
   "launch",
   "vintage",
   "decision-reference",
+  "observation-pack",
   "replay",
   "stress",
   "disagreement",
@@ -228,6 +229,7 @@ const pageScript =
   "\n" +
   read("app/quick-view.js") +
   "\n" +
+  "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/briefing.js") +
@@ -398,7 +400,12 @@ const replayScript = [
   read("app/observations.js"),
   "const positive = n => Number.isFinite(n) && n > 0;",
   read("worker/curve-rules.js"),
-  "const replayInversions=" + read("seed/options-inversions.json") + ";",
+  "const historicalPanels=true;",
+  "const historicalBytes='" + gzipSync(read("seed/time-machine.json"),{level:9}).toString("base64") + "';",
+  read("worker/slope-rules.js"),
+  read("app/time-machine.js"),
+  read("app/panel-parts.js"),
+  ...["growth","triangle","curve","slope","replay-observations"].map(k=>read("app/"+k+".js")),
   read("app/briefing.js"),
   read("app/plain.js"),
   read("app/replay.js"),
@@ -423,8 +430,6 @@ const replayPage = file("replay")
   )
   .replace("{{workspace}}", () =>
     component('<div class="desk-grid"', '<p id="briefEvidence"')
-      // Never paint a live gauge on an earlier archived date.
-      .replace(/<button [^>]*id="(?:growth|triangle|curve|slope)"[^>]*><\/button>/g, '')
       .replace(
         /<button id="compareDates".*?<\/button>/,
         '<span id="previousDay"></span>',

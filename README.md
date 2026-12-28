@@ -1,8 +1,20 @@
-# Market Regime HQ · UI v6.4.1
+# Market Regime HQ · UI v6.4.2
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
+
+## v6.4.2 · Time Machine market context
+
+[Open March 23, 2020 in Quant](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2020-03-23&mode=quant) or [June 30, 2006 in Client](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/history?date=2006-06-30&mode=client). The date picker begins January 3, 2005. Before July 11, 2007 the screen shows only market context. The first complete stock, bond and gold reading is February 22, 2005. Growth vs. Dollar starts August 28, 2007. Fast-Crash Radar starts December 4, 2007 with a five-session change available December 11.
+
+- The historical route embeds the compressed format 1 columns from `seed/time-machine.json`. One additional, existing archive request supplies the frozen model history and subsequent scheduled captures. All panels use the same UI components as the dashboard. No market data requests run when the selected date changes.
+- `createObservationalArchive(...).getObservationalPanelsAtDate(day)` selects the latest completed session on or before a valid in-range date. Completed months include the selected day if it closes the month. History chips, the 30-session options chart and the 63-session yield path use bounded slices. A missing row retains its slot. The radar reads the historical Base signal count even in the comparison view. The three-way research classification remains separate from the five descriptive correlation labels introduced in v6.4.1.
+- Existing verified EOD jobs append the same dated readings to `replay510`, using the same observation caches and the same packing functions as the bootstrap. Stale, missing and failed observations are unavailable. They carry no allocation weight. Current dashboard decisions, verification policy and sealed ledger rows remain independent.
+- The preloaded period reconstructs observation dates using historical price and spread files. It does not recreate every vendor publication vintage. Rate holidays can carry the prior print for up to three exchange sessions. Source dates appear in the yield drawer. Adjusted closes and FRED data may reflect vendor revisions.
+- Normal builds need no extracts. For an offline rebuild use `node scripts/seed-time-machine.mjs --perturb`. Under `.tmp/machine/` supply daily Yahoo chart JSON for GSPC, SPY, IEF, GLD, XLI, XLU, UUP, VIX and TNX from December 1, 2003 through December 24, 2026. Use the dated extracts from the growth, triangle, options and yield imports under `.tmp/growth/`, `.tmp/triangle/`, `.tmp/curve/term-history.json` and `.tmp/yield/`. The original NYSE calendar and frozen volatility closes take precedence from July 11, 2007. Whole Tiingo windows provide recent dollar and three-asset readings. Earlier windows use adjusted Yahoo prices. The perturbation check replaces all later market observations and compares all columns through March 23, 2020.
+- `tests/time-machine.mjs` runs with `node tests/replay.test.mjs` after a build. For December 18, 2026, FRED and the existing live path give 0.17% less 0.20% on September 21, or −0.03 pp. The original −0.10 pp fixture uses 0.27% and remains in `tests/slope.test.mjs`. On December 24 one passing signal and 0.7921 produce Slow Grind. On March 23, 2020, the 64 daily return correlations were −0.570, −0.007 and +0.270 in display order. A short period of selling need not determine the full window.
+- For rollback redeploy Sites version 48, Git tag `v6.4.1` at `29933113e532`, on the same project. Preserve the database, scheduler and secrets. The prior reader ignores optional panel fields. Verify `/api/ledger/verify` and both dashboard modes after rollback.
 
 ## v6.4.1 · December 28 audit fixes
 

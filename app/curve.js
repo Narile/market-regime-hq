@@ -12,90 +12,6 @@ let curvePayload = null,
   curvePending = true,
   curveRequest = 0;
 
-function validateCurve(payload) {
-  const g = payload?.vix_curve_radar,
-    m = g?.metrics,
-    h = g?.trailing_30d;
-  if (
-    g?.id !== "vix_curve_radar" ||
-    g.tier !== "observational" ||
-    g.allocation_authority_pct !== 0 ||
-    !indexByDay.has(g.as_of_live) ||
-    !Number.isSafeInteger(g.stale_days) ||
-    g.stale_days < 0 ||
-    g.stale !== (g.stale_days >= 2 || g.status === "error") ||
-    !["ok", "error", "stale"].includes(g.status) ||
-    (g.status !== "error" && g.status !== (g.stale ? "stale" : "ok")) ||
-    !positive(m?.vix_ratio) ||
-    curveRatio(m.vix_close, m.vix3m_close) !== m.vix_ratio ||
-    g.live_state !== curveState(m.vix_ratio) ||
-    ![null, 0, 1, 2].includes(g.core_lights) ||
-    curveCross(m.vix_ratio, g.core_lights) !== g.cross_read_key ||
-    !Array.isArray(h) ||
-    !h.length ||
-    h.length > 30
-  )
-    return null;
-  const i = indexByDay.get(g.as_of_live);
-  if (
-    h.some(
-      (p, j) =>
-        !positive(p?.ratio) ||
-        !indexByDay.has(p.date) ||
-        indexByDay.get(p.date) < i - 29 ||
-        (j && p.date <= h[j - 1].date),
-    ) ||
-    h.at(-1).date !== g.as_of_live ||
-    h.at(-1).ratio !== m.vix_ratio
-  )
-    return null;
-  const earlier = h.find((p) => p.date === dates[i - 5]);
-  if (m.delta_5d !== (earlier ? m.vix_ratio - earlier.ratio : null))
-    return null;
-  if (
-    g.as_of_month_end === null
-      ? g.month_end_state !== null
-      : g.as_of_month_end !== monthEnds.findLast((d) => d <= g.as_of_live) ||
-        !Object.hasOwn(curveNames, g.month_end_state)
-  )
-    return null;
-  return g;
-}
-async function refreshCurve() {
-  const id = ++curveRequest;
-  let payload = null;
-  try {
-    const response = await fetch("/api/vix-curve-radar", {
-      cache: "no-store",
-      signal: hqDeadline(16000),
-    });
-    if (response.ok) {
-      const data = await response.json();
-      if (validateCurve(data)) payload = data;
-    }
-  } catch {
-    /* Never route a side observation into Core quarantine. */
-  }
-  if (id !== curveRequest) return;
-  curvePayload = payload;
-  curvePending = false;
-  if (bundle) {
-    renderCurve();
-    if (inspected === "curve" && $("sheet").open) updateInspection("curve");
-  }
-}
-function shownCurve() {
-  const g = curvePayload?.vix_curve_radar;
-  const day = sessions.findLast(
-    (s) => s[2] + 900 <= (instant(bundle?.serverTime) || now()),
-  )?.[0];
-  if (!g || !day || g.as_of_live > day) return null;
-  const age = Math.max(
-    g.stale_days,
-    indexByDay.get(day) - indexByDay.get(g.as_of_live),
-  );
-  return { ...g, stale: g.stale || age >= 2, stale_days: age };
-}
 function curveLabel(g, plain) {
   return g
     ? curveNames[g.live_state][plain ? 1 : 0]
@@ -125,10 +41,7 @@ function renderCurve() {
   const tile = $("curve"),
     plain = clientView(),
     g = shownCurve();
-  const aligned = g && !g.stale && !g.stale_days && !breadthFromCache &&
-    !sim && !bundle.hold && !bundle.suspended && !bundle.offline &&
-    breadth?.day === g.as_of_live && matchesCurveClose(g);
-  showObservationConflict(aligned ? breadth.count : null, g?.metrics.vix_ratio, g?.cross_read_key);
+  if(!historicalPanels) liveCurveConflict(g);
   const label = curveLabel(g, plain),
     tag = g?.stale ? (plain ? "Delayed" : "STALE") : label;
   const tone = !g ? "sky" : g.stale ? "amber" : curveNames[g.live_state][2];
@@ -231,7 +144,7 @@ function curveSpark(g) {
     '" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/>' +
     dots +
     "</svg><div><span>" +
-    briefDate(dates[end - 29], false) +
+    briefDate(historicalPanels ? points[0].date : dates[end - 29], false) +
     "</span><span>" +
     briefDate(g.as_of_live, false) +
     "</span></div>" +
@@ -243,13 +156,8 @@ function curveSpark(g) {
     "</figure>"
   );
 }
-function matchesCurveClose(g) {
-  return g.core_lights !== null && g.as_of_live === bundle.lastLocked &&
-    (bundle.day !== g.as_of_live || bundle.daily.results.base_me.lights === g.core_lights);
-}
 function curveMatrix(g) {
-  const aligned = !g.stale && !g.stale_days && !bundle.suspended &&
-    !bundle.hold && matchesCurveClose(g);
+  const aligned = curveAligned(g);
   const rows = [
     [
       "FAST_CRASH",
@@ -371,7 +279,7 @@ function curveInspection() {
     curveSpark(g) +
     curveMatrix(g) +
     summary +
-    '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal from CA151. The separate strategy is excluded from this dashboard. Its 2009–2026 live ETF audit reported 10.74% CAGR, 0.929 Sharpe and −19.5% maximum drawdown. COVID peak to trough was −0.2%, full-year 2020 was +24.7% and 2022 was −16.2%. Daily correlation to 2SC was 0.829.</p></aside>';
+    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal from CA151. The separate strategy is excluded from this dashboard. Its 2009–2026 live ETF audit reported 10.74% CAGR, 0.929 Sharpe and −19.5% maximum drawdown. COVID peak to trough was −0.2%, full-year 2020 was +24.7% and 2022 was −16.2%. Daily correlation to 2SC was 0.829.</p></aside>');
   return {
     title,
     html: panel("overview", overview) + panel("research", research),

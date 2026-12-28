@@ -195,7 +195,10 @@ async function route(request, env, ctx, now, clock = () => now) {
       return send({ error: "Job authentication required" }, 403);
     const result=await runScheduled(env, now, ctx, clock, name);
     // Isolated side cache. No additional jobs, receipt changes or core writes.
-    if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)) {
+    // Verified EOD replay publishes these same four readings once.
+    const replaying=name.endsWith("_verification") && result.receipt.status==="verified" &&
+      result.receipt.market_date>initial.day;
+    if(!replaying && ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)) {
       ctx.waitUntil(growthReading(env,now).catch(()=>null));
       ctx.waitUntil(slopeReading(env,now).catch(()=>null));
       ctx.waitUntil(curveReading(env,now).catch(()=>null));

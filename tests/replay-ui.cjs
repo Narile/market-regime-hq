@@ -80,7 +80,7 @@ async function run() {
       }
     }
     d.documentElement.dataset.theme = "original";
-    assert.equal($("asOfDate").min, "2007-07-11");
+    assert.equal($("asOfDate").min, "2005-01-03");
     assert.equal($("asOfDate").max, "2026-12-24");
     assert($("returnLive").href.includes("mode=" + mode));
     const jump = (day) => {
@@ -97,7 +97,7 @@ async function run() {
       d.title,
       "Historical Snapshot · " +
         $("asOfDate").value +
-        " · Market Regime HQ · v6.4.1",
+        " · Market Regime HQ · v6.4.2",
     );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
@@ -134,9 +134,26 @@ async function run() {
             .endsWith(b.dataset.date),
         );
     }
-    jump("2007-07-11");
-    assert.equal(text("sifValue"), "—");
+    jump("2005-01-03");
     assert($("prevDay").disabled && $("prevMonth").disabled);
+    assert.equal(d.querySelectorAll("#radar .inactive").length>=3,true);
+    jump("2006-06-30");
+    assert(d.body.classList.contains("context-only"));
+    assert(d.querySelector(".projection").hidden && $("hero").hidden);
+    assert.equal(text("projectedPct"),"");
+    assert.match(text("notice"),/Allocation history begins/);
+    for(const id of ["growth","triangle","curve","slope"]){
+      click(id);
+      assert($("sheet").open);
+      assert.doesNotMatch(text("sheet"),/2026|NaN|undefined|DATA STALE/);
+      click("dismiss");
+    }
+    jump("2007-12-04");
+    if(mode==="quant")assert.match(text("curve"),/5d Δ —/);
+    jump("2007-07-11");
+    assert(!d.body.classList.contains("context-only"));
+    assert.equal(text("sifValue"), "—");
+    assert(!$("prevDay").disabled && !$("prevMonth").disabled);
     click("trend");
     if(mode==="client")assert.match(text("sheet"),/See the underlying numbers/);else assert.equal($("plot").dataset.sessions, "1");
     click("dismiss");
@@ -175,7 +192,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.4.1", "Engine v4.6.5"],
+      ["UI v6.4.2", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -228,6 +245,14 @@ async function run() {
         assert.equal(new URL($(id).href).searchParams.get("theme"), theme);
       }
     }
+    for(const id of ["growth","triangle","curve","slope"]){
+      click(id);
+      click("researchTab");
+      assert(!$("researchPanel").hidden);
+      assert.doesNotMatch(text("sheet"),/2026|2022|NaN|undefined|DATA STALE/);
+      assert([...text("sheet").matchAll(/\d{4}-\d\d-\d\d/g)].every(([d])=>d<="2020-03-23"));
+      click("dismiss");
+    }
     for (const id of [
       "trend",
       "credit",
@@ -260,7 +285,7 @@ async function run() {
     console.log(
       width,
       mode,
-      "· navigation, date snap, allocation, gaps, all 8 drawers × 5 ranges, shared link, four themes and a single file fetch passed",
+      "· navigation, date snap, allocation, gaps, 8 charts × 5 ranges and 4 observational drawers, shared link, four themes and a single file fetch passed",
     );
     await pause();
     dom.window.close();

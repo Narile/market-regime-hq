@@ -86,16 +86,10 @@ function drawHeader(day) {
   document.title = `Historical Snapshot · ${day} · Market Regime HQ · ${uiVersion}`;
   for (const b of document.querySelectorAll("[data-date]"))
     b.setAttribute("aria-pressed", b.dataset.date === day);
-  const i = indexByDay.get(day);
-  const steps = {
-    prevDay: dates[i - 1],
-    nextDay: dates[i + 1],
-    prevMonth: monthEnds.findLast((d) => d < day),
-    nextMonth: nextME(day),
-  };
+  const steps = machine.steps(day);
   for (const [id, target] of Object.entries(steps)) {
     const b = $(id);
-    b.disabled = !target || target > replay.last || target < replay.first;
+    b.disabled = !target || target > replay.last || target < machine.first;
     b.title = b.disabled ? "Outside replay range" : dateText(target, fullDate);
     b.onclick = () => show(target);
   }
@@ -260,9 +254,6 @@ function changesAtClose() {
 }
 function contextCards() {
   const { inputs: s, result: r, breadth: b, hasVol, hasRate, day } = view;
-  const ratio = replayInversions[day];
-  const base = ep() ? replay.snapshot(day, "base_me") : view;
-  showObservationConflict(b, ratio, curveCross(ratio, base.result.lights));
   const c = client();
   const cell = (id, key, status, line, tone = "sky") => {
     $(id).innerHTML =
@@ -448,6 +439,10 @@ historyPanels.TARGET = [["Equity target", 1, "%", []]];
 bases.TARGET =
   "Target in force at the close · Month-end decisions apply at the following close";
 function inspect(key) {
+  $("drawerTabs").hidden=true;
+  $("drawerTabs").replaceChildren();
+  $("dialogBody").removeAttribute("data-tab");
+  if(Object.hasOwn(historicalCards,key))return historicalDrawer(key);
   if (!view) return;
   if(client()){
     tag("dialogTitle",plainNames[key]);
@@ -489,7 +484,7 @@ function inspect(key) {
 }
 function show(request) {
   try {
-    const day = replay.snap(request);
+    const day = machine.snap(request);
     $("asOfDate").value = day;
     if(client())mode="base_me";
     drawHeader(day);
@@ -505,7 +500,23 @@ function show(request) {
             dateText(day, fullDate) +
             ").",
     );
-    view = replay.snapshot(request, mode);
+    const early=day<replay.first;
+    document.body.classList.toggle("context-only",early);
+    $("hero").hidden = document.querySelector(".projection").hidden = early;
+    view=early?null:replay.snapshot(request,mode);
+    renderHistoricalPanels(day);
+    if(early){
+      activeBrief=null;
+      for (const id of ["projectedPct","projectedCash","signalCount","sifValue","cashLabel","projectionNote"])
+        tag(id,"");
+      if($("committee"))$("committee").disabled=true;
+      sharedLabels(client());
+      $("workspace").hidden=$("dashboard").hidden=false;
+      $("notice").hidden=false;
+      tag("notice","Market context only · Allocation history begins "+briefDate(replay.first)+".");
+      tag("sourceLine","Historical closes. Prices and yields may reflect later vendor corrections.");
+      return;
+    }
     allocation();
     driver("trend");
     driver("credit");
@@ -519,11 +530,12 @@ function show(request) {
       "sourceLine",
       client()?(view.captured?"Saved market close.":"Rebuilt from past prices. Historical values can reflect later corrections."):view.captured
         ? "Captured close · Yahoo Finance with ETF cross-checks by Tiingo."
-        : "Reconstructed from Yahoo Finance history. Yields use daily closes. Historical data may reflect vendor revisions.",
+        : "Reconstructed from market closes and FRED spreads. Historical readings may reflect vendor revisions.",
     );
     $("workspace").hidden = $("dashboard").hidden = false;
     $("notice").hidden = true;
   } catch (err) {
+    console.error("Historical view unavailable",err);
     $("workspace").hidden = true;
     if ($("committee")) $("committee").disabled = true;
     $("notice").hidden = false;
@@ -543,7 +555,10 @@ async function bootReplay() {
   const data = await new Response(raw).json();
   replay = createReplay(data);
   const picker = $("asOfDate");
-  picker.min = replay.first;
+  const compressed=Uint8Array.from(atob(historicalBytes),c=>c.charCodeAt(0));
+  const columns=new Response(compressed).body.pipeThrough(new DecompressionStream("gzip"));
+  machine=createObservationalArchive(await new Response(columns).json(),data.captured,replay);
+  picker.min = machine.first;
   picker.max = replay.last;
   function enter() {
     if (!picker.validity.valid) {
@@ -613,14 +628,14 @@ async function bootReplay() {
   const requested =
     new URL(location.href).searchParams.get("date") || replay.last;
   try {
-    replay.snap(requested);
+    machine.snap(requested);
     show(requested);
   } catch {
     show(replay.last);
     tag(
       "dateNote",
       "Choose a date between " +
-        replay.first +
+        machine.first +
         " and " +
         replay.last +
         ". Showing the latest verified close.",

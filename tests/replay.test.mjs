@@ -273,3 +273,6 @@ test("Reproduce the audit's concurrent breadth and fast-crash observations witho
   assert.equal(overlap.length, 95);
   assert.equal(overlap.find(([v])=>v.day==="2026-03-23")[1].toFixed(3),"1.002");
 });
+
+import {testPanels} from "./time-machine.mjs";
+testPanels({test,assert,json,read,api,base,playbackCalendar,spec,replay,create,setup,datedReading,gunzipSync});

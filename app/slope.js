@@ -36,105 +36,6 @@ let slopeData = null,
   slopeRequest = 0,
   slopePending = true;
 
-function validateSlope(g) {
-  if (
-    g?.id !== "yield_curve" ||
-    g.tier !== "observational" ||
-    g.allocation_authority_pct !== 0 ||
-    typeof g.stale !== "boolean" ||
-    g.status !== (g.stale ? "stale" : "ok") ||
-    !indexByDay.has(g.checked_through) ||
-    !indexByDay.has(g.as_of) ||
-    g.as_of > g.checked_through ||
-    (!g.stale && g.as_of !== g.checked_through)
-  )
-    return null;
-  const t = indexByDay.get(g.as_of),
-    base = g.baseline;
-  const valid = (p, i) =>
-    Number.isFinite(p?.value) &&
-    indexByDay.get(p.date) <= i &&
-    indexByDay.get(p.date) >= i - 3;
-  if (
-    t < 125 ||
-    base?.session !== dates[t - 63] ||
-    !valid(g.T10Y2Y, t) ||
-    !valid(g.T10Y3M, t) ||
-    !valid(g.TNX, t) ||
-    g.TNX.date !== g.as_of ||
-    g.TNX.value <= 0 ||
-    !valid(base.T10Y2Y, t - 63) ||
-    !valid(base.TNX, t - 63) ||
-    base.TNX.value <= 0 ||
-    g.dc !== slopeChange(g.T10Y2Y.value, base.T10Y2Y.value) ||
-    g.dr !== slopeChange(g.TNX.value, base.TNX.value) ||
-    g.quadrant !== slopeQuadrant(g.dc, g.dr) ||
-    g.shape !== slopeShape(g.T10Y2Y.value, g.T10Y3M.value)
-  )
-    return null;
-  const h = g.tail;
-  if (
-    !Array.isArray(h) ||
-    !h.length ||
-    h.length > 63 ||
-    h.some(
-      (p, j) =>
-        !Number.isFinite(p?.dc) ||
-        !Number.isFinite(p.dr) ||
-        !indexByDay.has(p.date) ||
-        indexByDay.get(p.date) < t - 62 ||
-        (j > 0 && p.date <= h[j - 1].date),
-    ) ||
-    h.at(-1).date !== g.as_of ||
-    h.at(-1).dc !== g.dc ||
-    h.at(-1).dr !== g.dr
-  )
-    return null;
-  return g;
-}
-async function refreshSlope() {
-  const id = ++slopeRequest;
-  let g;
-  try {
-    const r = await fetch("/api/yield-curve", {
-      cache: "no-store",
-      signal: hqDeadline(15000),
-    });
-    if (r.ok) g = validateSlope((await r.json()).yield_curve);
-  } catch {
-    /* Hold only this card if the side feed is unavailable. */
-  }
-  if (id !== slopeRequest) return;
-  if (
-    g &&
-    (!slopeData ||
-      (g.as_of >= slopeData.as_of &&
-        g.checked_through >= slopeData.checked_through))
-  )
-    slopeData = g;
-  else if (slopeData)
-    slopeData = {
-      ...slopeData,
-      stale: true,
-      status: "stale",
-      reason: "Data unavailable",
-    };
-  slopePending = false;
-  if (bundle) {
-    renderSlope();
-    if (inspected === "slope" && $("sheet").open) updateInspection("slope");
-  }
-}
-function shownSlope() {
-  const g = slopeData;
-  const day = sessions.findLast(
-    (s) => s[2] <= (instant(bundle?.serverTime) || now()),
-  )?.[0];
-  if (!g || !day || g.as_of > day) return null;
-  return day > g.checked_through
-    ? { ...g, stale: true, reason: "Pending close" }
-    : g;
-}
 const slopePrint = (n, d = 2) => pct(n, d).replace("-", "−");
 const slopeDelta = (n, d = 2) => signed(n, d).replace("-", "−") + " pp";
 function slopePlot(g, mini = false) {
@@ -152,7 +53,7 @@ function slopePlot(g, mini = false) {
   for (const [i, p] of h.entries()) {
     x = +(120 + (104 * p.dc) / xMax).toFixed(2);
     y = +(75 - (58 * p.dr) / yMax).toFixed(2);
-    if (last && indexByDay.get(p.date) === indexByDay.get(last.date) + 1)
+    if (last && panelIndex(p.date) === panelIndex(last.date) + 1)
       trace +=
         '<path d="M' +
         last.x +
@@ -206,7 +107,7 @@ function slopeDates(g, plain) {
   const date = (d) => (plain ? briefDate(d) : d);
   const a = g.T10Y2Y.date,
     b = g.T10Y3M.date;
-  if (a === b && b === g.as_of) return "As of " + date(a);
+  if (a === b && b === g.as_of && g.TNX.date === g.as_of) return "As of " + date(a);
   const time = plain ? "10-year" : "^TNX";
   return (
     (a === b
@@ -221,7 +122,7 @@ function slopeDates(g, plain) {
     " · " +
     time +
     " " +
-    date(g.as_of)
+    date(g.TNX.date)
   );
 }
 function renderSlope() {
@@ -371,8 +272,8 @@ function slopeInspection() {
         base.session +
         ". These sleeves never enter the allocation engine.",
     ) +
-    '<aside class="study-verdict"><h3>CA127 research · 2009-01-02 to 2026-12-18</h3><p>The supplied backtest used T+2 execution and 5 bps per trade each way. CA127 ended at $47,272 with 9.05% CAGR, 9.16% volatility, 0.847 Sharpe (60/40 was 0.823), −17.24% maximum drawdown and 0.52 Calmar. In 2022 it returned −8.5% against −16.4% for 60/40.</p>' +
-    "<p>Blending 80% Core with 20% CA127 moved Sharpe from 0.873 to 0.907, maximum drawdown from −13.81% to −13.11%, Calmar from 0.83 to 0.84 and 2022 return from −11.3% to −10.7%. The difference from Core was not statistically significant at 5% (p = 0.105).</p></aside>";
+    (historicalPanels ? "" : '<aside class="study-verdict"><h3>CA127 research · 2009-01-02 to 2026-12-18</h3><p>The supplied backtest used T+2 execution and 5 bps per trade each way. CA127 ended at $47,272 with 9.05% CAGR, 9.16% volatility, 0.847 Sharpe (60/40 was 0.823), −17.24% maximum drawdown and 0.52 Calmar. In 2022 it returned −8.5% against −16.4% for 60/40.</p>' +
+    "<p>Blending 80% Core with 20% CA127 moved Sharpe from 0.873 to 0.907, maximum drawdown from −13.81% to −13.11%, Calmar from 0.83 to 0.84 and 2022 return from −11.3% to −10.7%. The difference from Core was not statistically significant at 5% (p = 0.105).</p></aside>");
   return {
     title,
     html: panel("overview", overview) + panel("research", research),

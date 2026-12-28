@@ -7,15 +7,6 @@ const esc = (x) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : "—");
-const pct = (v, d = 2) => (Number.isFinite(v) ? signed(v, d) + "%" : "—");
-const badge = (text, c = "sky") =>
-  '<span class="pill ' + c + '">' + esc(text) + "</span>";
-const row = (k, v) =>
-  '<div class="metric"><span>' +
-  esc(k) +
-  "</span><strong>" +
-  esc(v) +
-  "</strong></div>";
 const head = (title, v, c) =>
   '<div class="line">' + esc(title) + badge(v, c) + "</div>";
 const para = (x) => '<div class="detail">' + esc(x) + "</div>";
@@ -238,20 +229,6 @@ function context() {
   if(v.status?.held)$("dialogContext").textContent=v.status.message;
 }
 // Cards format the current view only. A tap opens the same values and their provenance.
-function signalCard(title, status, line, primary = "") {
-  return (
-    '<span class="signal-head"><span class="signal-title">' +
-    esc(title) +
-    "</span>" +
-    status +
-    "</span>" +
-    (primary ? '<span class="primary-value">' + esc(primary) + "</span>" : "") +
-    '<span class="signal-data">' +
-    esc(line).replace(/\b(?:\d+-day|\d{4}-\d\d-\d\d)\b/g, '<span class="lookback">$&</span>') +
-    (primary ? ' · <span class="core-weight">50% wt</span>' : "") +
-    "</span>"
-  );
-}
 function t11Card(s, r) {
   const active =
     r.move_status === T11_ACTIVE || r.move_status === T11_NEUTRALIZED;

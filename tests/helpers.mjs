@@ -44,14 +44,15 @@ const api = Function(
     "ledger",
     "launch",
     "vintage", "decision-reference",
-    "replay",
+    "observation-pack",
+  "replay",
     "stress",
     "service",
   ]
     .map((k) => read("worker/" + k + ".js"))
     .join("\n")
     .split("export default")[0] +
-    ";return {slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts, {
   "/data/history_daily_v465.json.gz": [
     "application/gzip",

@@ -28,7 +28,7 @@ async function replayFile(request, db) {
     return new Response(null, { headers, status: 304 });
   return new Response(request.method === "HEAD" ? null : archive, { headers });
 }
-async function publishReplay(db, snap, breadth, revision, proof = null) {
+async function publishReplay(db, snap, breadth, revision, proof = null, panels = null) {
   const day = snap.day;
   ensure(
     day > initial.day &&
@@ -57,7 +57,7 @@ async function publishReplay(db, snap, breadth, revision, proof = null) {
     );
   const inputs = Object.fromEntries(fields.map((k) => [k, snap.inputs[k]]));
   if (prev.through === day) data.captured.pop();
-  data.captured.push({ day, inputs, lo, hi, breadth, proof });
+  data.captured.push({ day, inputs, lo, hi, breadth, proof, ...(panels ? {panels} : {}) });
   const compressed = new Response(JSON.stringify(data)).body.pipeThrough(
     new CompressionStream("gzip"),
   );
@@ -100,7 +100,13 @@ async function refreshReplay(env, now, day) {
       }),
     ),
   };
-  await publishReplay(env.DB, snap, breadth, tip.audit_id, proof);
+  // Reuse the same leased observation caches as the dashboard. Never
+  // substitute a prior close or hold up settlement for an optional series.
+  const observations=await Promise.all([growthReading,triangleReading,curveReading,slopeReading]
+    .map(read=>read(env,now).catch(()=>null)));
+  let panels;
+  try { panels=packObservations(day,observations); } catch { panels=null; }
+  await publishReplay(env.DB, snap, breadth, tip.audit_id, proof, panels);
   try {
     await refreshStress(env, day, tip.audit_id);
   } catch {

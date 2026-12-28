@@ -241,5 +241,8 @@ function createReplay(data) {
     }
     return out;
   }
-  return { first, last, end, snap, snapshot, series };
+  // The historical radar needs only the existing cached reading, without a
+  // scan for future review dates or a comparison-mode allocation.
+  const baseLights = (day) => point(indexByDay.get(day), "base_me")?.result.lights ?? null;
+  return { first, last, end, snap, snapshot, series, baseLights };
 }

@@ -11,16 +11,20 @@ function growthAt(series, index) {
     )
   )
     return null;
+  return growthWindow(series, window.slice(1));
+}
+// Shared 126 closes. The live adapter independently checks its extra guard day.
+function growthWindow(series, window) {
   // Decimal cross-products keep exact equality on the defensive/easing side.
   const values = window.map((d) => decimal(series.UUP.get(d)));
   const unit = values.reduce((u, [, den]) => (den > u ? den : u), 1n);
   const scaled = values.map(([n, den]) => n * (unit / den));
-  const total = scaled.slice(1).reduce((a, b) => a + b, 0n);
+  const total = scaled.reduce((a, b) => a + b, 0n);
   const gap = 126n * scaled.at(-1) - total;
-  const [x, u] = decimal(series.XLI.get(window[126]));
-  const [y, v] = decimal(series.XLU.get(window[126]));
-  const [p, w] = decimal(series.XLI.get(window[63]));
-  const [q, z] = decimal(series.XLU.get(window[63]));
+  const [x, u] = decimal(series.XLI.get(window[125]));
+  const [y, v] = decimal(series.XLU.get(window[125]));
+  const [p, w] = decimal(series.XLI.get(window[62]));
+  const [q, z] = decimal(series.XLU.get(window[62]));
   const numerator = x * q * v * w,
     denominator = y * p * u * z;
   const cyc_up = numerator > denominator,

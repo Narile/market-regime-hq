@@ -140,7 +140,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.4\.1\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.4\.2\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -314,6 +314,49 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           }
         }
         if (path === "/history") {
+          const cards = ["growth","triangle","curve","slope"];
+          const privateTerms=/\b(SPY|XLU|XLI|UUP|GLD|IEF|VIX|VIX3M|TNX|CA266|CA127|CA151|2SC|T10Y2Y|T10Y3M)\b/;
+          const keyDate=async day=>{
+            await page.locator("#asOfDate").fill(day);
+            await page.waitForFunction(d=>document.title.includes(d),day);
+            assert(!await page.locator("#workspace").isHidden());
+          };
+          for(const day of ["2006-06-30","2008-10-15","2020-03-23","2022-06-30","2026-12-24"]){
+            await keyDate(day);
+            assert.equal(await page.locator(".context-zone .tile:visible").count(),day.startsWith("2006")?4:9);
+            for (const selector of ["#hero",".projection","#living"])
+              assert.equal(await page.locator(selector).isVisible(),!day.startsWith("2006"),selector+" "+day);
+            if (day.startsWith("2006")) assert.equal(await page.locator("#projectedPct").textContent(),"");
+            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+            for(const key of cards){
+              const card=page.locator("#"+key);
+              const content=await card.innerText();
+              assert.doesNotMatch(content,/STALE|NaN|undefined|Checking/);
+              if(view==="client")assert.doesNotMatch(content,privateTerms);
+              assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2),key+day+" overflows");
+              if(day==="2006-06-30")assert.equal(/unavailable/i.test(content),["growth","curve"].includes(key));
+              else assert.doesNotMatch(content,/unavailable/i);
+            }
+            if(day==="2006-06-30" && theme==="original")await page.screenshot({path:dest+"-early.png",fullPage:true});
+          }
+          for(const key of cards){
+            await page.locator("#"+key).click();
+            const sheet=page.locator("#sheet"),body=page.locator("#dialogBody");
+            await sheet.waitFor();
+            if(view==="client"){
+              assert.doesNotMatch(await sheet.textContent(),privateTerms);
+              assert(await page.locator("#drawerTabs").isHidden());
+            }else{
+              await page.locator("#researchTab").click();
+              assert(await page.locator("#researchPanel").isVisible());
+              if(key==="triangle")assert.equal(await body.locator(".rho-months button").count(),12);
+              if(key==="growth")assert.equal(await body.locator(".quad-months time").count(),12);
+              if(key==="curve")assert.equal(await body.locator(".curve-history circle").count(),30);
+            }
+            assert(await body.evaluate(el=>el.scrollWidth<=el.clientWidth+1),key+" drawer width");
+            if(theme==="original")await sheet.screenshot({path:dest+"-"+key+".png"});
+            await page.keyboard.press("Escape");
+          }
           await page.locator("#credit").click();
           if (view === "client") {
             const detail = page.locator("#sheet .everyday");
@@ -340,7 +383,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.4\.1$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.4\.2$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

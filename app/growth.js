@@ -60,82 +60,6 @@ const growthStudy = {
 let growthData = null,
   growthRequest = 0,
   growthPending = true;
-function validateGrowth(data) {
-  const g = data?.growth_dollar_quad,
-    m = g?.metrics,
-    h = g?.last_12_month_ends;
-  const quad = (k) => typeof k === "string" && Object.hasOwn(growthNames, k);
-  if (
-    !g ||
-    g.id !== "ca266_growth_dollar" ||
-    g.tier !== "observational" ||
-    g.allocation_authority_pct !== 0 ||
-    !indexByDay.has(g.as_of_live) ||
-    !Number.isSafeInteger(g.stale_days) ||
-    g.stale_days < 0 ||
-    g.stale !== g.stale_days >= 2 ||
-    g.status !== (g.stale ? "stale" : "ok") ||
-    !Number.isFinite(m?.xli_xlu_63d_pct) ||
-    !Number.isFinite(m?.uup_dist_ma126_pct) ||
-    m.xli_xlu_63d_pct <= -100 ||
-    m.uup_dist_ma126_pct <= -100 ||
-    m.cyc_up !== m.xli_xlu_63d_pct > 0 ||
-    m.usd_up !== m.uup_dist_ma126_pct > 0 ||
-    g.live_quad !==
-      (m.cyc_up ? (m.usd_up ? "Q2" : "Q1") : m.usd_up ? "Q4" : "Q3") ||
-    !Array.isArray(h) ||
-    h.length > 12
-  )
-    return null;
-  const ends = monthEnds.filter((d) => d <= g.as_of_live).slice(-12);
-  if (
-    h.some(
-      (v, i) =>
-        !quad(v?.quad) ||
-        !ends.some((d) => d.slice(0, 7) === v.month) ||
-        (i > 0 && v.month <= h[i - 1].month),
-    ) ||
-    g.as_of_month_end !==
-      (ends.find((d) => d.slice(0, 7) === h.at(-1)?.month) ?? null) ||
-    g.month_end_quad !== (h.at(-1)?.quad ?? null)
-  )
-    return null;
-  return data;
-}
-async function refreshGrowth() {
-  const id = ++growthRequest;
-  let data = null;
-  try {
-    const response = await fetch("/api/growth-dollar", {
-      cache: "no-store",
-      signal: hqDeadline(16000),
-    });
-    if (response.ok) data = validateGrowth(await response.json());
-  } catch {
-    /* No error from an observational endpoint can quarantine Core. */
-  }
-  if (id !== growthRequest) return;
-  growthPending = false;
-  growthData = data;
-  if (bundle) {
-    renderGrowth();
-    if (inspected === "growth" && $("sheet").open) updateInspection("growth");
-  }
-}
-function shownGrowth() {
-  const g = growthData?.growth_dollar_quad;
-  if (!g) return null;
-  // On a sleeping tab, only increase the lag. Never advance a stored state.
-  const end = sessions.findLast(
-    (s) => s[2] + 900 <= (instant(bundle?.serverTime) || now()),
-  )?.[0];
-  if (g.as_of_live > end) return null;
-  const days = Math.max(
-    g.stale_days,
-    indexByDay.get(end) - indexByDay.get(g.as_of_live),
-  );
-  return { ...g, stale: days >= 2, stale_days: days };
-}
 const growthPercent = (n) =>
   n === 0
     ? "0.00%"
@@ -300,7 +224,7 @@ function growthInspection() {
     (h.length ? "" : para("Month-end history unavailable.")) +
     "</section>";
   const summary = para(
-    "Reads cyclical equity leadership (XLI/XLU 63d) and U.S. dollar trend (UUP vs 126d MA) — 0.66 correlation to 2-Signal Core. Observational context only. Engine v4.6.5 remains frozen.",
+    historicalPanels ? "Industrials vs. utilities over 63 sessions and the dollar vs. its 126-session average. Observational only." : "Reads cyclical equity leadership (XLI/XLU 63d) and U.S. dollar trend (UUP vs 126d MA) — 0.66 correlation to 2-Signal Core. Observational context only. Engine v4.6.5 remains frozen.",
   );
   const overview =
     status +
@@ -327,7 +251,7 @@ function growthInspection() {
           "Adjusted closes · XLI and XLU via Yahoo Finance · UUP via " +
             (proof?.dollar === "Tiingo" ? "Tiingo" : "Yahoo Finance") +
             ". " +
-            (proof?.checked
+            (historicalPanels ? "Historical window." : proof?.checked
               ? "Both sources checked at the close."
               : "Dual-source check incomplete."),
         ) +
@@ -353,8 +277,8 @@ function growthInspection() {
           summary +
           matrix +
           history +
-          tearSheet("growth") +
-          '<p class="source-note">CA266 · Historical research only. UUP began trading in 2007. The longer study predates the live fund. Historical results do not guarantee future performance.</p>',
+          (historicalPanels ? "" : tearSheet("growth") +
+          '<p class="source-note">CA266 · Historical research only. UUP began trading in 2007. The longer study predates the live fund. Historical results do not guarantee future performance.</p>'),
       ),
   };
 }

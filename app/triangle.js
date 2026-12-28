@@ -26,79 +26,6 @@ const signedRho = (n) =>
 let triangleData = null,
   triangleRequest = 0,
   trianglePending = true;
-function validateTriangle(payload) {
-  const g = payload?.corr_triangle,
-    m = g?.metrics,
-    h = g?.last_12_month_ends;
-  const valid = (state, bond, gold, pair, downside) =>
-    [bond, gold, pair].every((n) => Number.isFinite(n) && Math.abs(n) <= 1) &&
-    1 + 2 * bond * gold * pair - bond ** 2 - gold ** 2 - pair ** 2 >= -1e-9 &&
-    state === triangleState(bond, gold) && validDownside(downside);
-  if (
-    g?.id !== "corr_triangle_63d" ||
-    g.tier !== "observational" ||
-    g.allocation_authority_pct !== 0 ||
-    !indexByDay.has(g.as_of_live) ||
-    !Number.isSafeInteger(g.stale_days) ||
-    g.stale_days < 0 ||
-    g.stale !== g.stale_days >= 2 ||
-    g.status !== (g.stale ? "stale" : "ok") ||
-    !valid(g.live_state, m?.corr_spy_ief_63d, m?.corr_spy_gld_63d, m?.corr_ief_gld_63d, g.downside) ||
-    ![m.delta_ief_gld_vs_63d_ago, m.delta_spy_ief_vs_63d_ago, m.delta_spy_gld_vs_63d_ago].every(
-      (n) => n === null || (Number.isFinite(n) && Math.abs(n) <= 2),
-    ) ||
-    !Array.isArray(h) ||
-    h.length > 12
-  )
-    return null;
-  const ends = monthEnds.filter((d) => d <= g.as_of_live).slice(-12);
-  if (
-    h.some(
-      (r, i) =>
-        !valid(r?.state, r?.corr_spy_ief, r?.corr_spy_gld, r?.corr_ief_gld, r?.downside) ||
-        !ends.some((d) => r.month === d.slice(0, 7)) ||
-        (i > 0 && r.month <= h[i - 1].month),
-    ) ||
-    g.as_of_month_end !==
-      (ends.find((d) => d.slice(0, 7) === h.at(-1)?.month) ?? null) ||
-    g.month_end_state !== (h.at(-1)?.state ?? null)
-  )
-    return null;
-  return payload;
-}
-async function refreshTriangle() {
-  const id = ++triangleRequest;
-  let data = null;
-  try {
-    const response = await fetch("/api/corr-triangle", {
-      cache: "no-store",
-      signal: hqDeadline(16000),
-    });
-    if (response.ok) data = validateTriangle(await response.json());
-  } catch {
-    /* Missing observations affect this tile only. */
-  }
-  if (id !== triangleRequest) return;
-  triangleData = data;
-  trianglePending = false;
-  if (bundle) {
-    renderTriangle();
-    if (inspected === "triangle" && $("sheet").open)
-      updateInspection("triangle");
-  }
-}
-function shownTriangle() {
-  const g = triangleData?.corr_triangle;
-  const end = sessions.findLast(
-    (s) => s[2] + 900 <= (instant(bundle?.serverTime) || now()),
-  )?.[0];
-  if (!g || !end || g.as_of_live > end) return null;
-  const days = Math.max(
-    g.stale_days,
-    indexByDay.get(end) - indexByDay.get(g.as_of_live),
-  );
-  return { ...g, stale: days >= 2, stale_days: days };
-}
 function triangleBars(g) {
   const m = g.metrics;
   function bar(name, n) {
@@ -294,7 +221,7 @@ function triangleInspection() {
           "Adjusted closes from " +
             (proof?.source === "Tiingo" ? "Tiingo" : "Yahoo Finance") +
             ". " +
-            (proof?.checked
+            (historicalPanels ? "Historical window." : proof?.checked
               ? "Closing prices checked with both vendors."
               : proof?.divergent
                 ? "Price disagreement. Last available reading shown."
@@ -311,7 +238,7 @@ function triangleInspection() {
     summary +
     "<h3>Completed month-ends</h3>" +
     triangleHistory(g) +
-    '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal extracted from the CB+CA117 correlation triangle. The wrapper strategy is excluded from the dashboard (0.85 correlation to 2SC, 2022 return −18.4%, p = 0.800 vs. 2SC, Holm p = 1.000).</p></aside>';
+    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal extracted from the CB+CA117 correlation triangle. The wrapper strategy is excluded from the dashboard (0.85 correlation to 2SC, 2022 return −18.4%, p = 0.800 vs. 2SC, Holm p = 1.000).</p></aside>');
   return {
     title: triangleTitle,
     html: panel("overview", overview) + panel("research", research),
