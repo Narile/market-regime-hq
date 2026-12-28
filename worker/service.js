@@ -295,7 +295,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     let b, s;
     try {
       b = await readBundle(env, now, true, clock);
-      s = validateSnapshot(expose(b, mode, now), now);
+      s = assessReading(expose(b, mode, now), now);
     } catch (error) {
       if (!error.invalidPayload) throw error;
       return send(
@@ -308,6 +308,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       );
     }
     if (p === "/api/widget") {
+      const status=decisionLine(s,now,"",mode!=="base_me");
       return send({
         version: VERSION,
         day: s.day,
@@ -316,7 +317,7 @@ async function route(request, env, ctx, now, clock = () => now) {
         comparisonOnly: mode !== "base_me",
         share_in_force_pct: s.share_in_force_pct,
         decision_date_et: s.decision_date_et,
-        next_decision_date_et: s.next_decision_date_et,
+        next_decision_date_et: status.review,
         projected_share_pct: s.projected_share_pct,
         stale: s.stale,
         warnings: s.warnings,
@@ -325,7 +326,7 @@ async function route(request, env, ctx, now, clock = () => now) {
           b.decisions[mode].pending?.at || Infinity,
         ),
         score_secondary: s.score_secondary,
-        summary: s.summary,
+        summary: status.message,
       });
     }
     if (p === "/api/alerts") {
@@ -335,7 +336,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       return send({
         events: orderedNotices(q.results, b),
         day: b.day,
-        watch: b.daily.watch,
+        watch: visibleWatch(b.daily),
         as_of: b.as_of,
         channels: channels(env),
         paused: s.stale,

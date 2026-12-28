@@ -1,0 +1,14 @@
+{
+  "worker/validation.js": {
+    "before": "8451e5e6d0079eb22ef6f425531c08a32be624032cf519eeff4a7a7a258d1356",
+    "after": "5894bb842b938fa26c98a88ad5524110952cc598036ea38f0eedde3db4616ceb"
+  },
+  "worker/ledger.js": {
+    "before": "0995f4ff4db5302353ec8af896257b76135123c0fd536bd9e99fc484349ba26e",
+    "after": "b96768cb5d2e9eec2752404ab3266137b5e46e2d7b06ca1b19a1e5dd8cc5d11a"
+  },
+  "worker/operations.js": {
+    "before": "bb788b1272015547f41aa42d6e5bdcd008e798043ff9bc184bd553e08e7ad5a7",
+    "after": "eb77d75a3d981d9bb71b6515303f4de9ea79d9f8612b62ecec896f4e33c65a7a"
+  }
+}

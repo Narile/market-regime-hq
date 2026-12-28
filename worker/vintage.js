@@ -33,7 +33,7 @@ async function closeVintage(db, snap, now) {
         day: row.day,
         share: row.share,
         projection: row.projection,
-        score: row.score,
+        score: r.score === null ? null : row.score,
         trend: r.trend_diff,
         count: old.inputs.epPassCount,
         credit: r.credit_bps,

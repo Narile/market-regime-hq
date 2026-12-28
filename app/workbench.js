@@ -272,7 +272,7 @@ function renderPilot(v) {
     workbench.update(null);
     return;
   }
-  const s = snapshotBrief(v, bundle, eod, now());
+  const s = snapshotBrief(v, bundle, eod, instant(bundle.serverTime));
   const plain = clientView();
   renderLiving(s, plain);
   $("targetCaveat").textContent = s.execution;

@@ -26,3 +26,7 @@ assert(
     hasStamp("release", spec.releaseVersion),
   "Build the verified release before packaging",
 );
+
+import { releaseFreeze, json } from "./release-policy.mjs";
+const freeze = releaseFreeze(json("seed/sessions.json"), Date.now() / 1000);
+assert(!freeze, "Monthly deployment freeze in effect " + freeze);

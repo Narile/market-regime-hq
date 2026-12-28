@@ -597,3 +597,93 @@
 #benchmarkFlag {
   color: var(--amber);
 }
+
+/* Fixed-period benchmark rows remain separate from the custom date chart. */
+#benchmarks {
+  font-variant-numeric: tabular-nums;
+}
+#benchmarks .schedule-note {
+  color: var(--sky);
+  border-radius: 12px;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--sky) 9%, var(--panel));
+}
+#benchmarks strong {
+  color: var(--ink);
+}
+#benchmarks .study-choice {
+  margin-block: 14px;
+}
+#benchmarks .study-choice button {
+  white-space: normal;
+  line-height: 1.35;
+}
+.benchmark-rows > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  align-items: center;
+  border-block-start: 1px solid var(--line);
+  padding-block: 14px;
+}
+.benchmark-rows h4 {
+  margin: 0 0 4px;
+  font-size: 0.94rem;
+  font-weight: 620;
+  line-height: 1.4;
+}
+.benchmark-rows dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  text-align: right;
+  margin: 0;
+}
+.benchmark-rows dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.benchmark-rows dd {
+  margin: 4px 0 0;
+  font-size: 1.17rem;
+  font-weight: 630;
+}
+@media screen and (max-width: 850px) {
+  #benchmarks .study-choice button {
+    flex: 1 1 auto;
+  }
+  .benchmark-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .benchmark-rows dl {
+    align-items: end;
+    grid-template-columns: 1fr 1.4fr 1fr;
+  }
+  .benchmark-rows dl > div:first-child {
+    text-align: left;
+  }
+  .benchmark-rows dl > div:nth-child(2) {
+    text-align: center;
+  }
+}
+@media print {
+  #lab #benchmarks .study-choice,
+  #lab #benchmarks:not(:has(.benchmark-rows > div:not([hidden]))) {
+    display: none !important;
+  }
+  #lab #benchmarks :is(h4, small, dt, dd, p, strong, span) {
+    color: #14202a !important;
+  }
+  #lab #benchmarks h4, #lab #benchmarks dd {
+    font-size: 10pt;
+  }
+  #lab #benchmarks :is(dt, p, span, small) {
+    font-size: 8pt;
+  }
+  #lab #benchmarks p {
+    margin-top: 4pt;
+  }
+  #lab .benchmark-rows > div {
+    padding-block: 6pt;
+  }
+}

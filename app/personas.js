@@ -316,7 +316,7 @@ function researchContent(key, item, detail) {
     share:
       "Two equal 50% signals determine the month-end target. Execute at T+1 close, 3:45–3:55 PM ET on regular sessions, with the defensive allocation in T-Bills.",
     trend:
-      "The study uses total-return closes. Live SPY trend uses the closing price, including equality. Low-Turnover counts qualifying sessions without requiring a streak.",
+      "The study uses total-return closes. Live SPY trend uses closes without dividends and passes at or above its 200-day average. Low-Turnover counts qualifying closes across 126 sessions without requiring a streak.",
     gate: "The rate warning requires exactly one passing signal and a position above 80%.",
     move: "A yield above 80% of its range neutralizes the tailwind.",
   }[key];

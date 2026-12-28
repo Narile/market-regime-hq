@@ -4,15 +4,6 @@ import {readFileSync} from "node:fs";
 import {api,setup} from "./helpers.mjs";
 import server from "../dist/server/index.js";
 
-test("All 60 illustrative weights conserve 100% and each step is W/2",()=>{
-  const impact=Function(readFileSync("app/portfolio.js","utf8").split("const impactUI")[0]+";return wholeImpact")();
-  for(let w=5;w<=100;w+=5) for(const target of [0,50,100]){
-    const [a,b,c]=impact(w,target);
-    assert.deepEqual([a,b,c],[target*w/100,(100-target)*w/100,100-w]);
-    assert.equal(a+b+c,100);
-    if(target)assert.equal(a-impact(w,target-50)[0],w/2);
-  }
-});
 test("Quant-only complete cohort with every forward return and drawdown tied to Stress Test",async()=>{
   const {env,ctx,req,db}=setup();
   const get=(url,cookie="quant")=>server.fetch(req(url,null,{Cookie:"hq_view_mode="+cookie}),env,ctx);

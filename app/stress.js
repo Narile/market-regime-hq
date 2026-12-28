@@ -78,7 +78,7 @@
     ["2022 Rate Shock", "2022-01-03", "2022-10-12"],
     ["Last 10 Years", 10],
     ["Last 15 Years", 15],
-    ["Full Live ETF Era", "2007-07-11"],
+    ["Full Live ETF Era", "2007-08-01"],
   ];
   const fullStudy = presets.length - 1;
   let latest,
@@ -247,6 +247,15 @@
         ? "Choose a date range and select Apply."
         : "Showing " + $("datesUsed").textContent + " until you select Apply.";
     };
+  // The two fixed-period studies supply summary statistics only. Their
+  // toggles never manufacture daily observations or enter the replay.
+  for (const button of $("benchmarks").querySelectorAll("button[aria-controls]")) {
+    const study = $(button.getAttribute("aria-controls"));
+    button.onclick = () => {
+      study.hidden = !study.hidden;
+      button.setAttribute("aria-pressed", String(!study.hidden));
+    };
+  }
   // Changing visibility never requests a new replay or resets its scale.
   for (const key of seriesKeys)
     $(key + "On").onchange = (event) => {

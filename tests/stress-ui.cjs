@@ -38,12 +38,40 @@ async function check() {
     if (client) {
       assert.equal(requests.length, 0);
       assert($("lab").hidden);
+      assert.equal(d.querySelectorAll("[data-quant-only]").length, 0);
       w.close();
       return;
     }
     assert.equal($("windowError").hidden, true);
     assert(!$("results").hidden);
     assert.equal(requests.length, 1);
+    const comparisons = $("benchmarks");
+    assert(comparisons.hasAttribute("data-quant-only"));
+    assert.match(comparisons.textContent, /Month-end is 1 of 21 possible decision days/);
+    assert.match(comparisons.textContent, /Aug 2007 – Dec 2026 · After costs, before tax/);
+    assert.match(comparisons.textContent, /\$6\.67M.*\+19\.8%/);
+    assert.match($("scheduleAverage").textContent, /−0\.6% in 2020/);
+    assert.match($("steadyMix").textContent, /74% SPY and 26% T-Bills/);
+    const seriesBefore = $("growth").innerHTML;
+    for (const [id, firstOn, figures] of [
+      ["scheduleAverage", true, ["9.2%", "−26%", "$5.50M"]],
+      ["steadyMix", false, ["8.5%", "−44%", "$4.89M"]],
+    ]) {
+      const button = comparisons.querySelector('[aria-controls="' + id + '"]');
+      assert.equal($(id).hidden, !firstOn);
+      assert.deepEqual(Array.from($(id).querySelectorAll("dd"), (n) => n.textContent), figures);
+      for (const enabled of [!firstOn, firstOn]) {
+        button.click();
+        assert.equal(button.getAttribute("aria-pressed"), String(enabled));
+        assert.equal($(id).hidden, !enabled);
+      }
+    }
+    comparisons.querySelector('[aria-controls="steadyMix"]').click();
+    assert(!$("steadyMix").hidden && !$("scheduleAverage").hidden);
+    assert.equal($("growth").innerHTML, seriesBefore);
+    assert.equal(requests.length, 1);
+    assert.match($("disagreements").textContent, /38 of 233.*16\.3% of month-ends/);
+    assert.match($("disagreements").textContent, /sole governing model through 2027/);
     const events=()=>d.querySelectorAll("#eventTable tr:not(.members) th").length;
     const set=(group,value)=>d.querySelector('[data-set="'+group+'"][data-value="'+value+'"]').click();
     assert.equal(events(),38);
@@ -52,17 +80,24 @@ async function check() {
     assert.equal(events(),17);
     assert.equal($("eventTable").querySelectorAll("a").length,38);
     set("cluster",false);
-    set("filter","base");const nBase=events();
-    set("filter","shadow");assert.equal(nBase+events(),38);
+    set("filter","base");
+    assert.equal(events(),3);
+    set("filter","shadow");
+    assert.equal(events(),35);
     set("filter","bw");const won=events();
     set("filter","sw");assert(won && events() && events()+won<=38);
-    set("horizon",6);assert.match($("eventTotal").textContent,/6M summary/);
-    set("filter","all");set("horizon",1);
+    set("filter","all");
+    for (const k of [1, 3, 6]) {
+      set("horizon",k);
+      assert($("eventTotal").textContent.includes(k+"M summary"));
+      assert.match($("eventCards").textContent, /37 complete · 1 pending/);
+    }
+    set("horizon",1);
     assert.equal(requests.length,1);
     const first = new URL(requests[0], w.location.origin).searchParams;
-    assert.equal(first.get("start"), "2007-07-11");
+    assert.equal(first.get("start"), "2007-08-01");
     const growth = $("growth");
-    assert.match(growth.textContent, /Jul '07/);
+    assert.match(growth.textContent, /Aug '07/);
     const ys = Array.from(growth.querySelectorAll("path.curve")).flatMap((curve) =>
       Array.from(curve.getAttribute("d").matchAll(/[ML][\d.]+ ([\d.]+)/g), (m) => +m[1]),
     );
@@ -73,20 +108,22 @@ async function check() {
     assert.equal(first.has("end"), false, "server resolves the latest date");
     assert.match(
       $("windowLabel").textContent,
-      /^Jul 11, 2007 .*4,897 sessions$/,
+      /^Aug 1, 2007 .*4,882 sessions$/,
     );
     assert.equal(
       $("periods").lastElementChild.getAttribute("aria-pressed"),
       "true",
     );
     assert.equal($("toDay").value, "2026-12-24");
-    assert.equal($("behindRate").textContent, "70.1%");
+    assert.equal($("behindRate").textContent, "70.4%");
     assert($("studyAll").hidden);
     assert.equal($("auditFiles").pathname, "/files/");
     $("periods").firstElementChild.click();
     await wait();
     assert.equal(requests.length, 2);
     assert.match($("windowLabel").textContent, /356 sessions/);
+    assert(!$("steadyMix").hidden && !$("scheduleAverage").hidden);
+    assert.match(comparisons.textContent, /Aug 2007 – Dec 2026/);
     assert.equal($("fromDay").min, "2007-07-11");
     assert.equal($("toDay").max, "2026-12-24");
     assert.equal($("periods").children.length, 7);
@@ -97,7 +134,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.4.0", "Engine v4.6.5"],
+      ["UI v6.3.0", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
@@ -323,7 +360,7 @@ async function check() {
       $("spyOn").click();
     }
     assert.equal(requests.length, before);
-    for (const [i, n] of [356, 24, 253, 196, null, null, 4897].entries()) {
+    for (const [i, n] of [356, 24, 253, 196, null, null, 4882].entries()) {
       if (i === 6) $("studyAll").click();
       else $("periods").children[i].click();
       await wait();
@@ -348,6 +385,15 @@ async function check() {
         assert(!/NaN|Infinity/.test($(id).innerHTML));
       }
     }
+    assert($("inception").hidden && $("benchmarkFlag").hidden);
+    assert($("studyAll").hidden);
+    assert.equal(d.activeElement, $("protection"));
+    assert.match($("windowCount").textContent, /4,630 rolling windows/);
+    assert.equal($("stats").rows[5].cells[1].textContent, "0.806");
+    assert.equal($("stats").rows[5].cells[3].textContent, "0.870");
+    // Retain the full pre-decision archive and its July opening weight.
+    await custom("2007-07-11", "2026-12-24");
+    assert.match($("windowLabel").textContent, /4,897 sessions/);
     assert(!$("inception").hidden && !$("benchmarkFlag").hidden);
     const sharpe = $("stats").rows[5].cells;
     assert.equal(sharpe[1].textContent, "0.796");
@@ -361,10 +407,7 @@ async function check() {
       ),
     );
     const fullRequests = requests.length;
-    assert(
-      $("studyAll").hidden && !$("hitRate").hidden && !$("extremes").hidden,
-    );
-    assert.equal(d.activeElement, $("protection"));
+    assert(!$("studyAll").hidden && !$("hitRate").hidden && !$("extremes").hidden);
     assert.match($("windowCount").textContent, /4,645 rolling windows/);
     for (const [id, value] of Object.entries({
       behindCount: "3,258",
@@ -452,6 +495,7 @@ async function check() {
     $("viewClient").click();
     assert($("lab").hidden);
     assert(w.document.cookie.includes("hq_view_mode=client"));
+    assert.equal(d.querySelectorAll("[data-quant-only]").length, 0);
     assert.deepEqual(issues, []);
     console.log(
       width,

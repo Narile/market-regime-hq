@@ -34,7 +34,7 @@ const presets = [
   "Fail + Rate Stress",
 ];
 const fixture = spec.qa_parity_test_vectors;
-const storeKey = "regime:600:verified";
+const storeKey = "regime:630:verified";
 let bundle,
   mode = "base_me",
   sim = null,
@@ -234,6 +234,7 @@ function context() {
     " · Next decision " +
     esc(v.decision.next_decision_date_et);
   prependContext(v);
+  if(v.status?.held)$("dialogContext").textContent=v.status.message;
 }
 // Cards format the current view only. A tap opens the same values and their provenance.
 function signalCard(title, status, line, primary = "") {
@@ -315,6 +316,7 @@ function allocationText(d) {
 function render() {
   if (!bundle) {
     $("workspace").hidden = true;
+    $("decisionLine").hidden=$("clockNote").hidden=true;
     if (quarantineReason) $("marketDay").textContent = "No verified reading";
     if (quarantineReason) {
       $("loading").hidden = true;
@@ -322,49 +324,35 @@ function render() {
       renderEod();
       warningBar({
         warnings: [
-          "Decision Withheld — Hold Prior Allocation · " +
-            quarantineReason +
-            " · Target unavailable · Diagnostic HQ-01",
+          quarantineReason===versionMessage?versionMessage:
+          "Decision held due to " + quarantineReason + ". Target unavailable.",
         ],
       });
     }
     return;
   }
   if (breadth && breadth.day !== closingSession()) breadth = null;
-  // A cached pending decision cannot supersede a dispute received by
-  // the server. At T+1 wait for a fresh server acknowledgement.
-  const awaiting = bundle.decisions[mode].pending?.at <= now() && !sim;
-  current = viewOf(
-    awaiting ? { ...bundle, suspended: true } : bundle,
-    mode,
-    now(),
-    sim,
-  );
-  if (awaiting) {
-    current.withheld = "Awaiting T+1 confirmation";
-    current.warnings.unshift(
-      "Awaiting T+1 confirmation · Holding prior model target",
-    );
-  }
-  if (quarantineReason || bundle.offline) {
-    current.withheld = quarantineReason || "Live decision unavailable";
-    // One persistent warning, even when the last valid response also missed a lock.
-    current.warnings = current.warnings.filter(
-      (t) => !t.startsWith("STALE —") && !t.startsWith("Decision Withheld"),
-    );
-    current.warnings.unshift(
-      "Decision Withheld — Hold Prior Allocation · " +
-        (quarantineReason ? "DATA QUARANTINED — INVALID PAYLOAD · " : "") +
-        current.withheld +
-        (current.health.missed
-          ? " · STALE — NEW LOCKS SUSPENDED"
-          : " · New locks suspended"),
-    );
+  if(bundle.quality?.shadow && mode==="extra_patient_me" && !sim) mode=liveMode="base_me";
+  $("btnEP").disabled=!!bundle.quality?.shadow && !sim;
+  $("epPolicy").title=$("btnEP").disabled?"Low-Turnover reading inconsistent. Comparison withheld.":"";
+  const time=instant(bundle.serverTime);
+  const governingLine=decisionLine(bundle,now(),quarantineReason,mode!=="base_me",!!sim);
+  current=viewOf(bundle,mode,time,sim);
+  current.status=governingLine;
+  current.decision={...current.decision,next_decision_date_et:governingLine.review};
+  if(current.decision.pending?.share===current.decision.share_in_force_pct)delete current.decision.pending;
+  if(!sim){
+    current.health.withdraw=false;
+    current.withheld=governingLine.held ? governingLine.message : "";
+    current.health.stale=governingLine.held;
+    current.warnings=current.warnings.filter(t=>!t.startsWith("NEAR-TIE")&&!t.startsWith("STALE —")&&!t.startsWith("Decision Withheld")&&t!==bundle.hold?.message&&!/^(MOVE|VIX) MISSING/.test(t));
+    const near = bundle.daily.nearTies;
+    if(isME(bundle.day)&&(near[mode]||near.credit))current.warnings.push("NEAR-TIE · VERIFY QUOTE");
   }
   if (
     eod?.state === "verified" &&
-    (bundle.staleSeries.length ||
-      bundle.hold ||
+    (bundle.staleSeries.length || bundle.quality?.faults.length ||
+      bundle.hold || governingLine.waiting ||
       bundle.issues.length ||
       breadthFromCache ||
       bundle.offline ||
@@ -399,7 +387,7 @@ function render() {
     : "Comparison Only";
   $("btnBase").setAttribute("aria-pressed", String(!ep));
   $("btnEP").setAttribute("aria-pressed", String(ep));
-  waitingForClose = settlingClose(v, bundle, now(), sim);
+  waitingForClose = !sim && governingLine.waiting;
   warningBar(v);
   renderAllocation(v);
   renderDesk(v);
@@ -408,8 +396,15 @@ function render() {
   renderBreadth();
   decorateContext(v);
   renderPilot(v);
-  $("translator").hidden=!!sim;
   if(!sim)applyExperience(activeBrief,clientView());
+  presentStatus(v);
+  if(!sim) for(const [id,missing] of [["move",bundle.quality?.vol],["gate",bundle.quality?.rate],["audit",r.score==null],["breadth",!breadth]]){
+    const el=$(id);
+    if(missing){
+      if(!clientView())el.innerHTML=signalCard(id==="audit"?"Context Score":signalNames[id],badge("UNAVAILABLE","inactive"),"Current reading unavailable");
+      el.dataset.state="UNAVAILABLE";
+    }else if(id!=="move")delete el.dataset.state;
+  }
   if ($("sheet").open) {
     context();
     if (inspected) updateInspection(inspected);
@@ -580,9 +575,9 @@ let lastValid = null,
   quarantineReason = "",
   liveMode = "base_me";
 function quarantine(reason) {
-  $("translator").hidden=true;
+  $("reviewChange").hidden=true;
   quarantineReason = reason;
-  bundle = lastValid ? { ...lastValid, suspended: true } : null;
+  bundle = lastValid ? { ...displayBundle(lastValid), suspended: true } : null;
   eod = { state: "single" };
 }
 async function refresh(manual = false) {
@@ -600,22 +595,25 @@ async function refresh(manual = false) {
     verified,
     computed,
     failed = "";
-  const test = (res, fn) => {
+  const test = (res, fn, side=false) => {
     if (res.status === "rejected") {
-      if (res.reason?.invalidPayload) failed ||= res.reason.message;
+      if (!side && res.reason?.invalidPayload) failed ||= res.reason.message;
       return;
     }
     try {
       return fn(res.value);
     } catch (e) {
-      failed ||= e.invalidPayload ? e.message : "response schema";
+      if(!side) failed ||= e.invalidPayload ? e.message : "response schema";
     }
   };
   try {
     candidate = test(live, (b) => {
-      if (Array.isArray(b?.staleSeries) && b.staleSeries.length)
-        check(false, b.staleSeries.map(lagLabel).join(" · "));
-      validateSnapshot(b, now(), lastValid);
+      const clock=instant(b?.serverTime);
+      check(Number.isFinite(clock),"serverTime");
+      // Server time bounds lock chronology, including when the device lags.
+      assessReading(b,clock,lastValid);
+      if (b.staleSeries.some(x=>coreSymbols.includes(x.ticker)))
+        check(false,b.staleSeries.map(lagLabel).join(" · "));
       check(b.mode === "base_me", "Unexpected authority");
       const issue = b.issues.find((x) => x.startsWith("DATA QUARANTINED"));
       check(
@@ -624,30 +622,30 @@ async function refresh(manual = false) {
       );
       return b;
     });
+    // Never promote a partial ETF check to verified. Sector-only failures
+    // disable participation but cannot change the verified core inputs.
+    const quotes=comparison.value;
+    const partial=quotes?.checks;
+    const sectorOnly = Array.isArray(partial) &&
+      coreSymbols.every(symbol=> {
+        const row=partial.find(q=>q?.symbol===symbol);
+        return sameSession(row,day)&&row.bps<=10&&!row.divergent&&!row.pending.length;
+      }) && sectorsExpected.some(k=>!partial.some(q=>q?.symbol===k && sameSession(q,day)));
     verified = test(comparison, (q) => {
       check(
         !q?.quarantine,
         typeof q?.quarantine === "string" ? q.quarantine : "ETF evidence",
       );
       return validateComparison(q, day, now());
-    });
+    },sectorOnly || (!!quotes?.missing?.length && quotes.missing.every(k=>sectorsExpected.includes(k))));
     computed = test(sectors, (b) => {
       if (b?.checking === true && b.day === day && !b.sectors) return null;
       return recount(b, day);
-    });
+    }, true);
     breadth = computed || null;
     breadthFromCache = false;
-    if (!computed && sectors.status === "rejected" && !failed) {
-      try {
-        const saved = JSON.parse(getCache(breadthKey));
-        if (saved?.day === day) {
-          breadth = recount(saved, day);
-          breadthFromCache = true;
-        }
-      } catch {
-        failed = "Cached sector data";
-      }
-    }
+    // No cached sector stand-in for a failed current reading.
+    if(verified?.divergent?.some(k=>sectorsExpected.includes(k))) breadth=null;
     if (comparison.status === "fulfilled" && !verified) {
       const rows = comparison.value?.checks;
       if (
@@ -684,7 +682,7 @@ async function refresh(manual = false) {
           };
           if (thresholdDispute(primary, secondary)) {
             const held = await api("regime-snapshot");
-            validateSnapshot(held, now(), lastValid);
+            assessReading(held, now(), lastValid);
             check(
               held.hold &&
                 held.day === candidate.day &&
@@ -718,14 +716,16 @@ async function refresh(manual = false) {
           if (!sim) mode = liveMode;
         }
         lastValid = candidate;
-        bundle = candidate;
-        cache(storeKey, JSON.stringify(candidate));
+        bundle = displayBundle(candidate);
+        bundle.clockWarning=exchangeClock(candidate,now()).drift;
+        if(!bundle.quality.shadow&&!bundle.quality.scores.size&&!bundle.quality.faults.length)
+          cache(storeKey, JSON.stringify(candidate));
       } else {
         if (!lastValid) {
           quarantine("Live snapshot unavailable");
           return;
         }
-        bundle = { ...lastValid, offline: true, suspended: true };
+        bundle = { ...displayBundle(lastValid), offline: true, suspended: true };
       }
       if (computed) cache(breadthKey, JSON.stringify(computed));
       eod = verified || { state: "single" };
@@ -1203,7 +1203,7 @@ $("qa").onclick = async () => {
         $("sifNext").dateTime === current.decision.next_decision_date_et &&
         $("sifNext").textContent ===
           shortDate(current.decision.next_decision_date_et) &&
-        (current.health.stale ||
+        (current.health.stale || current.status?.waiting || current.status?.unchanged ||
           mode === "extra_patient_me" ||
           inspection("share").run.includes(
             esc(executionText(current.decision)),
@@ -1261,6 +1261,8 @@ const taxes =
 const tieNote =
   "At month-end, a gap within ±15 bp of zero requires both Yahoo and Tiingo prints. A disagreement on pass or fail suspends confirmation.";
 function executionNotes(d, h) {
+  if(current?.status?.held || current?.status?.unchanged || current?.status?.waiting)
+    return para(current.status.message);
   const state = h.withdraw
     ? "Waiting for a verified month-end reading."
     : h.stale
@@ -1623,6 +1625,10 @@ function inspection(key) {
   }
 }
 function inspectionContent(key) {
+  if(!sim && (key==="score" && current.result.score==null ||
+      key==="gate" && bundle.quality?.rate || key==="move" && bundle.quality?.vol))
+    return {title: key==="score"?"Context Score":signalNames[key],
+      html:para("Reading unavailable for this close. The two allocation signals are independent of this panel.")};
   const detail = inspection(key);
   if (key !== "sim") return personaCard(key, detail);
   const disclosures =
@@ -1700,13 +1706,13 @@ document.querySelectorAll("[data-inspect]").forEach((btn) => {
   };
 });
 function watchMarkup() {
-  return Object.entries(bundle.daily.watch)
+  return Object.entries(visibleWatch(bundle.daily))
     .map(([k, x]) =>
       k === "T11"
         ? '<div id="alertVolatility" data-state="' +
-          esc(x) +
+          esc(bundle.daily.results.base_me.move_status) +
           '">' +
-          row("Volatility Divergence (VIX/MOVE)", readerText(x)) +
+          row("Volatility Divergence (VIX/MOVE)", readerText(x) + " · Observational only") +
           "</div>"
         : row(readerText(k), readerText(x)),
     )
@@ -1721,7 +1727,7 @@ $("alerts").onclick = async () => {
     if (
       f.day !== bundle.day ||
       f.as_of !== bundle.as_of ||
-      JSON.stringify(f.watch) !== JSON.stringify(bundle.daily.watch)
+      JSON.stringify(f.watch) !== JSON.stringify(visibleWatch(bundle.daily))
     ) {
       $("dialogBody").innerHTML = para(
         "The reading changed. Refresh to view alerts for the latest snapshot.",
@@ -1750,7 +1756,7 @@ $("alerts").onclick = async () => {
       .join("");
     $("dialogBody").innerHTML =
       para(
-        "Actual readings only. The pre-close watch runs 30 minutes before the final session close of the month for both modes.",
+        "Actual readings only. The pre-close watch runs 30 minutes before the final session close of the month for the Month-End Model.",
       ) +
       row("Delivery", ["In-app", ...f.channels].join(" · ")) +
       (bundle.stale || bundle.suspended
@@ -1796,7 +1802,7 @@ $("settings").onclick = () => {
   const d = bundle.diagnostics;
   dialog(
     "Settings",
-    "<h3>Governing Policy</h3>" +
+    '<p id="settingsStatus" class="detail">'+esc(current.status.message)+'</p><h3>Governing Policy</h3>' +
       (bundle.can_set_policy && !bundle.offline && !bundle.suspended
         ? '<div class="policy-choices">' +
           modes
@@ -1825,7 +1831,7 @@ $("settings").onclick = () => {
       "</div>" +
       row("Near-tie quotes", "Yahoo Finance + Tiingo EOD") +
       row("Independent check", "Nasdaq prices + iShares distributions") +
-      row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", prettyTime(d.tnx_at)) +
+      row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", bundle.quality?.rate?"Unavailable":prettyTime(d.tnx_at)) +
       row("HYG / LQD", "Adjusted closes · iShares checks") +
       row(
         "Near-tie check",
@@ -1862,7 +1868,7 @@ $("settings").onclick = () => {
         : "") +
       '<a class="action" href="/api/ledger/verify">Verify ledger integrity</a>' +
       para(
-        "Monthly decisions use both Core lights. A missing decision suspends the displayed share. Alerts and execution dates follow the NYSE calendar, including 13:00 ET half-days.",
+        "A missing decision keeps the last verified stock target in effect. The next regular review is at month-end. Half-day locks are scheduled for 1:15 PM ET.",
       ) +
       '<a class="action primary" download href="/api/ledger.csv">Download Regime Ledger (CSV)</a><a class="action" href="/files/">Verification &amp; files</a><button id="share">Share app link</button>' +
       "<h3>iPhone or iPad</h3>" +
@@ -1990,14 +1996,17 @@ function boot() {
   if (saved) {
     try {
       const cached = JSON.parse(saved);
-      lastValid = validateSnapshot(cached, now());
+      lastValid = assessReading(cached, now());
       mode = liveMode = lastValid.governingPolicy;
     } catch (e) {
       quarantine(e.invalidPayload ? e.message : "Cached snapshot");
     }
   }
   void refresh();
-  setInterval(() => refresh(), 15 * 60 * 1000);
+  // Refresh before the 3-minute expiry on the execution afternoon.
+  setInterval(() => {
+    if(!bundle || bundle.offline || now()-instant(bundle.serverTime)>=exchangeClock(bundle,now()).ttl-60) void refresh();
+  }, 60000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       render();
@@ -2009,7 +2018,9 @@ function boot() {
   setInterval(() => {
     if (!bundle) return;
     const t = now(),
+      clock=exchangeClock(bundle,t),
       key =
+        clock.stale+"|"+(clock.close && t>=clock.close-1800)+"|"+(t>clock.close+1800)+"|"+
         et(t).day +
         "|" +
         sessions.findLastIndex((s) => s[2] <= t) +
@@ -2021,9 +2032,6 @@ function boot() {
       render();
       if (status) void refresh();
       status = key;
-    } else if (waitingForClose && !settlingClose(current, bundle, t, sim)) {
-      // End the temporary wording at 16:30 without triggering a feed refresh.
-      render();
     }
   }, 1000);
   if ("serviceWorker" in navigator && location.protocol === "https:")

@@ -34,7 +34,7 @@ Every innovation must strictly respect four hard boundaries:
 | **1. Frozen Engine (`Engine v4.6.5`)** | Zero changes to signal definitions, lookbacks, thresholds, or weights (`50%` Equity Trend, `50%` Credit, `0%` Context). Month-End Base remains the sole governing model; Low-Turnover remains research-only. All `233+` historical decisions, dual-feed Yahoo + Tiingo checks, fail-closed dispute gates, and the sealed SHA-256 append-only ledger remain intact. |
 | **2. Zero-PII Research-Only Platform** | Market Regime HQ is strictly a **fintech research and strategy application**. Never introduce PII, client records, account numbers, brokerage integrations, trade-confirmation imports, or order-execution authority. |
 | **3. Anti-Anxiety Behavioral Standard** | Never add flashing tickers, news-noise clutter, or complexity that encourages front-running or mid-month tinkering. Every screen must still pass the **15-second comprehension test**: active governing target, next review date, and clear separation between live signals and hypothetical scenarios. |
-| **4. Clean Client vs. Advisor Separation** | Keep Client View minimal, calm, and strictly grounded in live governing status (zero hypothetical backtests or research clutter). Keep `UI v6.0.1` / `v6.0.2` visual symmetry across `390px` mobile, `1280px` desktop, and all active themes (`Original`, `Daylight`, `Financial Paper`, `Obsidian Gold`). |
+| **4. Clean Client vs. Quant Separation** | Keep Client View minimal, calm, and strictly grounded in live governing status (zero hypothetical backtests or research clutter). Keep `UI v6.0.1` / `v6.0.2` visual symmetry across `390px` mobile, `1280px` desktop, and all active themes (`Original`, `Daylight`, `Financial Paper`, `Obsidian Gold`). |
 
 ---
 
@@ -44,5 +44,5 @@ To move fast without ever jeopardizing live month-end operations:
 
 1. **Decoupled Versioning:** Increment UI releases freely (`UI v6.x.y`) while keeping **`Engine v4.6.5`** explicitly pinned and visible in the footer across `/`, `/history`, and `/stress-test`.
 2. **Fixture & Visual Gate Before Production:** Before promoting any new release, verify (a) zero diff against the `233+` historical engine outputs and active validation fixtures, (b) zero console/runtime errors, and (c) clean responsive symmetry at `390×844` mobile and `1280×800` desktop across all 4 themes.
-3. **Protect Month-End Windows:** On final trading sessions of a month (starting **December 31, 2026**), avoid unverified production UI pushes during market hours so the live execution cockpit stays rock-solid.
+3. **Protect Month-End Windows:** Apply the [monthly production freeze](RELEASE-REVIEW.md#release-calendar-and-records) from T−2 through 4:15 PM ET on T+1, including for verified builds.
 4. **Document What You Ship:** Include a brief changelog note summarizing what was added, why it improves clarity or craft, and confirmation that `Engine v4.6.5` and zero-PII boundaries were preserved.

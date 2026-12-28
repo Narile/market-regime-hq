@@ -1,18 +1,19 @@
-# Market Regime HQ · UI v6.4.0
+# Market Regime HQ · UI v6.3.0
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 
 See the [innovation charter](docs/INNOVATION-CHARTER.md) and [release review](docs/RELEASE-REVIEW.md) for the engineering boundaries and pre-publication checks. Retain a recovery point for each deployment.
 
-## v6.4.0 · Client explanations, portfolio impact and model disagreements
+## v6.3.0 · Decision status and model comparisons
 
-UI v6.4.0 includes the v6.3 navigation and Client wording updates. Readers can distinguish the official target from the month-end preview, check a percentage example and return home from any view. Quant adds paired model disagreements inside Stress Test. Engine v4.6.5, Base authority, seals and schedules are unchanged. The calculator stays on the device, uses percentages only and preserves the zero-PII boundary.
+UI v6.3.0 keeps the verified stock target visible through background data gaps, checks live decisions against the source inputs, and explains differences between models. Engine v4.6.5 remains frozen. The app uses public market data and collects no personal or account data for these features.
 
-- A new visit defaults to Quant. An explicit link overrides the saved view for that visit. The brand resets the live dashboard and carries the view and theme. The review marker is optional and device-local. It stores one public close with its revision, target and two checks. The example weight resets on page reload.
-- The Quant [model disagreement analysis](/stress-test?mode=quant#disagreements) compares 38 of 233 paired decisions from July 2007 to November 2026. The first decision in each consecutive run represents one of 17 episodes. The summary horizon controls win filters. Each forward window starts at the effective close and ends at a later effective close. Both paths incorporate subsequent decisions. Unfinished windows remain visible and excluded from outcome statistics. This is a descriptive comparison with overlapping observations.
-- The 2027 live count reads sealed, verified decision pairs only. It excludes unresolved disputes, stale revisions and daily previews. Missing verification cannot confer a win or change policy. The full-year review puts downside protection first.
-- Engineering reviewed 40 rendered screens across four themes and two widths in an isolated Chrome preview with archive data and a synthetic feed check. The review included keyboard controls, 125% text on Quant pages, stress presets, date links, home reset, Client mode separation and print stylesheet emulation. Browser-extension logs were excluded from application errors. Physical print pagination and timed reader comprehension were not measured. The separate Playwright layout runner was not used.
-- Reviewed artifact `559da67af8fed6d32025d60ac1e37e5bc8177075db627c3e783c99fb5c429eef`. Roll back to UI v6.2.2, Sites version 40, `appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_9ac19064f7a08191968145d3de4e3532`, source `1c221ddd74dce53aec0c87ae034545368a9354a6`. Preserve the current database and scheduled jobs.
+- Quant opens by default. Share [Client view](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/?mode=client) for everyday explanations. The name in the header resets the current view. The optional review marker stores one public reading locally on the device.
+- A single status line uses the New York session calendar, a fresh server timestamp, the sealed decision and its effective date. A missed decision leaves the prior allocation in force. The next eligible month-end can settle independently. Persistence changes across server interruptions remain deferred for review after January 4, 2027 at 4:15 PM ET.
+- The [live audit](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/files/) checks both models, the six fixtures and ledger integrity. The four-input verification sheet works offline once saved. Check both signals against a second vendor before relying on a month-end reading.
+- Stress Test starts August 1, 2007. The benchmark toggles show fixed study summaries with their own horizons. The model comparison covers 38 of 233 decisions across 17 episodes. Each forward window starts at the effective close. Overlapping observations are descriptive. The 2027 count includes only verified, paired decisions.
+- The alert feed removes Year 3 and Low-Turnover rules. Volatility information uses time remaining. The historical watch records retain their original fields. New sealed decisions can supply `allocations.<mode>.evidence.active.priorEquityPct` so the view can distinguish an effective change from an unchanged review. Absent observational data can be null. No migration is required.
+- Restore Sites version 41 (`appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_d73cea72b3d481919563d078f757c7ad`, source `7a101f33ff0e4d4996890f89a4847d281a8bf415`) for the immediate previous build. Version 40 remains the v6.2.2 recovery point. Preserve the existing database, secrets, ledger and scheduled jobs. Follow the monthly deployment freeze.
 
 ## v6.2.2 · Replay and chart corrections
 

@@ -101,6 +101,8 @@ const file = (name) => {
 const worker = [
   "model",
   "validation",
+  "quality",
+  "status",
   "market",
   "providers",
   "sectors",
@@ -120,7 +122,7 @@ const worker = [
 ]
   .map((s) => read("worker/" + s + ".js"))
   .join("\n");
-const shared = read("worker/model.js") + "\n" + read("worker/validation.js");
+const shared = read("worker/model.js") + "\n" + read("worker/validation.js") + "\n" + read("worker/quality.js") + "\n" + read("worker/status.js");
 const { startingDecisions, simulation, replayRadar } = Function(
   "spec",
   "sessions",
@@ -164,7 +166,8 @@ const clientSpec = {
     ({ name, ...fields }) => fields,
   ),
   tier_2_core_locked_score: spec.tier_2_core_locked_score,
-  core_governance: { execution_modes: spec.core_governance.execution_modes },
+  core_governance: { execution_modes: Object.fromEntries(Object.entries(spec.core_governance.execution_modes)
+    .map(([key,{validation_note,...rule}])=>[key,rule])) },
 };
 const research = json("app/research.json");
 // Inline just the initial trailing window. No live-page archive download.
@@ -223,13 +226,13 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  read("app/plain.js") + "\n" + read("app/portfolio.js") + "\n" + read("app/workbench.js") +
+  read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +
   "\n" +
   read("app/comparison.js") +
   "\n" +
-  read("app/dashboard.js") +
+  read("app/status.js") + "\n" + read("app/dashboard.js") +
   "\n})();";
 const html = file("index").replace("/*APP_JS*/", () =>
   pageScript.replaceAll("</script", "<\\/script"),
@@ -258,12 +261,41 @@ const summary =
       study.crashRatio,
       "Red vs. Green",
     ],
-    ...study.crashControls.map(([label, value]) => [
-      study.title,
-      label,
-      value,
-      "1996–2026 crash max drawdown",
+    [study.title, "Replay assumptions", study.replayNote, "Archived study vs. Stress Test Lab"],
+    ...[
+      ["Core Base · month-end", research.trend.drawdowns30Y.base],
+      ["Core Base · 21-date median", research.trend.drawdowns30Y.median21],
+      ["Low-Turnover", research.trend.drawdowns30Y.lowTurnover],
+      ["SPY buy & hold", research.trend.drawdowns30Y.spy],
+    ].map(([name, value]) => [
+      research.trend.title, "Max drawdown · " + name, value, "1996–2026 · 5 bp per leg",
     ]),
+    ...[
+      ["Month-end", research.credit.tradeDaysPerYear.monthEnd],
+      ["21-date median", research.credit.tradeDaysPerYear.median21],
+      ["Daily switching", research.credit.tradeDaysPerYear.daily],
+    ].map(([name, value]) => [
+      research.credit.title, "Trade days per year · " + name, value, "2007–2026 · 5 bp per leg",
+    ]),
+    ...[
+      ["Reported drag", research.gate.oldVeto.drag],
+      ["CAGR", research.gate.oldVeto.cagr],
+      ["Max drawdown", research.gate.oldVeto.maxDD],
+    ].map(([name, value]) => [
+      research.gate.title, name, value, "Old unconditional rate veto · 0% live weight",
+    ]),
+    [
+      research.calendar.title,
+      "Standalone September exit vs. holding",
+      "Edge " + research.calendar.septemberEdge,
+      "1928–2026 · Before trading costs · 0% live weight",
+    ],
+    [
+      research.move.title,
+      "Treasury volatility",
+      research.move.treasuryDays,
+      "0% live weight",
+    ],
     [
       research.move.title,
       "Joint VIX + MOVE control",
@@ -278,7 +310,7 @@ const summary =
     ],
     ...study.drawdowns.map(([label, base, parallel]) => [
       study.title,
-      "Max drawdown · " + label,
+      "Max drawdown · 2007–2026 BIL study · " + label,
       "Base " + base,
       "Extra-Patient " + parallel,
     ]),
@@ -290,15 +322,16 @@ const summary =
     ]),
     ...study.delays.map(([label, value]) => [
       study.title,
-      "Base max drawdown",
+      "Base max drawdown · 2007–2026 BIL study",
       value,
       label,
     ]),
     ...research.move.controls.map(([label, value]) => [
       research.move.title,
       label,
-      value.replace(/^\+/, ""),
-      label.includes("Sharpe") ? "Same-risk portfolio" : "63-session washout",
+      value.startsWith("+") ? "Edge " + value : value,
+      label.includes("Sharpe") ? "Same-risk portfolio" :
+        label === "VIX-only control" ? "63-session washout · Varies by specification" : "63-session washout",
     ]),
   ]
     .map((row) => row.map((s) => '"' + s.replaceAll('"', '""') + '"').join(","))
@@ -375,7 +408,7 @@ const replayPage = file("replay")
     component('<div id="themePicker">', '<a aria-current="page"'),
   )
   .replace("{{workspace}}", () =>
-    component('<div class="desk-grid"', '<section id="translator"')
+    component('<div class="desk-grid"', '<p id="briefEvidence"')
       .replace(
         /<button id="compareDates".*?<\/button>/,
         '<span id="previousDay"></span>',
@@ -431,12 +464,15 @@ const files = {
     true,
   ],
   "/assets/Inter-OFL.txt": ["text/plain", read("client/Inter-OFL.txt"), false],
+  "/files/month-end-check.html": [config, read("app/month-end-check.html"), false],
   "/files/research-v2.14.csv": ["text/csv; charset=utf-8", summary, false],
   "/": [config, html, false],
   "/files/": [
     config,
     file("report").replace("{{identity}}",()=>component('<a class="identity"', '<div class="model-chooser">')).replace("{{views}}",()=>component('<div class="view-picker"', "</header>")).replace("/*AUDIT_JS*/", () =>
-      read("app/file-audit.js").replace(
+      read("app/file-audit.js").replace("/*LIVE_RULES*/", () =>
+        "const spec="+JSON.stringify(clientSpec)+",sessions="+JSON.stringify(sessions.filter(s=>s[0]>="2021-01-01"))+";\n"+shared+"\n"
+      ).replace(
         /\/\*EXPECTED_VECTORS\*\/\s*\[\]/,
         JSON.stringify(tests),
       ),

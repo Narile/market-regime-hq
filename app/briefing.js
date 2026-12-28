@@ -241,7 +241,8 @@ function snapshotBrief(v, b, feed, time) {
     replay,
     obs,
     review,
-    execution,
+    statusLine:v.status?.message,
+    execution:v.status?.held?"Holding the last verified target":v.status?.unchanged?"No order":v.status?.waiting?"Waiting for lock":execution,
     effective: replay ? v.effective : nextClose,
     execution_verified: null,
     proofTimes,
@@ -275,6 +276,7 @@ function committeeText(s, plain = false) {
   const lines = [
     "Market Regime HQ · " +
       (s.replay ? "Historical replay" : plain ? "Client briefing" : "Committee briefing"),
+    ...(s.statusLine?[s.statusLine]:[]),
     "Snapshot ID · " + s.id,
     "Observation date & session · " + s.obs,
     "Mode · " +

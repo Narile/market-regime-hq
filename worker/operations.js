@@ -38,7 +38,7 @@ async function legacyCSV(db) {
     },
   });
 }
-const calendarSignals = ["September", "T62"];
+const calendarSignals = ["September"];
 function noticeQuery(db, token, now, day, phase, countdown, items) {
   const body = JSON.stringify({
     day,
@@ -56,7 +56,7 @@ async function checkCalendar(db, now) {
     prior = iso(Date.parse(day) / 1000 - 86400);
   const a = cycle(prior),
     b = cycle(day);
-  if (a.t18 === b.t18 && a.t62 === b.t62) return;
+  if (a.t18 === b.t18) return;
   const items = changes(
     { ...initial.inputs, day: prior },
     { ...initial.inputs, day },
@@ -78,38 +78,25 @@ function preClose(snap, previous, now, confirmed = {}) {
   if (i < 0 || snap.locked || !isME(s.day) || !previous) return [];
   const start = sessions[i][2] - 1800;
   if (now < start || now >= sessions[i][2]) return [];
-  const daily = snap.daily ?? dailyState(s),
-    results = daily.results.base_me,
-    items = [];
-  for (const key of ["Base", "Extra-Patient"]) {
-    const ep = key === "Extra-Patient";
-    const state = daily.watch,
-      prev = watch(previous.inputs),
-      last = watch(confirmed[key]?.inputs ?? previous.inputs);
-    const flipped = (k) => [prev[k], last[k]].some((v) => v !== state[k]);
-    const trend =
-      flipped(key) || daily.preClose.trend || (ep && daily.preClose.ep);
-    const credit = flipped("Credit") || daily.preClose.credit;
-    if (!trend && !credit) continue;
-    const desc = (v) =>
-      [trend && "Trend " + v[key], credit && "Credit " + v.Credit]
-        .filter(Boolean)
-        .join(", ");
-    items.push({
-      signal: key,
-      before: desc(last),
-      after: desc(state),
-      reading:
-        "Check before close · SPY " +
-        signed(results.trend_diff, 3) +
-        "%" +
-        (ep ? " · EP " + s.epPct.toFixed(2) + "%" : "") +
-        " · Credit " +
-        signed(results.credit_spread, 3) +
-        "%",
-    });
-  }
-  return items;
+  const daily = snap.daily ?? dailyState(s);
+  const results = daily.results.base_me;
+  const state = daily.watch, prev = watch(previous.inputs);
+  const last = watch(confirmed.Base?.inputs ?? previous.inputs);
+  const flipped = (k) => [prev[k], last[k]].some((v) => v !== state[k]);
+  const trend = flipped("Base") || daily.preClose.trend;
+  const credit = flipped("Credit") || daily.preClose.credit;
+  if (!trend && !credit) return [];
+  const desc = (v) =>
+    [trend && "Trend " + v.Base, credit && "Credit " + v.Credit]
+      .filter(Boolean)
+      .join(", ");
+  return [{
+    signal: "Base",
+    before: desc(last),
+    after: desc(state),
+    reading: "Check before close · SPY " + signed(results.trend_diff, 3) +
+      "% · Credit " + signed(results.credit_spread, 3) + "%",
+  }];
 }
 function channels(env) {
   const list = [];
@@ -120,23 +107,9 @@ function channels(env) {
   return list;
 }
 function activeNotice(e) {
-  const allowed = new Set([
-    "T65",
-    "T65 · Extra-Patient",
-    "T11",
-    "September",
-    "T62",
-    "Base",
-    "Extra-Patient",
-    "Credit",
-  ]);
   return {
     ...e,
-    changes: e.changes
-      .filter((c) => allowed.has(c.signal))
-      .map((c) =>
-        c.signal === "T62" ? { ...c, reading: "Year 3 Jan–Jun" } : c,
-      ),
+    changes: e.changes.filter((c) => alertSignals.includes(c.signal)),
   };
 }
 async function sendNotice(env, channel, record) {

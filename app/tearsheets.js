@@ -3,7 +3,10 @@
 function tearSheetData(key) {
   const { result: r } = current;
   const { share, credit, move } = research;
-  const { drawdowns: dd, crashControls: crash, losses, delays } = share;
+  const { drawdowns: dd, losses, delays } = share;
+  const { drawdowns30Y } = research.trend;
+  const { monthEnd, median21, daily } = credit.tradeDaysPerYear;
+  const { oldVeto } = research.gate;
   const historical = ["Live Weight", "50%", "Authority"];
   const observational = ["Live Weight", "0%"];
   const controls = move.controls;
@@ -17,9 +20,9 @@ function tearSheetData(key) {
           ["Live Weight", "100%", "Month-End"],
           ["Low-Turnover CAGR", share.lowTurnoverCagr, "21d avg"],
           ["21-Day Avg MaxDD", dd[1][1], "Month-End"],
-          ["30-Yr Core MaxDD", crash[0][1], "1996–2026"],
+          ["30-Yr Core MaxDD", drawdowns30Y.base, "1996–2026"],
         ],
-        caption: share.sample + " · Archived study (BIL)",
+        caption: share.sample + " · Archived study (BIL) and 30-year comparison",
         headings: ["Model / test", "Drawdown and outcome"],
         rows: [
           [
@@ -35,9 +38,9 @@ function tearSheetData(key) {
           ],
           [
             "30-Yr Core (1996–2026)",
-            crash[0][1] + " crash MaxDD",
-            crash[1][1] + " without the Amber step",
-            crash[2][1] + " short-term dip-buying",
+            drawdowns30Y.base + " month-end MaxDD",
+            drawdowns30Y.median21 + " median across 21 decision dates",
+            drawdowns30Y.spy + " SPY buy & hold",
           ],
           [
             "Crash-Tail Triage",
@@ -62,14 +65,17 @@ function tearSheetData(key) {
         kpis: [
           historical,
           ["Horizon", "30-Yr (1996–2026)", "Live ETFs: 2007–2026"],
-          ["30-Yr Core MaxDD", crash[0][1]],
+          ["30-Yr Core MaxDD", drawdowns30Y.base],
           ["Parameter Plateau", "Flat", "Pass"],
         ],
-        caption: "Equity trend · 1996–2026 · Archived study (BIL)",
+        caption: "U.S. trend study · 1996–2026 · 5 bp per leg",
         headings: ["Strategy", "30-Yr MaxDD"],
-        rows: crash.map(([label, value], i) =>
-          i ? [label, value] : [label, value, "2008–09 saved " + share.savings],
-        ),
+        rows: [
+          ["Core Base · month-end", drawdowns30Y.base],
+          ["Core Base · 21-date median", drawdowns30Y.median21],
+          ["Low-Turnover Sleeve", drawdowns30Y.lowTurnover],
+          ["SPY buy & hold", drawdowns30Y.spy],
+        ],
         verdict:
           "The long-term trend filter carries half the allocation decision. Neighboring lookbacks produced similar results, with no sharp drop at the selected horizon.",
       };
@@ -99,6 +105,11 @@ function tearSheetData(key) {
             credit.mismatches + " = " + credit.disagreement + " disagreement",
             "Excluded from live claims",
           ],
+          [
+            "Trade days per year",
+            monthEnd + " month-end · " + median21 + " median across 21 dates",
+            daily + " with daily switching",
+          ],
         ],
         verdict:
           "High-yield credit relative to investment-grade credit can flag systemic stress early. The 50% credit signal requires total returns to avoid false flips on dividend dates.",
@@ -114,13 +125,14 @@ function tearSheetData(key) {
         caption: "Fresh 63-day windows · Control tests",
         headings: ["Comparison", "Result"],
         rows: [
-          ["Fresh start vs. VIX only", controls[0][1]],
+          ["Fresh start vs. VIX only", controls[0][1], "Varies by specification"],
           ["Fresh start vs. joint VIX + MOVE", controls[1][1], move.interval],
           [
             "Portfolio overlay, out of sample",
             controls[2][1] + " Sharpe",
             "vs. same-risk control",
           ],
+          ["Treasury volatility", move.treasuryDays],
         ],
         verdict:
           "Fresh cross-asset stress signals beat both controls. Trading the overlay reduced out-of-sample Sharpe, so the signal remains on the radar with 0% allocation weight.",
@@ -139,6 +151,11 @@ function tearSheetData(key) {
           ["Yield stress in the Amber regime", "Lost to RV20"],
           ["Strictly causal expanding RV20", "Stronger control"],
           ["Out-of-sample edge for yield stress", "None"],
+          [
+            "Old unconditional rate veto",
+            oldVeto.drag + " reported drag",
+            oldVeto.cagr + " CAGR · " + oldVeto.maxDD + " MaxDD",
+          ],
         ],
         verdict:
           "Rate pressure helps explain market conditions. It failed to beat a simple causal volatility baseline and carries no allocation weight.",
@@ -186,7 +203,9 @@ function tearSheetData(key) {
           ["September", "Tier floor"],
         ],
         verdict:
-          "Historical Year 3 gains were concentrated in a few cycles. The evidence falls short of the threshold for changing allocations, so the calendar carries 0% live weight.",
+          "Over 98 years, the September exit finished " +
+          research.calendar.septemberEdge +
+          " ahead of holding before trading costs. Year 3 gains were concentrated in a few cycles. Calendar effects carry 0% allocation weight.",
       };
     case "score":
       return {

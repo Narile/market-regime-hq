@@ -53,9 +53,9 @@ function checkReference(b) {
             x.ep_pct_126d <= 100,
         );
         ensure(
-          Number.isInteger(x.score_secondary) &&
+          (x.score_secondary === null && x.tnx_yield === null || Number.isInteger(x.score_secondary) &&
             x.score_secondary >= 0 &&
-            x.score_secondary <= 100,
+            x.score_secondary <= 100),
         );
       }
     }
@@ -237,7 +237,7 @@ function showHistory() {
               "Volatility divergence",
               readerText(x.t11_state ?? "Unavailable"),
             ) +
-            row("Context Score (0–100)", x.score_secondary + " points") +
+            row("Context Score (0–100)", x.score_secondary == null ? "Unavailable" : x.score_secondary + " points") +
             row("ETF comparison", x.crossCheckStatus || "Unavailable")) +
         (before
           ? para(

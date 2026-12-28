@@ -18,6 +18,7 @@ const assert = require("node:assert/strict");
     url: "https://dashboard.test/files/",
     runScripts: "dangerously",
     beforeParse(w) {
+      w.Date.now = Date.now;
       w.AbortSignal = AbortSignal;
       w.Blob = Blob;
       w.URL.createObjectURL = (blob) => {
@@ -62,6 +63,7 @@ const assert = require("node:assert/strict");
     assert.deepEqual(calls.slice(n), [
       [ledgerPath, "no-store"],
       [modelsPath, "no-store"],
+      ["/api/regime-snapshot", "no-store"],
     ]);
     assert.equal(
       byId("auditStatus").textContent,
@@ -100,7 +102,7 @@ const assert = require("node:assert/strict");
     const raw = await check(false, modify(ledgerPath, fault));
     assert.deepEqual(
       raw.summary.map((row) => row.pass),
-      [false, true],
+      [false, true, true],
     );
   }
   for (const fault of [
@@ -113,7 +115,7 @@ const assert = require("node:assert/strict");
     const raw = await check(false, modify(modelsPath, fault));
     assert.deepEqual(
       raw.summary.map((row) => row.pass),
-      [true, false],
+      [true, false, true],
     );
   }
   await check(
@@ -124,6 +126,20 @@ const assert = require("node:assert/strict");
   await check(false, () => {
     throw new Error("network error");
   });
+  for(const fault of [
+    d=>delete d.inputs.spy,
+    d=>d.daily.results.base_me.credit=true,
+    d=>d.daily.results.base_me.trend=false,
+    d=>d.daily.results.extra_patient_me.trend=false,
+    d=>d.activeEquityPct=150,
+    d=>d.projections.base_me=100,
+    d=>d.score_secondary++,
+    d=>d.inputs.move=null,
+    d=>d.serverTime="2026-12-26T18:30:00Z"
+  ]){
+    const raw=await check(false,modify("/api/regime-snapshot",fault));
+    assert.deepEqual(raw.summary.map(row=>row.pass),[true,true,false]);
+  }
   const retry = await check(true);
   assert.equal(retry.ledger.data.head_sha256, original.ledger.data.head_sha256);
   dom.window.close();

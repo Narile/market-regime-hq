@@ -190,12 +190,12 @@ function calculate(frames, day, now, events, prior) {
     ]),
   );
   const staleSeries = lagging(price_dates, day);
-  if (staleSeries.length) {
+  if (staleSeries.some(x => coreSymbols.includes(x.ticker))) {
     const message = staleSeries.map(lagLabel).join(" · ");
     throw Object.assign(Error(message), { staleSeries, invalidPayload: true });
   }
   const issues = [...frames.issues];
-  const critical = issues.filter((v) => !/^\^(MOVE|VIX)/.test(v));
+  const critical = issues.filter((v) => !/^\^(MOVE|VIX|TNX)/.test(v));
   if (critical.length) throw Error(issues.join(" · "));
   let credit = {};
   for (const sym of ["HYG", "LQD"]) {
@@ -213,13 +213,17 @@ function calculate(frames, day, now, events, prior) {
       throw Error(s + " history incomplete");
     }
   };
-  ensure(
-    validRate(frames["^TNX"].stamp, value("^TNX", 1)[0], day, now),
-    "^TNX MISSING before close",
-  );
-  const yields = value("^TNX", 63);
-  const { lo, hi, y10, t65 } = rateBand(yields);
-  const radar = replayRadar(day, frames["^VIX"], frames["^MOVE"], prior);
+  const dated = (k) => price_dates[k] === day && frames[k]?.source === "Yahoo Finance";
+  let yields = [], rates = {lo:null, hi:null, y10:null, t65:null};
+  if (dated("^TNX") && validRate(frames["^TNX"].stamp, frames["^TNX"].get(day)?.close, day, now)) {
+    try {
+      yields = value("^TNX", 63);
+      rates = rateBand(yields);
+    } catch { /* No substitute for an incomplete same-day rate window. */ }
+  }
+  const {lo, hi, y10, t65} = rates;
+  const radar = replayRadar(day, dated("^VIX") ? frames["^VIX"] : null,
+    dated("^MOVE") ? frames["^MOVE"] : null, prior);
   const { vix: vixSeries, move: moveSeries } = radar;
   const inputs = {
     day,
@@ -250,10 +254,10 @@ function calculate(frames, day, now, events, prior) {
     as_of: stamp(now),
     diagnostics: {
       credit,
-      tnx_at: stamp(frames["^TNX"].stamp),
+      tnx_at: y10 == null ? null : stamp(frames["^TNX"].stamp),
       radar: { vix: vixSeries, move: moveSeries, scan: radar.scan },
       rates_min: lo,
-      tnx_prior: yields.at(-2),
+      tnx_prior: y10 == null ? null : yields.at(-2),
       rates_max: hi,
       sources: Object.fromEntries(
         symbols.map((s) => [s, frames[s]?.source ?? "missing"]),
@@ -262,7 +266,7 @@ function calculate(frames, day, now, events, prior) {
       observedAt: Object.fromEntries(
         symbols.map((k) => [
           k,
-          k === "^TNX" ? stamp(frames[k].stamp) : frames[k].get(day).bar_at,
+          !dated(k) ? null : k === "^TNX" ? (y10 == null ? null : stamp(frames[k].stamp)) : frames[k].get(day)?.bar_at,
         ]),
       ),
       cross_check: { status: "not required" },
@@ -314,7 +318,7 @@ async function observe(env, day, now, prior, locked, manual = false) {
 
 function watchFromResults(a, b) {
   return {
-    T65: a.t65_gate ? "ACTIVE" : "CLEAR",
+    T65: a.t65_gate == null ? "Unavailable" : a.t65_gate ? "ACTIVE" : "CLEAR",
     "T65 · Extra-Patient": b.t65_gate ? "ACTIVE" : "CLEAR",
     September: a.t18 ? "FLOOR" : "OFF",
     T62: a.t62 ? "ON" : "OFF",
@@ -334,6 +338,10 @@ function dailyState(s, calendarDate = s.day, recordedRadar) {
   const results = Object.fromEntries(
     modes.map((m) => [m, model(s, m, calendarDate, radar)]),
   );
+  // A missing yield has no score. Keep both price-based lights exactly as computed.
+  if (!Number.isFinite(s.t65)) for (const r of Object.values(results)) {
+    for (const k of ["ratePts","score","rawCtx","bonus","t65_gate","t11_tailwind"]) r[k]=null;
+  }
   const a = results.base_me;
   const state = {
     day: s.day,
@@ -341,7 +349,7 @@ function dailyState(s, calendarDate = s.day, recordedRadar) {
     results,
     radar,
     watch: watchFromResults(a, results.extra_patient_me),
-    previewRate: s.t65 > 80 ? 40 : 92,
+    previewRate: s.t65 == null ? null : s.t65 > 80 ? 40 : 92,
     nearTies: {
       base_me: Math.abs(a.trend_diff) <= 0.15,
       extra_patient_me: [25, 26].includes(s.epPassCount),
@@ -360,16 +368,13 @@ function watch(s) {
   return dailyState(s).watch;
 }
 function changes(old, s, daily = dailyState(s)) {
-  const a = watch(old),
+  const prior = dailyState(old), a = prior.watch,
     b = daily.watch,
     m = daily.results.base_me;
   const desc = {
-    T65: s.t65.toFixed(2) + "% of 63-day range",
-    "T65 · Extra-Patient": s.t65.toFixed(2) + "% of 63-day range",
+    T65: s.t65 == null ? "Unavailable" : s.t65.toFixed(2) + "% of 63-day range",
     September: "September floor",
-    T62: "Year 3 Jan–Jun",
     Base: signed(m.trend_diff) + "% vs 200d SMA",
-    "Extra-Patient": s.epPct.toFixed(2) + "% of sessions",
     Credit: signed(m.credit_bps) + " bps",
     T11:
       m.move_gap == null || m.vix_gap == null
@@ -380,12 +385,14 @@ function changes(old, s, daily = dailyState(s)) {
           signed(m.move_gap) +
           " · informational only",
   };
-  return Object.keys(a)
-    .filter((k) => a[k] !== b[k])
+  const before = visibleWatch(prior), after = visibleWatch(daily);
+  return alertSignals
+    .filter((k) => a[k] !== b[k] && before[k] !== "Unavailable" && after[k] !== "Unavailable")
+    .filter(k => k !== "T65" || (s.t65 != null && old.t65 != null))
     .map((signal) => ({
       signal,
-      before: a[signal],
-      after: b[signal],
+      before: before[signal],
+      after: after[signal],
       reading: desc[signal],
     }));
 }

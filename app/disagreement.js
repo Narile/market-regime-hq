@@ -80,7 +80,7 @@ function showDisagreements(a){
     <p>Each window runs from the next trading close to the corresponding execution close 1, 3 or 6 decisions later. Both models follow their own subsequent signals. Returns through ${date(a.returnsThrough)}. Pending windows are excluded. Ties remain in the denominator.</p>
     <p>Consecutive disagreements form one episode. The first decision sets its direction, filter and forward results. Open the group to inspect later dates. Windows can overlap. These comparisons are descriptive and do not establish a predictive advantage.</p>
     <section class="oos"><div class="lab-row"><h4>2027 evaluation · Pre-registered Dec 27, 2026</h4><strong>2027 live disagreements observed &nbsp; ${live?live.count:"Unavailable"}</strong></div>
-      <p><b>Month-End (Base Core) remains the sole governing model through 2027.</b> Low-Turnover is a research comparison only. No result automatically changes policy.</p>
+      <p><b>Month-End (Core Base) remains the sole governing model through 2027.</b> Low-Turnover is a research comparison only. No result automatically changes policy.</p>
       <ol><li>Require the full 2027 out-of-sample year and all 12 paired, verified month-end decisions before judging. Missing or unresolved records defer evaluation.</li>
       <li>First compare maximum drawdown and losses during declines. A higher compound annual growth rate cannot offset worse downside protection.</li>
       <li>Then compare compound growth, turnover and sensitivity to trading costs and taxes. Report uncertainty and episode count. No personal tax assumptions enter the archive.</li></ol>

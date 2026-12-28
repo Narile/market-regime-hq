@@ -20,7 +20,7 @@
  <section class="lab-panel lab-controls" aria-label="Test window">
   <div id="periods" role="group" aria-label="Preset dates"></div>
   <form id="windowForm">
-   <label>Start date<input type="date" id="fromDay" required min="2007-07-11" value="2007-07-11"></label>
+   <label>Start date<input type="date" id="fromDay" required min="2007-07-11" value="2007-08-01"></label>
    <label>End date<input type="date" id="toDay" required min="2007-07-11"></label>
    <button type="submit" id="runWindow">Apply</button>
    <p id="windowLabel" role="status">Loading verified dates…</p>
@@ -55,6 +55,36 @@
    <table id="stats" aria-label="Performance by series"></table>
    <p id="benchmarkFlag" hidden>Average equity and maximum drawdown differ from the full-era reference. See the replay assumptions for benchmark checks.</p>
    <p id="notAnnualized" hidden></p>
+  </section>
+  <section class="lab-panel" id="benchmarks" data-quant-only aria-labelledby="benchmarkTitle">
+   <div class="lab-row">
+    <h3 id="benchmarkTitle">Institutional benchmarks</h3>
+    <span class="schedule-note">Month-end is 1 of 21 possible decision days</span>
+   </div>
+   <p>Aug 2007 – Dec 2026 · After costs, before tax. The month-end model turned $1M into <strong>$6.67M</strong> and returned <strong>+19.8%</strong> in 2020.</p>
+   <div class="study-choice" role="group" aria-label="Show benchmark rows">
+    <button type="button" aria-pressed="true" aria-controls="scheduleAverage">21-Decision-Day Average</button>
+    <button type="button" aria-pressed="false" aria-controls="steadyMix">Equal-Stock Steady Mix (74% SPY / 26% T-Bills)</button>
+   </div>
+   <div class="benchmark-rows" aria-live="polite">
+    <div id="scheduleAverage">
+     <div><h4>21-Decision-Day Average</h4><small>Equal weight across all 21 monthly schedules. The average returned −0.6% in 2020.</small></div>
+     <dl>
+      <div><dt>CAGR</dt><dd>9.2%</dd></div>
+      <div><dt>Max drawdown</dt><dd>−26%</dd></div>
+      <div><dt>$1M became</dt><dd>$5.50M</dd></div>
+     </dl>
+    </div>
+    <div id="steadyMix" hidden>
+     <div><h4>Equal-Stock Steady Mix</h4><small>Fixed at 74% SPY and 26% T-Bills to match Base’s average stock exposure without timing changes.</small></div>
+     <dl>
+      <div><dt>CAGR</dt><dd>8.5%</dd></div>
+      <div><dt>Max drawdown</dt><dd>−44%</dd></div>
+      <div><dt>$1M became</dt><dd>$4.89M</dd></div>
+     </dl>
+    </div>
+   </div>
+   <p>These figures stay fixed when you change the replay dates. The chart above excludes trading costs.</p>
   </section>
   <section id="protection" class="lab-panel" aria-labelledby="protectionTitle" tabindex="-1">
    <div class="lab-row">
@@ -107,7 +137,7 @@
    <p>A change at the next trading close (T+1) first affects the following session’s return. Shading shows the equity weight held into each return. It follows Base Core when selected, or Extra-Patient when it is the only model shown. Switches count executed changes, excluding first initialization. Average equity uses known closing weights only.</p>
    <p>SPY returns use Yahoo Finance dividend-adjusted prices. Cash earns the daily equivalent of the ^IRX annual yield less 0.37% per year, floored at zero. No taxes, trading costs or slippage are modeled. Historical vendor adjustments may change. <span id="rateGaps"></span></p>
    <p>Each window starts at $100,000. Drawdowns reset at the start. CAGR uses 252 trading days per year and elapsed return intervals. Volatility and excess Sharpe use sample standard deviation. Sharpe uses cash as the benchmark.</p>
-   <p>All 233 month-end decisions match the frozen engine for both models through Dec 24, 2026. Average equity was 74.20% for Base and 80.99% for Shadow, compared with 74.4% and 81.2% in the reference. Maximum drawdowns were −18.23% and −19.15%, compared with −18.50% and −19.51%. Excess Sharpe was 0.796 and 0.860, compared with 0.78 and 0.84. Both 2020 and 2022 crisis windows reproduced reference drawdowns within 0.15 percentage points.</p>
+   <p>The Full Live ETF Era starts at the first regular target on Aug 1, 2007. Choose Jul 11, 2007 to include the opening allocation. In the Jul 11, 2007 – Dec 24, 2026 archive, all 233 month-end decisions match the frozen engine for both models. Average equity was 74.20% for Base and 80.99% for Shadow, compared with 74.4% and 81.2% in the reference. Maximum drawdowns were −18.23% and −19.15%, compared with −18.50% and −19.51%. Excess Sharpe was 0.796 and 0.860, compared with 0.78 and 0.84. Both 2020 and 2022 crisis windows reproduced reference drawdowns within 0.15 percentage points.</p>
   </details>
  </div>
  <footer class="dock">

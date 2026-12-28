@@ -452,7 +452,7 @@ body:has(.proof-sheet[open]) {
   }
 }
 @media screen and (max-width: 719px) {
-  /* Only the long verified Advisor label needs a dedicated row. */
+  /* Only the long verified Quant label needs a dedicated row. */
   :root[data-view-mode="quant"] #marketClock:has(.green:not([hidden])) {
     display: contents;
   }

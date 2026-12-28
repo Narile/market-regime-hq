@@ -148,7 +148,7 @@ const forward = (() => {
         )
         .join("") +
       "</tbody></table></div>" +
-      '<p class="roll-method">After the observed close, each row rolls the 200-session SPY average and 63-session adjusted HYG/LQD returns forward. Near tie means credit is within ±15 bp of zero.</p>';
+      '<p class="roll-method">After the observed close, each row rolls the 200-session SPY average and 63-session adjusted HYG/LQD returns forward. Near tie means credit is within ±15 bp of zero.</p><p class="roll-method">Wrong in 34 of 233 months 4 sessions before month-end (Low-Turnover: 27).</p>';
   }
   async function render(s, fresh, edits, allowed) {
     const key = ++current;

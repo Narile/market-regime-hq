@@ -57,7 +57,7 @@ function plainBrief(s){
   const when=!risk&&s.prev?.day&&s.prev.day!==s.day?" since "+(s.prev.archive?"the archived ":"")+briefDate(s.prev.day,false)+" close":"";
   return [
     [s.replay?"Historical target · ":risk?"Prior target · ":"Official target · ","target",plainShare(s)],
-    [". "+detail.charAt(0).toUpperCase()+detail.slice(1)+when+". Next review · ","review",briefDate(s.review)+" (Eastern time)"],
+    [", "+detail+when+" · Next review ","review",briefDate(s.review)+" (Eastern time)"],
     [". Trend · ","trend",risk?"Checking":s.r.trend?"Healthy":"Weak"],
     [" · Lending · ","credit",risk?"Checking":s.r.credit?"Healthy":"Cautious"],
     [" · Conditions · ","context",risk?"Checking":feel(s.r)]
@@ -104,7 +104,7 @@ function plainSurface(s,count){
     e.setAttribute("aria-label",e.title);
     if(e.firstElementChild)e.firstElementChild.textContent=phrase;
     const bar=$("disputeNotice");
-    if(conflict){bar.hidden=false;bar.textContent=s.share==null?"Data sources disagree. No reliable target is available.":"Data sources disagree on today’s reading. Holding the last verified target while data is checked."}
+    if(conflict){bar.hidden=false;bar.textContent=s.share==null?"Data sources disagree. No reliable target is available.":"Data sources disagree on today's reading — holding the last verified target while data is checked."}
     else if(hold){bar.hidden=false;bar.textContent="The latest information is unavailable. The preview is paused."}
     else if(s.old){bar.hidden=false;bar.textContent="The prior reading was corrected. Open the official target to see the change."}
     const w=$("warnings");

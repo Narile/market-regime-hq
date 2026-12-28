@@ -127,6 +127,9 @@ async function decisionsAt(db, t, evidence = {}) {
         };
       }
     if (active)
+      evidence[m].active.priorEquityPct =
+        rows.find(row => row.day < active.day)?.share ?? startingDecisions()[m].share_in_force_pct;
+    if (active)
       out[m] = {
         share_in_force_pct: active.share,
         decision_date_et: active.day,
@@ -178,8 +181,8 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
     );
     verifyTie(snap, snap.diagnostics.near_tie_quotes, now);
   }
-  const previous = monthEnds.findLast((x) => x < snap.day);
-  const share = d.decision_date_et === previous ? d.share_in_force_pct : null;
+  // A skipped month has no replacement authority. Keep the last sealed target.
+  const share = d.share_in_force_pct;
   const args = [
     snap.day,
     mode,
@@ -187,7 +190,9 @@ function bookRow(db, snap, mode, d, now, parent = null, reason = null) {
     d.decision_date_et,
     d.next_decision_date_et,
     r.projected_share_pct,
-    r.score,
+    // Legacy book45 requires an integer. A null recorded.score in the sealed
+    // snapshot is authoritative and all read models preserve that absence.
+    r.score ?? 0,
     stamp(now),
     VERSION,
     JSON.stringify(snap.diagnostics.sources),
@@ -319,7 +324,7 @@ async function ledgerCSV(db, archive = false) {
         ...fields.map((k) =>
           k === "data_sources"
             ? JSON.stringify(activeSources(JSON.parse(row[k])))
-            : row[k],
+            : k === "score_secondary" && r.score == null ? "" : row[k],
         ),
         s.spy,
         s.sma,
@@ -359,7 +364,11 @@ async function saveReading(db, now, snap, last, prior, review = null) {
       indexByDay.get(isME(snap.day) ? snap.day : nextME(snap.day)) - i;
   checkObservation(snap, last);
   snap = { ...snap, daily: dailyState(snap.inputs) };
-  const queries = symbols.map((k) => {
+  // No timestamp is written for a missing side observation. In particular, a
+  // missing bar must never advance a feed watermark to synthetic midnight.
+  const queries = symbols.filter(k => coreSymbols.includes(k) ||
+    (snap.diagnostics.price_dates?.[k] === snap.day &&
+      (k === "^TNX" ? snap.diagnostics.tnx_at : snap.inputs[k.slice(1).toLowerCase()]))).map((k) => {
     const at =
       snap.diagnostics.observedAt?.[k] ??
       (k === "^TNX" ? snap.diagnostics.tnx_at : snap.day + "T00:00:00Z");
@@ -389,9 +398,9 @@ async function saveReading(db, now, snap, last, prior, review = null) {
       ensure(
         !(await db
           .prepare(
-            "SELECT 1 FROM discrepancies46 WHERE reviewed IS NULL AND day<>? LIMIT 1",
+            "SELECT 1 FROM discrepancies46 WHERE reviewed IS NULL AND day>=? AND day<>? LIMIT 1",
           )
-          .bind(review ? snap.day : "")
+          .bind(snap.day,review ? snap.day : "")
           .first()),
         "VENDOR DISCREPANCY · Review required",
       );
@@ -552,8 +561,9 @@ async function readBundle(env, now, active = true, clock = () => now) {
   if (info?.problem) issues.push(info.problem);
   const hold = await db
     .prepare(
-      "SELECT day,detected,details FROM discrepancies46 WHERE reviewed IS NULL ORDER BY day LIMIT 1",
+      "SELECT day,detected,details FROM discrepancies46 d WHERE reviewed IS NULL AND NOT EXISTS (SELECT 1 FROM book45 n WHERE n.decision=1 AND n.mode='base_me' AND n.reading_date_et>d.day AND n.reading_date_et<=?) ORDER BY day DESC LIMIT 1",
     )
+    .bind(et(now).day)
     .first();
   const details = hold && JSON.parse(hold.details);
   const disputed = details
@@ -580,7 +590,7 @@ async function readBundle(env, now, active = true, clock = () => now) {
     .first();
   const payload = currentPayload(snap);
   const stale = lagging(payload.diagnostics.price_dates, payload.day);
-  if (stale.length)
+  if (stale.some(x => coreSymbols.includes(x.ticker)))
     throw Object.assign(Error(stale.map(lagLabel).join(" · ")), {
       invalidPayload: true,
       staleSeries: stale,
@@ -615,7 +625,7 @@ async function readBundle(env, now, active = true, clock = () => now) {
     engineVersion: spec.engineVersion,
     releaseVersion: spec.releaseVersion,
     inputConventions: conventions,
-    staleSeries: JSON.parse(info?.stale_series ?? "[]"),
+    staleSeries: info?.problem && info.stale_series ? JSON.parse(info.stale_series) : stale,
     governingPolicy: "base_me",
     vintage: await closeVintage(db, snap, now),
     can_set_policy: false,

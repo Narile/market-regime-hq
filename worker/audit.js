@@ -238,7 +238,7 @@ function fromCore(row) {
     decision_date_et: row.decision_date_et,
     next_decision_date_et: row.next_decision_date_et,
     projected_share_pct: row.projected_share_pct,
-    score_secondary: row.score_secondary,
+    score_secondary: r.score === null ? null : row.score_secondary,
     primary_vendor: row.primary_vendor,
     data_sources: JSON.stringify(activeSources(JSON.parse(row.data_sources))),
     spy_close: s.spy,

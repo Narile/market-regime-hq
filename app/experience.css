@@ -1,4 +1,4 @@
-/* v6.3 / v6.4 — extend the desk tokens in all four palettes. */
+/* v6.3 — extend the desk tokens in all four palettes. */
 :root[data-theme] .mast a.identity{display:flex;align-items:center;gap:10px;color:var(--text-primary);text-decoration:none;min-height:44px;flex-shrink:0;border-radius:5px}
 :root[data-theme] .mast a.identity:hover h1{color:var(--sky)}
 :root[data-theme] .mast a.identity:focus-visible{outline:2px solid var(--sky);outline-offset:4px}
@@ -21,37 +21,20 @@
 [data-view-mode=client] #livingText [data-proof=target]{color:var(--ink);font-weight:700}
 #reviewChange{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-width:0;color:var(--muted);font-size:.83rem}
 #reviewChange button{min-height:44px;margin:0;padding:3px 0;border:0;color:var(--sky);background:transparent}
-#reviewChange[hidden],#translator[hidden],#workspace[hidden]~#translator{display:none!important}
+#reviewChange[hidden]{display:none!important}
 .everyday{color:var(--ink);font-size:1rem;line-height:1.57}
 .everyday h3{margin-top:0}
 .everyday details{padding:12px 0;margin:18px 0;border-block:1px solid var(--line)}
 .everyday summary{cursor:pointer;color:var(--sky);min-height:44px;line-height:1.45;padding:10px 0;font-weight:600}
 .everyday p{overflow-wrap:anywhere}
 .everyday .muted{font-size:.85rem;color:var(--muted)}
-#translator{display:grid;grid-template-columns:minmax(224px, .9fr) minmax(0,1.85fr);gap:30px;align-items:center;background:var(--panel);border-radius:14px;border:1px solid var(--line);padding:20px 22px;min-width:0;max-width:100%}
-#translator h2{margin:0 0 14px;font-size:1.08rem;line-height:1.28;letter-spacing:-.035em;font-weight:650;text-transform:none;color:var(--ink)}
-#translator label,.impact-caption{font-size:.86rem;line-height:1.4;font-weight:560}
-#translator label{display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--muted)}
-#sleeveAmount{color:var(--sky);font-size:1rem}
-#translator input[type=range]{width:100%;height:44px;box-sizing:border-box;accent-color:var(--sky);margin:0;cursor:pointer;padding:0;background:transparent}
-.study-choice,.impact-key{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.study-choice{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 :root[data-theme] .study-choice button{min-height:44px;padding:8px 13px;border:1px solid var(--line);color:var(--muted);background:transparent;font-size:.84rem;border-radius:9px;line-height:1.2}
 :root[data-theme] .study-choice button:is(:hover,[aria-pressed=true]){background:color-mix(in srgb,var(--sky) 11%,var(--panel));border-color:var(--sky);color:var(--sky)}
-:root[data-theme] #translator .study-choice button{flex:1;padding-inline:5px}
-#translator table,#disagreements table{width:100%;border-collapse:collapse;margin:0;line-height:1.42}
-#translator :is(td,th),#disagreements :is(td,th){color:var(--ink);text-align:right;padding:8px;font-size:.84rem;vertical-align:middle;border-bottom:1px solid var(--line);white-space:normal;text-transform:none;letter-spacing:normal;font-weight:510}
-#translator th:first-child,#disagreements th:first-child{text-align:left}
-#translator thead th,#disagreements thead th{color:var(--muted);font-size:.79rem}
-#translator .current-row{background:color-mix(in srgb,var(--sky) 9%,var(--panel))}
-#translator .current-row th{color:var(--sky);font-weight:650}
-#translator p{font-size:.83rem;color:var(--muted);margin:10px 0 0;line-height:1.55}
-#translator b{color:var(--ink)}
-.impact-bar{display:flex;border-radius:6px;overflow:hidden;margin:14px 0;height:20px}
-.impact-bar span:first-child,.impact-key span:first-child i{background:var(--sky)}
-.impact-bar span:nth-child(2),.impact-key span:nth-child(2) i{background:var(--amber)}
-.impact-bar span:last-child,.impact-key span:last-child i{background:repeating-linear-gradient(-55deg,var(--line),var(--line) 4px,var(--muted) 4px,var(--muted) 5px)}
-.impact-key{gap:6px 18px;font-size:.83rem;color:var(--muted)}
-.impact-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+#disagreements table{width:100%;border-collapse:collapse;margin:0;line-height:1.42}
+#disagreements :is(td,th){color:var(--ink);text-align:right;padding:8px;font-size:.84rem;vertical-align:middle;border-bottom:1px solid var(--line);white-space:normal;text-transform:none;letter-spacing:normal;font-weight:510}
+#disagreements th:first-child{text-align:left}
+#disagreements thead th{color:var(--muted);font-size:.79rem}
 #disagreements{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
 #disagreements .lab-row p,#disagreements p{margin:0;line-height:1.6}
 .study-stat{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
@@ -77,13 +60,8 @@
 #disagreements .oos li{margin:6px 0}
 @media(max-width:980px){
  #eventCards{grid-template-columns:1fr}
- #translator{gap:17px;padding:16px}
 }
 @media(max-width:760px){
- #translator{grid-template-columns:minmax(0,1fr)}
- #translator :is(th,td){font-size:.77rem;padding:8px 3px}
- #translator thead th{font-size:.72rem}
- #translator table{min-width:0}
  :root[data-theme] .mast a.identity{gap:6px}
  [data-view-mode=client] #workspace .asset-label{font-size:.85rem}
  [data-view-mode=client] #workspace #context-title{font-size:1rem}
@@ -95,7 +73,7 @@
  #reviewChange{gap:3px 10px}
 }
 @media print{
- body #translator,body #reviewChange{display:none!important}
+ body #reviewChange{display:none!important}
  #lab #disagreements{display:block!important;break-inside:auto!important;color:#151b21!important;background:white!important;padding:0;break-before:page}
  #disagreements :is(.study-choice,.members){display:none!important}
  #disagreements .event-scroll{overflow:visible!important;max-height:none!important;border:0}
@@ -117,3 +95,9 @@ dialog .dialog-home:hover{text-decoration:underline}
 #lab .lab-title{flex-wrap:wrap;column-gap:18px}
 #disagreements{scroll-margin-top:16px}
 @media print{#lab .jump-study{display:none!important}}
+
+#decisionLine,#clockNote{font-size:.9rem;line-height:1.5;padding:10px 14px;border-radius:10px;background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-subtle);margin:0 0 12px;overflow-wrap:anywhere}
+#decisionLine[data-state=normal]{background:transparent;border:0;padding:0;color:var(--text-muted)}
+#decisionLine:is([data-state=shift],[data-state=effective]){border-left:3px solid var(--sky)}
+#decisionLine[data-state=waiting],#clockNote{border-left:3px solid var(--amber)}
+#decisionLine[data-state=held]{border-left:3px solid var(--red)}

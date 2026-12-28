@@ -65,7 +65,7 @@ function threshold(v, key) {
     ? "Spread > 0 bp"
     : ep
       ? "At least 26 of 126"
-      : "SPY ≥ 200-day average";
+      : "SPY ≥ 200-day average · Closes without dividends";
   const { diff, position } = driverGauge(s, r, credit, ep, count);
   const near = sim
     ? ep
@@ -198,9 +198,9 @@ function renderDesk(v) {
   $("targetCaveat").textContent =
     !paused &&
     fillTime(d.decision_date_et) &&
-    et(fillTime(d.decision_date_et)).day === et(now()).day &&
+    et(fillTime(d.decision_date_et)).day === et(instant(bundle.serverTime)).day &&
     !shadow &&
-    now() >= fillTime(d.decision_date_et)
+    instant(bundle.serverTime) >= fillTime(d.decision_date_et)
       ? "Model Target Effective (Assumes Execution)"
       : "Execution unverified";
   $("targetReason").textContent = paused
@@ -210,7 +210,7 @@ function renderDesk(v) {
       : sim
         ? "Live target locked · Scenario changes the projection only."
         : d.pending
-          ? "The prior target holds until the next session’s close."
+          ? "The current target holds until the effective close."
           : d.share_in_force_pct === r.projected_share_pct
             ? "Unchanged since last review. The signals still match this target."
             : "Target unchanged. Only a month-end close can reset it.";
@@ -359,6 +359,7 @@ function deskSummary() {
       $("marketDay").textContent +
       " · Engine " +
       spec.engineVersion,
+    current.status?.message,
     "Governing Policy · " +
       policyName(bundle.governingPolicy) +
       (governing() ? "" : "\nComparison Only · " + policyName(mode)),
@@ -374,7 +375,7 @@ function deskSummary() {
       " · Decided " +
       d.decision_date_et,
     current.withheld
-      ? "Decision withheld"
+      ? null
       : d.pending && !sim
         ? "Pending " + d.pending.share + "% Equities · Locked " + d.pending.day
         : (sim ? "Scenario " + s.day : "Month-end projection") +
@@ -403,15 +404,13 @@ function deskSummary() {
           precise(s.lqd, 4, true) +
           "% total return"),
     "Context Score (0–100) · " +
-      r.score +
-      " " +
-      r.tier +
+      (r.score==null ? "Unavailable" : r.score+" "+r.tier) +
       " · 0% allocation weight",
     "Next review " +
       d.next_decision_date_et +
       " · " +
       dayTime(d.next_decision_date_et),
-    next && !sim && governing()
+    next && !sim && governing() && !current.status?.held && !current.status?.unchanged && !current.status?.waiting && !current.status?.rebalance
       ? "T+1 close " + next[0] + " · " + windowText + " · Assumes execution"
       : null,
     eodLabel(eod) +
@@ -442,7 +441,7 @@ function prependContext(v) {
   const text = [
     sim ? "Simulation · " + v.inputs.day + " · Locked " + baseline?.day : null,
     !governing() ? "Comparison Only" : null,
-    v.withheld ? "Decision withheld" : null,
+    v.withheld ? v.status.message : null,
   ].filter(Boolean);
   if (text.length)
     $("dialogContext").insertAdjacentHTML(
@@ -616,7 +615,7 @@ function installDesk() {
     [
       "Month-end flip",
       (s) => {
-        s.day = bundle.decisions[mode].next_decision_date_et;
+        s.day = current.decision.next_decision_date_et;
         s.spy = s.sma * (bundle.daily.results[mode].trend ? 0.98 : 1.02);
         s.epPct = bundle.daily.results[mode].trend ? 0 : 100;
         s.hyg = 0.42 * s.lqd + (bundle.daily.results[mode].credit ? -0.2 : 0.2);

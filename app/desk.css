@@ -1725,7 +1725,7 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
     line-height: 1.35;
   }
 }
-/* Align dashboard navigation and Advisor actions without orphaning controls. */
+/* Align dashboard navigation and Quant actions without orphaning controls. */
 @media screen and (min-width: 960px) {
   body:not(.briefing) .dashboard-home footer.dock:has(#brief) {
     display: grid;

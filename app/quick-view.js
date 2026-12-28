@@ -7,28 +7,28 @@ const referenceReports = {
     horizon: "1996–2026 · 5 bps per leg",
     kpis: [
       ["30Y Core Base", "9.93% CAGR"],
-      ["Core MaxDD", "-19.0%", "SPY -55.2%"],
+      ["Core MaxDD", research.trend.drawdowns30Y.base, "SPY " + research.trend.drawdowns30Y.spy],
       ["Low-Turnover CAGR", "11.24%", "0.707 Sharpe · p = 0.0087 vs. SPY"],
       ["Global OOS", "4/4 markets", "Beat buy & hold"],
     ],
     caption: "U.S. trend comparison · 1996–2026",
     last: "Offset tests",
     rows: [
-      ["SPY Buy & Hold", "9.83%", "0.468", "-55.2%", "Baseline"],
+      ["SPY Buy & Hold", "9.83%", "0.468", research.trend.drawdowns30Y.spy, "Baseline"],
       [
         "Month-End Model (Core Base)",
         "9.93%",
         "0.661",
-        "-19.0%",
-        "21d median DD -25.4%",
+        research.trend.drawdowns30Y.base,
+        "21-date median DD " + research.trend.drawdowns30Y.median21,
       ],
       [
         "Low-Turnover Sleeve",
         "11.24%",
         "0.707",
-        "-24.8%",
-        "21/21 offsets > Base",
+        research.trend.drawdowns30Y.lowTurnover,
         "p = 0.43 vs. Base",
+        "No significant advantage",
       ],
     ],
     weight: "50% · Binding Core leg",
@@ -44,20 +44,20 @@ const referenceReports = {
       ["Live month-end CAGR", "10.21%"],
       ["Live Sharpe", "0.773", "SPY 0.523"],
       ["Live MaxDD", "-17.1%", "21d median -26.7%"],
-      ["Trade cadence", "3.5 days/yr"],
+      ["Trade cadence", research.credit.tradeDaysPerYear.monthEnd + " days/yr"],
     ],
     caption: "Live ETF era · 63-session credit spread",
     last: "Trade days/yr",
     rows: [
       ["SPY Buy & Hold", "10.44%", "0.523", "-55.2%", "0.0"],
-      ["2-Signal Core (Month-End)", "10.21%", "0.773", "-17.1%", "3.5"],
-      ["2-Signal Core (21-Date Median)", "9.02%", "0.639", "-26.7%", "3.5"],
+      ["2-Signal Core (Month-End)", "10.21%", "0.773", "-17.1%", research.credit.tradeDaysPerYear.monthEnd],
+      ["2-Signal Core (21-Date Median)", "9.02%", "0.639", "-26.7%", research.credit.tradeDaysPerYear.median21],
       [
         "Daily Immediate Flip (Rejected)",
         "8.20%",
         "0.629",
         "-25.3%",
-        "19.4",
+        research.credit.tradeDaysPerYear.daily,
         "49.4 bps/yr drag",
       ],
     ],
@@ -73,10 +73,10 @@ const referenceReports = {
     kpis: [
       ["2008 GFC shield", "-6.0% DD", "SPY -55.2%"],
       ["2020 COVID shield", "-4.4% DD"],
-      ["2022–23 whipsaw cost", "-19.1% / -22.3% DD"],
+      ["Treasury volatility", research.move.treasuryDays],
       ["Full era vs. Core", "p = 0.36–0.54", "Not significant"],
     ],
-    caption: "Equity VIX vs. Treasury MOVE",
+    caption: "Equity VIX vs. Treasury MOVE · " + research.move.controls[0][1] + " vs. VIX alone, depending on specification",
     last: "Control test",
     rows: [
       ["Core Base (Month-End)", "10.36%", "0.795", "-17.7%", "2022 DD -12.6%"],
@@ -99,7 +99,7 @@ const referenceReports = {
     ],
     weight: "0% · Risk and washout radar",
     verdict:
-      "Divergence flagged the 2008 and 2020 liquidity crashes. Sustained Treasury volatility in 2022–23 repeatedly pushed the override into cash. Use this signal to prepare clients for risk and leave the Core allocation unchanged.",
+      "Divergence flagged the 2008 and 2020 liquidity crashes. Treasury volatility repeatedly pushed the override into cash in 2022. This signal provides context and leaves the Core allocation unchanged.",
     pdf: "1Dp_-zhJ7zsgIFwNsXpLSePe4n2Bmu-IG",
   },
   gate: {
@@ -107,7 +107,7 @@ const referenceReports = {
       "v4.2 → v4.4 Evolution & Gated Rate-Stress Audit (Live ETF Era, 2007–2026)",
     horizon: "2007–2026 · Live ETF era",
     kpis: [
-      ["Unconditional veto drag", "-406 bps/yr", "p = 0.036 worse"],
+      ["Unconditional veto drag", research.gate.oldVeto.drag, "Reported in veto audit"],
       ["Amber-gated MaxDD", "-13.54%"],
       ["Amber-gated GFC DD", "-9.9%"],
       ["vs. Core Base", "p = 0.600", "Not significant"],
@@ -116,7 +116,7 @@ const referenceReports = {
     last: "Switches/yr",
     rows: [
       ["Core Base (Locked)", "10.39%", "0.796", "-17.68%", "3.41"],
-      ["Old Unconditional Rate Veto", "6.33%", "0.469", "-20.94%", "5.06"],
+      ["Old Unconditional Rate Veto", research.gate.oldVeto.cagr, "—", research.gate.oldVeto.maxDD, "—"],
       [
         "Amber-Only Rate Gate (Shadow)",
         "10.50%",
@@ -128,7 +128,7 @@ const referenceReports = {
     ],
     weight: "0% · Observational context",
     verdict:
-      "The unconditional veto reduced compounding. Applying the gate only in Amber reduced crisis drawdowns in this sample, with no statistically significant improvement over Core Base.",
+      "The veto audit reported a drag of " + research.gate.oldVeto.drag + ". The gated study found no statistically significant improvement over Core Base. Dashes indicate figures unavailable for the revised veto test.",
     pdf: "1LCKmBY7cdW_Ejx9tbnqesRAPAorlTG3C",
   },
   breadth: {
@@ -166,20 +166,20 @@ const referenceReports = {
       "Model convention · Causal t+1 close, net of costs. The standalone September test excludes trading costs.",
     kpis: [
       ["Test horizon", "98 years", "1928–2026"],
-      ["Standalone September rule", "Negative", "Before costs"],
+      ["September exit vs. holding", research.calendar.septemberEdge, "Before costs"],
       ["Allocation authority", "0%"],
       ["Role", "Seasonal context"],
     ],
     caption: "Seasonality and Core policy",
     headings: ["Rule", "Finding"],
     rows: [
-      ["Standalone September exit", "Negative before trading costs"],
+      ["Standalone September exit", research.calendar.septemberEdge + " ahead of holding"],
       ["September in the model", "Context score falls to its tier floor"],
       ["Core allocation", "Trend and credit retain full authority"],
     ],
     weight: "0% · Seasonal context",
     verdict:
-      "Autumn volatility can help set client expectations. A mechanical September exit lost money over 98 years even before trading costs.",
+      "Over 98 years, a standalone September exit finished ahead of holding before trading costs. The calendar carries 0% allocation weight.",
   },
 };
 function referenceFor(key) {

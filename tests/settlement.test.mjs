@@ -271,7 +271,8 @@ test("Published templates include continuity, data description, methodology and 
   ])
     assert(sheet.includes(label), label);
   assert(!sheet.includes("<script"));
-  assert.doesNotMatch(report + sheet, /FDRXX|screen-reading exercise/);
+  // The live verifier embeds the unchanged engine for exact wire validation.
+  assert.doesNotMatch(report.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"") + sheet, /FDRXX|screen-reading exercise/);
   assert.doesNotMatch(
     sheet,
     /\b(?:T11|T65|R65|T74|C06|C17|C22|C23|F7|P2-04)\b/,

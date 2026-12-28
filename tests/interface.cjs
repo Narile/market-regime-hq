@@ -144,7 +144,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.4.0Engine v4.6.5",
+      "UI v6.3.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -266,7 +266,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("signalCount"), "1 of 2 pass");
     assert.match(
       text("trend"),
-      /Equity TrendPASS\+0\.43%SPY.*SPY ≥ 200-day average50% weight/,
+      /Equity TrendPASS\+0\.43%SPY.*SPY ≥ 200-day average · Closes without dividends50% weight/,
     );
     assert.match(
       text("credit"),
@@ -337,7 +337,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         const facts = {
           hero: [
             "11.4%",
-            "-31.5%",
+            "-19.0%",
             "3.25×",
             "-36.1%",
             "-33.7%",
@@ -345,14 +345,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
             "37.1%",
             "27.5%",
           ],
-          trend: ["Flat", "-31.5%", "-44.7%", "-46.2%", "$337,663"],
+          trend: ["Flat", "-19.0%", "-24.8%", "-55.2%", "-26.7%"],
           credit: [
             "0 dividend-drop errors",
             "40 false flips",
             "27/233",
             "11.6%",
           ],
-          move: ["+2.97 pp", "+7.31 pp", "95% CI > 0", "-0.037"],
+          move: ["+2.97 pp", "+3.5 to +5.8 pp", "95% CI > 0", "-0.037"],
           gate: ["Causal RV20", "None"],
           breadth: ["3 of 9", "Observational"],
           calendar: ["10 / 15", "Concentrated"],
@@ -469,7 +469,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.4.0Engine v4.6.5",
+      "UI v6.3.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -526,14 +526,14 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.4.0"), true);
+    assert.equal(d.title.endsWith("v6.3.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
     );
     const verified = require("./verified-close.cjs")();
     mockEod = verified;
-    const key = "regime:600:verified",
+    const key = "regime:630:verified",
       saved = win.localStorage.getItem(key);
     assert(saved);
     for (const [mutate, expected] of [
@@ -548,11 +548,11 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mutate(mockLive);
       await click("sync");
       assert(
-        text("warnings").includes("Decision Withheld — Hold Prior Allocation"),
+        text("decisionLine").includes("Decision held due to"),
       );
-      assert(text("warnings").includes(expected));
+      assert(text("decisionLine").includes(expected));
       assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
-      assert.equal(text("sifModeLabel"), "Prior model target");
+      assert.equal(text("sifModeLabel"), "Last verified target");
       assert.equal(text("sifValue"), "0%");
       assert.doesNotMatch(text("hero"), /Confirmed|150%/i);
       assert.equal(win.localStorage.getItem(key), saved);
@@ -564,14 +564,16 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     await click("alerts");
     assert.equal($("alertVolatility").dataset.state, $("move").dataset.state);
+    assert.match(text("alertVolatility"),/53d.*Observational only/);
+    assert.doesNotMatch(text("alertWatch"), /63d|T62|Extra-Patient/);
     assert.equal($("move").dataset.state, JSON.parse(saved).result.move_status);
     await click("dismiss");
     assert.equal(text("cashLabel"), "100%");
     for (const mutate of [
       (b) => (b.decisions.extra_patient_me.share_in_force_pct = 75),
       (b) => (b.projections.base_me = 150),
-      (b) => (b.inputs.epPassCount = -1),
-      (b) => (b.inputs.y10 = 0),
+      (b) => (b.result.credit = true),
+      (b) => (b.daily.results.base_me.trend = false),
       (b) => (b.diagnostics.credit.HYG.start_adj = -3),
       (b) =>
         (b.decisions.base_me.pending = {
@@ -584,13 +586,34 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockLive = JSON.parse(saved);
       mutate(mockLive);
       await click("sync");
-      assert.match(text("warnings"), /DATA QUARANTINED — INVALID PAYLOAD · .+/);
+      assert.match(text("decisionLine"), /Decision held due to .+/);
       assert.match(text("sifValue"), /^0%$/);
       assert(!text("projectionNote").startsWith("Effective"));
-      assert.match(text("warnings"), /locks suspended/i);
+      assert.match(text("decisionLine"), /holding 0% stock target/i);
       assert.equal(win.localStorage.getItem(key), saved);
       assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
     }
+    for(const [mutate, panel] of [
+      [b=>b.inputs.move=null, "move"],
+      [b=>b.inputs.vix=null, "move"],
+      [b=>b.inputs.y10=0, "gate"],
+      [b=>b.inputs.epPassCount=-1, "btnEP"],
+      [b=>b.daily.results.extra_patient_me.trend=false, "btnEP"],
+      [b=>b.score_secondary++, "audit"],
+    ]){
+      mockLive=JSON.parse(saved);
+      mutate(mockLive);
+      await click("sync");
+      assert.match(text("decisionLine"),/No change pending/,panel+" "+text("decisionLine"));
+      assert.equal(text("sifValue"),"0%");
+      if(panel==="btnEP")assert($(panel).disabled);
+      else assert.match(text(panel),/unavailable/i,panel);
+      assert.equal(win.localStorage.getItem(key),saved);
+    }
+    mockLive=JSON.parse(saved);
+    mockLive.engineVersion="v0";
+    await click("sync");
+    assert.match(text("decisionLine"),/App updated on server — reload this page/);
     mockLive = null;
     mockSector = structuredClone(sampleBreadth);
     mockSector.state = "WASHOUT";
@@ -600,12 +623,12 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     mockSector.sectors[3].day = "2026-12-23";
     await click("sync");
     assert.match(text("breadth"), /UNAVAILABLE/);
-    assert.match(text("warnings"), /Sector Breadth Washout XLI/);
+    assert.match(text("decisionLine"), /No change pending/);
     mockSector = null;
     mockEod = structuredClone(verified);
     mockEod.checks.at(-1).tiingoDate = "2026-12-23";
     await click("sync");
-    assert.match(text("warnings"), /XLY ETF/);
+    assert.match(text("decisionLine"), /No change pending/);
     assert.match(text("breadth"), /UNAVAILABLE/);
     assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
     mockEod = verified;
@@ -873,12 +896,12 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("sync");
     assert.match(
-      text("warnings"),
-      /VENDOR DISCREPANCY — MANUAL VERIFICATION REQUIRED/,
+      text("decisionLine"),
+      /Decision held due to a price disagreement/,
     );
     assert.match(text("sifValue"), /^0%$/);
     await click("copy");
-    assert.match(clip, /STALE — NEW LOCKS SUSPENDED.*VENDOR DISCREPANCY/);
+    assert(clip.includes(text("decisionLine")));
     assert.match(clip,/Disputed/);
     assert.doesNotMatch(clip,/projected.*Equities/i);
     await click("settings");
@@ -888,22 +911,52 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("dismiss");
     // Monday follows the locked Thursday half-day and Christmas.
     win.Date.now = () => Date.parse("2026-12-28T21:03:00Z");
-    mockLive = JSON.parse(saved);
+    function monday(){
+      const b=JSON.parse(saved);
+      b.serverTime=new Date(win.Date.now()).toISOString();
+      b.daily=api.dailyState(b.inputs,"2026-12-28");
+      return api.expose(b,"base_me",win.Date.now()/1000);
+    }
+    mockLive=monday();
     mockEod = verified;
     await click("sync");
-    assert.equal(
-      text("warnings"),
-      "Awaiting Market Close Lock — Hold Current Allocation",
-    );
+    assert.match(text("decisionLine"),/Waiting for the 4:15 PM ET lock/);
     assert.equal(text("sifValue"), "0%");
     assert(!text("projectionNote").startsWith("Effective"));
     assert.doesNotMatch(text("eodStatus"), /Verified|Feeds Healthy/);
     await click("staleTest");
     assert.match(text("warnings"), /STALE — NEW LOCKS SUSPENDED/);
     await click("exitSim");
-    win.Date.now = () => Date.parse("2026-12-28T21:30:00Z");
-    await click("btnBase");
-    assert.match(text("warnings"), /STALE — NEW LOCKS SUSPENDED/);
+    win.Date.now = () => Date.parse("2026-12-28T21:31:00Z");
+    mockLive=monday();
+    mockEod={day:"2026-12-28",state:"waiting"};
+    await click("sync");
+    assert.match(text("decisionLine"), /The lock is late/);
+    if(width===390||width===1440){
+      const {initial, datedReading, ts} = await import("./helpers.mjs");
+      const isolated=setup().env;
+      await api.seedClose(isolated.DB,ts("2026-12-26T19:00Z"));
+      const t=ts("2026-12-31T21:15Z");
+      const s=datedReading("2026-12-31");
+      await api.saveReading(isolated.DB,t,s,initial,initial);
+      for(const [stamp,expected,share] of [
+        ["2026-12-31T21:16Z",/Shift for Jan 4, 2027/,"0%"],
+        ["2027-01-04T20:46Z",/Shift for Jan 4, 2027.*3:45–3:55/,"0%"],
+        ["2027-01-04T21:05Z",/New target in force since today/,"50%"],
+      ]){
+        const clock=ts(stamp);
+        win.Date.now=()=>clock*1000;
+        mockLive=api.expose(await api.readBundle(isolated,clock,false),"base_me",clock);
+        mockEod={state:"waiting",day:"2026-12-31"};
+        await click("sync");
+        assert.match(text("decisionLine"),expected);
+        assert.equal(text("sifValue"),share);
+        assert.equal($("sifNext").dateTime,"2027-01-29");
+        if(share==="50%")assert.match(text("sifModeLabel"),/New target in force/);
+        await click("copy");
+        assert(clip.includes(text("decisionLine")));
+      }
+    }
     dom.window.close();
     console.log(
       "DOM",

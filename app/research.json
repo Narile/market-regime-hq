@@ -24,17 +24,18 @@
     "sample": "Live ETFs · 2007–2026 · 233 month-ends",
     "lowTurnoverCagr": "11.4%",
     "crashRatio": "3.25×",
-    "crashControls": [
-      ["2-Signal Core", "-31.5%"],
-      ["Dropping 50% Amber Step", "-44.7%"],
-      ["Short-Term Mean-Reversion Front-Run", "-46.2%"]
-    ],
     "replayNote": "The archived study used BIL for cash. Stress Test Lab uses ^IRX less 37 bp per year, floored at zero, with no trading fees. Base drawdown was −18.23% from Jul 11, 2007 to Dec 24, 2026. Base finished $369,558 per $1M ahead of SPY from Oct 9, 2007 to Mar 9, 2009.",
     "savings": "$337,663 per $1M",
     "trips": "23"
   },
   "trend": {
     "title": "Equity Trend",
+    "drawdowns30Y": {
+      "base": "-19.0%",
+      "lowTurnover": "-24.8%",
+      "spy": "-55.2%",
+      "median21": "-26.7%"
+    },
     "definition": "This compares SPY, a fund tracking the S&P 500, with its average closing price over the past 200 trading days.",
     "rule": "The month-end model passes when SPY closes at or above its average. The low-turnover sleeve needs at least 26 qualifying closes in the last 126 trading days. They can be spread across the window.",
     "history": "The long-term trend filter helped identify extended market declines. Nearby lookback periods produced similar results, so the finding did not depend on choosing exactly 200 days.",
@@ -42,6 +43,11 @@
   },
   "credit": {
     "title": "Credit Spread",
+    "tradeDaysPerYear": {
+      "monthEnd": "3.41",
+      "median21": "3.40",
+      "daily": "19.3"
+    },
     "definition": "This checks whether riskier corporate bonds are keeping up after allowing for the effect of interest rates. HYG holds high-yield bonds and LQD holds investment-grade bonds.",
     "rule": "Over 63 trading days, subtract 42% of LQD’s return from HYG’s return. Both include dividends. A positive result passes. Zero or a negative result fails.",
     "history": "Including dividends eliminated 40 false signal changes caused by price drops when funds paid distributions. The older mutual-fund substitutes VWEHX and FBNDX disagreed with HYG and LQD at 27/233 month-ends (11.6%).",
@@ -55,9 +61,10 @@
     "title": "Volatility Divergence (VIX/MOVE)",
     "definition": "VIX measures expected stock market volatility. MOVE measures expected Treasury market volatility. This comparison highlights periods when stock-market anxiety rises while bond markets remain relatively calm.",
     "rule": "A qualifying reading starts a 63-trading-day window. Repeated signals leave the end date unchanged. When Treasury yields are near the top of their recent range, the model sets aside any favorable interpretation.",
-    "history": "Over the next 63 sessions, new signal periods beat the VIX-only comparison by 7.31 percentage points and the combined VIX and MOVE comparison by 2.97 points. The confidence interval for the second difference stayed above zero.",
+    "history": "The 63-session advantage over VIX alone varied with the test specification. Against the joint VIX and MOVE control it was 2.97 percentage points, with a confidence interval above zero.",
+    "treasuryDays": "76 days in 2022 and 0 in 2023",
     "controls": [
-      ["VIX-only control", "+7.31 pp"],
+      ["VIX-only control", "+3.5 to +5.8 pp"],
       ["Joint VIX + MOVE control", "+2.97 pp"],
       ["Out-of-sample Sharpe difference", "-0.037"]
     ],
@@ -66,6 +73,11 @@
   },
   "gate": {
     "title": "10-Year Rate Stress",
+    "oldVeto": {
+      "drag": "−325 bp/yr",
+      "cagr": "7.05%",
+      "maxDD": "-17.3%"
+    },
     "definition": "This shows where the 10-year Treasury yield sits between its lowest and highest readings over the last 63 trading days.",
     "rule": "The rate warning turns on only when the yield is above 80% of its range and exactly one primary signal passes. A high yield reading can also cancel the favorable volatility interpretation.",
     "history": "When one of two signals passed, a comparison based on the last 20 days of market volatility performed better than the yield signal. The comparison used only information available at each decision.",
@@ -80,6 +92,7 @@
   },
   "calendar": {
     "title": "Calendar Seasonality",
+    "septemberEdge": "+1.2 to +1.4 pp/yr",
     "definition": "The calendar shows whether the current date falls in a part of the presidential cycle where stocks have historically behaved differently.",
     "rule": "The first half of the third presidential year earns 15 calendar points. Most dates earn 10. In September the score stays at the bottom of its current band.",
     "history": "A small number of presidential cycles accounted for much of the stronger historical performance in Year 3.",

@@ -57,7 +57,31 @@ function lagLabel(row) {
     row.expectedDate
   );
 }
-function checkObservation(snap, previous = null) {
+// These feeds never confer allocation authority. Reject them independently
+// so invalid diagnostics cannot displace a verified month-end decision.
+function sideFaults(s,d,stale=[]) {
+  const faults=[];
+  for (const symbol of ["^MOVE","^VIX","^TNX"]) {
+    const name=feedNames[symbol], key=symbol.slice(1).toLowerCase();
+    const time=d?.observedAt?.[symbol];
+    const t=instant(d?.tnx_at), range=sessions[indexByDay.get(s?.day)];
+    const q=d?.radar?.[key];
+    const ok=symbol==="^TNX"
+      ? positive(s?.y10) && Number.isFinite(s?.t65) && s.t65>=0 && s.t65<=100 &&
+        range && t>=range[1] && t<range[2] && positive(d.rates_min) &&
+        d.rates_min<=s.y10 && s.y10<=d.rates_max && d.rates_max>d.rates_min &&
+        (!time||time===d.tnx_at)
+      : positive(s?.[key]) && positive(s?.[key+"MA"]) &&
+        q?.level===s[key] && q.ma===s[key+"MA"] && q.observations===756 &&
+        Array.isArray(q.gaps) && q.gaps.every(g=>indexByDay.has(g)&&g<s.day);
+    if(!ok || d?.sources?.[symbol]!=="Yahoo Finance" ||
+        d?.price_dates?.[symbol]!==s?.day || stale.some(x=>x?.ticker===name) ||
+        (d?.observedAt && !(Number.isFinite(instant(time)) && time.slice(0,10)===s.day)))
+      faults.push(name);
+  }
+  return faults;
+}
+function checkObservation(snap, previous = null, faults=sideFaults(snap.inputs,snap.diagnostics)) {
   const d = snap.diagnostics;
   check(Number.isFinite(instant(snap.as_of)), "observation timestamp");
   if (previous)
@@ -67,6 +91,7 @@ function checkObservation(snap, previous = null) {
       "observation timestamp rollback",
     );
   for (const [k, name] of Object.entries(feedNames)) {
+    if(faults.includes(name)) continue;
     const time = d.observedAt?.[k] ?? (k === "^TNX" ? d.tnx_at : null);
     const old =
       previous?.diagnostics?.observedAt?.[k] ??
@@ -131,7 +156,7 @@ function validateEvidence(e, day, share) {
     );
   }
 }
-function validateDaily(b, clock) {
+function validateDaily(b, clock, scope) {
   const d = b.daily;
   check(d?.day === b.day && d.calendarDate === et(clock).day, "daily session");
   check(
@@ -158,7 +183,7 @@ function validateDaily(b, clock) {
     );
   }
   check(
-    !b.staleSeries.length || (b.stale && b.issues.length),
+    !b.staleSeries.some(x=>coreSymbols.includes(x.ticker)) || (b.stale && b.issues.length),
     "staleSeries health",
   );
   fields(d.results, modes, "daily results");
@@ -170,6 +195,7 @@ function validateDaily(b, clock) {
       decision = b.decisions[m],
       evidence = b.allocations[m]?.evidence;
     check(!!decision, m + " decision missing");
+    if(scope?.shadow && m==="extra_patient_me") continue;
     validateEvidence(
       evidence?.active,
       decision.decision_date_et,
@@ -187,26 +213,24 @@ function validateDaily(b, clock) {
         typeof r.credit === "boolean" &&
         r.lights === Number(r.trend) + Number(r.credit) &&
         r.projected_share_pct === 50 * r.lights &&
-        Number.isInteger(r.score) &&
-        r.score >= 0 &&
-        r.score <= 100 &&
+        (scope?.scores.has(m) || (Number.isInteger(r.score) &&
+        r.score >= 0 && r.score <= 100)) &&
         [
           r.credit_spread,
           r.trend_diff,
           r.credit_bps,
-          r.vix_gap,
-          r.move_gap,
+          ...(scope?.vol ? [] : [r.vix_gap,r.move_gap]),
         ].every(Number.isFinite) &&
         typeof d.nearTies?.[m] === "boolean" &&
         typeof d.nearTies.credit === "boolean",
       m + " daily result",
     );
     check(
-      r.move_status === d.radar?.move_status &&
+      (scope?.vol || (r.move_status === d.radar?.move_status &&
         r.move_status === d.watch?.T11 &&
         [T11_ACTIVE, T11_NEUTRALIZED, "DANGER", "QUIET"].includes(
           r.move_status,
-        ) &&
+        ))) &&
         d.watch[m === "base_me" ? "Base" : "Extra-Patient"] ===
           (r.trend ? "PASS" : "FAIL") &&
         d.watch.Credit === (r.credit ? "PASS" : "FAIL"),
@@ -214,7 +238,7 @@ function validateDaily(b, clock) {
     );
   }
 }
-function validateInputs(s, d, day) {
+function validateInputs(s, d, day, faults=sideFaults(s,d), shadow=false) {
   fields(s, inputKeys, "Core input fields");
   fields(
     d,
@@ -237,13 +261,13 @@ function validateInputs(s, d, day) {
   check(s.day === day && indexByDay.has(day), "market session");
   check(positive(s.spy), "SPY close");
   const stale = lagging(d.price_dates, day);
-  if (stale.length) check(false, stale.map(lagLabel).join(" · "));
-  for (const k of ["spy", "sma", "y10", "vix", "move", "vixMA", "moveMA"])
+  if (stale.some(x=>coreSymbols.includes(x.ticker))) check(false, stale.map(lagLabel).join(" · "));
+  for (const k of ["spy", "sma"])
     check(
       positive(s[k]),
       (k === "y10" ? "^TNX" : k.toUpperCase()) + " price or average",
     );
-  check(
+  if(!shadow) check(
     Number.isInteger(s.epPassCount) &&
       s.epPassCount >= 0 &&
       s.epPassCount <= 126 &&
@@ -251,8 +275,8 @@ function validateInputs(s, d, day) {
       Math.abs(s.epPct - (100 * s.epPassCount) / 126) < 1e-9,
     "Extra-Patient pass count",
   );
-  check(Number.isFinite(s.t65) && s.t65 >= 0 && s.t65 <= 100, "10Y range");
-  for (const k of [...coreSymbols, "^VIX", "^MOVE", "^TNX"])
+  if(!faults.includes("10Y")) check(Number.isFinite(s.t65) && s.t65 >= 0 && s.t65 <= 100, "10Y range");
+  for (const k of coreSymbols)
     check(
       d?.sources?.[k] === "Yahoo Finance" && d.price_dates?.[k] === day,
       k + " source or session",
@@ -286,6 +310,7 @@ function validateInputs(s, d, day) {
     );
   }
   for (const k of ["vix", "move"]) {
+    if(faults.includes(k.toUpperCase())) continue;
     const q = d.radar?.[k];
     check(
       q?.level === s[k] &&
@@ -304,6 +329,7 @@ function validateInputs(s, d, day) {
   );
   const tnx = instant(d.tnx_at),
     session = sessions[indexByDay.get(day)];
+  if(!faults.includes("10Y")) {
   check(tnx >= session[1] && tnx < session[2], "^TNX timestamp");
   check(
     positive(d.rates_min) &&
@@ -313,6 +339,7 @@ function validateInputs(s, d, day) {
       d.rates_max > d.rates_min,
     "^TNX bounds",
   );
+  }
   check(
     ["verified", "not required", "discrepancy", "pending"].includes(
       d.cross_check?.status,
@@ -369,7 +396,8 @@ function validateDecision(d, mode, clock, locked, lockedAt, previous) {
       );
     if (previous.pending?.day === day)
       check(
-        previous.pending.share === d.share_in_force_pct,
+        previous.pending.share === d.share_in_force_pct ||
+          instant(d.lockedAt)>instant(previous.pending.lockedAt),
         mode + " pending share mismatch",
       );
   }
@@ -379,7 +407,7 @@ function validateDecision(d, mode, clock, locked, lockedAt, previous) {
     check(shareValid(p.share), mode + " pending share");
     check(
       isME(p.day) &&
-        p.day === nextME(day) &&
+        p.day > day && p.day === lastME(clock) &&
         p.day <= locked &&
         p.at === fillTime(p.day) &&
         instant(p.lockedAt) >= close(p.day) + 900 &&
@@ -390,7 +418,7 @@ function validateDecision(d, mode, clock, locked, lockedAt, previous) {
     );
   }
 }
-function validateSnapshot(b, now, previous = null) {
+function validateSnapshot(b, now, previous = null, scope = null) {
   fields(
     b,
     "day inputs issues as_of diagnostics locked hold decisions lastLocked lockedAt authority projections refreshing serverTime version t11Start t11LastTrigger t11SessionsElapsed t11SessionsRemaining feed_edition mode reading_date_et share_in_force_pct decision_date_et next_decision_date_et projected_share_pct score_secondary result summary stale missed_closes expires_at warnings alerts_paused can_review engineVersion releaseVersion inputConventions staleSeries vintage governingPolicy can_set_policy daily allocations activeEquityPct targetEquityPct equityPct tbillsPct".split(
@@ -426,7 +454,7 @@ function validateSnapshot(b, now, previous = null) {
       (b.locked
         ? asOf <= lock && asOf >= market[2] + 900
         : asOf >= market[1] && asOf >= lock && asOf < market[2] + 900) &&
-      instant(b.diagnostics?.tnx_at) <= asOf,
+      (scope?.rate || instant(b.diagnostics?.tnx_at) <= asOf),
     "lock timestamp order",
   );
   if (previous)
@@ -436,11 +464,12 @@ function validateSnapshot(b, now, previous = null) {
         b.lastLocked >= previous.lastLocked,
       "lock timestamp rollback",
     );
-  validateInputs(b.inputs, b.diagnostics, b.day);
+  validateInputs(b.inputs, b.diagnostics, b.day, scope?.faults ?? [], scope?.shadow);
   fields(b.decisions, modes, "decision modes");
   fields(b.projections, modes, "projection modes");
-  checkObservation(b, previous);
-  validateDaily(b, clock);
+  if(!scope) check(!sideFaults(b.inputs,b.diagnostics).length,"side observation");
+  checkObservation(b, previous, scope?.faults ?? []);
+  validateDaily(b, clock, scope);
   if (b.vintage !== undefined) {
     const trusted = b.vintage?.verified;
     check(
@@ -469,9 +498,8 @@ function validateSnapshot(b, now, previous = null) {
             Number.isInteger(row.count) &&
             row.count >= 0 &&
             row.count <= 126 &&
-            Number.isInteger(row.score) &&
-            row.score >= 0 &&
-            row.score <= 100 &&
+            ((row.score === null && row.rate === null) ||
+              (Number.isInteger(row.score) && row.score >= 0 && row.score <= 100)) &&
             (row.archive === true
               ? row === v.prior &&
                 row.day < b.day &&
@@ -481,7 +509,7 @@ function validateSnapshot(b, now, previous = null) {
                 row.at === null
               : (row.share === null || shareValid(row.share)) &&
                 shareValid(row.projection) &&
-                Number.isFinite(row.rate) &&
+                (Number.isFinite(row.rate) || row.score===null) &&
                 instant(row.at) <= clock),
           "prior vintage",
         );
@@ -497,6 +525,7 @@ function validateSnapshot(b, now, previous = null) {
       lock,
       previous?.decisions[m],
     );
+    if(scope?.shadow && m==="extra_patient_me") continue;
     check(
       shareValid(b.projections[m]) &&
         b.projections[m] === b.daily.results[m].projected_share_pct,
@@ -514,7 +543,7 @@ function validateSnapshot(b, now, previous = null) {
   );
   for (const m of modes) {
     const p = b.decisions[m].pending;
-    if (p && b.locked)
+    if (p && b.locked && !(scope?.shadow && m==="extra_patient_me"))
       check(
         p.day === b.day && p.share === b.projections[m],
         "pending closing target",
@@ -537,9 +566,9 @@ function validateSnapshot(b, now, previous = null) {
   fields(b.result, Object.keys(r), "result fields");
   check(
     b.projected_share_pct === r.projected_share_pct &&
-      b.score_secondary === r.score &&
+      (scope?.scores.has(b.mode) || b.score_secondary === r.score) &&
       Object.keys(r).every(
-        (k) => JSON.stringify(r[k]) === JSON.stringify(b.result[k]),
+        (k) => scope?.omit.has(k) || JSON.stringify(r[k]) === JSON.stringify(b.result[k]),
       ),
     "projection or result mismatch",
   );
@@ -549,7 +578,7 @@ function validateSnapshot(b, now, previous = null) {
       "t11LastTrigger",
       "t11SessionsElapsed",
       "t11SessionsRemaining",
-    ].every((k) => b[k] === r[k]),
+    ].every((k) => b[k] === r[k]) || scope?.vol,
     "T11 window mismatch",
   );
   check(
@@ -593,7 +622,7 @@ function validateSnapshot(b, now, previous = null) {
       b.missed_closes === v.health.missed &&
       b.expires_at === v.health.expires_at &&
       JSON.stringify(b.warnings) === JSON.stringify(v.warnings) &&
-      b.summary === summary(v),
+      (b.summary === summary(v) || scope?.scores.has(b.mode) || scope?.vol),
     "clock health or allocation summary",
   );
   return b;

@@ -135,7 +135,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.2\.2\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.3\.0\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -205,23 +205,32 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         }
         if (path === "/history") {
           await page.locator("#credit").click();
-          const table = page.locator(".cursor-output table");
-          await table.waitFor();
-          assert.match(await table.innerText(), /−54\.18 bp/);
-          assert.match(await table.innerText(), /Δ/);
-          assert.match(
-            await table
-              .locator("tbody tr:first-child td:last-child")
-              .innerText(),
-            / bp$/,
-          );
-          await table.screenshot({ path: dest + "-delta.png" });
+          if (view === "client") {
+            const detail = page.locator("#sheet .everyday");
+            await detail.waitFor();
+            await detail.locator("summary").click();
+            await detail.locator("details[open] p").waitFor();
+            assert.doesNotMatch(await detail.innerText(), /\b(?:DMA|VIX|MOVE|HYG|LQD|bp)\b/);
+            await detail.screenshot({ path: dest + "-explanation.png" });
+          } else {
+            const table = page.locator(".cursor-output table");
+            await table.waitFor();
+            assert.match(await table.innerText(), /−54\.18 bp/);
+            assert.match(await table.innerText(), /Δ/);
+            assert.match(
+              await table
+                .locator("tbody tr:first-child td:last-child")
+                .innerText(),
+              / bp$/,
+            );
+            await table.screenshot({ path: dest + "-delta.png" });
+          }
           await page.keyboard.press("Escape");
           await page.locator("#prevDay").click();
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.2\.2$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.3\.0$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");
@@ -229,13 +238,27 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         if (path === "/stress-test") {
           assert.match(
             await page.locator("#windowLabel").innerText(),
-            /4,897 sessions/,
+            /Aug 1, 2007 .*4,882 sessions/,
           );
-          assert.equal(await page.locator("#behindRate").innerText(), "70.1%");
+          assert.equal(await page.locator("#behindRate").innerText(), "70.4%");
+          const studies = page.locator("#benchmarks");
+          await studies.locator('[aria-controls="steadyMix"]').click();
+          await studies.locator("#steadyMix").waitFor();
+          await studies.locator("#scheduleAverage").waitFor();
+          assert(await studies.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+          await studies.screenshot({ path: dest + "-benchmarks.png" });
+          const analysis = page.locator("#disagreements");
+          assert.equal(await analysis.locator("#eventTable a").count(), 38);
+          await analysis.locator('[data-set="cluster"][data-value="true"]').click();
+          assert.equal(await analysis.locator("#eventTable th").count(), 17);
+          await analysis.locator('[data-set="horizon"][data-value="3"]').click();
+          assert.match(await analysis.locator("#eventTotal").innerText(), /3M summary/);
+          await analysis.locator('[data-set="cluster"][data-value="false"]').click();
+          await analysis.locator('[data-set="horizon"][data-value="1"]').click();
           await page.locator("#baseOn").check();
           await page.locator("#shadowOn").check();
           const stats = await page.locator("#stats").innerText();
-          for (const value of ["0.796", "0.540", "0.860"])
+          for (const value of ["0.806", "0.552", "0.870"])
             assert(stats.includes(value));
           if (width === 1280)
             await page.pdf({
@@ -285,6 +308,12 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             );
             return note;
           };
+          await page.locator("#fromDay").fill("2007-07-11");
+          await page.locator("#runWindow").click();
+          await page.locator("#windowLabel").filter({ hasText: "4,897 sessions" }).waitFor();
+          const archivedStats = await page.locator("#stats").innerText();
+          for (const value of ["0.796", "0.540", "0.860"])
+            assert(archivedStats.includes(value));
           const dust = await inspectDay("2007-07-11", "2012-02-13");
           assert.equal(
             await dust.locator("tr[data-key=base] td:last-child").innerText(),
@@ -324,7 +353,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.locator("#studyAll").click();
           await page
             .locator("#windowLabel")
-            .filter({ hasText: "4,897 sessions" })
+            .filter({ hasText: "4,882 sessions" })
             .waitFor();
         }
         await page.addStyleTag({

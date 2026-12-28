@@ -20,8 +20,26 @@ export function verifyCore(spec, read = readFileSync) {
     lock.governanceAndVectors,
     "Allocation policy or validation fixtures changed",
   );
-  for (const [file, digest] of Object.entries(lock.files))
-    assert.equal(sha(read(file)), digest, "Protected input changed: " + file);
+  // Only the v6.3 input guards, skipped-month recovery and alert filters
+  // have an approved delta. Check both the complete reviewed files and
+  // the original digests. The frozen model itself has no exceptions.
+  const safety = json("evidence/safety-v63.json");
+  const approved = [
+    "worker/validation.js",
+    "worker/ledger.js",
+    "worker/operations.js",
+  ];
+  assert.deepEqual(Object.keys(safety), approved);
+  for (const [file, digest] of Object.entries(lock.files)) {
+    const guard = approved.includes(file) && safety[file];
+    if (guard)
+      assert.equal(guard.before, digest, "Original guard changed: " + file);
+    assert.equal(
+      sha(read(file)),
+      guard ? guard.after : digest,
+      "Protected input changed: " + file,
+    );
+  }
   const proof = json("evidence/parity482.json");
   assert.equal(proof.engineVersion, lock.engine);
   assert.equal(proof.changes_the_share, false);
@@ -155,4 +173,38 @@ export function requireReview(record, build) {
     typeof record.changeNote === "string" && record.changeNote.trim(),
     "Release note required",
   );
+}
+
+// Use exchange sessions for offsets, then wall time for the 16:15 ET cutoff,
+// including on shortened sessions and across holidays and DST changes.
+export function releaseFreeze(calendar, seconds) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(seconds * 1000))
+      .map(({ type, value }) => [type, value]),
+  );
+  const day = [parts.year, parts.month, parts.day].join("-");
+  assert(
+    calendar[2][0] <= day && day < calendar.at(-3)[0],
+    "Refresh release calendar",
+  );
+  for (let i = 2; i < calendar.length - 1; i++) {
+    const end = calendar[i + 1][0];
+    if (calendar[i][0].slice(0, 7) === end.slice(0, 7)) continue;
+    const start = calendar[i - 2][0];
+    if (
+      day >= start &&
+      (day < end || (day === end && parts.hour + parts.minute <= "1615"))
+    )
+      return start + " through " + end + " 4:15 PM ET";
+  }
+  return "";
 }

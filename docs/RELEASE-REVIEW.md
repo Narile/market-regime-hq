@@ -2,6 +2,14 @@
 
 Use this workflow for a UI candidate before publishing to the existing site. It runs locally and issues no deployment requests. The engineering tools themselves are excluded from the shipped Worker. Use Node 24 and the test dependency declared in package.json.
 
+## Release calendar and records
+
+Block every production update from midnight Eastern on the second NYSE session before month-end through 4:15 PM Eastern on the next NYSE session after month-end, inclusive. The first interval runs December 29, 2026 through January 4, 2027. The release command reads the session table and checks the New York clock. Recheck immediately before publishing. Keep scheduled market checks active.
+
+Record the UI version, engine, Eastern timestamp, whether any share changed and every added, renamed or removed server field in the release notice. Retain the current Sites version and source bundle for recovery. Stop promotion on any allocation difference. Defer locked-order persistence and correction broadcasts for separate server review after the first freeze.
+
+For v6.3, `evidence/safety-v63.json` records the three reviewed changes to protected support files. They isolate input faults, keep the prior decision across a skipped month and disable retired alerts. The check requires the original frozen digests and the exact reviewed replacements. All other protected files, including the allocation engine, remain pinned to their original bytes.
+
 ## 1. Prepare the candidate
 
 Run `npm run release:prepare` at the repository root. It builds the Worker and checks the destination, protected files, all historical allocation pairs, six score fixtures, mandate scenarios, UI behavior and theme contrast. It also opens 40 combinations of routes, views, sizes and themes in JSDOM using an isolated SQLite database. JSDOM verifies markup, behavior and errors. Only a rendered browser can establish layout and visual quality.
@@ -19,9 +27,9 @@ Use an isolated preview of the candidate. Keep production credentials out of fix
 | Screen | What a reviewer should see |
 | --- | --- |
 | Dashboard · Client | Active governing target and next review are easy to find. The printable briefing contains no hypothetical returns, Sandbox controls or internal research labels. |
-| Dashboard · Advisor | Live target, next review and projection remain distinct. Enter and exit Sandbox, then verify the target has not changed. Inspect the feed status and ledger drawer. |
-| History · Client and Advisor | The historical date and read-only label stay visible. Inspect an older close and return to live. Client mode has no Stress Test link. |
-| Stress Test · Advisor | Check both a short period and the full study. Drawdowns, lag dates and the cost disclosure remain readable. A Client visit redirects away from the lab. |
+| Dashboard · Quant | Live target, next review and projection remain distinct. Enter and exit Sandbox, then verify the target has not changed. Inspect the feed status and ledger drawer. |
+| History · Client and Quant | The historical date and read-only label stay visible. Inspect an older close and return to live. Client mode has no Stress Test link. |
+| Stress Test · Quant | Check both a short period and the full study. Drawdowns, lag dates and the cost disclosure remain readable. A Client visit redirects away from the lab. |
 
 Check headers, gutters, cards, drawer backdrops, date controls and tables for clipping or horizontal page overflow. Confirm the UI and Engine v4.6.5 stamps in every footer. A fresh reader should be able to name the active target and next review and distinguish simulations from verified readings in 15 seconds. A timed reader exercise is optional. Leave `comprehensionWithin15s` null if untested. A missed readability goal goes in follow-up work. Do not ask the owner to open review files before publishing.
 

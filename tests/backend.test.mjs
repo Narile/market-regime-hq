@@ -257,7 +257,7 @@ test("Normal and half-day rate cutoffs are exclusive and pre-close checks follow
   assert(half);
   const s = snap(half[0], { hyg: 0.1, lqd: 0 }, false);
   assert.equal(api.preClose(s, initial, half[2] - 1801).length, 0);
-  assert.equal(api.preClose(s, initial, half[2] - 1800).length, 2);
+  assert.equal(api.preClose(s, initial, half[2] - 1800).length, 1);
 });
 test("Issuer payment and adjusted price gates fail closed on either missing payment", () => {
   const i = sessions.findIndex((x) => x[0] === initial.day),
@@ -310,7 +310,9 @@ test("Append-only ledger, corrections, duplicate saves, full CSV and legacy arch
 });
 test("Server alerts are deduplicated, opt-in and private, and calendar changes work without market traffic", async () => {
   const { db, env } = setup(),
-    t = ts("2027-01-01T05:00Z");
+    t = ts("2027-09-01T04:00Z");
+  await api.checkCalendar(env.DB, ts("2027-01-01T05:00Z"));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notices43").get().n, 0);
   await api.checkCalendar(env.DB, t);
   await api.checkCalendar(env.DB, t + 50);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notices43").get().n, 1);
@@ -347,18 +349,19 @@ test("Missing source returns the last verified close with named fault; simulatio
   }
 });
 
-test("Missing MOVE fails the observation guard without modifying either prior allocation", async () => {
+test("Missing MOVE isolates the side panel and preserves both pending decisions", async () => {
   const {
     env: { DB },
   } = setup();
   await api.seedClose(DB, stamp);
   const close = ts("2026-12-31T21:15Z");
   const s = snap("2026-12-31", { move: null, moveMA: null });
-  await assert.rejects(
-    api.saveReading(DB, close, s, initial, initial),
-    /MOVE price/,
-  );
-  assert.deepEqual(await api.decisionsAt(DB, close), api.startingDecisions());
+  await api.saveReading(DB, close, s, initial, initial);
+  const d = await api.decisionsAt(DB, close);
+  for (const [mode, starting] of Object.entries(api.startingDecisions())) {
+    assert.equal(d[mode].share_in_force_pct, starting.share_in_force_pct);
+    assert.equal(d[mode].pending.day, "2026-12-31");
+  }
 });
 test("A2 old snapshots and queued alerts cannot restore removed readings", async () => {
   const { db, send, env } = setup();

@@ -13,6 +13,22 @@
   if (mode === "client" || mode === "quant") home.searchParams.set("mode", mode);
   byId("auditHome").href = home;
   const engine = document.querySelector('meta[name="engine-version"]').content;
+  /*LIVE_RULES*/
+  function checkLive(response) {
+    const title="Current reading and decision inputs";
+    try {
+      check(response.ok && response.data, "Live snapshot unavailable");
+      const time=Date.now()/1000,b=assessReading(response.data,time);
+      const scope=assessments.get(b);
+      check(b.mode==="base_me","Unexpected governing mode");
+      check(!scope.shadow && !scope.scores.size && !scope.faults.length,"Missing or inconsistent comparison or background data");
+      check(!b.stale && !b.staleSeries.length && !b.hold && !b.issues.length &&
+        !exchangeClock(b,time).stale && !decisionLine(b,time).held, "Live reading stale, held or missing");
+      return {title,pass:true,detail:b.day+" · Both models and verified decision inputs match"};
+    } catch(e) {
+      return {title,pass:false,detail:e.invalidPayload?e.message:"Missing or invalid current reading"};
+    }
+  }
   const expected = /*EXPECTED_VECTORS*/ [];
   let exportUrl;
   async function read(url) {
@@ -116,23 +132,24 @@
     result.hidden = false;
     result.setAttribute("aria-busy", "true");
     checks.replaceChildren();
-    status.textContent = "Checking ledger seals and model scenarios…";
+    status.textContent = "Checking live prices, targets, ledger seals and model scenarios…";
     time.textContent = "";
     download.hidden = true;
     download.removeAttribute("href");
     if (exportUrl) URL.revokeObjectURL(exportUrl);
     try {
-      const [ledger, verification] = await Promise.all([
+      const [ledger, verification, live] = await Promise.all([
         read("/api/ledger/verify"),
         read("/files/verification.json"),
+        read("/api/regime-snapshot"),
       ]);
-      const summary = [checkLedger(ledger), checkScenarios(verification)];
+      const summary = [checkLedger(ledger), checkScenarios(verification),checkLive(live)];
       const passed = summary.every((check) => check.pass);
       const checkedAt = new Date().toISOString();
       status.textContent = passed ? "Audit passed" : "Audit failed";
       time.textContent = checkedAt.slice(0, 19).replace("T", " ") + " UTC";
       checks.append(...summary.map(renderCheck));
-      const raw = { checkedAt, passed, summary, ledger, verification };
+      const raw = { checkedAt, passed, summary, ledger, verification, live };
       exportUrl = URL.createObjectURL(
         new Blob([JSON.stringify(raw, null, 2)], { type: "application/json" }),
       );

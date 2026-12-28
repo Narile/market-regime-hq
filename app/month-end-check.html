@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Month-end verification · Market Regime HQ</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;color:#18283e;background:#f2f5f8;margin:0}
+main{max-width:680px;margin:4vh auto;padding:clamp(18px,5vw,40px);background:white;border-radius:16px}
+a{color:#145491}h1{font-size:1.55em;line-height:1.2}h2{font-size:1em;margin:24px 0 2px}p{margin:6px 0 12px;color:#42536a}
+label{display:block;font-weight:600}input,select,button{margin:5px 0 10px;width:100%;padding:10px;font:inherit;color:inherit;background:white;border:1px solid #8795a7;border-radius:8px}
+output{display:block;background:#edf4fb;padding:15px;border-radius:8px;font-weight:600}button{margin:15px 0 0;cursor:pointer}
+@media print{body,main{background:white;margin:0;padding:0}button{display:none}}
+</style></head>
+<body><main><a href="/">Market Regime HQ</a> · Engine v4.6.5
+<h1>Month-end verification</h1>
+<p>Independent Month-End Model check. Use the same closing date for all inputs. This page works offline and saves nothing.</p>
+<form autocomplete="off">
+<h2>1 · Equity trend</h2>
+<p>Use closes without dividends. Add 50% when the closing price is at or above the average, including today.</p>
+<label>SPY closing price<input type="number" step="any" required></label>
+<label>200-session simple moving average<input type="number" step="any" required></label>
+<h2>2 · Credit spread</h2>
+<p>Enter percentage returns over 63 sessions using 64 adjusted closes and reinvested distributions. Add 50% only if HYG − 0.42 × LQD is above zero.</p>
+<label>HYG total return (%)<input type="number" step="any" required></label>
+<label>LQD total return (%)<input type="number" step="any" required></label>
+<h2>3 · Independent confirmation</h2>
+<label>Do both signals agree with a second vendor?
+<select><option value="">Check both signals</option><option value="yes">Yes, both agree</option><option value="no">No, a signal differs</option></select></label>
+<output aria-live="polite">Enter all four prices and returns.</output>
+<button type="reset">Clear worksheet</button></form>
+<p>Manual check only. If either signal differs between vendors, hold the last verified target until reconciled. This sheet cannot set an allocation or place orders.</p></main>
+<script>
+function manualTarget(spy,avg,hyg,lqd){
+  if (![spy,avg,hyg,lqd].every(Number.isFinite)||spy<=0||avg<=0) return null;
+  // Compare exact decimal inputs, including ties such as 0.21 and 0.50.
+  function units(value) {
+    const [digits,exp=0]=String(value).split("e");
+    const places=(digits.split(".")[1]||"").length;
+    return [BigInt(digits.replace(".","")), Number(exp)-places];
+  }
+  const [a,m]=units(hyg), [b,n]=units(lqd);
+  const trend=spy>=avg, credit=100n*a*10n**BigInt(Math.max(0,m-n)) > 42n*b*10n**BigInt(Math.max(0,n-m));
+  return {trend, credit, share:50*(Number(trend)+Number(credit))};
+}
+const form=document.querySelector("form"),out=form.querySelector("output");
+function show(){
+  const result=manualTarget(...Array.from(form.querySelectorAll("input"),el=>el.valueAsNumber));
+  const match=form.querySelector("select").value;
+  out.textContent=match==="no"?"Hold the last verified target until both signals agree.":
+    !result?"Enter valid prices and returns.":
+    "Trend "+(result.trend?"passes":"fails")+" · Credit "+(result.credit?"passes":"fails")+
+    (match==="yes"?" · Model target "+result.share+"% stocks":" · Awaiting second vendor");
+}
+form.oninput=show;
+form.onreset=()=>setTimeout(show);
+form.onsubmit=e=>e.preventDefault();
+</script></body></html>
