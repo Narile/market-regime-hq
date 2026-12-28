@@ -238,7 +238,7 @@ function triangleInspection() {
     summary +
     "<h3>Completed month-ends</h3>" +
     triangleHistory(g) +
-    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal extracted from the CB+CA117 correlation triangle. The wrapper strategy is excluded from the dashboard (0.85 correlation to 2SC, 2022 return −18.4%, p = 0.800 vs. 2SC, Holm p = 1.000).</p></aside>');
+    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal extracted from the stock, bond and gold correlation study. The wrapper strategy is excluded from the dashboard (0.85 correlation to 2-Signal Core, 2022 return −18.4%, p = 0.800 vs. 2-Signal Core, Holm p = 1.000).</p></aside>');
   return {
     title: triangleTitle,
     html: panel("overview", overview) + panel("research", research),

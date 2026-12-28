@@ -129,7 +129,7 @@ function macroCard(m, i, plain) {
     metrics +
     "</span>" +
     (i ? "" : premiumPrint(m)) +
-    macroChip(m) +
+    (i ? "" : macroChip(m)) +
     '<span class="macro-summary">' +
     esc(macroSummary(m, i, plain)) +
     "</span></button>"
@@ -202,7 +202,7 @@ function macroDetail(m, i, plain) {
     '<div class="intel-evidence macro-detail"><section><h3>' +
     esc(t.state) +
     " · 0% allocation weight</h3>" +
-    macroChip(m) +
+    (i ? "" : macroChip(m)) +
     "<p>" +
     esc(macroSummary(m, i, plain)) +
     "</p>" +

@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { dockIcon } from "./app/dock-icons.mjs";
 import { prepareBaseline } from "./baseline.mjs";
-const read = (p) => readFile(p, "utf8"),
+import {displayCopy} from "./scripts/display-copy.mjs";
+const read = (p) => displayCopy(p, readFile(p, "utf8")),
   json = (p) => JSON.parse(read(p));
 const manifest = json(".openai/hosting.json");
 if (!manifest.project_id || manifest.d1 !== "DB")
@@ -82,7 +83,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
-      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -239,7 +240,7 @@ const pageScript =
   ";\n" +
   shared +
   "\n" +
-  read("app/attribution.js") + "\n" + read("app/observations.js") + "\n" +
+  read("app/attribution.js") + "\n" + read("app/observations.js")+"\n"+read("app/backdrop.js") + "\n" +
   read("app/clarity.js") +
   "\n" +
   read("app/client-drivers.js") +
@@ -310,14 +311,14 @@ const summary =
       ["Low-Turnover", research.trend.drawdowns30Y.lowTurnover],
       ["SPY buy & hold", research.trend.drawdowns30Y.spy],
     ].map(([name, value]) => [
-      research.trend.title, "Max drawdown · " + name, value, "1996–2026 · 5 bp per leg",
+      research.trend.title, "Max drawdown · " + name, value, "1996–2026 · 5 bps per leg",
     ]),
     ...[
       ["Month-end", research.credit.tradeDaysPerYear.monthEnd],
       ["21-date median", research.credit.tradeDaysPerYear.median21],
       ["Daily switching", research.credit.tradeDaysPerYear.daily],
     ].map(([name, value]) => [
-      research.credit.title, "Trade days per year · " + name, value, "2007–2026 · 5 bp per leg",
+      research.credit.title, "Trade days per year · " + name, value, "2007–2026 · 5 bps per leg",
     ]),
     ...[
       ["Reported drag", research.gate.oldVeto.drag],
@@ -428,7 +429,7 @@ const replayShared = [
 const replayScript = [
   replayShared,
   read("app/attribution.js"),
-  read("app/observations.js"),
+  read("app/observations.js")+"\n"+read("app/backdrop.js"),
   "const positive = n => Number.isFinite(n) && n > 0;",
   read("worker/curve-rules.js"),
   "const historicalPanels=true;",

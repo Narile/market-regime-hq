@@ -10,7 +10,7 @@ function readerText(value) {
   return String(value)
     .replace(
       /\bFDRXX\b(?: \(Fidelity Government Cash Reserves\))?/gi,
-      "T-Bills",
+      "Short-Term Treasury Bills",
     )
     .replaceAll("Core Base (ME)", "Month-End model")
     .replace(/\b(?:Core )?Base\b/g,"Month-End")
@@ -181,7 +181,7 @@ async function showVerification() {
     if (dialogId !== id || !$("sheet").open) return;
     const last = info.latest;
     $("receipt").innerHTML =
-      "<h3>Latest sealed ledger entry</h3>" +
+      "<h3>Latest governing ledger entry</h3>" +
       row("Reading", last.reading_date_et) +
       row("Governing policy", "Month-End only") +
       (info.latestGoverning
@@ -199,12 +199,13 @@ async function showVerification() {
       row("Settlement engine", "v" + last.version) +
       row("Rows verified", info.rows_verified + " / " + info.rows) +
       badge("SHA-256 verified", "green") +
-      "<code>" +
+      "<p>Governing entry seal</p><code>" + esc(last.row_sha256) +
+      "</code><p>Chain head · #" + esc(info.chain_head.row_id) + "</p><code>" +
       esc(info.head_sha256) +
       "</code>" +
       (selected?.day !== last.reading_date_et || selected !== eod
         ? para(
-            "The ledger and current feed are separate checks. This hash covers the sealed entry dated above.",
+            "The ledger and current feed are separate checks. The chain head includes the latest comparison entry.",
           )
         : "");
   } catch {
@@ -245,7 +246,10 @@ async function verifiedLedger() {
     info.rows_verified !== info.rows ||
     typeof info.head_sha256 !== "string" ||
     !/^[a-f0-9]{64}$/.test(info.head_sha256) ||
-    info.latest?.row_sha256 !== info.head_sha256 ||
+    info.chain_head?.row_sha256 !== info.head_sha256 ||
+    info.latest?.mode !== "base_me" ||
+    info.latest.row_sha256 !== info.latestGoverning?.row_sha256 ||
+    !/^[a-f0-9]{64}$/.test(info.latest.row_sha256) ||
     !indexByDay.has(info.latest.reading_date_et) ||
     info.latest.reading_date_et > et(now()).day
   )

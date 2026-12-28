@@ -36,7 +36,7 @@ function flipDistance(s) {
   const credit =
     (r.credit ? "Fail at or below " : "Pass beyond ") +
     displayGap(-r.credit_bps, 3) +
-    " bp shift";
+    " bps shift";
   return [
     "Month-end close evaluation only.",
     trend + ".",
@@ -56,7 +56,7 @@ function diffTable(s) {
       s.shadow ? s.i.epPassCount : current.trend_diff,
       (v) => (s.shadow ? v + " / 126" : delta(v, "%")),
     ],
-    ["Credit", p?.credit, current.credit_bps, (v) => delta(v, " bp")],
+    ["Credit", p?.credit, current.credit_bps, (v) => delta(v, " bps")],
     ["Context", p?.score, current.score, (v) => v + "/100"],
     ["Projection", p?.projection, current.projected_share_pct, (v) => v + "%"],
   ];
@@ -180,7 +180,7 @@ const workbench = (() => {
       fmt(result.spy) +
       " · " +
       displayGap(result.shifted, 2) +
-      " bp credit. " +
+      " bps credit. " +
       (fresh.id !== base.id
         ? "New reading available. Edits remain pinned. "
         : "") +
@@ -188,7 +188,7 @@ const workbench = (() => {
     for (const k of ["spy", "credit"]) {
       $(k + "Move").value = edits[k];
       $(k + "Amount").textContent =
-        displayGap(edits[k], k === "spy" ? 2 : 1) + (k === "spy" ? "%" : " bp");
+        displayGap(edits[k], k === "spy" ? 2 : 1) + (k === "spy" ? "%" : " bps");
     }
     $("undoCase").disabled = !undo.length;
     $("resetCase").disabled = !edits.spy && !edits.credit;
@@ -336,7 +336,7 @@ function renderPilot(v) {
       "aria-label",
       "Feeds Healthy · Yahoo + Tiingo (" +
         s.max.toFixed(4) +
-        " bp max Δ) · Inspect market data and ledger",
+        " bps max Δ) · Inspect market data and ledger",
     );
   }
   const alert = $("disputeNotice");

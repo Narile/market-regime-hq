@@ -1,0 +1,74 @@
+#workspace #dashboard > .signal-group, #workspace #workbench {grid-column:1/-1}
+#workspace #marketBackdrop {
+  --wind:var(--amber);
+  grid-template-columns:minmax(240px,1.14fr) minmax(0,3fr);
+  grid-template-rows:auto;
+  align-items:center;
+  padding:18px 20px;
+  border-radius:14px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  gap:16px;
+  scroll-margin-top:100px;
+}
+#workspace #marketBackdrop[hidden], #workspace #smallcap[hidden] {display:none!important}
+#workspace #marketBackdrop[data-state="Tailwind"] {--wind:var(--green)}
+#workspace #marketBackdrop[data-state="Headwind"] {--wind:var(--red)}
+.backdrop-summary {display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px}
+#workspace .backdrop-summary h2 {font-size:1rem;letter-spacing:-.015em;text-transform:none;margin:0;color:var(--ink)}
+.backdrop-summary > span {width:100%;font-size:.76rem;color:var(--muted);line-height:1.5}
+#backdropState {display:inline-flex;align-items:center;gap:4px;font-size:.92rem;color:var(--wind)}
+#backdropPillars {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;gap:0;align-items:stretch}
+#backdropPillars div {border-inline-start:1px solid var(--line);padding-inline:clamp(10px,1.4vw,21px) 3px}
+#backdropPillars dt {font-size:.81rem;line-height:1.35;color:var(--muted)}
+#backdropPillars dd {display:flex;align-items:center;gap:7px;font-weight:600;font-size:.94rem;line-height:1.3;margin:6px 0 0;color:var(--ink)}
+#backdropPillars dd:before {content:"";height:7px;width:7px;flex-shrink:0;border-radius:100%;background:var(--dot,var(--muted))}
+#backdropPillars .good {--dot:var(--green)}
+#backdropPillars .watch {--dot:var(--amber)}
+#backdropPillars .bad {--dot:var(--red)}
+#backdropPillars .off {color:var(--muted)}
+#workspace .context-zone .signal-grid, #workspace .context-zone #radar.signal-grid {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:0;
+}
+#workspace .context-zone:has(#radar) {grid-template-columns:minmax(0,1fr);row-gap:0}
+#workspace .context-zone .group-heading {margin-bottom:8px}
+#workspace .context-zone #radar .tile {grid-column:auto;min-width:0}
+#workspace .context-zone #smallcap .sample67, #macroForecasts .sample67 {
+  color:var(--muted);display:block;width:fit-content;max-width:100%;
+  font-size:.74rem;font-weight:500;line-height:1.35;
+  border:1px solid var(--line);border-radius:20px;padding:4px 9px;
+}
+#workspace #smallcap .sample67 {margin-top:9px}
+#workspace .dollar-gap {display:block;color:var(--amber);font-weight:600;font-size:.8rem;line-height:1.4;margin-top:4px}
+#workspace .context-zone .tile .signal-data {overflow-wrap:anywhere}
+@media(min-width:960px), print{
+  #workspace .context-zone #radar.signal-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #workspace .context-zone #radar .tile {border:1px solid var(--line);border-top:0;border-right:0;border-radius:0}
+  #workspace .context-zone #radar .tile:nth-child(4n), #workspace .context-zone #calendar {border-right:1px solid var(--line)}
+  #workspace .context-zone #calendar {border-radius:0 12px 0 0}
+  #workspace .context-zone #audit {border-radius:12px 0 0}
+  #workspace .context-zone #radar #triangle {border-bottom-left-radius:12px}
+  #workspace .context-zone #radar #smallcap {border-bottom-right-radius:12px}
+  #workspace .context-zone #radar .tile .pill {max-width:100%;overflow-wrap:anywhere}
+  .time-machine.context-only #workspace .context-zone #radar .tile {border-top:1px solid var(--line)}
+}
+@media (max-width:1070px){
+  #workspace #marketBackdrop {grid-template-columns:1fr;gap:13px}
+  #backdropPillars div:first-child {border:0;padding-left:0}
+}
+@media (max-width:959px){
+  #workspace .context-zone .signal-grid, #workspace .context-zone #radar.signal-grid {grid-template-columns:1fr}
+  #workspace .context-zone #radar #slope {border-radius:0}
+  #workspace .context-zone #radar #smallcap {border-radius:0 0 12px 12px;border-right:1px solid var(--line)}
+}
+@media (max-width:660px){
+  #workspace #marketBackdrop {padding:16px}
+  #backdropPillars {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0;border-top:1px solid var(--line);padding-top:13px}
+  #backdropPillars div:nth-child(odd){border:0;padding-left:0}
+  #backdropPillars dd {font-size:.88rem;margin-top:4px}
+  #backdropPillars dt {font-size:.78rem}
+  #workspace .context-zone #radar .tile .pill {overflow-wrap:anywhere}
+}

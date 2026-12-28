@@ -30,7 +30,7 @@ test("CSV aliases and projected genesis dates leave the sealed ledger intact", a
   const all = (await csv("")).trim().split(/\r?\n/);
   const latest = await csv("?latest=true");
   assert.equal(latest, await csv("?latest=1"));
-  assert.deepEqual(latest.trim().split(/\r?\n/), [all[0], all.at(-1)]);
+  assert.deepEqual(latest.trim().split(/\r?\n/), [all[0], all.findLast(line=>line.includes(",base_me,"))]);
   for (const bad of ["", "false", "abc", "2", "1&latest=true"])
     assert.equal((await send("/api/ledger.csv?latest=" + bad)).status, 400);
   const { ledger } = await (await send("/api/decision-history")).json();

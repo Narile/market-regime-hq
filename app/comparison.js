@@ -225,7 +225,7 @@ function showHistory() {
               "SPY / 200-day average",
               "$" + fmt(x.spy_close) + " / $" + fmt(x.sma200),
             ) +
-            row("Spread", precise(x.credit_spread * 100, 4, true) + " bp") +
+            row("Spread", precise(x.credit_spread * 100, 4, true) + " bps") +
             row(
               "Calendar",
               x.t18_active
@@ -327,7 +327,7 @@ function showHistory() {
             ],
           ],
         ],
-        ["Credit spread (bp)", 3, "bp", [["Zero", () => 0]]],
+        ["Credit spread (bps)", 3, "bps", [["Zero", () => 0]]],
         ["Recorded equity target", 4, "%", []],
         ["Context Score (0–100)", 5, "count", []],
         ["Calendar points", 6, "count", []],

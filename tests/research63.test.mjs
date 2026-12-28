@@ -19,7 +19,7 @@ test("Research cards use the corrected studies in both summary and quick view", 
     credit: ["3.41", "3.40", "19.3"],
     move: ["+3.5 to +5.8 pp", "76 days in 2022 and 0 in 2023"],
     calendar: ["+1.2 to +1.4 pp/yr", "0%"],
-    gate: ["−325 bp/yr", "7.05%", "-17.3%"],
+    gate: ["−325 bps/yr", "7.05%", "-17.3%"],
   };
   for (const [key, values] of Object.entries(required)) {
     const content = render(key);
@@ -35,12 +35,12 @@ test("Research CSV includes the corrected values and keeps the two cash conventi
   const csv = await response.text();
   assert.doesNotMatch(csv, stale);
   for (const value of [
-    "-19.0%", "-26.7%", "3.41", "3.40", "19.3", "BIL", "^IRX", "37 bp",
+    "-19.0%", "-26.7%", "3.41", "3.40", "19.3", "BIL", "^IRX", "37 bps",
     "+3.5 to +5.8 pp", "76 days in 2022 and 0 in 2023", "+1.2 to +1.4 pp/yr",
-    "−325 bp/yr", "7.05%", "-17.3%",
+    "−325 bps/yr", "7.05%", "-17.3%",
   ]) assert(csv.includes(value), "Missing from research download: " + value);
   for (const row of csv.trim().split("\r\n")) assert.match(row, /^"(?:[^"]|"")*"(?:,"(?:[^"]|"")*"){3}$/);
   const methodology = read("app/methodology.html");
   assert.match(methodology, /<h2>Historical stress test<\/h2>/);
-  assert.match(methodology, /Protocol v2\.14/);
+  assert.match(methodology, /research review/);
 });

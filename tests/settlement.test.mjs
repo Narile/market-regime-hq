@@ -87,7 +87,7 @@ test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:
     await send("/api/ledger.csv?latest=1", null, {}, second)
   ).text();
   const lines = csv.split("\r\n");
-  assert.equal(tail, [lines[0], lines.at(-2), ""].join("\r\n"));
+  assert.equal(tail, [lines[0], lines.findLast(line=>line.includes(",base_me,")), ""].join("\r\n"));
   assert.deepEqual(await api.decisionsAt(env.DB, second), d);
 });
 test("Correction appends only changed evidence for both modes and never overwrites an earlier seal", async () => {
@@ -246,7 +246,7 @@ test("Published templates include continuity, data description, methodology and 
   assert(!report.includes("This edition uses the free Yahoo feed"));
   const sheet = (await html("/files/methodology/")).replace(/\s+/g, " ");
   for (const label of [
-    "Protocol v2.14",
+    "research review",
     "T-Bills",
     "leverage",
     "removing the 50% neutral step",

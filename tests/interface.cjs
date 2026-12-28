@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.7.0Engine v4.6.5",
+      "UI v6.7.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -226,7 +226,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
     assert.equal(d.querySelectorAll("#radar button").length, 8);
     assert.match(text("breadth"), /Sector Breadth/);
-    assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
+    assert.match(text("breadth"), /3 of 9 sectors > 50-day avg/);
     assert.match(text("breadth"), /NORMAL/);
     assert.match(text("qaResult"), /✓ Ledger CSV/);
     assert.match(text("qaResult"), /volatility hold after calm VIX/);
@@ -242,7 +242,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       ["Equities", "T-Bills"],
     );
     assert.doesNotMatch(clip, /FDRXX/);
-    assert.match(clip, /T-Bills/);
+    assert.match(clip, /Short-Term Treasury Bills/);
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("cashLabel"), "100%");
     assert.equal(
@@ -252,7 +252,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     const labCodes = /\b(?:T11|T65|C06|ME|Extra-Patient)\b/i;
     function checkLabTags() {
       assert.equal(d.querySelectorAll(".lab-tag").length, 0);
-      assert.doesNotMatch(d.querySelector("main").textContent.replace("T11×T65",""), labCodes);
+      assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
       assert.doesNotMatch(text("hero") + text("dashboard"), /FDRXX|\bR65\b/);
       for (const el of d.querySelectorAll("#dashboard .pill, #hero .pill"))
         assert.doesNotMatch(el.textContent, /\bET\b/);
@@ -281,7 +281,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.match(
       text("credit"),
-      /Credit SpreadFAIL−54\.18 bpHYG.*Spread > 0 bp50% weight/,
+      /Credit SpreadFAIL−54\.18 bpsHYG.*Spread > 0 bps50% weight/,
     );
     assert.equal($("move").querySelector(".pill").textContent, "ACTIVE · 53d");
     assert.match(text("move"), /VIX 14\.8 \/ MOVE 82\.7/);
@@ -311,7 +311,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($("sheet").open);
       assert.doesNotMatch(text("sheet"), /FDRXX/);
       if(button.id==="slope") {
-        assert.match(text("slope"),/Yield-Curve Regime \(CA127\)Bull Flattener.*T10Y2Y \+0\.19%.*−0\.17 pp.*5\.032%.*−0\.152 pp.*T10Y3M \+0\.58%.*POSITIVE.*2026-12-24.*0% Live Weight · Observational/);
+        assert.match(text("slope"),/Yield-Curve RegimeBull Flattener.*T10Y2Y \+0\.19%.*−0\.17 pp.*5\.032%.*−0\.152 pp.*T10Y3M \+0\.58%.*POSITIVE.*2026-12-24.*0% Live Weight · Observational/);
         assert.equal($("slope").querySelectorAll(".slope-map circle").length,1);
         assert(!$("researchPanel").hidden);
         assert.equal($("researchPanel").querySelectorAll(".slope-matrix .study-kpi").length,4);
@@ -331,7 +331,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         assert.equal(research.querySelectorAll(".curve-history circle").length,30);
         assert.equal(research.querySelectorAll(".curve-matrix .study-kpi").length,4);
         assert.match(research.querySelector("[aria-current]").textContent,/Slow-grind signature/);
-        assert.match(research.textContent,/0\.7921.*−0\.13.*CA151.*10\.74%.*0\.929.*−19\.5%.*−0\.2%.*24\.7%.*−16\.2%.*0\.829/s);
+        assert.match(research.textContent,/0\.7921.*−0\.13.*medium-term volatility.*10\.74%.*0\.929.*−19\.5%.*−0\.2%.*24\.7%.*−16\.2%.*0\.829/s);
         await click("overviewTab");
         assert.match(text("overviewPanel"),/14\.82.*18\.71.*2026-11-30Normal Slope/);
         await click("dismiss");
@@ -343,7 +343,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         assert(!$("researchPanel").hidden);
         assert.equal($("researchPanel").querySelectorAll(".rho-months button").length,12);
         assert.equal($("researchPanel").querySelectorAll(":scope > .study-comparison tbody tr").length,3);
-        assert.match(text("researchPanel"), /−0\.88.*\+0\.20.*CB\+CA117.*0\.800.*1\.000/s);
+        assert.match(text("researchPanel"), /−0\.88.*\+0\.20.*stock, bond and gold.*0\.800.*1\.000/s);
         const first=$("researchPanel").querySelector(".rho-months button");
         first.click();
         assert.equal(text("rhoCaption"),first.title);
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.7.0Engine v4.6.5",
+      "UI v6.7.1Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -559,10 +559,10 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("move"), /Active Hold \(Day 11 of 63\) · Started 2026-12-10/);
     assert.match(text("growth"), /Cooling Growth · Tighter Dollar/);
     assert.doesNotMatch(text("growth"), /CA266|XLI|XLU|UUP|Q[1-4]|Sharpe/);
-    assert.match(text("audit"), /Background Market ConditionsMixed/);
+    assert.match(text("audit"), /Overall Market MoodMixed/);
     assert.match(text("gate"), /10-year interest rate/);
     assert.equal($("traceSeal"), null);
-    assert.doesNotMatch(d.querySelector("main").textContent.replace("T11×T65",""), labCodes);
+    assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
     for (const k of ["sim", "simToggle", "alerts", "settings", "copy", "committee", "qa"])
       assert.equal($(k), null);
     for (const btn of cards.filter((b) => b.id !== "simHelp")) {
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.7.0"), true);
+    assert.equal(d.title.endsWith("v6.7.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -984,7 +984,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.doesNotMatch(text("move"), /Shadow-Tracked Radar · 0% Live Weight/);
     const rate = $("in_t65_pct").value;
     fill("in_t65_pct", "80.01");
-    assert.match(text("move"), /NEUTRALIZED BY RATES.*Suppressed by T65/);
+    assert.match(text("move"), /NEUTRALIZED BY RATES.*Offset by rising rates/);
     fill("in_t65_pct", "80");
     await click("move");
     assert.match(text("dialogBody"), /Rates clear/);
@@ -1064,7 +1064,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await wait();
       assert.equal(Number(text("scoreVal")), [59, 64, 100, 78, 67, 11][n++]);
       assert.match(text("breadth"), /Observed · 3 of 9/);
-      assert.match(text("breadth"), /3 of 9 sectors > 50-DMA/);
+      assert.match(text("breadth"), /3 of 9 sectors > 50-day avg/);
       if (n === 2) {
         assert.match(text("calendar"), /YEAR 3/);
         assert.match(text("calendar"), /Cycle year 3/);

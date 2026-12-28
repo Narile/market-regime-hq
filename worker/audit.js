@@ -131,21 +131,22 @@ function ledgerSlot(day, now) {
 }
 // Compare two observations for the same preceding NYSE session. Never
 // substitute the lagged Treasury series for the decision-day Yahoo quote.
+async function priorYield(db, day, fallback) {
+  const date = dates[indexByDay.get(day) - 1];
+  if (!date) return null;
+  const saved = await db.prepare(
+    "SELECT json_extract(snapshot,'$.inputs.y10') AS rate FROM book45 WHERE mode='base_me' AND reading_date_et=? ORDER BY row_id DESC LIMIT 1"
+  ).bind(date).first();
+  const value = saved ? saved.rate : fallback;
+  return validPrice(value) ? Number(value.toFixed(3)) : null;
+}
 async function rateComparison(env, day, snap) {
   const key = env.FRED_API_KEY?.trim();
   if (!key) return { fredStatus: "disabled" };
   const fredDate = dates[indexByDay.get(day) - 1];
   const result = { fredDate, fredStatus: "unavailable" };
   try {
-    const prior =
-      snap.diagnostics.tnx_prior ??
-      (
-        await env.DB.prepare(
-          "SELECT json_extract(snapshot,'$.inputs.y10') AS rate FROM book45 WHERE mode='base_me' AND reading_date_et=? ORDER BY row_id DESC LIMIT 1",
-        )
-          .bind(fredDate)
-          .first()
-      )?.rate;
+    const prior = await priorYield(env.DB, day, snap.diagnostics.tnx_prior);
     if (validPrice(prior)) result.priorTnx = prior;
     const params = new URLSearchParams({
       series_id: "DGS10",
@@ -527,9 +528,22 @@ async function settleLedger(env, now, day, check, clock = () => now) {
 function recordOf(r) {
   return { ...JSON.parse(r.payload), row_sha256: r.row_sha256 };
 }
+// Keep the entire historic CSV byte-for-byte sealed, including the handoff's v prefix.
+const publicVersion = v => v?.replace(/^v/, "");
+function ledgerView(report) {
+  const normalized = row => row && ({...row, release_version:publicVersion(row.release_version)});
+  const governing = normalized(report.latestGoverning);
+  const shadow = normalized(report.latestShadow);
+  return {...report, latest:governing, latest_governing:governing, latest_shadow:shadow,
+    latestGoverning:governing, latestShadow:shadow, release_version:governing?.release_version,
+    chain_head:report.latest};
+}
 async function auditCSV(db, latestOnly = false) {
   const lines = [[...auditFields,...forecastFields].join(",")];
-  const head = await auditTip(db);
+  // Match the verifier's date-first governing selector, including later corrections.
+  const head = latestOnly
+    ? await db.prepare("SELECT audit_id FROM journal465 WHERE json_extract(payload,'$.mode')='base_me' ORDER BY json_extract(payload,'$.reading_date_et') DESC,audit_id DESC LIMIT 1").first()
+    : await auditTip(db);
   let after = latestOnly && head ? head.audit_id - 1 : -1;
   while (head && after < head.audit_id) {
     const batch = (
@@ -546,6 +560,7 @@ async function auditCSV(db, latestOnly = false) {
     for (const r of batch) {
       ensure(r.audit_id === after + 1);
       const entry=recordOf(r);
+      if (latestOnly) entry.release_version = publicVersion(entry.release_version);
       lines.push(auditLine(entry)+","+forecastCSV(entry,observations));
       after = r.audit_id;
     }

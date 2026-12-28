@@ -166,11 +166,11 @@ async function run() {
             assert.match(txt("forwardHead"), /Active target0% equityNext reviewDec 31, 2026/);
             assert.match(txt("forwardHead"), /Scenario projection only/);
             assert.deepEqual(Array.from($("rolloff").querySelectorAll("tbody tr"),row=>Array.from(row.cells,c=>c.textContent)),[
-              ["Dec 24Observed","+0.43%","−54.18 bp","Outside band"],
-              ["Dec 28","+0.38%","−43.66 bp","Outside band"],
-              ["Dec 29","+0.33%","−22.79 bp","Outside band"],
-              ["Dec 30","+0.28%","−12.89 bp","Near tie"],
-              ["Dec 31Month-end","+0.23%","−4.89 bp","Near tie"]
+              ["Dec 24Observed","+0.43%","−54.18 bps","Outside band"],
+              ["Dec 28","+0.38%","−43.66 bps","Outside band"],
+              ["Dec 29","+0.33%","−22.79 bps","Outside band"],
+              ["Dec 30","+0.28%","−12.89 bps","Near tie"],
+              ["Dec 31Month-end","+0.23%","−4.89 bps","Near tie"]
             ]);
             assert.doesNotMatch(txt("briefEvidence"),/Forward month|Near tie|−4.89/);
             $("exitSandbox").click();
@@ -241,7 +241,7 @@ async function run() {
       assert.equal(txt("eodStatus"), "Feeds Healthy");
       assert.equal(
         $("eodStatus").getAttribute("aria-label"),
-        "Feeds Healthy · Yahoo + Tiingo (0.0004 bp max Δ) · Inspect market data and ledger",
+        "Feeds Healthy · Yahoo + Tiingo (0.0004 bps max Δ) · Inspect market data and ledger",
       );
       done(9, "Separate market shock and healthy feed");
       bridge.set(v, b, dual);
@@ -283,7 +283,7 @@ async function run() {
       done(6, "No broker fill inference");
       const [tiny, tb] = sample({ hyg: -0.0004, lqd: 0 });
       bridge.set(tiny, tb, dual);
-      assert.match(txt("livingText"), /−0\.04 bp/);
+      assert.match(txt("livingText"), /−0\.04 bps/);
       assert.equal(tiny.result.credit, false);
       done(7, "Negative sub-basis-point reading");
       const driver = (x) => ({ credit_spread: x, trend_diff: 0.4, epPct: 50 });

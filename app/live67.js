@@ -22,7 +22,11 @@ function accepted67(key, r) {
       r.available_at_utc !== dateShift67(r.bar_date_utc, 1) + "T00:00:00Z" ||
       !Number.isInteger(r.lag_calendar_days) ||
       r.lag_calendar_days < 0 ||
-      r.halted !== r.lag_calendar_days > 3 ||
+      !Number.isInteger(r.feed_lag_calendar_days) ||
+      r.feed_lag_calendar_days < 0 ||
+      r.lag_calendar_days !== r.feed_lag_calendar_days +
+        (Date.parse(r.as_of_btc_utc) - Date.parse(r.bar_date_utc)) / 86400000 ||
+      r.halted !== r.feed_lag_calendar_days > 3 ||
       ![m.btc_close, m.btc_ma200, m.btc_dist_ma200_pct].every(finite) ||
       m.btc_close <= 0 ||
       m.btc_ma200 <= 0 ||

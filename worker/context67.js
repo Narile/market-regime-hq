@@ -175,7 +175,7 @@ async function etfPanel67(env, now, key) {
   };
   return {
     ...metalPanel(live.day, dollar, live.gold, end, lag),
-    verification: same ? current.verification : (live.verification ?? null),
+    verification: uupEvidence(same ? current.verification : live.verification, dollar.uup_dist_ma126_pct),
   };
 }
 async function researchResponse67(env, now, key) {

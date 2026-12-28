@@ -1,6 +1,14 @@
-# Market Regime HQ · UI v6.7.0
+# Market Regime HQ · UI v6.7.1
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
+
+## v6.7.1 · Market Backdrop
+
+The four-pillar strip below the Core has zero allocation authority. Dollar and gold tightening is distinct from joint global stress. Only the global stress quadrant counts toward the stress total. December 24 is Mixed. Halted observations cannot supply support.
+
+Both dollar panels disclose differences above 150 bps between vendors’ distances from the 126-session adjusted average. The Bitcoin bar age uses UTC dates. The separate feed age governs holiday availability. Evidence coverage excludes the retired input and keeps the checks for available sources.
+
+Latest CSV and JSON select the governing month-end row. The verifier also exposes the comparison row and the actual chain head. Historical CSV bytes and seals are unchanged. The prior yield comes from the previous NYSE session when sealed. Both models remain on engine v4.6.5. To roll back the presentation and API changes, redeploy Sites version 54 (v6.7.0) with the existing database.
 
 ## v6.7.0 · Observational research
 

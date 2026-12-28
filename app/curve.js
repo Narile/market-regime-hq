@@ -193,7 +193,7 @@ function curveMatrix(g) {
       g.as_of_live +
       (g.cross_read_key ? "" : " · No defined signature");
   return (
-    "<h3>VIX / VIX3M × 2SC</h3>" +
+    "<h3>VIX / VIX3M × 2-Signal Core</h3>" +
     para(note) +
     '<div class="quad-grid curve-matrix">' +
     rows
@@ -279,7 +279,7 @@ function curveInspection() {
     curveSpark(g) +
     curveMatrix(g) +
     summary +
-    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>Source signal from CA151. The separate strategy is excluded from this dashboard. Its 2009–2026 live ETF audit reported 10.74% CAGR, 0.929 Sharpe and −19.5% maximum drawdown. COVID peak to trough was −0.2%, full-year 2020 was +24.7% and 2022 was −16.2%. Daily correlation to 2SC was 0.829.</p></aside>');
+    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Research context · 0% weight</h3><p>The study compared short and medium-term volatility. The separate strategy is excluded from this dashboard. Its 2009–2026 live ETF audit reported 10.74% CAGR, 0.929 Sharpe and −19.5% maximum drawdown. COVID peak to trough was −0.2%, full-year 2020 was +24.7% and 2022 was −16.2%. Daily correlation to 2-Signal Core was 0.829.</p></aside>');
   return {
     title,
     html: panel("overview", overview) + panel("research", research),

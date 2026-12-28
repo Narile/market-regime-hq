@@ -10,6 +10,8 @@ function intelligenceClose(source) {
   return previous && source?.lastLocked === previous ? previous : null;
 }
 function paintLiveIntel() {
+  paintBackdrop(current?.result, Number.isFinite(current?.inputs?.t65),
+    !!(bundle && !sim && !bundle.offline && !bundle.suspended && !quarantineReason && !current?.health?.stale && intelligenceClose(bundle)));
   if (
     !bundle ||
     sim ||

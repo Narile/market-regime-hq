@@ -2,7 +2,7 @@
 // as Quant, without recomputing the two checks or saving a portfolio.
 const plainNames={
   slope:"Interest-Rate Weather",curve:"Fast-Crash Radar",triangle:"Stocks, Bonds & Gold",growth:"Growth vs. Dollar",
-  trend:"Stock Market Trend",credit:"Corporate Lending Mood",score:"Background Market Conditions",
+  trend:"Stock Market Trend",credit:"Corporate Lending Mood",score:"Overall Market Mood",
   move:"Stock vs. Bond Nervousness",gate:"Interest Rate Pressure",breadth:"Market Participation",
   calendar:"Time-of-Year Patterns",share:"Official stock target",review:"Next monthly review"
 };

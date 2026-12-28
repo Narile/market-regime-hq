@@ -291,7 +291,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       )
       .all();
     return send(
-      { ...report, displayCorrections: notes.results },
+      { ...ledgerView(report), displayCorrections: notes.results },
       report.verified ? 200 : 409,
     );
   }
@@ -332,7 +332,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   const panel67={"/api/smallcap-breadth":"small","/api/dollar-gold-quad":"metal","/api/btc-liquidity":"coin"}[p];
   if(panel67)return get?researchResponse67(env,now,panel67):send({allocation_authority_pct:0,error:"Read only."},405);
   if (get && p === "/api/growth-dollar")
-    return send(await growthReading(env,now));
+    return send({...contextOnly,...await growthReading(env,now)});
   if (get && p === "/api/sector-breadth")
     return send(await sectorReading(env, now));
   if (get && p === "/api/feed-status") return send(await checkSource(env, now));
@@ -400,6 +400,12 @@ async function route(request, env, ctx, now, clock = () => now) {
         channels: channels(env),
         paused: s.stale,
       });
+    }
+    if (s.diagnostics) {
+      // A cached intraday Yahoo history may contain a different final print.
+      // Resolve only the immediately preceding session, never an older close.
+      const prior = await priorYield(db, s.day, s.diagnostics.tnx_prior);
+      s = {...s, diagnostics:{...s.diagnostics, tnx_prior:prior}};
     }
     if (s.hold)
       s.can_review =

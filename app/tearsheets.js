@@ -69,7 +69,7 @@ function tearSheetData(key) {
           ["30-Yr Core MaxDD", drawdowns30Y.base],
           ["Parameter Plateau", "Flat", "Pass"],
         ],
-        caption: "U.S. trend study · 1996–2026 · 5 bp per leg",
+        caption: "U.S. trend study · 1996–2026 · 5 bps per leg",
         headings: ["Strategy", "30-Yr MaxDD"],
         rows: [
           ["Month-End", drawdowns30Y.base],
@@ -286,7 +286,7 @@ function tearSheet(key) {
     (study.equation
       ? '<div class="score-equation">' + study.equation + "</div>"
       : "") +
-    '<aside class="study-verdict"><h3>Protocol '+(key==="growth"?"v2.15":"v2.14")+' · Verdict</h3><p>' +
+    '<aside class="study-verdict"><h3>Research verdict</h3><p>' +
     esc(study.verdict) +
     "</p>" +
     (study.timing

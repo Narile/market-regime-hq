@@ -49,7 +49,7 @@ test("I2/I3 · Historical API, example boundaries, collision and read-only contr
     [true, true, false, false],
   );
   assert.equal(Object.keys(a.seven_questions).length, 7);
-  assert.match(a.seven_questions.misread_risk, /Bear-trap.*C06 1\/9/);
+  assert.match(a.seven_questions.misread_risk, /Bear-trap.*Breadth 1\/9/);
   assert.equal(a.matched_config.n_ep, 58);
   assert.equal(a.matched_config.reference_only, true);
   assert.equal((await replay("2008-10-15")).matched_config.suppressed, true);

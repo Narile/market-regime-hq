@@ -23,7 +23,7 @@ function volatilityPhase(r, plain = false) {
   const day = r.t11SessionsElapsed + 1;
   const phase =
     r.move_status === T11_NEUTRALIZED
-      ? (plain ? "Suppressed by rates" : "Suppressed by T65") +
+      ? "Offset by rising rates" +
         " · Day " +
         day +
         " of 63"
@@ -42,30 +42,4 @@ function showObservationConflict(count, ratio, signature) {
     signature === "FAST_CRASH"
   );
   el.textContent = el.hidden ? "" : "Breadth + volatility · see outlook";
-}
-
-function combinedBadge(result, plain, available = true) {
-  const el = $("volRate");
-  const missing =
-    !available ||
-    !result ||
-    !result.move_status ||
-    /MISSING|UNAVAILABLE/.test(result.move_status);
-  const tone = missing
-    ? "Unavailable"
-    : result.move_status === "DANGER" || result.t65_gate
-      ? "Headwind"
-      : result.t11_tailwind
-        ? "Tailwind"
-        : "Neutral";
-  el.hidden = false;
-  el.innerHTML =
-    '<a href="#move">' +
-    (plain ? "Volatility" : "T11") +
-    '</a>×<a href="#gate">' +
-    (plain ? "Rates" : "T65") +
-    "</a>: " +
-    tone;
-  el.title =
-    "Read-only. A danger signal or gated rate stress takes precedence over a volatility tailwind. No extra allocation weight.";
 }

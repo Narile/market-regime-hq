@@ -19,7 +19,7 @@ const countOf = (s) =>
   s.epPassCount != null && s.epPct === (100 * s.epPassCount) / 126
     ? s.epPassCount
     : null;
-const spreads = (r) => precise(r.credit_bps, 2, true) + " bp";
+const spreads = (r) => precise(r.credit_bps, 2, true) + " bps";
 const trends = (s, r) =>
   isEP()
     ? countOf(s) != null
@@ -54,7 +54,7 @@ function threshold(v, key) {
     count = countOf(s);
   const pass = credit ? r.credit : r.trend;
   const note = credit
-    ? "Spread > 0 bp"
+    ? "Spread > 0 bps"
     : ep
       ? "At least 26 of 126"
       : "SPY ≥ 200-day average · Closes without dividends";
@@ -67,10 +67,10 @@ function threshold(v, key) {
   const value = credit ? spreads(r) : trends(s, r);
   const need = credit
     ? pass
-      ? "Fails at 0 bp or below"
+      ? "Fails at 0 bps or below"
       : diff === 0
         ? "Needs a positive spread"
-        : "Passes above 0 bp"
+        : "Passes above 0 bps"
     : ep
       ? count === null
         ? "Scenario pass rate · 20% boundary"
@@ -319,7 +319,6 @@ function renderDesk(v) {
   );
   $("move").innerHTML = t11Card(s, r);
   $("move").dataset.state = r.move_status;
-  combinedBadge(r,clientView(),Number.isFinite(s.t65));
   renderScenario();
 }
 function decorateContext(v) {
@@ -364,7 +363,7 @@ function deskSummary() {
         : d.share_in_force_pct +
           "% Equities / " +
           (100 - d.share_in_force_pct) +
-          "% T-Bills") +
+          "% Short-Term Treasury Bills") +
       " · Decided " +
       d.decision_date_et + " · " + decisionEra(d.decision_date_et),
     current.withheld
@@ -661,7 +660,7 @@ function worked(key) {
         precise(s.lqd, 6) +
         "%) × 100 = " +
         precise(r.credit_bps, 6, true) +
-        " bp. Zero fails.",
+        " bps. Zero fails.",
     score:
       scoreEquation(r).replace(/<\/?b>/g, "") +
       " · Red 0–34, Amber 35–64, Green 67–100. The scale skips 65 and 66.",
@@ -711,7 +710,7 @@ function worked(key) {
       ? "To flip, the 63-session spread must " +
         (t.pass ? "fall by at least " : "rise by more than ") +
         precise(Math.abs(t.diff), 6) +
-        " bp. Both ETF returns roll daily."
+        " bps. Both ETF returns roll daily."
       : t.ep
         ? t.need + ". The 126-session count is rolling."
         : "At the fixed average, SPY must " +

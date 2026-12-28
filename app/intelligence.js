@@ -62,7 +62,7 @@ function evidenceNotice(s) {
   const failed = s?.evidence_status !== "COMPLETE";
   if (!failed) return "";
   const detail = (s?.missing_inputs ?? ["intelligence snapshot"]).map((k) =>
-    k === "vb2" ? "VB2 unavailable · excluded" : k + " missing",
+    k + " missing",
   );
   for (const x of s?.stale_sources ?? []) {
     detail.push(
@@ -263,7 +263,7 @@ function intelEvidenceBody(s, historical) {
     macroMatrix(s.macro) +
     "<section><h3>How attention changes</h3><p>Each group counts once. Trend and credit groups drive attention. Rates and diversification add context. The higher level normally needs two closes. Critical can take effect immediately when the volatility ratio reaches 1.05 and the critical rule is met.</p>" +
     "<p>Three consecutive lower closes reduce attention by one level. The count resets when the reading returns to the current level.</p>" +
-    "<p>Provisional reconstruction. RV20 percentile uses 20 log returns, sample standard deviation (divisor 19) and an expanding history since July 2007. VB2 is UNAVAILABLE / EXCLUDED until a verified rule is approved. The research distribution has not been reproduced.</p></section>" +
+    "<p>Provisional reconstruction. RV20 percentile uses 20 log returns, sample standard deviation (divisor 19) and an expanding history since July 2007. The research distribution has not been reproduced.</p></section>" +
     "<section><h3>Prospective Model-Only Ledger (Jan 2027+)</h3>" +
     (historical
       ? "<p>Historical reconstruction. Prospective records are available from the live dashboard.</p>"
@@ -304,7 +304,7 @@ function intelEvidenceBody(s, historical) {
 }
 function openIntelEvidence(s, historical) {
   openResearchSheet(
-    "Protocol v2.15 · Evidence",
+    "Market evidence",
     intelEvidenceBody(s, historical),
     s.as_of_et,
     historical,

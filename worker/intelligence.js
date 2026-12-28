@@ -150,7 +150,7 @@ export function intelligenceEvidence(s, macro, delays = []) {
   const requireInput = (id, ok) => {
     if (!ok) missing_inputs.push(id);
   };
-  requireInput("vb2", false);
+  // The retired breadth study has no live feed or approved rule. It is outside coverage.
   requireInput(
     "breadth",
     Number.isInteger(s.c06_cnt) && s.c06_cnt >= 0 && s.c06_cnt <= 9,
@@ -300,7 +300,7 @@ export function intelligenceSnapshot(record, table) {
   const conflict_banner = conflict
     ? "Breadth is unusually narrow while short-term volatility exceeds or matches longer-term volatility. The signals conflict."
     : null;
-  const breadthLine = "C06 " + count;
+  const breadthLine = "Breadth " + count;
   const attention = {
     level,
     level_id: h.level,
@@ -332,7 +332,6 @@ export function intelligenceSnapshot(record, table) {
       primary: [
         "Credit " + p(s.credit_spread),
         breadthLine,
-        "VB2 · UNAVAILABLE / EXCLUDED",
       ],
       nested: [
         "XLI/XLU 63d " + p(s.xli_xlu),
@@ -342,7 +341,6 @@ export function intelligenceSnapshot(record, table) {
           : s.iwm_status === "historical"
             ? "IWM · historical adjusted prices"
             : "IWM comparison unavailable",
-        "VB2 is unavailable and excluded until a verified rule is approved.",
       ],
       joint_state: joint,
       iwm_status: s.iwm_status,
@@ -351,7 +349,7 @@ export function intelligenceSnapshot(record, table) {
       stressed: availableC ? C : null,
       primary: [
         "10Y−3M " + p(s.t10y3m),
-        "T65 " + n(s.t65, 1, "%"),
+        "Yield range " + n(s.t65, 1, "%"),
         "MOVE " + n(s.move, 1),
       ],
       context_badge: rateBadge,

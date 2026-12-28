@@ -146,11 +146,21 @@ async function observationTiingo(key, day, symbol="UUP") {
     clearTimeout(timer);
   }
 }
+// Compare the two adjusted 126-session distances, separately from spot-price provenance.
+function uupEvidence(proof, selected) {
+  if (!proof) return null;
+  const y = proof.yahoo_distance_pct;
+  const ready = proof.dollar === "Tiingo" && Number.isFinite(y) && Number.isFinite(selected);
+  const gap = ready ? Math.abs(selected-y)*100 : null;
+  return {...proof, tiingo_distance_pct:proof.dollar==="Tiingo" ? selected : null,
+    uup_divergence_bps:gap, uup_divergence_warning:ready ? gap > 150 : null,
+    threshold_bps:150};
+}
 function growthEnvelope(saved, day) {
   const value = ageGrowth(saved?.growth_dollar_quad, day);
   return {
     growth_dollar_quad: value,
-    verification: value ? saved.verification : null,
+    verification: value ? uupEvidence(saved.verification, value.metrics.uup_dist_ma126_pct) : null,
   };
 }
 // The ordinary twelve-ETF reconciliation supplies the XLI and XLU checks.
@@ -260,7 +270,7 @@ async function growthReading(
       .prepare("UPDATE growth631 SET payload=? WHERE day=? AND started=?")
       .bind(JSON.stringify(result), day, now)
       .run();
-    return result;
+    return growthEnvelope(result, day);
   } catch {
     return saved;
   }

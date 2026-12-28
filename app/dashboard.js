@@ -428,7 +428,7 @@ function renderBreadth() {
           b.count +
           (clientView()
             ? " of 9 sectors above trend"
-            : " of 9 sectors > 50-DMA")
+            : " of 9 sectors > 50-day avg")
       : "Awaiting nine same-session closes",
   );
 }
@@ -463,7 +463,7 @@ function sectorTable(b) {
     .join("");
   return (
     "<details><summary>View all nine sectors</summary>" +
-    '<table class="sector-table"><thead><tr><th scope="col">ETF</th><th scope="col">Close</th><th scope="col">50-DMA</th><th scope="col">Status</th></tr></thead><tbody>' +
+    '<table class="sector-table"><thead><tr><th scope="col">ETF</th><th scope="col">Close</th><th scope="col">50-day avg</th><th scope="col">Status</th></tr></thead><tbody>' +
     rows +
     "</tbody></table></details>"
   );
@@ -1147,7 +1147,8 @@ async function verifyHeader() {
     "v" + bundle.version === spec.engineVersion &&
     "v" + last.version === spec.engineVersion &&
     last.version === seal.latest.version &&
-    last.row_sha256 === seal.head_sha256 &&
+    last.mode === "base_me" &&
+    last.row_sha256 === seal.latest.row_sha256 &&
     last.vendors === (single ? "yahoo" : "yahoo+tiingo") &&
     last.indexVendor === "yahoo" &&
     last.crossCheckStatus ===
@@ -1272,7 +1273,7 @@ const modelScope =
 const taxes =
   "Historical backtests are pre-tax. Historical after-tax return gap vs. SPY: 1.2%–2.4%/yr (primarily cash drag; taxes add under 1.0%/yr).";
 const tieNote =
-  "At month-end, a gap within ±15 bp of zero requires both Yahoo and Tiingo prints. A disagreement on pass or fail suspends confirmation.";
+  "At month-end, a gap within ±15 bps of zero requires both Yahoo and Tiingo prints. A disagreement on pass or fail suspends confirmation.";
 function executionNotes(d, h) {
   if(current?.status?.held || current?.status?.unchanged || current?.status?.waiting)
     return para(current.status.message);
@@ -1383,7 +1384,7 @@ function inspection(key) {
             r.trend ? "PASS" : "FAIL",
             r.trend ? "green" : "red",
           ) +
-          row("SPY / 200-DMA", "$" + fmt(s.spy) + " / $" + fmt(s.sma)) +
+          row("SPY / 200-day avg", "$" + fmt(s.spy) + " / $" + fmt(s.sma)) +
           row("Gap", pct(r.trend_diff, 4)) +
           row(
             "Sessions at or above",
@@ -1591,7 +1592,7 @@ function inspection(key) {
                 breadth.day + " ET",
               ) +
               head(
-                breadth.count + " / 9 > 50-DMA",
+                breadth.count + " / 9 > 50-day avg",
                 breadth.state,
                 breadth.state === "NORMAL" ? "sky" : "amber",
               )

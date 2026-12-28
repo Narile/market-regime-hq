@@ -86,6 +86,14 @@
     <button class="tile" type="button" data-inspect="credit" aria-haspopup="dialog" id="credit"></button>
    </div>
   </section>
+  <section id="marketBackdrop" class="signal-group backdrop-strip" aria-label="Market backdrop" hidden>
+   <div class="backdrop-summary">
+    <h2>Market Backdrop</h2>
+    <strong id="backdropState" role="status"></strong>
+    <span>0% Allocation Weight · Observational Backdrop</span>
+   </div>
+   <dl id="backdropPillars"></dl>
+  </section>
   <section class="changes" id="workbench" data-quant-only aria-labelledby="changesTitle">
   <div class="group-heading"><h2 id="changesTitle">Decision workbench</h2><button id="compareDates" type="button">History <span aria-hidden="true">→</span></button></div>
   <div class="bench-panel">
@@ -114,15 +122,8 @@
   <section aria-labelledby="context-title" class="signal-group context-zone">
    <div class="group-heading"><h2 id="context-title">Observational Context</h2><span class="no-authority">Zero Allocation Authority</span></div>
    <div class="pillar-bar">
-    <details class="pillar-list"><summary>Five signal groups</summary>
-      <div><b>Core allocation · 100%</b><a href="#trend">Equity trend</a><a href="#credit">Credit health</a></div>
-      <div><b>Volatility / crash radar</b><a href="#move">Volatility stress</a><a href="#curve">Fast-crash radar</a><a href="#intelligence">20-day volatility</a></div>
-      <div><b>Breadth / leadership</b><a href="#breadth">Sector breadth</a><a href="#growth">Growth and dollar</a><a href="#smallcap">Small caps</a></div>
-      <div><b>Rates / inflation</b><a href="#gate">10-year yield</a><a href="#slope">Yield curve</a><a href="#macroForecasts">Macro forecasts</a></div>
-      <div><b>Hedge triangle</b><a href="#triangle">Stocks, bonds and gold</a></div>
-    </details>
+    <details class="pillar-list" id="contextMap"><summary>Explore market context</summary></details>
     <span id="observationConflict" hidden></span>
-    <span id="volRate" hidden></span>
    </div>
    <div class="signal-grid">
     <button class="tile" type="button" data-inspect="score" aria-haspopup="dialog" id="audit"></button>

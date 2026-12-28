@@ -237,16 +237,6 @@
   min-width: 205px;
   color: var(--ink);
 }
-#volRate {
-  font-weight: 550;
-}
-#volRate a {
-  color: var(--ink);
-  text-decoration: none;
-}
-#volRate a:hover {
-  text-decoration: underline;
-}
 #workspace :is(.tile, #intelligence, #workbench, #macroForecasts, .macro-card) {
   scroll-margin-top: 95px;
 }

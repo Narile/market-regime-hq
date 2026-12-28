@@ -48,9 +48,10 @@ function dateShift67(d, n) {
 function liquidityPanel(observation, lastPrint, utc, week) {
   const [day, btc_close, btc_ma200, bar] = observation;
   const liq_on = btc_close >= btc_ma200;
-  const lag_calendar_days = Math.round(
-    (Date.parse(utc) - Date.parse(lastPrint)) / 86400000,
-  );
+  // Session bar age and the seven-day source heartbeat are distinct on holidays.
+  const age = (day) => (Date.parse(utc) - Date.parse(day)) / 86400000;
+  const lag_calendar_days = age(bar);
+  const feed_lag_calendar_days = age(lastPrint);
   return {
     ...contextOnly,
     as_of_live: day,
@@ -58,7 +59,8 @@ function liquidityPanel(observation, lastPrint, utc, week) {
     bar_date_utc: bar,
     available_at_utc: dateShift67(bar, 1) + "T00:00:00Z",
     lag_calendar_days,
-    halted: lag_calendar_days > 3,
+    feed_lag_calendar_days,
+    halted: feed_lag_calendar_days > 3,
     metrics: {
       btc_close,
       btc_ma200,

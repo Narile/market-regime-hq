@@ -2,7 +2,7 @@
 let analysisBook, cluster=false, filter="all", horizon=1;
 const reportFmt=(n,p=1)=>Number.isFinite(n)?n.toFixed(p).replace("-","−"):"—";
 const rPct=n=>reportFmt(100*n,2)+"%";
-const rBp=n=>Math.abs(n)<0.05?"0.0 bp":(n>0?"+":"")+reportFmt(n,1)+" bp";
+const rBp=n=>Math.abs(n)<0.05?"0.0 bps":(n>0?"+":"")+reportFmt(n,1)+" bps";
 const mean=a=>a.reduce((sum,n)=>sum+n,0)/a.length;
 function summariseEvents(group){
   const pairs=group.map(d=>d.outcomes[horizon]).filter(Boolean);
@@ -76,7 +76,7 @@ function showDisagreements(a){
     ${options("filter","Decisions",[['all','All'],['shadow','Low-Turnover higher'],['base','Month-End higher'],['bw','Month-End won'],['sw','Low-Turnover won']])}
     <p id="eventTotal" aria-live="polite"></p><div id="eventCards"></div>
     <p>Δ = Low-Turnover − Month-End. Positive means Low-Turnover led. Drawdown reduction is Low-Turnover’s best improvement in maximum drawdown. Upside missed measures the largest gap in positive returns, counting a loss as zero upside. Both are measured in basis points.</p>
-    <div class="event-scroll" tabindex="0" role="region" aria-label="Model disagreement ledger"><table><thead><tr><th scope="col">Decision date</th><th scope="col">Month-End / Low-Turnover</th><th scope="col">SPY vs. 200-DMA · EP</th><th scope="col">1M · Month-End / Low-Turnover</th><th scope="col">3M · Month-End / Low-Turnover</th><th scope="col">3M max drawdown<br>Month-End / Low-Turnover</th></tr></thead><tbody id="eventTable"></tbody></table></div>
+    <div class="event-scroll" tabindex="0" role="region" aria-label="Model disagreement ledger"><table><thead><tr><th scope="col">Decision date</th><th scope="col">Month-End / Low-Turnover</th><th scope="col">SPY vs. 200-day avg · EP</th><th scope="col">1M · Month-End / Low-Turnover</th><th scope="col">3M · Month-End / Low-Turnover</th><th scope="col">3M max drawdown<br>Month-End / Low-Turnover</th></tr></thead><tbody id="eventTable"></tbody></table></div>
     <p>Each window runs from the next trading close to the corresponding execution close 1, 3 or 6 decisions later. Both models follow their own subsequent signals. Returns through ${date(a.returnsThrough)}. Pending windows are excluded. Ties remain in the denominator.</p>
     <p>Consecutive disagreements form one episode. The first decision sets its direction, filter and forward results. Open the group to inspect later dates. Windows can overlap. These comparisons are descriptive and do not establish a predictive advantage.</p>
     <section class="oos"><span class="research-scope">Prospective Model-Only Ledger (Jan 2027+)</span><div class="lab-row"><h4>2027 evaluation · Pre-registered Dec 27, 2026</h4><strong>2027 live disagreements observed &nbsp; ${live?live.count:"Unavailable"}</strong></div>

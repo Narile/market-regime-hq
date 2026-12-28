@@ -15,7 +15,7 @@ const widths = {
 // Dashed lines are visual references only, never additional signal inputs.
 const historyPanels = {
   CORE_TREND: [["SPY", 2, "$", [["200-day avg", 3]]]],
-  CORE_CREDIT: [["Hedged credit", (p) => p[1] == null ? null : p[1] * 100, "bp", [["Pass above 0 bp", () => 0]]]],
+  CORE_CREDIT: [["Hedged credit", (p) => p[1] == null ? null : p[1] * 100, "bps", [["Pass above 0 bps", () => 0]]]],
   EP: [["Pass rate", 1, "%", [["26 of 126", () => (100 * 26) / 126]]]],
   T11: [
     [
@@ -92,7 +92,7 @@ function historyPanel(points, [name, column, unit, references]) {
       ? "—"
       : (unit === "$" ? "$" : "") +
         precise(v, unit === "count" ? 0 : 2) +
-        (unit === "%" ? "%" : unit === "bp" ? " bp" : "");
+        (unit === "%" ? "%" : unit === "bps" ? " bps" : "");
   const graph = lines
     .map((line, j) => {
       let pen = false,

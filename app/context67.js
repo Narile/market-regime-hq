@@ -1,8 +1,9 @@
 let contextReadings = {};
+const etfSample = "17.5y history (2009–2026)";
 const readingNames67 = {
-  small: ["Small-Cap Switch (IWM/SPY 63d)", "Small-Cap Breadth"],
-  metal: ["Dollar × Gold 4-Quad", "Dollar & Gold Weather"],
-  coin: ["BTC 200-DMA Canary", "Global Liquidity Pulse"],
+  small: ["Small-Cap Breadth", "Small-Cap Breadth"],
+  metal: ["Dollar & Gold Weather", "Dollar & Gold Weather"],
+  coin: ["Bitcoin Liquidity", "Global Liquidity Pulse"],
 };
 const phases67 = {
   BROAD_ON: ["Broad Participation", "green"],
@@ -101,7 +102,7 @@ function researchDetail67(key, r, plain) {
   } else if (key === "metal") {
     if (r)
       detail =
-        quadCells67(r, plain) +
+        dollarWarning(r.verification, plain, true) + quadCells67(r, plain) +
         row("Dollar vs. 126-day average", pct(m.uup_dist_ma126_pct, 3)) +
         row("Gold vs. 126-day average", pct(m.gld_dist_ma126_pct, 3)) +
         row(
@@ -131,6 +132,7 @@ function researchDetail67(key, r, plain) {
         row("Distance", pct(m.btc_dist_ma200_pct)) +
         row("Bitcoin bar · UTC", r.bar_date_utc) +
         row("Available from · UTC", r.available_at_utc.slice(0, 10)) +
+        row("Session bar age", r.lag_calendar_days + " calendar days") +
         row("Latest complete feed day · UTC", r.as_of_btc_utc) +
         row(
           "Weekly reference" +
@@ -144,7 +146,6 @@ function researchDetail67(key, r, plain) {
       row("63-session forward spread", "+2.76%") +
       row("2022", "−3.3%");
   }
-  const ref = ["CA", { small: 242, metal: 222, coin: 542 }[key]].join("");
   return (
     '<div class="intel-evidence macro-detail"><section><h3>' +
     esc(phase67(r?.live_quad ?? r?.live_state, plain)) +
@@ -167,9 +168,7 @@ function researchDetail67(key, r, plain) {
         (key === "coin" ? liquiditySample : "17.5y · 2009–2026") +
         "</h3>" +
         stats +
-        "<p>Research reference · " +
-        ref +
-        "</p></section>") +
+        "</section>") +
     "<p>Historical frequencies describe the study sample. This reading has 0% allocation weight.</p></div>"
   );
 }
@@ -206,6 +205,7 @@ function renderSmall67(plain, historical, day) {
   tile.innerHTML =
     glyph("M3 21h18M6 17v-4m6 4V8m6 9V3", 21) +
     signalCard(label, panelStatus67(r, plain), line);
+  tile.querySelector(".signal-data").insertAdjacentHTML("beforeend", '<span class="sample67">' + etfSample + '</span>');
   attachPanel67(tile, "small", plain, historical, day);
 }
 function contextCard67(key, plain) {
@@ -237,7 +237,7 @@ function contextCard67(key, plain) {
         " <strong>" +
         pct(m.gld_dist_ma126_pct, 3) +
         "</strong></span></span>" +
-        quadCells67(r, plain);
+        quadCells67(r, plain) + dollarWarning(r.verification, plain);
     } else {
       html +=
         '<span class="pulse-distance">' +
@@ -262,15 +262,16 @@ function contextCard67(key, plain) {
           : ""),
     ) +
     "</span>";
-  if (!metal) html += '<span class="sample67">' + liquiditySample + "</span>";
+  html += '<span class="sample67">' + (metal ? etfSample : liquiditySample) + "</span>";
   return html + "</button>";
 }
 function matrix67() {
-  const { metal, coin } = contextReadings;
+  const { small, metal, coin } = contextReadings;
   const vote = (r, flag) =>
     !r || r.halted ? "Excluded" : flag ? "Active" : "Clear";
   return (
     "<h3>Read-only diagnostics · 0% weight</h3>" +
+    row("Small-Cap Breadth (IWM/SPY < 0)", vote(small, !small?.metrics.broad_on)) +
     row("Dollar x Gold (Q3 Stress)", vote(metal, metal?.stress_active)) +
     row("Global Liquidity (BTC < 200d)", vote(coin, !coin?.metrics.liq_on))
   );

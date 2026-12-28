@@ -61,7 +61,10 @@
       d.rows_verified === d.rows &&
       typeof d.head_sha256 === "string" &&
       /^[a-f0-9]{64}$/.test(d.head_sha256) &&
-      d.latest?.row_sha256 === d.head_sha256 &&
+      d.chain_head?.row_sha256 === d.head_sha256 &&
+      d.latest?.mode === "base_me" &&
+      d.latest.row_sha256 === d.latestGoverning?.row_sha256 &&
+      /^[a-f0-9]{64}$/.test(d.latest.row_sha256) &&
       "v" + d.latest.version === engine;
     return {
       title: "SHA-256 ledger chain",

@@ -205,6 +205,6 @@ test("Allocation bar and posture follow the confirmed decision through a pending
   assert.equal(element("cashLabel").textContent, "");
   assert.equal(
     readerText("0% Equity / 100% FDRXX (Fidelity Government Cash Reserves)"),
-    "0% Equity / 100% T-Bills",
+    "0% Equity / 100% Short-Term Treasury Bills",
   );
 });

@@ -49,7 +49,7 @@ const growthStudy = {
     ],
   ],
   verdict:
-    "Did not clear Protocol v2.15 (p=0.361 against the study benchmark). Paper tracking and observational context only through December 2027.",
+    "Did not clear the research threshold (p=0.361 against the study benchmark). Paper tracking and observational context only through December 2027.",
 };
 let growthData = null,
   growthRequest = 0,
@@ -60,6 +60,15 @@ const growthPercent = (n) =>
     : (n < 0 ? "−" : "+") +
       (Math.abs(n) < 0.005 ? "<0.005" : Math.abs(n).toFixed(2)) +
       "%";
+function dollarWarning(proof, plain, detail = false) {
+  if (!proof?.uup_divergence_warning || !Number.isFinite(proof.uup_divergence_bps)) return "";
+  const gap = proof.uup_divergence_bps.toFixed(2) + (plain ? " basis points" : " bps");
+  const explanation = detail && Number.isFinite(proof.tiingo_distance_pct) && Number.isFinite(proof.yahoo_distance_pct)
+    ? " · Tiingo " + pct(proof.tiingo_distance_pct,3) + " vs. Yahoo " + pct(proof.yahoo_distance_pct,3) +
+      ". The two sources differ on how far the dollar is from its average. A distribution can change earlier adjusted prices even when today's closes agree. This reading uses Tiingo."
+    : "";
+  return '<span class="dollar-gap">' + esc("Dollar data differs by " + gap + explanation) + '</span>';
+}
 function renderGrowth() {
   const tile = $("growth"),
     g = shownGrowth(),
@@ -117,6 +126,7 @@ function renderGrowth() {
     return;
   }
   const m = g.metrics;
+  data.insertAdjacentHTML("beforeend", dollarWarning(growthData?.verification, plain));
   if (g.stale)
     line(
       (plain ? label : g.live_quad) + " · " + g.stale_days + " sessions behind",
@@ -148,6 +158,7 @@ function growthClientDetail() {
       ? (g.stale ? "Delayed · " : "") + growthNames[g.live_quad][1]
       : "Reading unavailable") +
     "</strong><p>Tracks whether industrial companies are outperforming utilities and whether the U.S. dollar is strengthening or easing. Informational only and does not change the model signal.</p>" +
+    dollarWarning(growthData?.verification,true,true) +
     "<details><summary>See the underlying numbers</summary>" +
     (g
       ? row(
@@ -221,7 +232,7 @@ function growthInspection() {
     historicalPanels ? "Industrials vs. utilities over 63 sessions and the dollar vs. its 126-session average. Observational only." : "Reads cyclical equity leadership (XLI/XLU 63d) and U.S. dollar trend (UUP vs 126d MA) — 0.66 correlation to 2-Signal Core. Observational context only. Engine v4.6.5 remains frozen.",
   );
   const overview =
-    status +
+    status + dollarWarning(proof,false,true) +
     (g
       ? row(
           "XLI/XLU (63d)",
@@ -272,7 +283,7 @@ function growthInspection() {
           matrix +
           history +
           (historicalPanels ? "" : tearSheet("growth") +
-          '<p class="source-note">CA266 · Historical research only. UUP began trading in 2007. The longer study predates the live fund. Historical results do not guarantee future performance.</p>'),
+          '<p class="source-note">Historical research only. UUP began trading in 2007. The longer study predates the live fund. Historical results do not guarantee future performance.</p>'),
       ),
   };
 }

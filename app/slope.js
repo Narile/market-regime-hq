@@ -1,5 +1,5 @@
 // Interest-Rate Weather has no inputs from the simulator or governing mode.
-const slopeTitle = "Yield-Curve Regime (CA127)";
+const slopeTitle = "Yield-Curve Regime";
 const slopeWeight = "0% Live Weight · Observational";
 const slopeLabels = {
   BULL_STEEPENER: [
@@ -268,7 +268,7 @@ function slopeInspection() {
         base.session +
         ". The yield curve has no allocation weight.",
     ) +
-    (historicalPanels ? "" : '<aside class="study-verdict"><h3>CA127 research · 2009-01-02 to 2026-12-18</h3><p>The supplied backtest used T+2 execution and 5 bps per trade each way. CA127 ended at $47,272 with 9.05% CAGR, 9.16% volatility, 0.847 Sharpe (60/40 was 0.823), −17.24% maximum drawdown and 0.52 Calmar. In 2022 it returned −8.5% against −16.4% for 60/40.</p>' +
+    (historicalPanels ? "" : '<aside class="study-verdict"><h3>Yield-curve research · 2009-01-02 to 2026-12-18</h3><p>The supplied backtest used T+2 execution and 5 bps per trade each way. The study ended at $47,272 with 9.05% CAGR, 9.16% volatility, 0.847 Sharpe (60/40 was 0.823), −17.24% maximum drawdown and 0.52 Calmar. In 2022 it returned −8.5% against −16.4% for 60/40.</p>' +
     "</aside>");
   return {
     title,

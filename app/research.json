@@ -24,7 +24,7 @@
     "sample": "Live ETFs · 2007–2026 · 233 month-ends",
     "lowTurnoverCagr": "11.4%",
     "crashRatio": "3.25×",
-    "replayNote": "The archived study used BIL for cash. Stress Test Lab uses ^IRX less 37 bp per year, floored at zero, with no trading fees. Month-End drawdown was −18.23% from Jul 11, 2007 to Dec 24, 2026. Month-End finished $369,558 per $1M ahead of SPY from Oct 9, 2007 to Mar 9, 2009.",
+    "replayNote": "The archived study used BIL for cash. Stress Test Lab uses ^IRX less 37 bps per year, floored at zero, with no trading fees. Month-End drawdown was −18.23% from Jul 11, 2007 to Dec 24, 2026. Month-End finished $369,558 per $1M ahead of SPY from Oct 9, 2007 to Mar 9, 2009.",
     "savings": "$337,663 per $1M",
     "trips": "23"
   },
@@ -74,7 +74,7 @@
   "gate": {
     "title": "10-Year Rate Stress",
     "oldVeto": {
-      "drag": "−325 bp/yr",
+      "drag": "−325 bps/yr",
       "cagr": "7.05%",
       "maxDD": "-17.3%"
     },

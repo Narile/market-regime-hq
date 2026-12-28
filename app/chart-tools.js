@@ -86,8 +86,8 @@ function attachCursor(root, key, points, compareDay) {
     !Number.isFinite(v)
       ? "—"
       : (u === "$" ? "$" : "") +
-        precise(v, u === "count" ? 0 : u === "bp" ? 2 : 4) +
-        (u === "%" ? "%" : u === "bp" ? " bp" : "");
+        precise(v, u === "count" ? 0 : u === "bps" ? 2 : 4) +
+        (u === "%" ? "%" : u === "bps" ? " bps" : "");
   const measurements = panels.flatMap(([label, col, unit, refs]) => [
     [label, col, unit],
     ...refs.map(([name, i]) => [name, i, unit]),
@@ -100,7 +100,7 @@ function attachCursor(root, key, points, compareDay) {
     const delta = end - start;
     const value = precise(delta, unit === "count" ? 0 : 2, true);
     if (unit === "$") return value.replace(/^[+−]?/, (sign) => sign + "$");
-    return value + (unit === "%" ? " pp" : unit === "bp" ? " bp" : " pts");
+    return value + (unit === "%" ? " pp" : unit === "bps" ? " bps" : " pts");
   }
   const slider = ui.querySelector("input"),
     select = ui.querySelector("select");

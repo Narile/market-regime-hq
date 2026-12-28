@@ -133,7 +133,7 @@ const referenceReports = {
   },
   breadth: {
     title:
-      "Protocol v2.13 Multi-Market Rescue Audit & Live ETF Shadow Test (1999–2026)",
+      "Multi-Market Rescue Audit & Live ETF Shadow Test (1999–2026)",
     horizon: "1999–2026 · Multi-market audit",
     kpis: [
       ["Foreign bounce signal", "+2.03 pts", "Family p = 0.002"],
@@ -160,7 +160,7 @@ const referenceReports = {
     pdf: "1gfzZhsIgXRwT09GooRlYn4HUzhVpaUZl",
   },
   calendar: {
-    title: "Protocol v2.13 Full-History Seasonal Audit (1928–2026)",
+    title: "Full-History Seasonal Audit (1928–2026)",
     horizon: "1928–2026 · 98 years",
     convention:
       "Model convention · Causal t+1 close, net of costs. The standalone September test excludes trading costs.",
@@ -291,7 +291,7 @@ function quickView(key) {
     "</tr></thead><tbody>" +
     rows +
     "</tbody></table>" +
-    '<aside class="ref-verdict"><h4>Protocol verdict · ' +
+    '<aside class="ref-verdict"><h4>Research verdict · ' +
     esc(report.weight) +
     "</h4><p>" +
     esc(report.verdict) +

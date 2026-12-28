@@ -1787,20 +1787,6 @@ body[data-scenario="active"] :where(.dock, #sim) button:disabled {
   .quad-months {grid-template-columns:repeat(4,minmax(0,1fr))}
   .quad-grid .study-kpi{padding:10px; font-size:.79rem}
 }
-/* Three equal columns for nine live observations. Replay keeps its own grid. */
-@media screen and (min-width:960px), print {
-  #workspace .context-zone:has(#slope) {
-    --observation-count:3;
-    row-gap:0;
-  }
-  #workspace .context-zone:has(#slope) .group-heading {margin-bottom:10px}
-  #workspace .context-zone:has(#slope) #audit {border-radius:12px 0 0}
-  #workspace .context-zone:has(#slope) :is(#move,#growth) {border-right:1px solid var(--line)}
-  #workspace .context-zone:has(#slope) #move {border-radius:0 12px 0 0}
-  #workspace .context-zone:has(#slope) :is(#gate,#breadth,#growth,#triangle,#curve,#slope) {border-top:0}
-  #workspace .context-zone:has(#slope) #triangle {border-radius:0 0 0 12px}
-  #workspace .context-zone #slope {border-radius:0 0 12px}
-}
 .rho-line,.rho-dates,#rhoCaption {font-variant-numeric:tabular-nums}
 .rho-line {
   display:grid;

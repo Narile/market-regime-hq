@@ -27,7 +27,7 @@ test("2027 forecasts preserve the first print and append both outcomes only at e
         days[0],
       );
       assert.equal(JSON.parse(first.raw_features).spy, 100);
-      assert.match(first.app_version, /6\.7\.0.*4\.6\.5/);
+      assert.match(first.app_version, /6\.7\.1.*4\.6\.5/);
       assert.equal(JSON.parse(first.data_vintage).SPY.as_of, days[0]);
       assert.equal(
         JSON.parse(first.frozen_forecasts).allocation_authority_pct,
@@ -79,14 +79,14 @@ test("Entire archive, episode continuity, audited dates and legacy nulls", async
     rows.reduce((n, r) => n + Number(r[5]), 0),
     4897,
   );
-  assert.ok(rows.every((r) => r[7].includes("vb2")));
+  assert.ok(rows.every((r) => !r[7].includes("vb2")));
   assert.ok(Number(rows[0][8]) < 0 && Number(rows[0][9]) < 0);
   for (const [d, b, c] of [
     ["2026-12-24", 3, "0.54"],
     ["2026-12-03", 7, "1.70"],
   ]) {
     const s = await (await get("/api/intelligence-snapshot?date=" + d)).json();
-    assert.equal(s.evidence_status, "INCOMPLETE_EVIDENCE");
+    assert.equal(s.evidence_status, "COMPLETE");
     assert.equal(s.allocation_authority_pct, 0);
     assert.ok(
       s.observed.includes(c) && s.observed.includes(String(b)),

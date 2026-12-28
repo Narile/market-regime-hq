@@ -172,7 +172,7 @@ function driver(key) {
     return clientDriverCard(b, pass, position, spark);
   }
   const metric = credit
-    ? precise(r.credit_bps, 2, true) + " bp"
+    ? precise(r.credit_bps, 2, true) + " bps"
     : ep()
       ? s.epPassCount + " / 126"
       : precise(r.trend_diff, 2, true) + "%";
@@ -180,7 +180,7 @@ function driver(key) {
     ? "HYG − 0.42 × LQD · 63 sessions"
     : "SPY " + money(s.spy) + " / 200-day avg " + money(s.sma);
   const note = credit
-    ? "Pass above 0 bp"
+    ? "Pass above 0 bps"
     : ep()
       ? "26 days required"
       : "Pass at " + money(s.sma);
@@ -221,7 +221,7 @@ function changesAtClose() {
     ep()
       ? ["trend", view.inputs.epPassCount - prior.inputs.epPassCount, "d"]
       : ["trend", r.trend_diff - p.trend_diff, "pp"],
-    ["credit", r.credit_bps - p.credit_bps, "bp"],
+    ["credit", r.credit_bps - p.credit_bps, "bps"],
     [
       "score",
       r.score == null || p.score == null ? null : r.score - p.score,
@@ -314,7 +314,7 @@ function contextCards() {
     danger ? "red" : active ? "amber" : "sky",
   );
   $("move").dataset.state = hasVol ? r.move_status : "UNAVAILABLE";
-  combinedBadge(r,c,hasRate&&hasVol);
+  paintBackdrop(r, hasRate && hasVol, true);
   cell(
     "gate",
     "gate",
@@ -326,7 +326,7 @@ function contextCards() {
     "breadth",
     "breadth",
     b == null ? null : b <= 1 ? "WASHOUT" : "NORMAL",
-    b + " of 9 sectors " + (c ? "above trend" : "> 50-DMA"),
+    b + " of 9 sectors " + (c ? "above trend" : "> 50-day avg"),
     b != null && b <= 1 ? "amber" : "sky",
   );
 }
@@ -364,7 +364,7 @@ function explain(key) {
         " · 50% weight.",
     ],
     credit: [
-      precise(r.credit_bps, 2, true) + " bp · " + (r.credit ? "Pass" : "Fail"),
+      precise(r.credit_bps, 2, true) + " bps · " + (r.credit ? "Pass" : "Fail"),
       "HYG " +
         precise(s.hyg, 3, true) +
         "% − 0.42 × LQD " +
@@ -510,7 +510,7 @@ function show(request) {
     const intel=machine.intelligence.get(day);
     paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):early?{macro:macroUnpack(day,machine.macroWarmup[machine.index.get(day)])}:null,client(),{historical:true,early});
     if(early){
-      $("volRate").hidden=true;
+      $("marketBackdrop").hidden = true;
       activeBrief=null;
       for (const id of ["projectedPct","projectedCash","signalCount","sifValue","cashLabel","projectionNote"])
         tag(id,"");

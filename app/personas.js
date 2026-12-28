@@ -280,7 +280,7 @@ function researchContent(key, item, detail) {
     worked(key) +
     notes +
     "</div>" +
-    '<p class="source-note">The main tear-sheet uses the Protocol v2.14 summary. The quick view identifies its own study and test period. Historical results do not guarantee future performance.</p>'
+    '<p class="source-note">The main tear-sheet uses the research review summary. The quick view identifies its own study and test period. Historical results do not guarantee future performance.</p>'
   );
 }
 function inputConvention(key) {

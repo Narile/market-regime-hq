@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { api, setup, ts, sessions } from "./helpers.mjs";
 const now = ts("2026-12-28T19:00Z");
 test("December 24 observations, shared adjusted dollar, and read-only authority", async (t) => {
-  const { send, db } = setup();
+  const { send, db, env } = setup();
   t.after(() => db.close());
   const get = async (p) => {
     const res = await send("/api/" + p, null, {}, now);
@@ -27,7 +27,21 @@ test("December 24 observations, shared adjusted dollar, and read-only authority"
   assert.equal(b.metrics.iwm_spy_63d_pct.toFixed(2), "-0.85");
   assert.equal(b.live_state, "NARROW_STRESS");
   assert.equal(b.as_of_month_end, "2026-11-30");
-  const other = (await get("growth-dollar")).growth_dollar_quad;
+  const growth = await get("growth-dollar");
+  const other = growth.growth_dollar_quad;
+  assert.equal(growth.allocation_authority_pct, 0);
+  assert.deepEqual(g.verification, growth.verification);
+  assert.equal(g.verification.uup_divergence_bps.toFixed(2), "239.01");
+  assert.equal(g.verification.uup_divergence_warning, true);
+  assert.equal(c.bar_date_utc, "2026-12-25");
+  assert.equal(c.lag_calendar_days, 3);
+  assert.equal(c.feed_lag_calendar_days, 1);
+  assert.equal(before.latest.mode, "base_me");
+  assert.deepEqual(before.latest_governing, before.latest);
+  assert.equal(before.latest_shadow.mode, "extra_patient_me");
+  assert.equal(before.chain_head.row_sha256, before.head_sha256);
+  assert.equal(before.latest.release_version, "4.6.5");
+  assert.equal(await api.priorYield(env.DB, "2026-12-28", 5.028), 5.032);
   for (const k of ["usd_up", "uup_dist_ma126_pct"])
     assert.equal(g.metrics[k], other.metrics[k]);
   assert.equal(g.metrics.uup_dist_ma126_pct.toFixed(3), "5.325");
@@ -90,6 +104,8 @@ test("Trading-day and calendar-day halts differ, retaining the last complete obs
         throw Error("offline");
       },
     );
+    assert.equal(c.lag_calendar_days, d - 25);
+    assert.equal(c.feed_lag_calendar_days, d - 27);
     assert.equal(c.halted, d === 31);
     assert.equal(c.as_of_btc_utc, "2026-12-27");
     assert.equal(c.metrics.btc_dist_ma200_pct.toFixed(2), "-28.71");
@@ -220,4 +236,40 @@ test("Fresh month-end, Q3 near zero, BTC cache and incomplete UTC bar exclusion"
   assert.equal(n, 1);
   assert.deepEqual(await api.verifyLedger(env.DB), before);
   assert.equal(global.fetch.mock.callCount(), 0);
+});
+
+test("Dollar cross-check is strictly over 150 bps and needs both vendors", () => {
+  const proof = { dollar: "Tiingo", yahoo_distance_pct: 2.5 };
+  for (const [x, warn] of [[4,false], [1,false], [4.01,true], [0.99,true], [null,null]])
+    assert.equal(api.uupEvidence(proof,x).uup_divergence_warning, warn);
+  assert.equal(api.uupEvidence({...proof,dollar:"Yahoo"},4.01).uup_divergence_warning, null);
+});
+
+test("Backdrop summarizes four pillars without granting allocation authority", () => {
+  const source = readFileSync("app/backdrop.js","utf8").split("function paintBackdrop")[0];
+  const roll = Function(source + ";return marketBackdrop")();
+  const ok = {move_status:"ACTIVE (63d)", t11_tailwind:true, t65_gate:false};
+  const state = (q, broad, liq, inputs = ok, halted = false) => {
+    const feeds = {
+      small: {metrics:{broad_on:broad}, halted},
+      coin: {metrics:{liq_on:liq}},
+      metal: {live_quad:q}
+    };
+    const r = roll(inputs, feeds);
+    assert.equal(r.allocation_authority_pct, 0);
+    return r.state;
+  };
+  assert.equal(state("Q4",false,false), "Mixed");
+  for (const q of ["Q1","Q2","Q4"]) {
+    assert.equal(state(q,true,true), "Tailwind");
+    assert.equal(state(q,false,true), "Mixed");
+    assert.equal(state(q,true,false), "Mixed");
+    assert.equal(state(q,true,true,ok,true), "Mixed");
+    assert.equal(state(q,true,true,{...ok, t11_tailwind:false}), "Mixed");
+    assert.equal(state(q,true,true,{...ok, move_status:"DANGER"}), "Headwind");
+    assert.equal(state(q,true,true,{...ok, t65_gate:true}), "Headwind");
+  }
+  assert.equal(state("Q3",true,true), "Headwind");
+  assert.equal(state("Q3",false,false), "Headwind");
+  assert.equal(roll(ok, {}).state, "Mixed");
 });

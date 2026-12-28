@@ -52,14 +52,14 @@ const driverText = (s, kind, plain = false) => {
       ? r.credit
         ? "Healthy"
         : "Cautious"
-      : displayGap(r.credit_bps) + " bp vs. zero";
+      : displayGap(r.credit_bps) + " bps vs. zero";
   return plain
     ? r.trend
       ? "Uptrend"
       : "Downtrend"
     : s.shadow
       ? s.i.epPassCount + " of 126 closes"
-      : displayGap(r.trend_diff, 2) + "% vs. 200-DMA";
+      : displayGap(r.trend_diff, 2) + "% vs. 200-day avg";
 };
 function snapshotBrief(v, b, feed, time) {
   const replay = !b,
@@ -161,7 +161,7 @@ function snapshotBrief(v, b, feed, time) {
           briefDate(decided)) +
       " · Vendor difference " +
       displayGap(delta, 2).replace("+", "") +
-      " bp"
+      " bps"
     : null;
   const warnings = replay
     ? [
@@ -408,7 +408,7 @@ function evidenceText(s, key, plain) {
           displayGap(i.lqd, 5) +
           "%) = " +
           displayGap(r.credit_bps, 3) +
-          " bp · " +
+          " bps · " +
           (r.credit ? "Pass" : "Fail"),
       plain ? (s.shadow ? "Comparison only" : "Half of the model") : authority,
     ],
@@ -526,7 +526,7 @@ function openProof(s, key, trigger, plain) {
           (plain
             ? (p.credit > 0 ? "Healthy" : "Cautious") + " credit"
             : displayGap(p.credit, 3) +
-              " bp credit · " +
+              " bps credit · " +
               displayGap(p.trend, 3) +
               "% trend") +
           " · " +
@@ -544,7 +544,7 @@ function openProof(s, key, trigger, plain) {
         "\nTiingo check · " +
         eastern(s.checked) +
         ((s.agree || s.replay) && Number.isFinite(s.max) && !plain
-          ? "\nMaximum close difference · " + s.max.toFixed(4) + " bp"
+          ? "\nMaximum close difference · " + s.max.toFixed(4) + " bps"
           : "") +
         (s.settled ? "\nSettlement · " + eastern(s.lockedAt) : ""),
     );

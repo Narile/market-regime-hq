@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 
-const read = (p) => readFileSync(p, "utf8"),
+import {displayCopy} from "../scripts/display-copy.mjs";
+const read = (p) => displayCopy(p, readFileSync(p, "utf8")),
   data = (p) => JSON.parse(read(p + ".json"));
 const initial = data("seed/close"),
   charts = data("seed/charts"),
@@ -54,7 +55,7 @@ const api = Function(
     .map((k) => read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))
     .join("\n")
     .split("export default")[0] +
-    ";return {growthWindow,etfPanel67,liquidityReading,completeCoinBars,visibleLiquidity,coinSeries,smallPanel,metalPanel,goldAverage67,matureForecasts,forecastRows,macroYahoo,writeIntelligenceShadow,captureIntelligence,intelligenceFeeds,realYieldObservation,packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
+    ";return {uupEvidence,priorYield,growthWindow,etfPanel67,liquidityReading,completeCoinBars,visibleLiquidity,coinSeries,smallPanel,metalPanel,goldAverage67,matureForecasts,forecastRows,macroYahoo,writeIntelligenceShadow,captureIntelligence,intelligenceFeeds,realYieldObservation,packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
 )(data("seed/spec"), initial, sessions, charts, {
   "/data/history_daily_v465.json.gz": [
     "application/gzip",
