@@ -210,3 +210,39 @@ test("Expired interrupted work cannot overspend the same slot", async (t) => {
   assert.equal((await check(second)).state, "verified");
   assert.equal(calls.length, 12);
 });
+
+test("first trading morning uses only the newer, validated and sealed holiday proof", async (t) => {
+  const { check, db, env, calls } = fixture(t);
+  const stamp = ts("2026-12-26T16:58Z");
+  const morning = "2026-12-28T10:00Z";
+  const proof = await check("2026-12-26T19:05Z");
+  // Convert the isolated fixture to the exact two pre-launch cache formats.
+  const old = structuredClone(proof);
+  old.checked_at = new Date(stamp * 1000).toISOString();
+  for (const row of old.checks)
+    for (const k of ["day", "yahooDate", "tiingoDate", "yahooSource", "tiingoSource"]) delete row[k];
+  db.prepare("UPDATE eod_checks SET payload=?, started=? WHERE day=?").run(JSON.stringify(old), stamp, day);
+  proof.proof = true;
+  const verifiedAt = ts("2026-12-26T19:05Z");
+  db.prepare("INSERT INTO proof465 (day,started,payload) VALUES(?,?,?)")
+    .run(day, verifiedAt, JSON.stringify(proof));
+  const invalid = /ETF source or session/;
+  assert.match((await check(morning)).quarantine, invalid);
+  await api.seedClose(env.DB, verifiedAt, env, () => verifiedAt);
+  await api.settleLedger(env, verifiedAt, day, proof, () => verifiedAt);
+  const head = await api.verifyLedger(env.DB);
+  assert.equal(head.verified, true);
+  assert.equal(head.latest.checkSlot, 3);
+  assert.deepEqual(await check(morning), proof);
+  const broken = structuredClone(proof);
+  broken.checks[0].tiingoDate = earlier;
+  db.prepare("UPDATE proof465 SET payload=?").run(JSON.stringify(broken));
+  assert.match((await check(morning)).quarantine, invalid);
+  const mismatch = structuredClone(proof);
+  mismatch.max_core_bps = mismatch.checks[0].bps = 1;
+  db.prepare("UPDATE proof465 SET payload=?").run(JSON.stringify(mismatch));
+  assert.match((await check(morning)).quarantine, invalid);
+  assert.equal(calls.length, 12);
+  assert.deepEqual(await api.verifyLedger(env.DB), head);
+  assert.equal((await check("2026-12-28T21:16Z")).state,"waiting");
+});

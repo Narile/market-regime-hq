@@ -118,6 +118,34 @@ async function accept(db, v, now) {
     return send({ ok: false }, 429);
   return send({ ok: true }, 201);
 }
+// The first close has two cache formats. On the first trading morning
+// after a holiday, the normal read can return the undated legacy copy.
+// Serve only the later, already-sealed proof for the very same session.
+// This is display-only: no feed calls, settlements or writes.
+async function datedLaunchProof(db, check, now) {
+  const day = sectorDay(now);
+  if (!check.quarantine || check.day !== day || day !== initial.day ||
+      et(now).day <= day || !indexByDay.has(et(now).day)) return check;
+  try {
+    const old = await cachedCheck(db, day, 2);
+    if (old?.state !== "verified" || old.checks?.length !== 12 ||
+        !old.checks.every(q => !Object.hasOwn(q, "day"))) return check;
+    const row = await db.prepare("SELECT payload FROM proof465 WHERE day=?").bind(day).first();
+    if (!row?.payload) return check;
+    const proof = validateComparison(JSON.parse(row.payload), day, now);
+    if (proof.proof !== true || proof.state !== "verified" || proof.slot !== 2 ||
+        !(instant(proof.checked_at) > instant(old.checked_at))) return check;
+    const ledger = await verifyLedger(db);
+    const sealed = ledger.latest;
+    if (!ledger.verified || sealed.reading_date_et !== day || sealed.checkSlot !== 3 ||
+        sealed.crossCheckStatus !== "verified" || sealed.checkedAt !== proof.checked_at ||
+        sealed.etfChecks !== provenance(proof, day, now).etfChecks) return check;
+    return proof;
+  } catch {
+    return check;
+  }
+}
+
 async function route(request, env, ctx, now, clock = () => now) {
   const db = env.DB,
     url = new URL(request.url),
@@ -273,7 +301,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       // A journal outage must never mislabel a successful vendor check.
       if (ledgerSlot(check.day, now))
         await settleLedger(env, now, check.day, check, clock).catch(() => {});
-      return send(check);
+      return send(await datedLaunchProof(db, check, now));
     } catch {
       return send({ state: "single", day: sectorDay(now) });
     }
