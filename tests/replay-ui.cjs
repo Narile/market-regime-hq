@@ -4,12 +4,18 @@ const checkDrivers = require("./client-drivers.cjs");
 const file = "/data/history_daily_v465.json.gz";
 const pause = () => new Promise((r) => setTimeout(r, 20));
 async function run() {
-  const { setup } = await import("./helpers.mjs");
+  const { setup, api, ts } = await import("./helpers.mjs");
   const { env, ctx, req } = setup();
   const { default: handler } = await import("../dist/server/index.js");
   const read = (p) => handler.fetch(req(p), env, ctx);
   const html = await (await read("/history")).text();
-  const archive = await (await read(file)).arrayBuffer();
+  const empty = await read(file);
+  assert.deepEqual(JSON.parse(empty.headers.get("X-HQ-Authorized")), []);
+  await api.seedClose(env.DB,ts("2026-12-26T19:00Z"));
+  const response = await read(file);
+  assert.deepEqual(JSON.parse(response.headers.get("X-HQ-Authorized")),[["2026-11-30",0,50]]);
+  assert.notEqual(response.headers.get("etag"), empty.headers.get("etag"));
+  const archive = await response.arrayBuffer();
   for (const [width, mode] of [
     [390, "client"],
     [1280, "quant"],
@@ -36,7 +42,7 @@ async function run() {
           innerHeight: width === 390 ? 844 : 800,
           fetch: (p) => {
             calls.push(p);
-            return Promise.resolve(new Response(archive));
+            return Promise.resolve(new Response(archive,{headers:response.headers}));
           },
         });
         w.navigator.clipboard = {
