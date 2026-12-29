@@ -547,8 +547,9 @@ function ledgerView(report) {
     latestGoverning:governing, latestShadow:shadow, release_version:governing?.release_version,
     chain_head:report.latest};
 }
-async function auditCSV(db, latestOnly = false) {
-  const lines = [[...auditFields,...forecastFields].join(",")];
+async function auditCSV(db, latestOnly = false, now = Date.now()/1000) {
+  const statusFor=await closingLabels(db,now);
+  const lines = [[...auditFields,"month_end_verification",...forecastFields].join(",")];
   // Match the verifier's date-first governing selector, including later corrections.
   const head = latestOnly
     ? await db.prepare("SELECT audit_id FROM journal465 WHERE json_extract(payload,'$.mode')='base_me' ORDER BY json_extract(payload,'$.reading_date_et') DESC,audit_id DESC LIMIT 1").first()
@@ -570,7 +571,7 @@ async function auditCSV(db, latestOnly = false) {
       ensure(r.audit_id === after + 1);
       const entry=recordOf(r);
       if (latestOnly) entry.release_version = publicVersion(entry.release_version);
-      lines.push(auditLine(entry)+","+forecastCSV(entry,observations));
+      lines.push(auditLine(entry)+","+statusFor(entry.reading_date_et)+","+forecastCSV(entry,observations));
       after = r.audit_id;
     }
   }

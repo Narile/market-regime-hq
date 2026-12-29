@@ -49,8 +49,20 @@ function sixStore(asset) {
     const d=JSON.parse(item.payload);
     if(d.day!==day||d.spec!==spec||d.kind!==kindFor(day)||d.hashes.seed!==hashes.seed||d.allocation_authority_pct!==0)
       return gap("REVIEW","Research record mismatch");
-    const later=await db.prepare("SELECT recorded FROM six_event WHERE spec=? AND day=? AND event='CORRECTION' ORDER BY recorded DESC LIMIT 1").bind(spec,day).first();
-    return output(day,d.kind,d.vendors.tiingo,d.gates,{captured:d.captured,subsequent_review:later?.recorded||null,seed_sha256:hashes.seed});
+    const later=await db.prepare("SELECT recorded,json_extract(evidence,'$.observation.gates') gates,json_extract(evidence,'$.observation.vendors') vendors FROM six_event WHERE spec=? AND day=? AND event='CORRECTION' ORDER BY recorded DESC LIMIT 1").bind(spec,day).first();
+    const reviewed={v:false,b:false};
+    if(later) {
+      const next={gates:JSON.parse(later.gates),vendors:JSON.parse(later.vendors)};
+      for(const k of ["v","b"]) {
+        const fields=k==="v"?["trend_gap","rv_adj","spread","v","low","inverted","union"]:
+          ["spy63_adj","relative63","b","narrow"];
+        const signature=p=>JSON.stringify([p.gates?.[k],...["tiingo","yahoo"].map(
+          source=>fields.map(f=>p.vendors?.[source]?.[f]))]);
+        reviewed[k]=signature(d)!==signature(next);
+      }
+    }
+    return output(day,d.kind,d.vendors.tiingo,d.gates,{captured:d.captured,
+      subsequent_review:later?.recorded||null,reviewed,seed_sha256:hashes.seed});
   }
   async function event(db,day,name,revision,recorded,body){
     return db.prepare("INSERT INTO six_event(day,spec,kind,event,revision,recorded,evidence) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM six_event WHERE day=? AND spec=? AND kind=? AND event=? AND revision=?)")

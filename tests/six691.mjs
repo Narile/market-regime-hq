@@ -214,7 +214,26 @@ test("RSP-only adjustment creates one later event while the original probability
  const record=JSON.parse(event.evidence).observation;
  assert.equal(record.gates.b.state,"REVIEW");
  assert.equal(record.gates.v.state,"MATCH");
+ assert.deepEqual((await read()).reviewed,{v:false,b:true});
  assert.ok((await read()).subsequent_review);
  assert.deepEqual(item(),original);
  assert.deepEqual(await api.verifyLedger(env.DB),ledger);
+});
+
+test("Each study can rebuild from verified pairs without filling missed dates",()=>{
+for(const lost of [126,127]){
+ const count={v:0,b:0};
+ const hist=Object.fromEntries(['yahoo','tiingo'].map(v=>[v,{v:[...h.v,...Array(lost).fill(null)],b:[...h.b,...Array(lost).fill(null)]}]));
+ const a=sample();
+
+ for(let i=0;i<510;i++){
+  for(const key of ["tiingoSPY","yahooSPY"]) {const rows=a.quotes[key].rows; rows[a.window.at(-64)].adj=739+(i%8)/10;rows[a.window.at(-64)].raw=rows[a.window.at(-64)].adj}
+  const points=calc.derive(a.quotes,a.window,{...a.record,prints:{spy:740,vix:15+i%11}},hist,a.close,a.now);
+  for(let k of ['v','b']){
+   if(points.gates[k].state==="MATCH")count[k]++;
+   for(let v of Object.keys(hist))hist[v][k].push(points.pairs[v][k]);
+  }
+ }
+ assert.deepEqual(count,lost===126?{v:510,b:510}:{v:385,b:385});
+}
 });

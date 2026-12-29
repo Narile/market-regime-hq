@@ -88,6 +88,13 @@ function decisionLine(
     return hold("a missing or out-of-date server check");
   if (pending && wall >= pending.at && time < pending.at)
     return hold("pending confirmation of today's close");
+  const reviewProof=b.allocations?.base_me?.evidence?.final_review;
+  if(reviewProof?.day===last && reviewProof.state==="Final verification pending" &&
+      b.issues.every(x=>x===reviewProof.state || gapIssue(x))) {
+    if(et(wall).day!==last || wall>=session?.[2]+(session?.[2]-session?.[1]===12600?30600:19800))
+      return hold("a missing final verification for "+datedClose(last));
+    return {...out("waiting","Final verification pending · Hold "+share+"% until reconciliation."),finalPending:true};
+  }
   if (missing && !(settling && last === today))
     return hold("the missing " + datedClose(last) + " month-end decision");
   if (late) return hold("a delayed close");

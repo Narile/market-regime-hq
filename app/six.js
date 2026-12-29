@@ -18,11 +18,12 @@ function sixPreserve(node) {
 }
 function sixBody(data,vol) {
   const r=vol?data.v:data.b;
-  if (!["MATCH","REPLAY"].includes(r.state) || data.subsequent_review) {
-    const msg=data.subsequent_review?"A later review is on file. The original record is preserved.":
+  const review=data.subsequent_review && data.reviewed?.[vol?"v":"b"]!==false;
+  if (!["MATCH","REPLAY"].includes(r.state) || review) {
+    const msg=review?"A later review is on file. The original record is preserved.":
       r.why||"No verified reading for this date.";
     const previous=data.previous_verified;
-    return '<p><b>'+esc(data.subsequent_review?"REVIEW":r.state)+' · '+esc(data.day)+'</b><br>'+esc(msg)+'</p>'+
+    return '<p><b>'+esc(review?"REVIEW":r.state)+' · '+esc(data.day)+'</b><br>'+esc(msg)+'</p>'+
       (r.state==="DISABLED"?"":'<a href="'+datedEvidence("",false,previous||"2026-12-24")+
       '#signals/group/'+(vol?"vol":"breadth")+'">View '+(previous?"previous verified close":"replay")+' · '+esc(previous||"2026-12-24")+'</a>');
   }

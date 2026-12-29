@@ -26,6 +26,7 @@ function scopedEvidence(report, grid) {
   if (grid?.day === report.as_of_et && grid.count === n) return report;
   const group = report.clusters.B_credit_breadth;
   const gap = "Sector count unavailable for this comparison";
+  const stored = Number.isInteger(n) ? " · " + report.as_of_et + " stored " + n + "/9" : "";
   const line =
     Number.isInteger(n) && report.sector_capture_utc
       ? gap +
@@ -35,7 +36,7 @@ function scopedEvidence(report, grid) {
         eastern(report.sector_capture_utc) +
         " · " +
         report.as_of_et
-      : gap;
+      : gap + stored + ". Requires nine verified closes for that date.";
   const replace = (x) =>
     /breadth|sector|participation/i.test(x) ? gap + "." : x;
   return {
@@ -135,47 +136,30 @@ function showLiveLevels(item) {
 }
 async function refreshIntelligence() {
   const id = ++intelRequest;
-  try {
-    const res = await fetch("/api/intelligence-snapshot", {
-      cache: "no-store",
-      signal: hqDeadline(9000),
-    });
-    if (!res.ok) throw Error();
-    const snapshot = await res.json();
-    if (id !== intelRequest) return;
-    if (
-      snapshot.as_of_et !== (intelligenceClose(bundle) || closingSession()) ||
-      !validIntelligence(snapshot)
-    )
-      throw Error();
-    latestIntel = snapshot;
-    intelFailed = false;
-  } catch {
-    if (id !== intelRequest) return;
-    latestIntel = null;
-    intelFailed = true;
-  }
-  previousIntel = null;
-  paintLiveIntel();
-  // The previous session is optional display evidence. Never infer persistence from absence.
-  const before = dates[indexByDay.get(latestIntel?.as_of_et) - 1];
-  if (!before) return;
-  try {
-    const response = await fetch("/api/intelligence-snapshot?date=" + before, {
-      cache: "no-store",
-      signal: hqDeadline(9000),
-    });
-    if (!response.ok || id !== intelRequest) return;
-    const prior = await response.json();
-    if (
-      id !== intelRequest ||
-      !validIntelligence(prior) ||
-      prior.as_of_et !== before
-    )
-      return;
-    previousIntel = prior;
+  const close = intelligenceClose(bundle) || closingSession();
+  const before = dates[indexByDay.get(close) - 1];
+  // Derive each requested session from the exchange calendar, never from
+  // another HTTP result. A slow or missing sibling cannot suppress a column.
+  const load = async (day, previous) => {
+    if (!day) return;
+    let result = null;
+    try {
+      const url = "/api/intelligence-snapshot" + (previous ? "?date=" + day : "");
+      const response = await fetch(url, { cache: "no-store", signal: hqDeadline(9000) });
+      if (response.ok && id === intelRequest) {
+        const item = await response.json();
+        if (item?.as_of_et === day && validIntelligence(item)) result = item;
+      }
+    } catch { /* Do not borrow a report from a different session. */ }
+    if (id !== intelRequest || close !== (intelligenceClose(bundle) || closingSession())) return;
+    if (previous) previousIntel = result;
+    else {
+      latestIntel = result;
+      intelFailed = !result;
+    }
     paintLiveIntel();
-  } catch {
-    /* No dated comparison. The current reading stands. */
-  }
+  };
+  if (previousIntel?.as_of_et !== before) previousIntel = null;
+  if (latestIntel?.as_of_et !== close) latestIntel = null;
+  await Promise.all([load(close, false), load(before, true)]);
 }

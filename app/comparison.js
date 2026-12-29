@@ -240,7 +240,8 @@ function showHistory() {
               readerText(x.t11_state ?? "Unavailable"),
             ) +
             row("Context Score (0–100)", x.score_secondary == null ? "Unavailable" : x.score_secondary + " points") +
-            row("ETF comparison", x.crossCheckStatus || "Unavailable")) +
+            row("ETF comparison", x.crossCheckStatus || "Unavailable") +
+            (x.month_end_verification ? row("Month-end decision",x.month_end_verification) : "")) +
         (before
           ? para(
               "Revision of #" +

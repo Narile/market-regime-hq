@@ -328,6 +328,8 @@ function todayFacts(s, f, item, ctx) {
   const amount = (n) => (share(n) ? n + "% equity" : "Unavailable");
   const lead = blocked
     ? "Decision on hold"
+    : status?.finalPending
+      ? date(day) + " decision · Awaiting verification"
     : shift
       ? date(p.day) + " decision · Confirmed"
       : k === "effective"
@@ -339,6 +341,9 @@ function todayFacts(s, f, item, ctx) {
   if (blocked) {
     title = "Projection withheld.";
     detail = reason;
+  } else if (status?.finalPending) {
+    title="Final verification pending.";
+    detail="The current allocation stays in force until the final check is reconciled.";
   } else if (shift) {
     title = amount(p.share) + " pending.";
     detail =
@@ -438,10 +443,11 @@ function todayFacts(s, f, item, ctx) {
     invalid,
     active: activeOK ? amount(s.share) : "Unavailable",
     decided: activeOK ? date(s.decided, true) : "Unavailable",
+    finalPending: !!status?.finalPending,
     pending: blocked
       ? "Withheld"
       : wait
-        ? "Awaiting verification"
+        ? status.finalPending ? "Final check pending" : "Awaiting verification"
         : k === "unchanged"
           ? "No change"
           : shift

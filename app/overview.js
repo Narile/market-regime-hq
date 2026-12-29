@@ -385,9 +385,16 @@ function ovDomains(s, v, item, earlier, plain, context) {
         targets,
         overlap,
         notices,
-        condition: unavailable ? "Unavailable" : condition,
+        condition: id === "hedge" && !s.settled && !s.replay
+          ? briefDate(s.day, false) + " · Awaiting close"
+          : unavailable ? "Unavailable" : condition,
         change,
-        meaning: unavailable ? "Current evidence is incomplete." : meaning,
+        meaning: id === "hedge" && !s.settled && !s.replay
+          ? (!unavailable && item?.as_of_et === dates[indexByDay.get(s.day) - 1]
+            ? briefDate(item.as_of_et, false) + " close · " + condition + ". " +
+              (risk ? "Diversification may be weaker." : "Protection is not guaranteed.")
+            : "Prior joint assessment unavailable.")
+          : unavailable ? "Current evidence is incomplete." : meaning,
         link,
         clears,
         tone: unavailable

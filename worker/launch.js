@@ -270,6 +270,104 @@ async function verifyObservation(env, snap, now, review = false) {
   await recordTie(env.DB, snap, q, now);
 }
 
+// One proof for operational copy and for the cutoff. An initial comparison,
+// an empty claim or an unlinked receipt is never final authorization.
+function reconciledClose(proof) {
+  return !!(proof?.reconciled && proof.ledger_matched &&
+    proof.decision_status==="verified" && proof.coverage?.length===12 &&
+    twelve.every(k=>proof.coverage.includes(k)) && !proof.yahoo_unresolved?.length);
+}
+async function closingLabels(db,now) {
+  const end=et(now).day, closed=eodClock.format(new Date(now*1000)) >= "21:30";
+  const proofs=new Map((await correctionDetails(db,now,true)).map(x=>[x.market_date,x]));
+  const holds=new Set((await db.prepare("SELECT day FROM discrepancies46 WHERE reviewed IS NULL").all()).results.map(x=>x.day));
+  return day=>{
+    if (!day || day<=initial.day || !isME(day)) return "";
+    if (holds.has(day)) return "Withheld";
+    if (reconciledClose(proofs.get(day))) return "Final verification complete";
+    return day===end && !closed ? "Final verification pending" : "Withheld";
+  };
+}
+async function gatePresentation(db,b,now) {
+  const day=b.decisions.base_me.pending?.day;
+  if(!day || day<=initial.day || b.hold) return;
+  // Validate the entire sealed decision, including pending inputs, before
+  // limiting the read model. Neither book45 nor journal465 is rewritten.
+  assessReading(expose(b,"base_me",now),now);
+  const state=(await closingLabels(db,now))(day);
+  for(const mode of modes) {
+    const a=b.allocations[mode];
+    a.evidence.final_review={day,state};
+    if(state==="Final verification complete")continue;
+    delete b.decisions[mode].pending;
+    delete a.evidence.pending;
+    a.targetEquityPct=b.projections[mode];
+  }
+  if(state!=="Final verification complete") b.issues=[...b.issues,state];
+}
+const preJobs={pre_close:false,early_pre_close:true};
+function previewHealth(b,now) {
+  const session=target(now), age=now-instant(b.as_of);
+  const active=!session.locked && now<sessions[session.i][2];
+  return {expected:session.day,observed:b.day,snapshot_at:b.as_of,age_seconds:age,
+    delayed:b.day!==session.day || (active && (b.locked || age<0 || age>120))};
+}
+// A preview that missed its 120s freshness objective uses the existing
+// retry cadence. Keep the same DB lease and the reserved pre-close slot.
+async function refreshPreview(env,now,reader=observe) {
+  const db=env.DB, session=target(now);
+  if(session.locked || now>=sessions[session.i][2])return;
+  const info=await db.prepare("SELECT * FROM sync45 WHERE id=1").first();
+  const prior=await latest(db);
+  if(!prior)return;
+  const preview=info?.intraday && JSON.parse(info.intraday);
+  const expired=preview && !preview.locked && preview.day===session.day &&
+    now-instant(preview.as_of)>=120 && info.finished && !info.problem;
+  await sync(env,now,prior,expired?{...info,problem:"Preview refresh due"}:info,reader);
+}
+async function capturePreClose(env,now,clock,name,reader=observe) {
+  const db=env.DB, day=et(now).day, row=sessions[indexByDay.get(day)];
+  const receipt={job_name:name,market_date:day,run_at_et:writtenET(stamp(now)),symbols_verified:0,status:"failed"};
+  const existing=()=>db.prepare("SELECT job_name,market_date,run_at_et,symbols_verified,status FROM receipts465 WHERE job_name=? AND market_date=? AND status='captured' LIMIT 1").bind(name,day).first();
+  const notice=async()=>!!await db.prepare("SELECT 1 FROM notices43 WHERE token=?").bind("pre-"+day).first();
+  if(!row || (row[2]-row[1]===12600)!==preJobs[name])
+    return {receipt:{...receipt,status:"skipped"}};
+  if(now<row[2]-1800 || now>=row[2])
+    return {receipt:{...receipt,status:"outside_window"}};
+  const prior=await existing();
+  if(prior) {
+    await deliver(env,now);
+    return {receipt:prior,duplicate:true,notice:await notice()};
+  }
+  await seedClose(db,now,env,clock);
+  await refreshPreview(env,now,async(...args)=>{
+    const snap=await reader(...args);
+    ensure(clock()<row[2] && instant(snap.as_of)>=row[2]-1800,"Pre-close collection expired");
+    return snap;
+  });
+  const info=await db.prepare("SELECT * FROM sync45 WHERE id=1").first();
+  const snap=info?.intraday && JSON.parse(info.intraday);
+  const at=clock();
+  if(info && !info.finished && now-info.started<60)return {receipt:{...receipt,status:"refreshing"}};
+  if(!info?.problem && snap && snap.day===day && snap.locked===false &&
+     instant(snap.as_of)>=row[2]-1800 && instant(snap.as_of)===info.started &&
+     !previewHealth(snap,at).delayed && at<row[2] &&
+     coreSymbols.every(k=>snap.diagnostics?.price_dates?.[k]===day)) {
+    validateInputs(snap.inputs,snap.diagnostics,day);
+    receipt.status="captured";
+    receipt.symbols_verified=coreSymbols.length;
+  }
+  // A capture is an intraday observation. Never advance latest_verified or
+  // acquire a verification slot. Concurrent requests share a single success.
+  const res=await db.prepare(`INSERT INTO receipts465(job_name,market_date,run_at_et,status,symbols_verified)
+    SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM receipts465 WHERE job_name=? AND market_date=? AND (status='captured' OR run_at_et=?))`)
+    .bind(name,day,receipt.run_at_et,receipt.status,receipt.symbols_verified,name,day,receipt.run_at_et).run();
+  const saved=await existing();
+  if(saved)await deliver(env,at);
+  return {receipt:saved||receipt,duplicate:!res.meta.changes,notice:await notice(),
+    observation:saved?snap?.as_of:null,fault:saved?null:info?.problem||"Same-session preview unavailable"};
+}
+
 // Once the final dispatch window has closed, an absent job is an outage,
 // never an approval. Persist the existing suspension exactly once before
 // any T+1 decision is read. No edits to prices, sealed rows or model weights.
@@ -282,8 +380,7 @@ async function enforceClosingEvidence(db, now) {
   ).bind(day,day).first();
   if (!row) return;
   const proof = (await correctionDetails(db,now)).find(x=>x.market_date===day);
-  if (proof?.reconciled && proof.decision_status==="verified" &&
-      proof.coverage?.length===12 && !proof.yahoo_unresolved?.length) return;
+  if (reconciledClose(proof)) return;
   const snap=JSON.parse(row.snapshot), primary=reviewDecision(snap,{},now).original;
   const details={reason:"final_confirmation_missing",primary,secondary:primary,
     decision_review:{status:"incomplete",original:primary,yahoo:null,tiingo:null,
@@ -304,7 +401,7 @@ async function publicOperations(env, now, clock) {
   return {version:VERSION,day:b.day,locked:b.locked,serverTime:stamp(now),
     session:target(now).day,score:b.daily.results.base_me.score,ledger,
     refreshing:b.refreshing,fault:b.hold?.message||b.issues.join(" · ")||null,
-    stale:expose(b,"base_me",now).stale,lastAlert:recent?.token||null,pending:pending.n,channels:channels(env),
+    freshness:previewHealth(b,now),stale:previewHealth(b,now).delayed || expose(b,"base_me",now).stale,lastAlert:recent?.token||null,pending:pending.n,channels:channels(env),
     etfCheck:{state:q.state,slot:q.slot,checkedAt:q.checked_at,day:q.day},
     audit:await verifyLedger(db),settlement:"scheduled"};
 }
@@ -318,8 +415,11 @@ const scheduledJobs = {
   correction_verification: "20:15",
 };
 async function signedJob(request, env, name, now) {
-  if (!Object.hasOwn(scheduledJobs, name) || !env.HQ_SCHEDULE_IDS) return false;
-  const id = JSON.parse(env.HQ_SCHEDULE_IDS)[name];
+  const pre=Object.hasOwn(preJobs,name);
+  if (!pre && !Object.hasOwn(scheduledJobs,name)) return false;
+  const ids=pre?env.HQ_PRE_CLOSE_IDS:env.HQ_SCHEDULE_IDS;
+  if(!ids)return false;
+  const id=JSON.parse(ids)[name];
   const signature = request.headers.get("X-HQ-Run") || "";
   if (!id || !/^[a-f0-9]{64}$/.test(signature)) return false;
   const key = await crypto.subtle.importKey(
@@ -715,7 +815,7 @@ async function afterReceipt(env, now, ctx, clock, receipt) {
     }
   }
 }
-async function correctionDetails(db, now) {
+async function correctionDetails(db, now, allMonths=false) {
   // Report an absent attempt only after the actual 75-minute window, in
   // Eastern time. The weekday correction schedule began on December 28.
   const date = et(now).day;
@@ -767,7 +867,7 @@ async function correctionDetails(db, now) {
     const verified = matches && linked && row.status === "verified" &&
       data.resolution === "verified" && twelve.every(k => data.coverage?.includes(k));
     // Keep all unresolved dates even after the recent activity list rolls over.
-    if (verified && ++verifiedCount > 30) continue;
+    if (verified && ++verifiedCount > 30 && !(allMonths && isME(row.market_date))) continue;
     let phase;
     if (verified) phase = "Verified";
     else if (matches && row.status === "verified") phase = "Ledger evidence incomplete";

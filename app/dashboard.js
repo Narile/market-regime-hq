@@ -1844,6 +1844,7 @@ $("alerts").onclick = async () => {
       para(
         "Actual readings only. The pre-close watch runs 30 minutes before the final session close of the month for the Month-End Model.",
       ) +
+      (typeof f.decision_status === "string" ? para(readerText(f.decision_status)) : "") +
       (typeof f.correction_notice === "string" && f.correction_notice ? para(f.correction_notice) : "") +
       row("Delivery", ["In-app", ...f.channels].join(" · ")) +
       (bundle.stale || bundle.suspended
@@ -2094,7 +2095,8 @@ function boot() {
   void refresh();
   // Refresh before the 3-minute expiry on the execution afternoon.
   setInterval(() => {
-    if(!bundle || bundle.offline || now()-instant(bundle.serverTime)>=exchangeClock(bundle,now()).ttl-60) void refresh();
+    if(!bundle || bundle.offline || now()-instant(bundle.serverTime)>=exchangeClock(bundle,now()).ttl-60 ||
+       (!bundle.locked && now()-instant(bundle.as_of)>=120)) void refresh();
   }, 60000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {

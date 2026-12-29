@@ -214,7 +214,12 @@ test("Near-tie staging holds until both raw prints are sealed and pending can ac
   const { db, env, send, load, cache } = await staged(),
     q = cache(1);
   await load(first);
-  const s = await snapshot(send, first);
+  const shown=await snapshot(send,first);
+  api.validateSnapshot(shown,first);
+  assert.equal(shown.decisions.base_me.pending,undefined);
+  assert.equal(shown.allocations.base_me.evidence.final_review.state,"Final verification pending");
+  // The sealed candidate still needs the strict original T+1 chronology tests.
+  const s=api.expose(await api.readBundle(env,first,false),"base_me",first);
   api.validateSnapshot(s, first);
   const fill = ts("2027-01-04T21:00Z");
   assert.equal(s.decisions.base_me.pending.at, fill);
@@ -423,7 +428,9 @@ test("HQ-04 and fixture 12: append a real v2 pair without rewriting the sealed v
   assert.equal(v2.vintage.versions.base_me.previous.credit, 0);
   assert.equal(v2.governingPolicy, "base_me");
   assert.equal(v2.activeEquityPct, v1.activeEquityPct);
-  assert.equal(v2.decisions.base_me.pending.share, 100);
+  assert.equal((await api.decisionsAt(env.DB,second)).base_me.pending.share,100);
+  assert.equal(v2.decisions.base_me.pending,undefined);
+  assert.equal(v2.allocations.base_me.evidence.final_review.state,"Final verification pending");
   assert.throws(() => api.validateSnapshot(v1, second, v2), /rollback/);
   const newYear = await snapshot(send, ts("2027-01-01T06:00Z"));
   assert.equal(newYear.vintage.versions.base_me.prior.score, v2.result.score);
@@ -914,4 +921,45 @@ test("Operational cutoff holds both models on missing, interrupted, late or part
   assert.equal(db.prepare("SELECT COUNT(*) n FROM discrepancies46 WHERE reviewed IS NULL").get().n,variant==="verified"?0:1);
   db.close();
  }
+});
+test("Only reconciled final evidence permits confirmation across public surfaces",async t=>{
+  const old=global.fetch;
+  global.fetch=async()=>{throw Error("offline")};
+  t.after(()=>{global.fetch=old});
+  for(const completed of [true,false]) {
+    const {db,env,send,load,cache,pending}=await staged();
+    const q=cache(1);await load(first);await api.settleLedger(env,first,day,q);
+    const cutoff=ts("2027-01-01T02:30Z"), fill=ts("2027-01-04T21:00Z");
+    for(const at of [first+120,second+300,cutoff-1,cutoff,fill]){
+      if(at===second+300 && completed){
+        const job="correction_verification",key="offline";
+        env.HQ_SCHEDULE_IDS=JSON.stringify({[job]:key});
+        cache(2);
+        const header={"X-HQ-Run":createHmac("sha256",key).update(job+"|"+day).digest("hex")};
+        const r=await (await send("/api/scheduled/"+job,{},header,second)).json();
+        assert.equal(r.receipt.status,"verified");
+      }
+      const json=async url=>(await send("/api/"+url,null,{},at)).json();
+      const w=await json("widget"),s=await json("regime-snapshot"),a=await json("alerts");
+      const history=await json("decision-history");
+      const csv=await (await send("/api/ledger.csv",null,{},at)).text();
+      const confirmed=completed && at>=second;
+      const label=confirmed?"Final verification complete":at>=cutoff?"Withheld":"Final verification pending";
+      assert(csv.includes(","+label+","));
+      assert(history.ledger.records.some(x=>x.reading_date_et===day && x.month_end_verification===label));
+      assert.equal(w.share_in_force_pct,confirmed && at>=fill?50:0);
+      assert.equal(a.decision_status,w.summary);
+      if(!confirmed) {
+        assert.equal(s.decisions.base_me.pending,undefined);
+        assert.equal(s.decisions.extra_patient_me.pending,undefined);
+        assert.doesNotMatch(w.summary,/Shift for|Increase by|No change pending/);
+        assert.match(w.summary,at<cutoff?/Final verification pending/:/incomplete final confirmation/);
+      }else if(at<fill){
+        assert.equal(s.decisions.base_me.pending.share,50);
+        assert.match(w.summary,/Shift for/);
+      }
+    }
+    await Promise.allSettled(pending);
+    db.close();
+  }
 });

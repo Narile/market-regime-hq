@@ -478,7 +478,7 @@
       '<h3>'+esc(t.title)+margin+'</h3>'+paragraph(t.detail)+paragraph(t.activationWindow)+
       paragraph(t.ageNote && (plain?"Reading delayed · Last observation "+t.day:t.ageNote.replace("· 0h since capture","· Under an hour since capture")))+
       '<dl>'+pos(risk && t.active!=="Unavailable"?"Last verified · "+t.decided:"In force",t.active)+
-      pos("Confirmed pending",t.pending)+pos("Conditional · "+t.review,t.projection)+'</dl>'+
+      pos(t.finalPending ? "Month-end check" : "Confirmed pending",t.pending)+pos("Conditional · "+t.review,t.projection)+'</dl>'+
       '<span class="brief-record">Position record'+chevron+'</span></a>'+
       concern+
       (risk?'<div class="brief-recovery">'+(t.invalid?goTo("native","today/position","Inspect the native decision"):"")+
@@ -762,6 +762,9 @@
         times.length ? (r.key==="yieldRange"?"Print ":"Daily bar ")+times.join(", ") : null,
         stamp(x.at) ? (r.key==="btc"?"Usable ":"Captured ")+stamp(x.at):null,
         stamp(x.captured) ? "Snapshot "+stamp(x.captured):null,
+        preview && d===right && stamp(bundle?.serverTime) ? "Server reply "+stamp(bundle.serverTime):null,
+        preview && d===right && ["trend","count","credit","equityVol","bondVol"].includes(r.key)
+          ? "Daily series · tick time unverified" : null,
         x.term ? "Window end "+(x.term.windowEnd||"missing")+" · baseline "+(x.term.baseline||"missing"):null,
         x.term?.delivery ? x.term.delivery.result+" · "+stamp(x.term.delivery.received):null,
         !times.length && x.n!=null && r.key!=="cycle" ? "Source time unavailable" : null,
@@ -775,11 +778,13 @@
       // interruption. Never promote it to a fresh sector check or alert.
       if (!preview && !intraday && ((r.key==="sectors" && c.n==null) ||
         (r.key==="slope" && pair.current?.display_evidence?.dates?.t10y3m))) c=completed(r);
+      if (r.key==="sectors" && c.state==="Stored" && (!breadth || breadth.day!==right || breadth.count!==c.n))
+        c={...c,state:"Stored · Excluded"};
       const field = r.key==="small"?" · 63 sessions":"";
       return '<details data-study="'+r.key+'"><summary class="nav-metric"><span>'+esc(rowName(r))+field+
         '</span>'+render(r,a)+render(r,c)+'</summary><div class="study-source"><strong>'+
         esc(r.source+" · "+r.period)+'</strong>'+timing(r,a,left)+timing(r,c,right)+
-        (r.key==="sectors"?'<p>Stored participation is historical only. A fresh count requires all nine sector closes.</p>':"")+
+        (r.key==="sectors"?'<p>Stored participation is historical only. An excluded reading cannot support attention because all nine same-session closes did not pass the current comparison.</p>':"")+
         (["equityVol","bondVol"].includes(r.key)?'<p>Both volatility inputs must qualify for the joint signal. A daily bar cannot establish tick freshness.</p>':"")+
         '<a href="#signals/reading/'+r.key+'">'+(intraday?'Open preview detail':'Open reading')+'</a></div></details>';
     });
@@ -797,6 +802,7 @@
     if (!d) return groups(s, f, rows);
     const list = rows.filter((r) => r.domain === id);
     const graph = id === "hedge" || id === "credit";
+    const awaiting = !s.settled && !s.replay && id==="hedge";
     const series =
       id === "credit"
         ? [
@@ -824,6 +830,8 @@
         ),
       ) +
       "</p></div>" +
+      (awaiting ? note(dateLabel(s.day) + " awaiting close · Prior column " +
+        dateLabel(dates[indexByDay.get(s.day)-1]) + " close") : "") +
       table(list, s) +
       (id === "rates" &&
       lastBoard.item?.macro?.tile10?.halted &&

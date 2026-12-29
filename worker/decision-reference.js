@@ -35,6 +35,7 @@ async function decisionReference(db, now) {
   // Pin the query to the verified chain head even during settlement. Limit the
   // compact timeline to the five-year chart horizon, including both modes.
   const from = dates[Math.max(0, indexByDay.get(through) - 1260)];
+  const statusFor=await closingLabels(db,now);
   const records = [];
   const n = verification.rows;
   for (let start = 0; start < n; start += 250) {
@@ -52,6 +53,7 @@ async function decisionReference(db, now) {
       // The original seal used effectiveFrom. Alias it only in this read model.
       if (entry.entryType === "GENESIS_HANDOFF" && entry.effectiveFrom)
         reference.effective_date ??= entry.effectiveFrom;
+      reference.month_end_verification=statusFor(entry.reading_date_et);
       records.push(reference);
     }
   }

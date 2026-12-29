@@ -1011,8 +1011,10 @@ function priceColumn(row, day, preview) {
   const delayed = date && date<day;
   const awaiting = preview && ["sectors","rv","percentile","slope","real","premium","physical","commodities","small","cyclicals","volatilityCurve","dollar","gold","spy_ief","spy_gld","ief_gld","weak"].includes(row.key);
   const badDate = symbol && date && date!==day;
-  const expired = preview && ["credit","trend","count"].includes(row.key) &&
-    (now()-instant(bundle.as_of)>120);
+  const expired = preview && (
+    (["credit","trend","count","equityVol","bondVol"].includes(row.key) &&
+      now()-instant(bundle.as_of)>120) ||
+    (row.key==="yieldRange" && (!obs?.tnx_at || now()-instant(obs.tnx_at)>120)));
   const state = date>day ? "Conflict" : badDate || expired ? "Late" : n==null ?
     awaiting ? "Awaiting close" : "Missing" : delayed ? "Last released" : "";
   const times = (row.key==="credit"?["HYG","LQD"]:symbol?[symbol]:[]).map(k=>obs?.observedAt?.[k]).filter(Boolean);

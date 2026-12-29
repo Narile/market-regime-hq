@@ -12,6 +12,9 @@ def verify(stream, head=None):
     fields = next(rows)
     extension = ["raw_features", "data_vintage", "app_version", "frozen_forecasts", "matured_outcomes"]
     extra = fields[-5:] == extension
+    # Month-end status is a dated read model outside the hash. Both the old
+    # unannotated exports and new downloads use the same sealed prefix.
+    status_column = extra and fields[-6] == "month_end_verification"
     digest = fields.index("row_sha256")
     parent = "0" * 64
     count = 0
@@ -27,6 +30,9 @@ def verify(stream, head=None):
                 if name != "app_version" and not isinstance(json.loads(row[name]), (type(None), dict)):
                     raise ValueError("Malformed research field " + name)
             values = values[:-len(extension)]
+            if status_column and values.pop() not in ("", "Final verification pending",
+                                                       "Final verification complete", "Withheld"):
+                raise ValueError(f"Invalid month-end status at {count}")
         if (row["chainVersion"] not in ("HQ/ledger/2", "HQ/ledger/3") or row["row_id"] != str(count)
                 or row["previous_sha256"] != parent):
             raise ValueError(f"Broken link at {count}")

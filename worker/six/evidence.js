@@ -26,11 +26,19 @@ export function sixEvidence(math,feeds){
       return status("MATCH",null);
     }
     const gates={v:gate("v",["low","inverted","union"]),b:gate("b",["narrow"])};
-    // Only a matched point can enter a later fit. Retain both prints for audit.
+    // Matching raw pairs may rebuild the rolling fit even while there are
+    // too few prior observations to publish a flag. Never fill a missing
+    // exchange slot, credit a failed source check, or synthesize a rank.
+    const usable = (key,fields) => gates[key].state==="MATCH" ||
+      (gates[key].why==="Incomplete fit or rank" &&
+        fields.every(f=>Number.isFinite(y[f]) && Number.isFinite(t[f])) &&
+        (key!=="v" || y.inverted===t.inverted));
+    const volOK=usable("v",["trend_gap","spread"]);
+    const breadthOK=usable("b",["spy63_adj","relative63"]);
     const pairs={};
     for(const [k,p] of Object.entries(vendors))pairs[k]={
-      v:gates.v.state==="MATCH"?[p.trend_gap,p.spread,p.v.gap]:null,
-      b:gates.b.state==="MATCH"?[p.spy63_adj,p.relative63,p.b.gap]:null
+      v:volOK?[p.trend_gap,p.spread,p.v.gap]:null,
+      b:breadthOK?[p.spy63_adj,p.relative63,p.b.gap]:null
     };
     return {vendors,gates,pairs,max_bps:{SPY:spy.max_bps??null,RSP:rsp.max_bps??null}};
   }

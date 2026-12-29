@@ -209,6 +209,10 @@ async function route(request, env, ctx, now, clock = () => now) {
     const name = p.split("/").at(-1);
     if (!(await signedJob(request, env, name, now)))
       return send({ error: "Job authentication required" }, 403);
+    if(Object.hasOwn(preJobs,name)){
+      if(url.search || await request.text())return send({error:"Empty job request required"},400);
+      return send(await capturePreClose(env,now,clock,name));
+    }
     await enforceClosingEvidence(db, now);
     const result=await runScheduled(env, now, ctx, clock, name);
     if(result.duplicate)return send(result);
@@ -299,7 +303,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       )
       .all();
     return send(
-      { ...ledgerView(report), displayCorrections: notes.results },
+      { ...ledgerView(report), latest_month_end_status:(await closingLabels(db,now))(lastME(now)), displayCorrections: notes.results },
       report.verified ? 200 : 409,
     );
   }
@@ -308,7 +312,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     if (latest.length > 1 || (latest.length && !["1", "true"].includes(latest[0])))
       return send({ error: "Use latest=1 or latest=true, or omit it for the full ledger." }, 400);
     await seedClose(db, now, env, clock);
-    return auditCSV(db, latest.length === 1);
+    return auditCSV(db, latest.length === 1, now);
   }
   if (get && p === "/api/half-day") {
     const local = et(now).day,
@@ -363,7 +367,12 @@ async function route(request, env, ctx, now, clock = () => now) {
       await enforceClosingEvidence(db, now);
       // Leave month-end staging and both evening leases to scheduled jobs.
       const session = target(now);
+      if(!session.locked && now<sessions[session.i][2]) {
+        await seedClose(db,now,env,clock);
+        await refreshPreview(env,now);
+      }
       b = await readBundle(env, now, !(session.locked && isME(session.day)), clock);
+      await gatePresentation(db,b,now);
       if (b.hold?.details?.reason==="final_confirmation_missing")
         b.hold.message="Final closing verification incomplete · Hold prior allocation";
       s = assessReading(expose(b, mode, now), now);
@@ -397,7 +406,7 @@ async function route(request, env, ctx, now, clock = () => now) {
           b.decisions[mode].pending?.at || Infinity,
         ),
         score_secondary: s.score_secondary,
-        summary: status.message,
+        decision_status:status.kind, summary: status.message,
       });
     }
     if (p === "/api/alerts") {
@@ -406,6 +415,7 @@ async function route(request, env, ctx, now, clock = () => now) {
         .all();
       return send({
         correction_notice: await correctionNotice(db,now),
+        decision_status:decisionLine(s,now).message,
         events: orderedNotices(q.results, b),
         day: b.day,
         watch: visibleWatch(b.daily),
