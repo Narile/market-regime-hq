@@ -1,3 +1,4 @@
+import {compileSD2} from './scripts/sd2-seed.mjs';
 import {compileSevere} from './scripts/severe-seed.mjs';
 import {compileK3} from "./scripts/k3-seed.mjs";
 import {compileSix} from "./scripts/six-seed.mjs";
@@ -665,6 +666,7 @@ const code =
   compileSix(sessions) +
   compileK3() +
   compileSevere() +
+  compileSD2() +
   worker;
 mkdirSync("dist/server", { recursive: true });
 mkdirSync("dist/.openai", { recursive: true });

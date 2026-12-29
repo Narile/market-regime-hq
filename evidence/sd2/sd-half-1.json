@@ -1,0 +1,30 @@
+{
+  "id": "sd-half-1",
+  "registered_utc": "2026-12-29T20:57:19.723369+00:00",
+  "authority_pct": 0,
+  "alert_authority": false,
+  "confidence_authority": false,
+  "sd1_change": false,
+  "vintages": {
+    "evidence/six/prices.csv": "7b5f8a08d154b90ba32b24cf4a90848e0acfdd3b6c32f55bae38fa194fc857c0",
+    "evidence/six/base.csv": "89c3dc668c4282d5ca301c60fb31e601312c6746a05ce80236678ce284053b18",
+    "seed/intelligence-65.json": "64c337b62db74319a2f667986dd87358aa7ad4aa607d21f0e9f7c85539cb8dd4",
+    "seed/stress_daily_v465.json": "f3ff7b714e99bc3306ee34aea0e755e50137adafeba22b5827187e8738f5b3ec",
+    "seed/sessions.json": "50b8fa6ef484d904cbcbbc19355d7323ffa874cc3fa64096d2404c1ea17f7fad",
+    "evidence/k3/inputs.json": "218a765476736eb1757e616bb52b685b626fe5db2415cd87da5e24b6aced17f5"
+  },
+  "inputs_sha256": "3ee867843ecc78f5474d62a7413fb29db24b5228717d25e73ca9bb273840c88f",
+  "inference": "Revised and previously examined history only. No untouched sample. No weight selection or refitting from results. SD-1 unchanged.",
+  "origins": "2020Q1 through last complete window on 2026-12-24. Original study.py and evaluate.py vintage. Scheduled Base=1 before first 10% loss on frozen episode. Both horizons separately, no imputation. Primary 20% in 126, secondary 15% in 63.",
+  "model": "Exactly (spine+joint)/2. Abstain unless both available. Use quarterly expanding origin probabilities fitted on labels matured strictly before quarter start.",
+  "comparators": [
+    "spine",
+    "joint",
+    "conditional",
+    "decision"
+  ],
+  "contrast": "Matched finite probabilities across 4 controls and blend. Positive loss episodes required. Relative Brier gain, log loss, bias and calibration bins. Leave out each episode, most influential by largest absolute change in mean paired Brier advantage. No positive episode means non-estimable.",
+  "uncertainty": "Original 54 Brier contrasts plus 8 blend and repeated matched original contrasts in 6 early exposure/depth strata, both horizons. Paired circular h-session blocks preserving missing days, 2000 draws, seed 12900+h. Holm across extended family, reserve p=1 for non-estimable. Descriptive unadjusted intervals. No selection on secondary results.",
+  "price_budget": "For each horizon, known false to true first eligible 5% price transition in each episode on matched dates. Hindsight select as many episode-distinct top probabilities as price notices, ties earlier. Separately show h-session cooldown for price and scores at common feasible count. No action before next close. No advance credit after protection. No deployable threshold.",
+  "criteria": "No gain without lower Brier and log loss than spine, no secondary or equal-budget warning deterioration. SD-1 criteria remain necessary on independent data: >=10 episodes per horizon, >=90% matched coverage, >=5% Brier gain versus both conditional and scheduled with positive adjusted lower bounds, calibration and log loss gains, no worse lead, false alarms or secondary reliability. Retain simple benchmark otherwise."
+}
