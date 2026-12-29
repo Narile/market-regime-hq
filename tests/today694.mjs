@@ -33,6 +33,15 @@ for (const search of ["", "?mode=client", "?mode=quant", "?today=brief"])
 for (const search of ["?today=classic", "?mode=client&today=classic", "?today=unknown"])
   assert.equal(displayBrief({search}), false);
 
+const crossingView = Function(
+  "location",
+  readFileSync("app/today.js", "utf8") + "; return todayCrossings();",
+);
+for (const search of ["", "?mode=client", "?mode=quant", "?today=a", "?theme=daylight&mode=client"])
+  assert.equal(displayBrief({search}) && crossingView({search}), true, search);
+for (const search of ["?today=brief", "?today=classic", "?today=unknown"])
+  assert.equal(crossingView({search}), false, search);
+
 const active = "2026-11-30",
   end = "2026-12-31",
   order = "2027-01-04",

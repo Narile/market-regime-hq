@@ -1,15 +1,13 @@
-// Live governing Today defaults to the brief. The classic view is a
-// presentation-only fallback. Malformed choices also use the classic view.
+// The governing Today page supports Option A and Brief. Unknown choices use Classic.
 function todayFlag() {
   const choice = new URLSearchParams(location.search).get("today");
   return choice === null || choice === "brief" || choice === "a";
 }
 
-// Release gate. The URL can opt in only after operational integrity sign-off.
-// With the gate off, even previously bookmarked opt-ins use the existing Brief.
-const TODAY_A_SIGNED_OFF = false;
+// Presentation only. Preserve explicit Brief and Classic bookmarks.
 function todayCrossings() {
-  return TODAY_A_SIGNED_OFF && new URLSearchParams(location.search).get("today") === "a";
+  const choice = new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("today");
+  return choice === null || choice === "a";
 }
 
 function todayFacts(s, f, item, ctx) {

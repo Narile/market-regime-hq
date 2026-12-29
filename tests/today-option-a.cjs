@@ -1,6 +1,6 @@
 // Run after node build.mjs. No external server, credentials or live writes.
 // Exercise the real HTML, native navigation and frozen engine. The release
-// switch and fixture adapter exist exclusively in the offline intercepted copy.
+// default is unmodified. Only the fixture adapter is injected offline.
 const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const { chromium } = require("playwright");
@@ -51,10 +51,6 @@ async function harness(work) {
             body: Buffer.from(await res.arrayBuffer()),
           });
         const html = (await res.text())
-          .replace(
-            "const TODAY_A_SIGNED_OFF = false;",
-            "const TODAY_A_SIGNED_OFF = true;",
-          )
           .replace(
             "function todayPanel(b) {",
             "function todayPanel(b) { window.todayFacts=todayFacts; window.testRender=(t,z)=>{shell.innerHTML=todayPanel({...b,...z,today:t,closed:z.ctx.closed});};",
@@ -193,7 +189,7 @@ harness(async (load) => {
   for (const mode of ["quant", "client"]) {
     const { p, close, log } = await load({
       mode,
-      path: "&today=a",
+      path: "",
       width: 375,
     });
     const client = mode === "client";
