@@ -976,3 +976,48 @@
 .nav-report dd p {
   font-size: 0.9rem;
 }
+
+@media screen {
+  .six-research {
+    margin: 12px 0 6px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: var(--bg-card);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .six-research summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 13px 14px 13px 35px;
+    position: relative;
+    list-style: none;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .six-research summary::-webkit-details-marker {display:none}
+  .six-research summary::before {
+    content:"";position:absolute;left:16px;width:7px;height:7px;
+    border: solid var(--sky);border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);
+  }
+  .six-research[open] summary::before {transform:rotate(45deg)}
+  .six-research summary:focus-visible {outline:2px solid var(--sky);border-radius:inherit}
+  .six-research summary span {font-size:12px;color:var(--text-muted);margin-inline-start:auto}
+  .six-research div[role] {padding:0 14px 14px;font-size:14px;line-height:1.55}
+  .six-research div[role] p {margin:8px 0;font-size:13px;line-height:1.55;color:var(--text-muted)}
+  .six-research div[role] .six-date {margin:0 0 5px}
+  .six-research div[role] .six-proof {color:var(--text-primary);border-inline-start:2px solid var(--sky);padding-inline-start:10px;margin-bottom:0}
+  .six-research dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:10px;margin:10px 0}
+  .six-research dt {font-size:12px;color:var(--text-muted)}
+  .six-research dd {font-size:17px;line-height:1.45;font-weight:650;margin:0}
+  .six-research a {color:var(--sky);text-decoration:underline;text-underline-offset:3px}
+  @media(max-width:580px) {
+    .six-research summary span {flex-basis:100%;margin:0}
+    .six-research dl {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+}

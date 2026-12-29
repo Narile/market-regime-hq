@@ -1,0 +1,18 @@
+{
+  "specification": "six-1",
+  "anchor": "2003-05-01",
+  "replay_through": "2026-12-24",
+  "prospective_first_possible": "2027-01-04",
+  "target": "raw-spy-close-peak-dd-1",
+  "model": "six-ridge-1",
+  "allocation_authority_pct": 0,
+  "primary": "plus_both vs base7, matched 21-session probability of a 5% closing drawdown",
+  "safety": "63 sessions, 10% closing drawdown",
+  "secondary": "Within passing trend, strictly positive credit and original RV20 percentile below 80, compare separate effects with their interaction for the safety event.",
+  "review_utc": "2049-01-31T00:00:00Z",
+  "minimum": {"exchange_sessions":5292,"mature_matched_origins":5253,"distinct_positive_clusters":46},
+  "review_rule": "One confirmatory review of 2027–2048 origins. Extend the exchange calendar before 2041. Earlier reviews are descriptive only. Report underpowered results as inconclusive.",
+  "controls": "Training frequency, base7, equivalent inputs, each arm, individual and joint, swap7. Include abstentions and gaps. Compare equal counts per year and training p90 alert rates offline.",
+  "inference": "Paired 63-session blocks with 21 and 126 sensitivity, non-overlap and leave-one-episode-out checks. Holm across confirmatory secondary contrasts.",
+  "gate": "At least 5% lower Brier error vs base7 and training frequency with positive lower bounds, positive log-score gain, improvement over raw inputs, no worse absolute bias, slope distance or safety loss. A simultaneous claim needs the same seven-column panel to satisfy the forecast gate and reach six on both latest and median eligible windows. No automatic promotion."
+}

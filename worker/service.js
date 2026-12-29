@@ -152,6 +152,14 @@ async function route(request, env, ctx, now, clock = () => now) {
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
   if(p==="/files/attention-episodes.csv")return get?attentionEpisodes(db):send({error:"Read only."},405);
+  // Date-addressed research documents are independent of the replay tape.
+  // No operational API, live feed or mutable data path is used by Time Machine.
+  const supplement=/^\/data\/six-1\/(\d{4}-\d{2}-\d{2})\.json$/.exec(p);
+  if(supplement){
+    if(!get)return send({error:"Read only.",allocation_authority_pct:0},405);
+    try{return send(await researchSix.read(env,supplement[1],now));}
+    catch{return send({error:"Research unavailable",allocation_authority_pct:0},503);}
+  }
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
     try{return await intelligenceRead(db,url.searchParams.get("date"));}

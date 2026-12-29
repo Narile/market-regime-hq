@@ -804,6 +804,7 @@ function boardMarkup(s, f, rows) {
           "</p>" +
           '<div class="sb-cols"><span>Signal</span><span>Reading</span><span>Previous</span><span>Change</span><span>Reference</span><span>Condition & scope</span></div>' +
           body +
+          (typeof sixRow === "function" ? sixRow(d.id,s) : "") +
           '<p class="sb-overlap">' +
           esc(d.overlap) +
           (d.notices.length ? " · " + esc(d.notices.join(" · ")) : "") +
@@ -831,7 +832,9 @@ function paintBoard(open) {
     return;
   }
   const { s, f, rows } = lastBoard;
+  const restoreSix = typeof sixPreserve === "function" && sixPreserve(panel);
   ovSet(panel, boardMarkup(s, f, rows));
+  if(restoreSix)restoreSix();
 }
 
 // Navigation to an archive always goes through Time Machine and its validators.
@@ -917,6 +920,8 @@ function showObservation(key, dialog) {
         ].join(" · "),
     ) +
     "</p>";
+  if (typeof sixRow === "function" && ["equityVol","sectors"].includes(key))
+    heading.insertAdjacentHTML("beforeend",sixRow(r.domain,lastBoard.s));
   body.prepend(heading);
   body.scrollTop = 0;
   dialog.addEventListener("close", () => heading.remove(), { once: true });

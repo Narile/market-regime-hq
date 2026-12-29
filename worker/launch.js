@@ -653,6 +653,10 @@ async function afterReceipt(env, now, ctx, clock, receipt) {
   // Share the existing refresh with research so it cannot race the BTC cache lease.
   // This worker only appends research records. It cannot affect the job response.
   if (ctx?.waitUntil) {
+    if (publish && typeof researchSix !== "undefined" && !researchSix.disabled(env)) {
+      ctx.waitUntil(publish.then(session => researchSix.capture(env,session,receipt,clock))
+        .catch(() => console.warn("Research record unavailable", local)));
+    }
     const bitcoin = ["verified", "pending", "review"].includes(receipt.status)
       ? liquidityReading(env.DB, now).catch(() => null)
       : null;

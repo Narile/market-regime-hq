@@ -405,6 +405,7 @@
       ) +
       "</p></div>" +
       table(list, s) +
+      sixRow(id, s) +
       label("How to read it") +
       note(esc([d.overlap, d.clears].filter(Boolean).join(" "))) +
       (graph && scale > 0 && series.every((x) => Number.isFinite(x[1]))
@@ -1082,8 +1083,10 @@
     const html = renderPage(page, piece, key, filter, b);
     if (shell._prior !== html) {
       const old = focusKey(document.activeElement);
+      const restoreSix = sixPreserve(shell);
       shell.innerHTML = html;
       shell._prior = html;
+      restoreSix();
       if (
         old &&
         (!document.activeElement || document.activeElement === document.body)

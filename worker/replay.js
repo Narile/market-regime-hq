@@ -114,4 +114,5 @@ async function refreshReplay(env, now, day) {
     // Do not affect live locks or Time Machine if research data is late.
     console.warn("Stress Test cache update deferred", day);
   }
+  return {day, record:intelligence, revision:tip.audit_id, proof};
 }
