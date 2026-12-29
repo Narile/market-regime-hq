@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { api, setup, sessions, ts, initial, datedReading } from "./helpers.mjs";
-import { releaseFreeze, json } from "../scripts/release-policy.mjs";
+import { monthEndWindow, json } from "../scripts/release-policy.mjs";
 const clock = ts("2026-12-26T18:00Z");
 const first = ts("2026-12-31T21:15Z");
 const firstOrder = ts("2027-01-04T21:00Z");
@@ -183,8 +183,8 @@ test("Only the live alert channels are published and the active countdown agrees
   });
   assert(!events.some((e) => /T62|Extra-Patient/.test(e.signal)));
 });
-test("Monthly release interlock spans NYSE T−2 midnight to T+1 through 16:15 ET", () => {
-  const frozen = (s) => !!releaseFreeze(sessions, ts(s));
+test("Advisory operations window spans NYSE T−2 midnight to T+1 through 16:15 ET", () => {
+  const inWindow = (s) => !!monthEndWindow(sessions, ts(s));
   for (const t of [
     "2026-12-29T05:00Z",
     "2027-01-01T19:00Z",
@@ -192,12 +192,12 @@ test("Monthly release interlock spans NYSE T−2 midnight to T+1 through 16:15 E
     "2027-04-28T04:00Z",
     "2027-05-03T20:15Z",
   ])
-    assert(frozen(t), t);
+    assert(inWindow(t), t);
   for (const t of [
     "2026-12-29T04:59Z",
     "2027-01-04T21:16Z",
     "2027-04-28T03:59Z",
     "2027-05-03T20:16Z",
   ])
-    assert(!frozen(t), t);
+    assert(!inWindow(t), t);
 });

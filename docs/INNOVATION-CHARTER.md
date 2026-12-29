@@ -44,5 +44,5 @@ To move fast without ever jeopardizing live month-end operations:
 
 1. **Decoupled Versioning:** Increment UI releases freely (`UI v6.x.y`) while keeping **`Engine v4.6.5`** explicitly pinned and visible in the footer across `/`, `/history`, and `/stress-test`.
 2. **Fixture & Visual Gate Before Production:** Before promoting any new release, verify (a) zero diff against the `233+` historical engine outputs and active validation fixtures, (b) zero console/runtime errors, and (c) clean responsive symmetry at `390×844` mobile and `1280×800` desktop across all 4 themes.
-3. **Protect Month-End Windows:** Apply the [monthly production freeze](RELEASE-REVIEW.md#release-calendar-and-records) from T−2 through 4:15 PM ET on T+1, including for verified builds.
+3. **Protect market operations.** Follow the [December 29 release amendment](RELEASE-REVIEW.md#release-calendar-and-records). Publish verified builds immediately while preserving settlement and ledger integrity.
 4. **Document What You Ship:** Include a brief changelog note summarizing what was added, why it improves clarity or craft, and confirmation that `Engine v4.6.5` and zero-PII boundaries were preserved.

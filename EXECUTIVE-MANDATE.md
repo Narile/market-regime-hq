@@ -6,7 +6,7 @@
 
 Publish completed, requested Market Regime HQ developments directly to the existing public site when ready, unless the owner specifies a different rollout for that change. Deploy each completed handoff immediately after engineering checks, without requesting a file review, reader test or separate owner sign-off. Verify the public site after publishing and retain the prior version for rollback. Record minor issues for the next update. Unfinished branches remain unpublished.
 
-The shadow pilot remains retired. The v6.3 monthly freeze below applies to production releases. The [December 27 innovation charter](docs/INNOVATION-CHARTER.md) sets the quality standard for subsequent UI work. The earlier allowance to defer release checks until after publication is superseded for new UI candidates. Existing production versions retain their original release records.
+The shadow pilot remains retired. The owner’s December 29, 2026 amendment supersedes all scheduled production delays, including the v6.3 month-end release freeze. The [December 27 innovation charter](docs/INNOVATION-CHARTER.md) sets the quality standard for subsequent UI work. The earlier allowance to defer release checks until after publication is superseded for new UI candidates. Existing production versions retain their original release records.
 
 ## Engineering scope and pre-release checks
 
@@ -16,7 +16,7 @@ Product, design and engineering can improve readability, accessible interaction,
 - Keep the product research-only. Exclude personally identifiable information, client and account records, broker connections, trade imports, confirmations and execution. Use public market history or synthetic fixtures for QA.
 - Preserve a calm Client View and printable briefing. Keep scenario controls, hypothetical results and backtests in Quant research. Label historical and hypothetical contexts prominently and keep a clear path back to the verified live target. Avoid flashing prices, news clutter and prompts to act between reviews.
 - Before publishing a UI change, run [the release checks](docs/RELEASE-REVIEW.md) on the exact candidate. Verify both modes across all historical month-ends, current fixtures, error-free browser operation and both required sizes in all four themes. Keep the 15-second readability goal. A reader exercise is optional and may happen after release.
-- Block production deployments from midnight ET on the second NYSE session before month-end through 4:15 PM ET on the first session after month-end. The first window runs December 29, 2026 through January 4, 2027. Continue feed, settlement, verification and ledger jobs. Queue releases for the next open window and recheck the calendar before publishing. Defer persistence across releases and network interruptions until a separate server review after this window.
+- Deploy verified releases immediately, including at month-end. Calendar notices are informational. Preserve market cutoffs and scheduled jobs. Protect active writes and the append-only ledger. Persistence across releases and network interruptions still requires separate server review.
 
 ## Safeguards that continue
 

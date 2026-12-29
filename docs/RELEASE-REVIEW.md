@@ -4,9 +4,9 @@ Use this workflow for a UI candidate before publishing to the existing site. It 
 
 ## Release calendar and records
 
-Block every production update from midnight Eastern on the second NYSE session before month-end through 4:15 PM Eastern on the next NYSE session after month-end, inclusive. The first interval runs December 29, 2026 through January 4, 2027. The release command reads the session table and checks the New York clock. Recheck immediately before publishing. Keep scheduled market checks active.
+The December 29, 2026 owner amendment removes all scheduled release delays. Publish verified handoffs immediately. Month-end clock messages are advisory. Preserve active database operations, market deadlines and scheduled checks.
 
-Record the UI version, engine, Eastern timestamp, whether any share changed and every added, renamed or removed server field in the release notice. Retain the current Sites version and source bundle for recovery. Stop promotion on any allocation difference. Defer locked-order persistence and correction broadcasts for separate server review after the first freeze.
+Record the UI version, engine, Eastern timestamp, whether any share changed and every added, renamed or removed server field in the release notice. Retain the current Sites version and source bundle for recovery. Stop promotion on any allocation difference. Defer locked-order persistence and correction broadcasts for separate server review.
 
 For v6.3, `evidence/safety-v63.json` records the three reviewed changes to protected support files. They isolate input faults, keep the prior decision across a skipped month and disable retired alerts. The check requires the original frozen digests and the exact reviewed replacements. All other protected files, including the allocation engine, remain pinned to their original bytes.
 

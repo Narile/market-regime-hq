@@ -1,6 +1,17 @@
-# Market Regime HQ · UI v6.7.1
+# Market Regime HQ · UI v6.8.3
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
+
+## v6.8.3 · Release review · 2026-12-29 07:09 ET
+
+Engine v4.6.5 · changes_the_share: false · 233/233 month-ends for both models.
+
+Partial vendor revisions stay visible, correction results must match their jobs and material changes remain visible in replay. The owner removed scheduled deployment delays. Allocation rules, private data boundaries and market schedules are unchanged.
+
+- The price comparison adds `yahoo_observations` (provider, endpoint, request, symbol, day, bar_at, observed_at, close, adj and status) and `yahoo_unresolved`. The cross-check and alerts responses can include `correction_notice`.
+- Verification receipts add `reconciled` to correction entries where applicable. Correction history retains market_date, attempts and resolution. It adds phase, receipt_at_et, requires_reconciliation, open, claimed_at, last_attempt_at, last_run_et, age_seconds, checked_at, observed_at, ledger_head, coverage, reused, missing, divergent, pending, yahoo_unresolved and notice. An unresolved correction cannot stand in for a verified run.
+- Signed job reconciliation also records comparison evidence, reason, inserted and recovered status where available. No public fields were renamed or removed. Migration 0024 adds the correction_trace table. Preserve that table on rollback.
+- Restore Sites release 60, UI v6.8.2, commit `36445c112d8ed23b94a824faf4638987a20344e8`, if needed. Keep all data, schedules, credentials and seals. Review any active correction before switching code.
 
 ## v6.7.1 · Research revision
 
@@ -161,7 +172,7 @@ UI v6.3.0 keeps the verified stock target visible through background data gaps, 
 - The [live audit](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/files/) checks both models, the six fixtures and ledger integrity. The four-input verification sheet works offline once saved. Check both signals against a second vendor before relying on a month-end reading.
 - Stress Test starts August 1, 2007. The benchmark toggles show fixed study summaries with their own horizons. The model comparison covers 38 of 233 decisions across 17 episodes. Each forward window starts at the effective close. Overlapping observations are descriptive. The 2027 count includes only verified, paired decisions.
 - The alert feed removes Year 3 and Low-Turnover rules. Volatility information uses time remaining. The historical watch records retain their original fields. New sealed decisions can supply `allocations.<mode>.evidence.active.priorEquityPct` so the view can distinguish an effective change from an unchanged review. Absent observational data can be null. No migration is required.
-- Restore Sites version 41 (`appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_d73cea72b3d481919563d078f757c7ad`, source `7a101f33ff0e4d4996890f89a4847d281a8bf415`) for the immediate previous build. Version 40 remains the v6.2.2 recovery point. Preserve the existing database, secrets, ledger and scheduled jobs. Follow the monthly deployment freeze.
+- Restore Sites version 41 (`appgprj_6b2edfcb91308191834e37b4ae5fc120~appgver_d73cea72b3d481919563d078f757c7ad`, source `7a101f33ff0e4d4996890f89a4847d281a8bf415`) for the immediate previous build. Version 40 remains the v6.2.2 recovery point. Preserve the existing database, secrets, ledger and scheduled jobs. Follow the current executive mandate.
 
 ## v6.2.2 · Replay and chart corrections
 

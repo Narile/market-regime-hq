@@ -181,7 +181,7 @@ export function requireReview(record, build) {
 
 // Use exchange sessions for offsets, then wall time for the 16:15 ET cutoff,
 // including on shortened sessions and across holidays and DST changes.
-export function releaseFreeze(calendar, seconds) {
+export function monthEndWindow(calendar, seconds) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone: "America/New_York",
