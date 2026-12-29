@@ -1,3 +1,4 @@
+import {compileSevere} from './scripts/severe-seed.mjs';
 import {compileK3} from "./scripts/k3-seed.mjs";
 import {compileSix} from "./scripts/six-seed.mjs";
 import {etfModule} from "./scripts/etf-module.mjs";
@@ -663,6 +664,7 @@ const code =
   ";\n" +
   compileSix(sessions) +
   compileK3() +
+  compileSevere() +
   worker;
 mkdirSync("dist/server", { recursive: true });
 mkdirSync("dist/.openai", { recursive: true });
