@@ -1403,3 +1403,79 @@
     display: none !important;
   }
 }
+
+/* Opt-in Today. Existing navigation owns the sticky dock and insets. */
+@media screen {
+  #reader .crossing-today {line-height:1.32}
+  #reader .crossing-today :is(.ca-date,.ca-check,.ca-attention,.ca-row,.ca-scale,.ca-axis,.ca-pair) {
+    display:flex;justify-content:space-between;align-items:center;gap:.25rem .45rem;
+  }
+  #reader .crossing-today :is(.ca-date,.ca-row,.ca-scale) {flex-wrap:wrap}
+  #reader .crossing-today .ca-date h2 {font-size:.86rem;letter-spacing:0;font-weight:650}
+  #reader .ca-date #brief-sync {display:flex;gap:.32rem;align-items:center;padding:0}
+  #reader .crossing-today :is(.ca-check,.ca-attention) {width:100%;text-align:left;font-size:.86rem;font-weight:610;color:var(--aqua);padding:.4rem 0}
+  #reader .ca-check[data-warn=true] {color:var(--caution)}
+  #reader .crossing-today .ca-check {flex-wrap:nowrap;margin-top:-.35rem;border-bottom:1px solid var(--border-subtle);border-radius:0}
+  #reader .ca-check svg,#reader .ca-attention svg {flex:none;color:var(--aqua)}
+  #reader .crossing-today .ca-card {display:block;background:var(--bg-card);border:1px solid color-mix(in srgb,var(--text-muted) 30%,var(--bg-card));border-radius:16px;margin:.72rem 0 0;padding:.85rem 1rem;color:var(--text-primary)}
+  #reader .ca-row {color:var(--text-muted);font-size:.9rem}
+  #reader .ca-row b,#reader .ca-split>span {color:var(--text-primary)}
+  #reader .ca-row>:last-child {margin-inline-start:auto;text-align:right}
+  #reader .ca-row.ca-cap b {color:var(--text-muted);text-transform:uppercase;font-size:.75rem;letter-spacing:.07em}
+  #reader .ca-cap>span {font-size:.82rem;font-weight:630;color:var(--aqua)}
+  #reader .ca-split {margin:.5rem 0 .6rem}
+  #reader .ca-split>span:first-child {font-size:1rem;font-weight:560}
+  #reader .ca-split strong,#reader .ca-unknown {display:inline-block;font-size:clamp(2.75rem,6vw,3.55rem);line-height:1;letter-spacing:-.055em;font-weight:710}
+  #reader .ca-unknown {margin:.45rem 0;font-size:2rem}
+  #reader .ca-row small,#reader .ca-attention small {display:block;color:var(--text-muted);font-weight:455;font-size:.8125rem;margin-top:.16rem}
+  #reader .ca-project small {display:inline}
+  #reader .ca-confirm {border-top:1px solid var(--border-subtle);padding-top:.55rem}
+  #reader .ca-project {margin-top:.36rem}
+  #reader .ca-stop {border-left:3px solid var(--signal);padding:.58rem .76rem .05rem;background:var(--bg-card);border-radius:6px;margin-top:.55rem}
+  #reader .ca-stop strong,#reader .ca-attention[data-critical=true] b {color:var(--signal)}
+  #reader .ca-stop p {font-size:.94rem;margin:.28rem 0}
+  #reader .ca-stop button {display:flex;align-items:center;color:var(--aqua);font-size:.875rem;font-weight:650}
+  #reader .ca-verdicts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:.92rem 0 .64rem}
+  #reader .ca-verdicts .ca-driver {display:flex;align-items:center;flex-wrap:wrap;gap:.16rem .3rem;color:var(--text-primary);font-size:.94rem;font-weight:625}
+  #reader #ca-trend {padding-right:.85rem;border-right:1px solid var(--border-subtle)}
+  #reader #ca-credit {padding-left:.85rem}
+  #reader .ca-driver b {margin-left:auto;font-size:.8rem;color:var(--signal);background:color-mix(in srgb,currentColor 10%,transparent);padding:.12rem .4rem;border-radius:5px}
+  #reader .ca-driver [data-pass=true] {color:var(--accent-green)}
+  #reader .ca-driver strong {flex:1 0 100%;font-size:1.3rem;font-weight:690;letter-spacing:-.03em}
+  #reader .crossing-today .ca-story {font-size:.94rem;line-height:1.4;margin:.42rem 0 0}
+  #reader .crossing-today .ca-attention {padding:.72rem 0;color:var(--text-primary);font-size:.925rem}
+  #reader .ca-study {padding:.85rem 0;border-top:1px solid var(--border-subtle)}
+  #reader .ca-scale {font-size:.84rem;color:var(--text-muted)}
+  #reader .ca-scale strong {font-size:1rem;color:var(--text-primary)}
+  #reader .ca-plot {position:relative;height:4px;margin:1.2rem .55rem .75rem;background:var(--border-subtle)}
+  #reader .ca-plot::before {content:"";position:absolute;left:50%;height:22px;top:-9px;border-left:1px solid var(--text-muted)}
+  #reader .ca-stroke {position:absolute;top:0;height:4px;background:var(--aqua)}
+  #reader .ca-ring,#reader .ca-gem {display:inline-block;vertical-align:middle;box-sizing:border-box;position:relative;margin-inline-end:.4em}
+  #reader .ca-ring {width:12px;height:12px;border:2px solid var(--text-muted);border-radius:50%;background:var(--bg-page)}
+  #reader .ca-gem {width:10px;height:10px;transform:rotate(45deg);background:var(--aqua)}
+  #reader .ca-plot :is(.ca-ring,.ca-gem) {position:absolute;top:50%;translate:-50% -50%;margin:0}
+  #reader .ca-plot .ca-ring {height:17px;width:17px}
+  #reader .ca-axis,#reader .ca-pair {color:var(--text-muted);font-size:.8125rem}
+  #reader .ca-axis span {flex:1}
+  #reader .ca-axis span:nth-child(2) {text-align:center}
+  #reader .ca-axis span:last-child,#reader .ca-pair span:last-child {text-align:right}
+  #reader .ca-study .ca-pair {margin-top:.55rem;align-items:flex-start}
+  #reader .ca-pair b {display:block;font-size:.95rem;color:var(--text-primary)}
+  #reader .close-table summary.ca-comparison {display:block;padding-block:.7rem}
+  #reader .ca-numbers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.45rem 0 .18rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+  #reader .ca-numbers div:first-child {text-align:left}
+  #reader .ca-numbers dt {font-size:.8rem;color:var(--text-muted);font-weight:465}
+  #reader .ca-numbers dd {margin:.21rem 0 0;font-size:.93rem;font-weight:660;color:var(--text-primary)}
+  #reader .crossing-today .brief-questions {border-top:1px solid var(--border-subtle)}
+  #reader .ca-card:hover {border-color:var(--aqua)}
+  #reader .ca-driver:hover strong {color:var(--aqua)}
+  @media (min-width:850px) {
+    #reader .crossing-today .brief-grid {margin-top:1rem}
+    #reader .crossing-today .ca-card {padding:1.12rem 1.25rem}
+  }
+  @media (max-width:380px) {
+    #reader .ca-date #brief-sync svg {display:none}
+    #reader .crossing-today .ca-card {padding:.76rem .82rem;margin-top:.6rem}
+    #reader .ca-verdicts {margin:.78rem 0 .52rem}
+  }
+}

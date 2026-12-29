@@ -1,0 +1,268 @@
+{
+  "cross": {
+    "name": "Delayed reversal",
+    "day": "Dec 29, 2026",
+    "time": "11:47 AM",
+    "phase": "Delayed preview",
+    "warning": "Dec 28 recheck unresolved",
+    "reason": "The Dec 28 price comparison passed initially. Yahoo was missing at the later comparison. Tiingo agreed with the earlier three core prices. The correction is unresolved. This delayed preview cannot confirm a change.",
+    "old": 50,
+    "project": 0,
+    "t": [
+      "+0.16",
+      "−0.12",
+      "−0.28",
+      "Fail"
+    ],
+    "c": [
+      "−49.19",
+      "−22.12",
+      "+27.07",
+      "Fail"
+    ],
+    "context": "Elevated",
+    "gap": "Partial coverage",
+    "previous": "Dec 28",
+    "obs": "Dec 28"
+  },
+  "thin": {
+    "name": "Narrow margin",
+    "phase": "Intraday preview",
+    "old": 50,
+    "project": 50,
+    "t": [
+      "+0.16",
+      "+0.07",
+      "−0.09",
+      "Pass"
+    ],
+    "c": [
+      "−49.19",
+      "−23.89",
+      "+25.30",
+      "Fail"
+    ],
+    "context": "Elevated"
+  },
+  "pending": {
+    "name": "Confirmed change",
+    "day": "Jan 4, 2027",
+    "time": "10:02 AM",
+    "phase": "Intraday preview",
+    "pending": "50% · Jan 4 close",
+    "review": "Jan 29",
+    "previous": "Dec 31",
+    "obs": "Dec 31",
+    "old": 50,
+    "project": 0,
+    "t": [
+      "+0.25",
+      "−0.32",
+      "−0.57",
+      "Fail"
+    ],
+    "c": [
+      "−14.25",
+      "−20.00",
+      "−5.75",
+      "Fail"
+    ],
+    "context": "Elevated"
+  },
+  "swap": {
+    "name": "Opposite reversals",
+    "phase": "Intraday preview",
+    "project": 50,
+    "old": 50,
+    "t": [
+      "+0.16",
+      "−0.12",
+      "−0.28",
+      "Fail"
+    ],
+    "c": [
+      "−49.19",
+      "+6.40",
+      "+55.59",
+      "Pass"
+    ],
+    "context": "Elevated"
+  },
+  "initial": {
+    "name": "Final check pending",
+    "phase": "Provisional close",
+    "day": "Dec 31, 2026",
+    "time": "8:20 PM",
+    "previous": "Dec 30",
+    "obs": "Dec 30",
+    "warning": "Correction unresolved",
+    "reason": "The initial check passed. The required final receipt has not reconciled to the ledger and all 12 price comparisons. The correction is unresolved. At 9:30 PM ET missing proof puts the decision on hold.",
+    "pending": "Awaiting checks",
+    "review": "Jan 29",
+    "project": 50,
+    "old": 50,
+    "t": [
+      "+0.32",
+      "+0.45",
+      "+0.13",
+      "Pass"
+    ],
+    "c": [
+      "−27.00",
+      "−35.00",
+      "−8.00",
+      "Fail"
+    ],
+    "context": "Elevated"
+  },
+  "corr": {
+    "name": "Correlations missing",
+    "phase": "Intraday preview",
+    "project": 50,
+    "old": 50,
+    "t": [
+      "+0.16",
+      "+0.32",
+      "+0.16",
+      "Pass"
+    ],
+    "c": [
+      "−49.19",
+      "−31.20",
+      "+17.99",
+      "Fail"
+    ],
+    "context": "Elevated",
+    "gap": "Awaiting close"
+  },
+  "hold": {
+    "name": "Hold + critical risk",
+    "phase": "Close on hold",
+    "day": "Dec 31, 2026",
+    "time": "9:30 PM",
+    "obs": "Dec 31",
+    "previous": "Dec 30",
+    "pending": "Withheld",
+    "hold": true,
+    "warning": "Final proof missing",
+    "context": "Critical",
+    "incident": "Stocks, bonds and gold are falling together."
+  },
+  "quiet": {
+    "name": "Quiet close",
+    "day": "Dec 28, 2026",
+    "time": "8:24 PM",
+    "phase": "Verified close",
+    "project": 0,
+    "old": 0,
+    "t": [
+      "−0.60",
+      "−0.54",
+      "+0.06",
+      "Fail"
+    ],
+    "c": [
+      "−48.50",
+      "−44.30",
+      "+4.20",
+      "Fail"
+    ],
+    "previous": "Dec 24",
+    "obs": "Dec 28",
+    "context": "Routine"
+  },
+  "unknown": {
+    "name": "Missing position",
+    "phase": "Verification hold",
+    "hold": true,
+    "unknown": true,
+    "pending": "Unknown",
+    "warning": "Position record unavailable",
+    "context": "Unknown",
+    "obs": null,
+    "gap": "Unavailable"
+  },
+  "equal": {
+    "name": "Exact boundaries",
+    "phase": "Intraday preview",
+    "project": 50,
+    "old": 50,
+    "t": [
+      "−0.01",
+      "0.00",
+      "+0.01",
+      "Pass"
+    ],
+    "c": [
+      "+0.004",
+      "0.00",
+      "−0.004",
+      "Fail"
+    ],
+    "context": "Monitor"
+  },
+  "tiny": {
+    "name": "Small signs + overflow",
+    "phase": "Intraday preview",
+    "project": 50,
+    "old": 50,
+    "t": [
+      "+1.40",
+      "−0.003",
+      "−1.403",
+      "Fail"
+    ],
+    "c": [
+      "−121.10",
+      "+0.004",
+      "+121.104",
+      "Pass"
+    ],
+    "context": "Elevated"
+  },
+  "gap": {
+    "name": "No valid comparison",
+    "phase": "Provisional close",
+    "project": 50,
+    "t": [
+      null,
+      "+0.40",
+      null,
+      "Pass"
+    ],
+    "c": [
+      null,
+      "−18.71",
+      null,
+      "Fail"
+    ],
+    "time": "4:16 PM",
+    "context": "Monitor"
+  },
+  "effective": {
+    "name": "Effective change",
+    "day": "Jan 4, 2027",
+    "time": "4:00 PM",
+    "phase": "Provisional close",
+    "active": 50,
+    "decided": "Dec 31",
+    "review": "Jan 29",
+    "previous": "Dec 31",
+    "obs": "Dec 31",
+    "old": 50,
+    "project": 0,
+    "t": [
+      "+0.25",
+      "−0.32",
+      "−0.57",
+      "Fail"
+    ],
+    "c": [
+      "−14.25",
+      "−20.00",
+      "−5.75",
+      "Fail"
+    ],
+    "context": "Elevated"
+  }
+}

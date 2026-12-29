@@ -439,6 +439,117 @@
         chevron,
       "nav-driver",
     );
+  // Option A is a projection of Brief's validated facts. The scales below
+  // are view bounds only. All four decisions come from the native record.
+  const missingPrior = "Prior close missing. No comparison.";
+  function crossingNumber(n, precision = 2) {
+    if (!Number.isFinite(n)) return "Unavailable";
+    const abs = Math.abs(n);
+    const value = abs && abs < 0.000001 ? abs.toExponential(2)
+      : abs.toFixed(abs && abs < 0.01 ? Math.max(precision, Math.ceil(-Math.log10(abs)) + 1) : precision)
+           .replace(/(\.\d\d\d*?)0+$/, "$1");
+    return (n < 0 ? "−" : n > 0 ? "+" : "") + value;
+  }
+  function movement(key, a, b) {
+    const trend = key === "trend";
+    const unit = trend ? "%" : " bps";
+    const diff = b - a;
+    const digits = [a,b,diff].some(x=>x!==0 && Math.abs(x)<.01) ? 3 : 2;
+    return {
+      then: crossingNumber(a, digits) + unit,
+      now: crossingNumber(b, digits) + unit,
+      change: crossingNumber(diff, digits) + (trend ? " pp" : " bps"),
+      full: crossingNumber(diff, digits) + (trend ? " percentage points" : " basis points"),
+    };
+  }
+  function numericColumns(key, a, b, left, right) {
+    if (!Number.isFinite(a)) return '<p class="ca-missing">'+missingPrior+'</p>';
+    if (!Number.isFinite(b)) return '<p class="ca-missing">Current reading unavailable. No comparison.</p>';
+    const v = movement(key,a,b);
+    return '<dl class="ca-numbers">'+[[left,v.then],[right,v.now],["Change",v.change]].map(
+      ([date,value],i)=>'<div><dt>'+esc(date)+'</dt><dd'+(i===2?' aria-label="'+esc(v.full)+'"':"")+'>'+esc(value)+'</dd></div>'
+    ).join("")+'</dl>';
+  }
+  function crossingPlot(key, reading, left, right) {
+    const trend = key==="trend", limit = trend ? .5 : 60;
+    const {prior:a,now:b}=reading, v=movement(key,a,b);
+    const name=trend ? "Trend" : "Credit";
+    const head='<div class="ca-scale"><strong>'+name+'</strong><span>Change '+esc(v.full)+'</span></div>';
+    const label=name+". "+left+" "+v.then+". "+right+" "+v.now+". Change "+v.full+".";
+    if (Math.min(a,b)>limit || Math.max(a,b)<-limit)
+      return '<div class="ca-study"><strong>'+name+'</strong>'+numericColumns(key,a,b,left,right)+'</div>';
+    const x=n=>50+50*Math.max(-1,Math.min(1,n/limit));
+    const marker=(n,c)=>'<i class="'+c+'" style="left:'+x(n)+'%"></i>';
+    const out=n=>Math.abs(n)>limit ? " (off scale)" : "";
+    const bounds = trend ? ["−0.50%","+0.50%"] : ["−60 bps","+60 bps"];
+    return '<div class="ca-study" role="img" aria-label="'+esc(label+' Scale '+bounds.join(' to ')+'.')+'">'+head+
+      '<div class="ca-plot" aria-hidden="true"><i class="ca-stroke" style="left:'+Math.min(x(a),x(b))+'%;width:'+Math.abs(x(b)-x(a))+'%"></i>'+
+      marker(a,"ca-ring")+marker(b,"ca-gem")+'</div>'+
+      '<div class="ca-axis"><span>'+bounds[0]+'</span><span>0</span><span>'+bounds[1]+'</span></div>'+
+      '<div class="ca-pair"><span><i class="ca-ring"></i>'+esc(left)+'<b>'+v.then+out(a)+'</b></span>'+
+      '<span><i class="ca-gem"></i>'+esc(right)+'<b>'+v.now+out(b)+'</b></span></div></div>';
+  }
+  function crossingStory(t) {
+    const x=t.crossing;
+    if (t.blocked) return "New decisions suspended. Projection withheld.";
+    if (!x.previous) return missingPrior;
+    const {trend,credit}=x;
+    const tr = trend.now===0 ? "Trend passes at equality." :
+      trend.pass !== (trend.prior>=0) ? (trend.pass ? "Trend crossed above its average." : "Trend crossed below its average.") :
+      trend.pass ? "Trend remains above its average." : "Trend remains below its average.";
+    const diff=credit.now-credit.prior, flipped=credit.pass!==(credit.prior>0);
+    const cr = credit.now===0 ? "Credit fails at zero." :
+      !diff ? "Credit is unchanged." :
+      "Credit "+(diff>0 ? "improved " : "fell ")+crossingNumber(Math.abs(diff),Math.abs(credit.now)<.01 || Math.abs(credit.prior)<.01 ? 3 : 2).slice(1)+
+      " bps"+(flipped ? " and now " : (diff>0)!==credit.pass ? " but still " : " and still ")+(credit.pass?"passes.":"fails.");
+    return tr+" "+cr;
+  }
+  function crossingSummary(t, risks) {
+    const x=t.crossing, hold=t.blocked, known=Number.isFinite(x.equity);
+    const line=hold ? t.detail : [
+      t.stamp==="Late preview"?"Delayed preview":t.stamp,
+      x.recheck ? x.observed+" recheck unresolved" : !x.verifiedPrices ? "Price check incomplete" : "",
+      t.notice && !x.recheck ? (/unresolved/i.test(t.notice) ? "Correction unresolved" : "Correction recorded") : "",
+      t.side ? t.side+" unavailable" : "",
+    ].filter(Boolean).join(" · ");
+    const status=hold?'<div class="ca-stop" role="alert"><strong>Decision on hold · '+esc(line)+'</strong>'+
+      '<p>'+crossingStory(t)+'</p><button id="brief-recheck" data-tool="eodStatus" type="button">Review failed check'+chevron+'</button></div>':"";
+    const capture=t.received.startsWith(t.day+" · ") ? t.received : t.day+" · "+t.time;
+    const heading='<div class="ca-date"><h2 tabindex="-1">Month-End model</h2><button type="button" id="brief-sync" data-tool="sync" aria-label="Refresh reading · '+esc(capture)+'">'+
+      esc(capture)+ovIcon("shift",15)+'</button></div>';
+    const verification=hold?"":'<button type="button" class="ca-check" data-tool="eodStatus" id="ca-status" data-warn="'+(x.recheck||!x.verifiedPrices||t.exception||t.stamp==="Late preview")+'">'+
+      '<span>'+esc(line)+'</span>'+chevron+'</button>';
+    const allocation=known ? '<div class="ca-row ca-split"><span><strong>'+x.equity+'%</strong> '+(hold?'equity':'equity now')+
+      '</span><span>'+(100-x.equity)+'% T-bills<small>Decided '+esc(t.decided)+'</small></span></div>' :
+      '<strong class="ca-unknown">Unknown</strong>';
+    const prior= !hold && x.priorShare!=null && x.priorShare+"% equity"!==t.projection ? ' <small>(was '+x.priorShare+'%)</small>' : "";
+    const next= x.pending ? '<b>'+esc(x.pending)+'</b>' :
+      '<span>'+(t.finalPending ? esc(x.asOf)+" decision" : "Confirmed change")+'</span><b>'+esc(t.pending)+'</b>';
+    const card='<a id="brief-position" href="#today/position" class="ca-card">'+
+      '<div class="ca-row ca-cap"><b>'+(hold?(known?"Last verified target":"Model target"):"Model target in force")+'</b>'+
+      '<span>'+(hold?"Verification hold":x.effective?"Effective today":x.equity===0?"Defensive":x.equity===50?"Balanced":"Full equity")+'</span></div>'+
+      allocation+'<div class="ca-row ca-confirm">'+next+'</div><div class="ca-row ca-project"><span>'+esc(t.review)+' projection</span>'+
+      '<b>'+esc(t.projection.replace(" equity",""))+prior+'</b></div></a>';
+    const driver=key=>{
+      const d=x[key], trend=key==="trend";
+      const spoken=crossingNumber(d.now).replace("+","plus ").replace("−","minus ")+(trend?" percent":" basis points");
+      return '<a class="ca-driver" id="ca-'+key+'" aria-label="'+(trend?'Trend':'Credit')+' · '+(d.pass?"Pass":"Fail")+' · '+spoken+'" href="#signals/reading/'+key+'"><span>'+(trend?'Trend':'Credit')+
+        '</span><b data-pass="'+d.pass+'">'+(d.pass?"Pass":"Fail")+'</b><strong>'+crossingNumber(d.now)+(trend?"%":" bps")+'</strong></a>';
+    };
+    const story=hold?"":'<div class="ca-verdicts">'+driver("trend")+driver("credit")+'</div>'+
+      '<p class="ca-story">'+esc(crossingStory(t))+'</p>';
+    const coverage=t.partial?"Partial coverage. Missing inputs can understate risk.":x.attention?"No reported coverage gaps.":"Coverage unknown.";
+    const warning=t.critical && risks.find(r=>r.tone==="danger" && r.text);
+    const attention='<a id="brief-alert" class="ca-attention" data-critical="'+t.critical+'" aria-describedby="ca-coverage" href="#signals/attention">'+
+      '<span><b>Market attention · '+esc(x.attention||"Unavailable")+'</b>'+(warning?'<small>'+esc(warning.text)+'</small>':'')+'<small>'+
+      esc((x.observed?x.observed+" close":"Date unavailable")+" · 0% allocation weight")+'</small>'+
+      '<small id="ca-coverage">'+esc(coverage)+'</small></span>'+chevron+'</a>';
+    const right=(t.phase==="preview"?"Preview · ":t.phase==="verified"?"Close · ":"Provisional · ")+x.asOf;
+    const plots=hold||!x.previous?"":'<section class="ca-plots" aria-label="Driver movement">'+
+      ["trend","credit"].map(key=>crossingPlot(key,x[key],x.previous,right)).join("")+'</section>';
+    return status+heading+verification+card+story+attention+plots;
+  }
+
   // The summary renderer reads immutable, validated facts. Preserve the
   // native position record, verification sheet, and guarded deep links.
   function todayPanel(b) {
@@ -465,10 +576,13 @@
     const liveRisks=f.risks.filter(x=>!["credit","trend"].includes(x.metric));
     const moves=liveRisks.map(x=>'<li>'+esc(x.change+" · "+x.text)+'</li>').join("");
     const attentionChange=liveRisks.find(x=>x.metric);
-    const changeSummary=t.changes+(attentionChange && !t.blocked && t.family!=="changed" &&
+    const a=t.crossing;
+    const missing=a && !t.blocked && !a.previous;
+    const changeSummary=missing ? missingPrior : a && a.effective ? t.title : t.changes+(attentionChange && !t.blocked && t.family!=="changed" &&
       !t.changes.includes("unavailable") ? " · "+attentionChange.text : "");
-    return '<section class="brief-today" data-family="'+t.family+'" data-mirror="'+t.mirror+'" data-age="'+!!t.ageNote+'" data-frame="'+
+    return '<section class="brief-today'+(a?' crossing-today':'')+'" data-family="'+t.family+'" data-mirror="'+t.mirror+'" data-age="'+!!t.ageNote+'" data-frame="'+
       [plain?"client":"quant",t.mode,t.session].join("-")+'" aria-label="Today">'+
+      (a?'<div class="brief-grid"><div class="brief-overview">'+crossingSummary(t, liveRisks):
       '<header><div><h2 tabindex="-1">Today</h2><button type="button" id="brief-sync" data-tool="sync" aria-label="Refresh reading">'+
       esc(t.day+" · "+t.time)+ovIcon("shift",17)+'</button></div>'+
       '<p>Month-End model · '+esc(t.stamp)+'</p></header>'+
@@ -482,24 +596,31 @@
       '<span class="brief-record">Position record'+chevron+'</span></a>'+
       concern+
       (risk?'<div class="brief-recovery">'+(t.invalid?goTo("native","today/position","Inspect the native decision"):"")+
-        '<button id="brief-recheck" type="button" data-tool="eodStatus">Check the hold'+chevron+'</button></div>':"")+
-      '</div><div class="brief-questions">'+
-      row("trust","Can I trust this reading?",t.trust,
+        '<button id="brief-recheck" type="button" data-tool="eodStatus">Check the hold'+chevron+'</button></div>':"")
+      )+'</div><div class="brief-questions">'+
+      row("trust","Can I trust this reading?",a && /unresolved/i.test(t.notice)?t.trust.replace("Correction recorded","Correction unresolved"):t.trust,
         paragraph("Input snapshot · "+t.received+". "+(t.phase==="preview"?"Daily bars cannot establish tick freshness.":""))+
+        (a ? paragraph(t.activationWindow)+paragraph(t.ageNote) : "")+
         paragraph(t.clock+" · "+verified)+paragraph(t.notice)+exception.map(paragraph).join("")+
         paragraph("A ledger seal verifies a stored record. It cannot verify a later price.")+priceCheck+
         (!plain?goTo("checks","more/verification","Verification history"):""), t.exception || risk)+
       row("why","Why this projection?",t.driverSummary,core+
+        (a && !risk?paragraph(t.closeCall):"")+
         paragraph("Decision · "+t.decided+". The model target does not establish a trade or actual holdings.")+
         goTo("trend","signals/reading/trend",plain?"Stock trend":"Equity trend")+
         goTo("credit","signals/reading/credit",plain?"Credit health":"Credit spread")+
         goTo("position-detail","today/position","Position and decision dates"))+
-      row("limits","What would change it?",t.condition,
+      row("limits","What would change it?",a && !risk ? "Trend at zero passes. Credit at zero fails." : t.condition,
         (!risk?paragraph(t.marginDetail+". "+t.credit+"."):"")+
+        (a ? paragraph("Trend passes at or above its 200-session average, including a zero gap. Credit must be strictly positive. A zero spread fails.")+
+          paragraph("With valid inputs, neither passing projects 0% equity, either alone 50% and both 100%. Distance to zero does not measure forecast confidence.") :
         paragraph("Trend passes when SPY closes at or above its 200-session average, including the current close. That average moves with prices.")+
-        paragraph("Credit passes only when its 63-session adjusted spread is above zero. A margin does not forecast a crossing.")+
+        paragraph("Credit passes only when its 63-session adjusted spread is above zero. A margin does not forecast a crossing."))+
         (!plain?goTo("workbench","today/workbench","Decision workbench"):""))+
-      row("changes","What changed?",changeSummary,paragraph(t.changeDetail)+
+      row("changes","What changed?",changeSummary,(missing?"":paragraph(t.changeDetail))+
+        (a && !missing && !risk?paragraph(crossingStory(t)):"")+
+        (a && !t.blocked && a.pending?paragraph(a.pending+". This later projection cannot cancel the confirmed change."): "")+
+        (a && !t.blocked && a.effective?paragraph(t.detail):"")+
         (moves?"<ul>"+moves+"</ul>":"")+goTo("compare","signals/compare","Compare closes")+
         goTo("developments","signals/developments","All developments"))+
       row("context","What else matters?",t.context+" · 0% allocation weight",
@@ -532,7 +653,8 @@
     if(Array.isArray(ids)) for(const q of frame.querySelectorAll("details")) q.open=ids.includes(q.dataset.question);
     const t=b.today;
     const announcement=[t.lead,t.blocked?t.detail:t.stamp,t.closeCall?"Near threshold":"",t.active+(t.blocked?" last verified":" in force"),"Pending "+t.pending,
-      "Conditional "+t.projection,t.driverSummary,t.critical?t.context:"",t.exception?t.trust:""].join(". ");
+      "Conditional "+t.projection,t.driverSummary,t.critical||t.crossing?t.context:"",t.exception?t.trust:"",
+      t.crossing?crossingStory(t):""].join(". ");
     if (announcement!==briefAnnouncement.textContent) briefAnnouncement.textContent=announcement;
   }
   shell.addEventListener("toggle",e=>{if(e.target.dataset.question)rememberBrief()},true);
@@ -780,9 +902,16 @@
         (r.key==="slope" && pair.current?.display_evidence?.dates?.t10y3m))) c=completed(r);
       if (r.key==="sectors" && c.state==="Stored" && (!breadth || breadth.day!==right || breadth.count!==c.n))
         c={...c,state:"Stored · Excluded"};
+      const enhanced=b.today?.crossing && !s.shadow && !archive && ["trend","credit"].includes(r.key);
       const field = r.key==="small"?" · 63 sessions":"";
-      return '<details data-study="'+r.key+'"><summary class="nav-metric"><span>'+esc(rowName(r))+field+
-        '</span>'+render(r,a)+render(r,c)+'</summary><div class="study-source"><strong>'+
+      const visible=enhanced && b.today.blocked && (preview || !intraday)
+        ? {...c,n:null,state:"Withheld"}:c;
+      const columns=enhanced && Number.isFinite(a.n) && Number.isFinite(visible.n);
+      const head=columns ? '<span>'+esc(rowName(r))+field+(visible.state?" · "+esc(visible.state):"")+'</span>'+
+          numericColumns(r.key,a.n,visible.n,dateLabel(left)+" close",dateLabel(right)+(preview?" preview":" close")) :
+          '<span>'+esc(rowName(r))+field+'</span>'+render(r,a)+render(r,visible);
+      return '<details data-study="'+r.key+'"><summary class="nav-metric'+(columns?' ca-comparison':'')+'">'+
+        head+'</summary><div class="study-source">'+(enhanced && a.n==null ? '<p>'+missingPrior+'</p>':"")+'<strong>'+
         esc(r.source+" · "+r.period)+'</strong>'+timing(r,a,left)+timing(r,c,right)+
         (r.key==="sectors"?'<p>Stored participation is historical only. An excluded reading cannot support attention because all nine same-session closes did not pass the current comparison.</p>':"")+
         (["equityVol","bondVol"].includes(r.key)?'<p>Both volatility inputs must qualify for the joint signal. A daily bar cannot establish tick freshness.</p>':"")+
@@ -1256,7 +1385,9 @@
           clock(),
         ) +
         strip() +
-        note("A verified reading is unavailable. Decisions remain suspended.") +
+        note(page==="today" && typeof todayCrossings==="function" && todayCrossings()
+          ? "Model target unknown. No verified position record. New decisions suspended. Projection withheld."
+          : "A verified reading is unavailable. Decisions remain suspended.") +
         link(external("/history"), "Read-only historical evidence") +
         (page === "signals"
           ? link("signals/context", "Available observational studies") +

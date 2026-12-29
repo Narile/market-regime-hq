@@ -37,7 +37,7 @@ const active = "2026-11-30",
   end = "2026-12-31",
   order = "2027-01-04",
   next = "2027-01-29";
-function sample({
+export function sample({
   kind = "normal",
   phase = "verified",
   share = 0,

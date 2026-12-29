@@ -67,7 +67,7 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
 // HQ pages. No cookies, API parameters, or retained prices.
 function keepTodayView(params) {
   const choice = new URLSearchParams(location.search).get("today");
-  if (choice !== null) params.set("today", choice === "brief" ? "brief" : "classic");
+  if (choice !== null) params.set("today", ["brief", "a"].includes(choice) ? choice : "classic");
   return params;
 }
 

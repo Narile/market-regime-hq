@@ -2,7 +2,14 @@
 // presentation-only fallback. Malformed choices also use the classic view.
 function todayFlag() {
   const choice = new URLSearchParams(location.search).get("today");
-  return choice === null || choice === "brief";
+  return choice === null || choice === "brief" || choice === "a";
+}
+
+// Release gate. The URL can opt in only after operational integrity sign-off.
+// With the gate off, even previously bookmarked opt-ins use the existing Brief.
+const TODAY_A_SIGNED_OFF = false;
+function todayCrossings() {
+  return TODAY_A_SIGNED_OFF && new URLSearchParams(location.search).get("today") === "a";
 }
 
 function todayFacts(s, f, item, ctx) {
@@ -223,7 +230,18 @@ function todayFacts(s, f, item, ctx) {
         : (verified ? "" : preview ? "Preview · " : "Unverified close · ") +
           flips.join(" and ") +
           " changed status";
-  const priorShare = eligible && share(old.projection) ? old.projection : null;
+  // Client narrative can substitute a verified ledger reading without
+  // projection. Only use its matching record, never infer the old allocation.
+  const recorded = todayCrossings() && eligible && !share(old.projection) &&
+    typeof savedRows === "function" && old.verified === true
+      ? savedRows().findLast(x => x.reading_date_et === old.day && x.mode === s.mode &&
+          x.entryType !== "GENESIS_HANDOFF" && x.crossCheckStatus === "verified")
+      : null;
+  const priorShare = eligible && share(old.projection) ? old.projection
+    : share(recorded?.projected_share_pct) &&
+        (recorded.spy_close / recorded.sma200 - 1) * 100 === old.trend &&
+        recorded.credit_spread * 100 === old.credit
+      ? recorded.projected_share_pct : null;
   const changeDetail = blocked
     ? ""
     : !old
@@ -430,6 +448,22 @@ function todayFacts(s, f, item, ctx) {
   const ageNote = blocked && !invalid && !s.warning && !s.old &&
     s.warnings?.find(x => /^(Cached|Delayed) ·/.test(x));
   return Object.freeze({
+    // Carry the same eligibility, dates and server verdicts as Brief. No
+    // inference from a rounded distance, an absent target or a chart point.
+    crossing: todayCrossings() ? Object.freeze({
+      equity: activeOK ? s.share : null,
+      asOf: date(day),
+      attention: level,
+      observed: close ? date(close) : "",
+      recheck: !!incomplete,
+      verifiedPrices: !!checked && check.state === "verified",
+      pending: !blocked && shift ? p.share + "% confirmed for " + date(next) + " close" : "",
+      effective: !blocked && k === "effective",
+      previous: eligible ? date(old.day) + " close" : "",
+      priorShare,
+      trend: blocked ? null : { prior: eligible ? old.trend : null, now: r.trend_diff, pass: r.trend },
+      credit: blocked ? null : { prior: eligible ? old.credit : null, now: r.credit_bps, pass: r.credit },
+    }) : null,
     mirror: invalid ? "" : held ? "held" : shift ? "shift" : "reading",
     ageNote: ageNote || "",
     activationWindow: !blocked && shift ? s.execution : "",
