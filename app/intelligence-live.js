@@ -43,7 +43,7 @@ function showLiveLevels(item) {
   }
   showOverview(activeBrief, current, item, previousIntel, clientView(), {
     prior: priorReading(), status: current.status, checking: !intelFailed && !item,
-    feed: eod?.state, faults: bundle.quality, halted: !!(quarantineReason || bundle.suspended || bundle.offline)
+    feed: eod?.state, savedClose: !!(eod?.earlier_check && bundle.locked), faults: bundle.quality, halted: !!(quarantineReason || bundle.suspended || bundle.offline)
   });
 }
 async function refreshIntelligence() {

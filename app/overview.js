@@ -965,6 +965,8 @@ function showOverview(s, v, item, earlier, plain, ctx) {
       ? ovTone(
           ctx.feed === "warning"
             ? "Data check required · Provisional reading"
+            : ctx.savedClose
+              ? "Yahoo close saved · Tiingo matched Core · Full recheck incomplete"
             : ctx.feed === "single"
               ? "Single source · Provisional reading"
               : "Pending verification · Provisional reading",

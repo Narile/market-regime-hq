@@ -72,7 +72,9 @@ function eodLabel(data) {
     case "warning":
       return "Yahoo + Tiingo · Check required";
     case "single":
-      return "1-Feed (Yahoo only)";
+      return data.earlier_check
+        ? "1-Feed (Yahoo only) · Earlier Yahoo + Tiingo check passed · Recheck incomplete"
+        : "1-Feed (Yahoo only)";
     default:
       return "EOD check unavailable";
   }
@@ -85,6 +87,8 @@ function renderEod() {
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
     ? "Feeds Healthy"
+    : eod?.earlier_check && bundle?.locked
+      ? "Saved close"
     : eod?.state === "checking"
       ? "Checking"
       : eod?.state === "warning"
@@ -133,9 +137,18 @@ function governing(m = mode) {
 function policyName(m) {
   return m === "base_me" ? "Month-End Model" : "Low-Turnover Model";
 }
+function closeNote() {
+  if (eod?.earlier_check) return para(
+    "All 12 funds matched at " + prettyTime(eod.earlier_check.checked_at) +
+    " on " + eod.day + ". Yahoo returned missing prices on the later check. Tiingo’s three Core prices still match the saved Yahoo close. The full recheck remains incomplete.");
+  if (eod?.yahoo_reuse) return para(
+    "Compared Tiingo with same-session Yahoo prices saved at " +
+    prettyTime(eod.yahoo_reuse.observed_at) + " for " + eod.yahoo_reuse.symbols.join(", ") + ".");
+  return "";
+}
 function eodDetails() {
   return (
-    para(feedScope()) +
+    para(feedScope()) + closeNote() +
     row("ETF cross-check", eodLabel(eod)) +
     row("Low-Turnover · Comparison only", bundle?.quality?.comparison || "not checked") +
     (eod?.checked_at
@@ -630,6 +643,14 @@ async function refresh(manual = false) {
         !q?.quarantine,
         typeof q?.quarantine === "string" ? q.quarantine : "ETF evidence",
       );
+      if (q.earlier_check) return validateEarlierClose(q, day, now(), candidate);
+      if (q.yahoo_reuse) {
+        const {observed_at, symbols} = q.yahoo_reuse;
+        check(q.slot === 2 && instant(observed_at) < instant(q.checked_at) &&
+          instant(observed_at) >= sessions[indexByDay.get(day)][2] + 900 &&
+          Array.isArray(symbols) && symbols.length > 0 && symbols.every(k => twelve.includes(k)),
+          "Yahoo close cache");
+      }
       return validateComparison(q, day, now());
     },sectorOnly || (!!quotes?.missing?.length && quotes.missing.every(k=>sectorsExpected.includes(k))));
     computed = test(sectors, (b) => {
@@ -640,7 +661,7 @@ async function refresh(manual = false) {
     breadthFromCache = false;
     // No cached sector stand-in for a failed current reading.
     if(verified?.divergent?.some(k=>sectorsExpected.includes(k))) breadth=null;
-    if (comparison.status === "fulfilled" && !verified) {
+    if (comparison.status === "fulfilled" && (!verified || verified.earlier_check)) {
       const rows = comparison.value?.checks;
       if (
         !Array.isArray(rows) ||

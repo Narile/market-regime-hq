@@ -87,5 +87,5 @@ function clientFeedText() {
     (verified?head("Market close",shortDate(eod.day)+" · Checked","green")+
     para("Prices for the same day were within the allowed limits. The largest difference among the three funds used for the stock target was "+plainNum(eod.max_core_bps/100,7)+"."):
     para(eod?.state==="warning"||bundle?.hold?"The two sources disagree. The latest reading is being checked.":"The second price check is incomplete."))+
-    para("Interest rates and measures of market nervousness each come from one source.");
+    closeNote() + para("Interest rates and measures of market nervousness each come from one source.");
 }

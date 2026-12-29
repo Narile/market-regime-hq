@@ -216,3 +216,47 @@ function visibleWatch(daily) {
     }),
   );
 }
+
+// Only a proved absence of a Yahoo repeat bar can use the earlier receipt.
+// Validate both datasets independently. Never promote the later incomplete
+// check, mix dates, authorize a decision or accept an unconfirmed dividend.
+function validateEarlierClose(q, day, now, snapshot) {
+  const first = validateComparison(q.earlier_check, day, now);
+  const reason = "ETF recheck evidence";
+  check(first.slot === 1 && first.state === "verified" && !isME(day) &&
+    q.day === day && q.state === "single" && q.slot === 2 &&
+    instant(q.checked_at) > instant(first.checked_at) && instant(q.checked_at) <= now + 60 &&
+    !q.pending.length && !q.divergent.length && !q.quarantine &&
+    q.checks.length === twelve.length && q.missing.length > 0 &&
+    new Set(q.missing).size === q.missing.length && q.missing.every(k => twelve.includes(k)), reason);
+  for (const symbol of twelve) {
+    const r = q.checks.find(x => x.symbol === symbol);
+    check(r?.day === day && r.yahooSource === "Yahoo Finance" &&
+      r.tiingoSource === "Tiingo EOD" && r.tiingoDate === day && r.status === 200 &&
+      r.divergent === false && Array.isArray(r.pending) && !r.pending.length &&
+      (q.missing.includes(symbol) ? r.yahooDate === null && r.bps === null :
+        sameSession(r, day) && r.bps <= (coreSymbols.includes(symbol) ? 10 : 25)), symbol+" ETF source or session");
+  }
+  check(snapshot && !snapshot.hold && (snapshot.locked ? snapshot.day === day :
+    snapshot.lastLocked === day && snapshot.day === dates[indexByDay.get(day)+1]), reason);
+  for (const symbol of coreSymbols) {
+    const t = q.tiingoPrints[symbol], old = first.tiingoPrints[symbol];
+    check(t.symbol === symbol && t.day === day && t.source === "Tiingo EOD" &&
+      t.observed_at === q.checked_at && positive(t.adjClose) && positive(t.close) &&
+      t.bar_at.slice(0,10) === day && instant(t.bar_at) <= instant(t.observed_at) &&
+      old.symbol === symbol && old.day === day && old.source === t.source &&
+      old.observed_at === first.checked_at &&
+      ["bar_at","adjClose","close",...(symbol === "SPY" ?
+        ["sma","spy","epPassCount","epPct"] : ["start","start_adj","end_adj","return_pct"])]
+        .every(k => old[k] === t[k] && t[k] != null), reason);
+    if (snapshot.locked) {
+      const y = snapshot.diagnostics.yahoo_prints[symbol];
+      check(y.symbol === symbol && y.day === day && y.source === "Yahoo Finance" &&
+        y.observed_at === snapshot.as_of && instant(y.observed_at) <= instant(first.checked_at) &&
+        positive(y.adjClose) && positive(y.close) &&
+        Math.abs(percentChange(y.adjClose,t.adjClose))*100 <= 10, reason);
+    }
+  }
+  // The original single-feed status and its exceptions remain intact.
+  return q;
+}

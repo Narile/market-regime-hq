@@ -316,7 +316,8 @@ async function route(request, env, ctx, now, clock = () => now) {
       // A journal outage must never mislabel a successful vendor check.
       if (ledgerSlot(check.day, now))
         await settleLedger(env, now, check.day, check, clock).catch(() => {});
-      return send(await datedLaunchProof(db, check, now));
+      const evidence = await datedLaunchProof(db, check, now);
+      return send(await closeContinuity(db, evidence, now));
     } catch {
       return send({ state: "single", day: sectorDay(now) });
     }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setup, ts, api, initial, sessions } from "./helpers.mjs";
+import { setup, ts, api, initial, sessions, datedReading } from "./helpers.mjs";
 
 const day = "2026-12-24",
   earlier = "2026-12-23";
@@ -62,8 +62,8 @@ function fixture(t, prices = {}, daily = day) {
             meta: { symbol },
             timestamp: [ts(earlier), ts(daily)],
             indicators: {
-              quote: [{ close: [100, 100] }],
-              adjclose: [{ adjclose: [q.prev ?? 100, q.y ?? 100] }],
+              quote: [{ close: [100, q.blank ? null : 100] }],
+              adjclose: [{ adjclose: [q.prev ?? 100, q.blank ? null : (q.y ?? 100)] }],
             },
           },
         ],
@@ -245,4 +245,108 @@ test("first trading morning uses only the newer, validated and sealed holiday pr
   assert.equal(calls.length, 12);
   assert.deepEqual(await api.verifyLedger(env.DB), head);
   assert.equal((await check("2026-12-28T21:16Z")).state,"waiting");
+});
+
+test("A blank repeat bar uses the same day's confirmed Yahoo pair against fresh Tiingo, with durable provenance", async (t) => {
+  const prices = {};
+  const {check, calls, db} = fixture(t, prices);
+  const a = await check(first);
+  assert.equal(a.state,"verified");
+  for (const k of allowed) prices[k] = {blank:true};
+  const b = await check(second);
+  assert.equal(b.state, "verified");
+  assert.deepEqual(b.yahoo_reuse.symbols, allowed.slice().sort());
+  assert.equal(b.yahoo_reuse.observed_at, a.checked_at);
+  assert.equal(b.max_core_bps,0);
+  assert.deepEqual(await check("2026-12-27T01:00Z"),b);
+  assert.equal(calls.length,24);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM yahoo_eod_bars").get().n,1);
+});
+
+test("Blank bars do not hide Tiingo corrections, dividend warnings or new Yahoo prices", async (t) => {
+  const prices = {};
+  const {check,calls} = fixture(t, prices);
+  assert.equal((await check(first)).state,"verified");
+  prices.SPY = {blank:true,t:105};
+  prices.HYG = {blank:true,div:0.3};
+  prices.LQD = {y:103};
+  const b = await check(second);
+  assert.equal(b.state,"warning");
+  assert.deepEqual(b.divergent,["SPY","LQD"]);
+  assert.deepEqual(b.pending,["HYG"]);
+  assert.deepEqual(b.yahoo_reuse.symbols,["HYG","SPY"]);
+  assert.equal(calls.length,24);
+});
+
+test("Prior-day adjustment revision, raw-only quote or wrong session cannot be filled from cache", async (t) => {
+  const prices = {};
+  const {check,calls,db} = fixture(t, prices);
+  await check(first);
+  prices.SPY = {blank:true,prev:99};
+  prices.LQD = {y:0};
+  prices.XLB = {blank:true};
+  const json=JSON.parse(db.prepare("SELECT bars FROM yahoo_eod_bars").get().bars);
+  json.XLB[1].bar_at = earlier+"T14:30:00.000Z";
+  db.prepare("UPDATE yahoo_eod_bars SET bars=?").run(JSON.stringify(json));
+  const b = await check(second);
+  assert.equal(b.state,"single");
+  assert.deepEqual(b.missing,["SPY","LQD","XLB"]);
+  assert.equal(b.yahoo_reuse,undefined);
+  assert.equal(calls.length,24);
+});
+
+test("Legacy null recheck exposes only matching sealed evidence and never upgrades the failed slot", async () => {
+  const {db,env,send} = setup();
+  const d = "2026-12-28", index = sessions.findIndex(([x]) => x === d);
+  const prints = (source, observed) => {
+    const series = new Map(sessions.slice(index-324,index+1).map(([date]) => [
+      date, {close:100,adj:100,bar_at:date+"T00:00:00.000Z"}
+    ]));
+    series.source = source;
+    return Object.fromEntries(allowed.slice(0,3).map(k => [k, api.observedPrint(k, series, d, observed)]));
+  };
+  const s = datedReading(d, {spy:100,sma:100,epPct:100,epPassCount:126,hyg:0,lqd:0});
+  const diag = s.diagnostics;
+  diag.yahoo_prints = prints("Yahoo Finance",s.as_of);
+  for (const k of ["HYG","LQD"]) Object.assign(diag.credit[k], {start_adj:100,end_adj:100});
+  env.TIINGO_API_KEY = "isolated";
+  await api.seedClose(env.DB,ts("2026-12-26T01:00Z"),env);
+  await api.saveReading(env.DB,ts(s.as_of),s,await api.latest(env.DB),null);
+  const read = async time => (await send(path,null,{},ts(time))).json();
+  const evidence = (slot, checked_at) => {
+    const blank = slot===2;
+    return {
+      day:d, checked_at, slot, state:blank?"single":"verified",
+      pending:[], divergent:[], missing:blank?allowed:[], max_core_bps:blank?null:0,
+      tiingoPrints:prints("Tiingo EOD",checked_at),
+      checks:allowed.map(symbol=>({day:d,symbol,status:200,divergent:false,pending:[],
+        bps:blank?null:0, yahooDate:blank?null:d, tiingoDate:d,
+        yahooSource:"Yahoo Finance",tiingoSource:"Tiingo EOD"})),
+    };
+  };
+  const save = q => db.prepare("INSERT INTO eod_checks VALUES(?,?,?,?)")
+    .run(d,q.slot,ts(q.checked_at),JSON.stringify(q));
+  const a = evidence(1,"2026-12-28T22:33:35.000Z");
+  save(a);
+  assert.equal((await read("2026-12-28T22:48Z")).state,"verified");
+  const b = evidence(2,"2026-12-29T01:01:34.000Z");
+  save(b);
+  const now = "2026-12-29T01:18Z";
+  const result = await read(now), ledger = await api.verifyLedger(env.DB);
+  assert.equal(result.earlier_check?.checked_at,a.checked_at);
+  assert.equal(result.state,"single");
+  assert.equal(ledger.latestGoverning.crossCheckStatus,"1-feed-degraded");
+  assert.equal(ledger.verified,true);
+  for(const mutate of [
+    x=>x.pending.push("SPY"),x=>x.divergent.push("XLY"),
+    x=>x.tiingoPrints.SPY.adjClose=101,x=>x.tiingoPrints.HYG.start_adj=99,
+    x=>x.checks[1].tiingoDate=day,x=>x.checks[11].day=day,
+    x=>x.tiingoPrints.LQD.observed_at=a.checked_at,
+  ]){
+    const bad = structuredClone(b);
+    mutate(bad);
+    db.prepare("UPDATE eod_checks SET payload=? WHERE day=? AND slot=2").run(JSON.stringify(bad),d);
+    assert.equal((await read(now)).earlier_check,undefined);
+  }
+  assert.deepEqual(await api.verifyLedger(env.DB),ledger);
 });

@@ -1,3 +1,4 @@
+import {etfModule} from "../scripts/etf-module.mjs";
 import { prepareBaseline } from "../baseline.mjs";
 import { adapter } from "../sqlite.mjs";
 
@@ -39,7 +40,7 @@ const api = Function(
     "curve-rules",
     "curve",
     "history",
-    "reconcile",
+    "reconcile", "eod-provider", "eod-continuity",
     "operations",
     "integrity",
     "audit",
@@ -52,7 +53,7 @@ const api = Function(
     "stress",
     "service",
   ]
-    .map((k) => read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))
+    .map((k) => k==="reconcile" ? etfModule(read("worker/reconcile.js")) : read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))
     .join("\n")
     .split("export default")[0] +
     ";return {hedgePeriod,hedgeRidge,hedgeFit,hedgeErrors,hedgeCSV,hedgeTail,hedgeOutcome,hedgeFreeze,hedgeTape,hedgeReference,hedgePanelSource,hedgePriceSource,runHedgeResearch,matureHedges,hedgeAppend,uupEvidence,priorYield,growthWindow,etfPanel67,liquidityReading,completeCoinBars,visibleLiquidity,coinSeries,smallPanel,metalPanel,goldAverage67,matureForecasts,forecastRows,macroYahoo,writeIntelligenceShadow,captureIntelligence,intelligenceFeeds,realYieldObservation,packObservations,slopeReading,slopeResult,slopeFredRows,slopeRates,curveEnvelope,curveResult,curveState,curveCross,curveReading,curveCboeRows,curveYahooRows,triangleResult,triangleWindows,trianglePearson,triangleState,triangleReading,growthReading,growthQuad,growthAt,ageGrowth,decisionLine,exchangeClock,assessReading,displayBundle,sideFaults,thresholdDispute,orderedNotices,readStressBook,refreshStress,stressWindow,archivedFile,publishReplay,dailyState,checkObservation,chartHistory,validateSnapshot,validateComparison,recount,verifyTie,observedPrint,nearTieEvidence,runScheduled,settleLedger,ledgerSlot,rateComparison,sectorDay,sectorResult,fetchSectors,sectorReading,radarHistory,replayRadar,t11,executionText,cycleLabel,fillTime,calculate,decodePrices,model,simulation,changes,clockHealth,target,route,creditCheck,symbols,cycle,et,validRate,ledgerCSV,seedClose,providerFor,checkCalendar,preClose,deliver,saveReading,channels,quotes,marketStatus,decisionsAt,appendCorrection,viewOf,startingDecisions,summary,verifyLedger,confirmPrices,compareLights,sync,readBundle,auditCredit,expose,latest,bookRow}",
@@ -94,6 +95,7 @@ export function setup() {
   db.exec(read("drizzle/0019_evidence.sql"));
   db.exec(read("drizzle/0020_liquidity.sql"));
   db.exec(read("drizzle/0021_hedge_research.sql"));
+  db.exec(read("drizzle/0022_yahoo_eod.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

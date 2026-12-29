@@ -1,3 +1,4 @@
+import {etfModule} from "./scripts/etf-module.mjs";
 import {
   readFileSync as readFile,
   writeFileSync as write,
@@ -154,7 +155,7 @@ const worker = [
   "curve-rules",
   "curve",
   "history",
-  "reconcile",
+  "reconcile", "eod-provider", "eod-continuity",
   "operations",
   "integrity",
   "audit",
@@ -175,7 +176,7 @@ const worker = [
   "disagreement",
   "service",
 ]
-  .map((s) => s==="intelligence"?intelRules:read("worker/" + s + ".js"))
+  .map((s) => s==="reconcile"?etfModule(read("worker/reconcile.js")):s==="intelligence"?intelRules:read("worker/" + s + ".js"))
   .join("\n");
 const shared = read("worker/model.js") + "\n" + read("worker/validation.js") + "\n" + read("worker/quality.js") + "\n" + read("worker/status.js");
 const { startingDecisions, simulation, replayRadar } = Function(
