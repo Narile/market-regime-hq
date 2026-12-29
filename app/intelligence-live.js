@@ -10,6 +10,14 @@ function intelligenceClose(source) {
   const previous = dates[indexByDay.get(source?.day) - 1];
   return previous && source?.lastLocked === previous ? previous : null;
 }
+// Close reports are keyed by their actual NYSE session. During a preview
+// the most recent report is the PRIOR column, not the preview column.
+function datedReports(session, currentReport, precedingReport) {
+  const day = dates[indexByDay.get(session) - 1];
+  const pick = date => [currentReport, precedingReport].find(r =>
+    date && r?.as_of_et === date && validIntelligence(r)) || null;
+  return { current: pick(session), prior: pick(day) };
+}
 // The earlier intelligence capture and the validated current sector grid
 // have different lifetimes. Never let a captured count imply a fresh check.
 function scopedEvidence(report, grid) {
@@ -108,6 +116,9 @@ function showLiveLevels(item) {
   }
   showOverview(activeBrief, current, item, previousIntel, clientView(), {
     prior: priorReading(),
+    // A saved report is dated research. It never replaces grid verification.
+    closed: intelligenceClose(bundle),
+    reports: [latestIntel, previousIntel],
     status: current.status,
     checking: !intelFailed && !item,
     feed: eod?.state,
@@ -138,10 +149,11 @@ async function refreshIntelligence() {
     latestIntel = null;
     intelFailed = true;
   }
+  previousIntel = null;
   paintLiveIntel();
   // The previous session is optional display evidence. Never infer persistence from absence.
   const before = dates[indexByDay.get(latestIntel?.as_of_et) - 1];
-  if (!before || previousIntel?.as_of_et === before) return;
+  if (!before) return;
   try {
     const response = await fetch("/api/intelligence-snapshot?date=" + before, {
       cache: "no-store",

@@ -1281,3 +1281,27 @@
     }
   }
 }
+
+/* Dated comparisons use the existing table rhythm and theme tokens. */
+.hq-shell #reader .close-choice {
+  display:flex; gap:3px; padding:3px; background:var(--bg-page);
+  border:1px solid var(--border-subtle); border-radius:13px; max-width:26rem;
+}
+.hq-shell #reader .close-choice a {
+  flex:1; text-align:center; background:transparent; border-radius:10px;
+  padding:.68rem .32rem; font-weight:600; font-size:.83rem; text-decoration:none;
+  color:var(--text-muted); min-width:0; align-content:center;
+}
+.hq-shell #reader .close-choice a[aria-current] {
+  background:var(--bg-card); color:var(--text-primary); box-shadow:0 1px 4px #0002;
+}
+#reader .close-table summary {cursor:pointer; list-style:none; padding:.52rem 0}
+#reader .close-table summary::-webkit-details-marker {display:none}
+#reader .close-table summary>span:after {content:" ›"; color:var(--text-muted)}
+.hq-shell #reader .close-table .session-cell:last-child {color:var(--text-primary);font-weight:630}
+.hq-shell #reader .close-table .session-cell:first-of-type {color:var(--text-muted);font-weight:480}
+#reader .close-table .session-cell {text-align:right; font-weight:550; color:var(--text-primary); line-height:1.33}
+#reader .close-table .session-cell small {display:block; color:var(--text-muted); font-size:.735rem; font-weight:450}
+#reader .close-table .study-source {padding:1rem; line-height:1.45; background:var(--bg-card); border-radius:12px; font-size:.84rem}
+#reader .close-table .study-source p {margin:.45rem 0; color:var(--text-muted)}
+#reader .close-table .study-source a {display:inline-block; padding:.7rem 0}

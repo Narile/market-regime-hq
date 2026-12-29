@@ -55,6 +55,9 @@ function boardInputs(report, replay) {
     ...(report.stale_sources || []).map((q) => q.id),
   ]);
   for (const [key, cols] of Object.entries({
+    SPY:["trend_diff"], credit:["credit_spread"], HYG:["credit_spread"], LQD:["credit_spread"],
+    VIX:["vix_gap","vix_ratio"], MOVE:["move","move_gap"], VIX3M:["vix_ratio"],
+    TNX:["t65"], "10Y":["t65"], UUP:["usd"], GLD:["gold"], "BTC-USD":["btc"],
     "IWM/SPY": ["iwm_spy"],
     "XLI/XLU": ["xli_xlu"],
     "options.vix3m": ["vix_ratio"],
@@ -98,8 +101,10 @@ function boardInputs(report, replay) {
 
 function signalRows(s, v, item, prior, ctx) {
   const prevDay = dates[indexByDay.get(s.day) - 1];
-  const prev = prior?.as_of_et === prevDay ? prior : null;
-  const close = item?.as_of_et === s.day ? item : null;
+  const pair = !s.replay && typeof datedReports === "function"
+    ? datedReports(s.day, item, prior) : null;
+  const prev = pair ? pair.prior : prior?.as_of_et === prevDay ? prior : null;
+  const close = pair ? pair.current : item?.as_of_et === s.day ? item : null;
   const a = boardInputs(close, s.replay),
     b = boardInputs(prev, s.replay);
   const old = [s.prev, ctx.prior].find((o) => o?.day === prevDay);
@@ -925,4 +930,91 @@ function showObservation(key, dialog) {
   body.prepend(heading);
   body.scrollTop = 0;
   dialog.addEventListener("close", () => heading.remove(), { once: true });
+}
+
+// A presentation-only join. A session is a lookup key, not an array index.
+// Units are the same as signalRows, including the two distinct gold studies.
+const closeStudies = {
+  trend: ["trend_diff", ["SPY"]], count:["count",["SPY"]],
+  score:["score",[]], cycle:["cycle",[]],
+  credit:["credit_spread",["credit","HYG","LQD"],100],
+  sectors:["c06_cnt",["breadth"]], small:["iwm_spy",["IWM/SPY"]],
+  cyclicals:["xli_xlu",["XLI/XLU"]],
+  equityVol:["vix_gap",["options.vix","VIX"]],
+  bondVol:["move_gap",["options.move","MOVE"]],
+  volatilityCurve:["vix_ratio",["options.vix","options.vix3m","VIX","VIX3M"]],
+  rv:["rv20",["rv20"]], percentile:["rv20_pct",["rv20"]],
+  yieldRange:["t65",["yield_range","TNX","10Y"]],
+  slope:["t10y3m",["T10Y3M"],100],
+  real:["real",["DFII10"]], premium:["premium",["THREEFYTP10"]],
+  physical:["inflationGold",["GLD"]], commodities:["commodities",["DBC"]],
+  dollar:["usd",["UUP"]], gold:["gold",["GLD"]], btc:["btc",["BTC-USD"]],
+  spy_ief:["spy_ief",["hedge_triangle"]], spy_gld:["spy_gld",["hedge_triangle"]],
+  ief_gld:["ief_gld",["hedge_triangle"]], weak:["ief_worst",["hedge_triangle"]]
+};
+function savedColumn(day, report, shadow, previous) {
+  const meta = report?.display_evidence;
+  const conflict = report && (report.as_of_et !== day ||
+    (meta != null && (meta.session !== day || meta.version !== "hq-close-1" ||
+        meta.engine !== spec.engineVersion)));
+  const raw = report && !conflict ? boardInputs(report,false) : {};
+  const modeKey = shadow ? "extra_patient_me" : "base_me";
+  const score = meta?.scores?.[modeKey];
+  const reference = typeof savedRows === "function" && bundle
+    ? savedRows().findLast(x=>x.reading_date_et===day && x.mode===modeKey &&
+      x.crossCheckStatus==="verified" && x.entryType!=="GENESIS_HANDOFF") : null;
+  const matching = previous && previous.day===day ? previous : null;
+  raw.count=meta?.inputs?.count ?? matching?.count;
+  raw.score=score?.score ?? reference?.score_secondary ?? matching?.score;
+  raw.cycle=score?.cycle ?? matching?.cal;
+  return (r) => {
+    const [field, ids, scale=1]=closeStudies[r.key];
+    const hit = k => typeof k==="string" && ids.some(id=>id===k || k.startsWith(id+"."));
+    const stale = report?.stale_sources?.find(f=>hit(f.id));
+    const missing = report?.missing_inputs?.some(hit);
+    const macro = report?.macro?.sources?.[r.source];
+    const symbol = {trend:"SPY",count:"SPY",equityVol:"^VIX",bondVol:"^MOVE",yieldRange:"^TNX"}[r.key];
+    const actual = {trend:"spy",count:"spy",equityVol:"vix",bondVol:"move",yieldRange:"y10",slope:"t10y3m"}[r.key];
+    const datesFor = r.key==="credit" ? ["hyg","lqd"] : r.key==="volatilityCurve" ? ["vix","vix3m"] : actual ? [actual] : [];
+    const misdated = datesFor.find(k=>meta?.dates?.[k] && meta.dates[k]!==day);
+    const date = stale?.as_of || macro?.date || (field==="btc" ? raw.coin?.bar_date_utc :
+      meta?.dates?.[misdated || actual]);
+    const previous = date && date < day;
+    const released = r.key==="slope" || !!macro;
+    const validLag = !misdated || (r.key==="slope" &&
+      indexByDay.has(date) && indexByDay.get(day)-indexByDay.get(date)<=2);
+    const observations = r.key==="credit" ? ["HYG","LQD"] : symbol?[symbol]:[];
+    const times = observations.map(k=>meta?.observed?.[k]).filter(Boolean);
+    const rawValue = scaledReading(raw[field],scale);
+    const inconsistent = conflict || (date && date>day) ||
+      (r.key==="sectors" && rawValue!=null && (!Number.isInteger(rawValue) || rawValue<0 || rawValue>9)) ||
+      (r.key==="count" && rawValue!=null && (!Number.isInteger(rawValue) || rawValue<0 || rawValue>126)) ||
+      (r.key==="yieldRange" && rawValue!=null && (rawValue<0 || rawValue>100)) ||
+      (r.key==="credit" && reference && rawValue!=null && Math.abs(reference.credit_spread*100-rawValue)>0.001) ||
+      (score && r.key==="score" && reference && reference.score_secondary!==score.score);
+    const status = inconsistent ? "Conflict" : stale || !validLag ? "Late" :
+      missing || rawValue==null ? "Missing" :
+      r.key==="sectors" ? "Stored" : previous && (released || field==="btc") ? "Last released" : "";
+    return { n: ["Missing","Late","Conflict"].includes(status) ? null : rawValue,
+      state:status, date:date || day, times, at:field==="btc"?raw.coin?.available_at_utc:
+        r.key==="sectors"?report?.sector_capture_utc: null,
+      term:field==="premium" ? meta?.term : null,
+      captured:observations.length ? meta?.captured : null };
+  };
+}
+function priceColumn(row, day, preview) {
+  const n = row.current;
+  const symbol = {trend:"SPY",count:"SPY",equityVol:"^VIX",bondVol:"^MOVE",yieldRange:"^TNX"}[row.key];
+  const obs = bundle?.day===day ? bundle.diagnostics : null;
+  const date = symbol ? obs?.price_dates?.[symbol] : row.observationDate;
+  const delayed = date && date<day;
+  const awaiting = preview && ["sectors","rv","percentile","slope","real","premium","physical","commodities","small","cyclicals","volatilityCurve","dollar","gold","spy_ief","spy_gld","ief_gld","weak"].includes(row.key);
+  const badDate = symbol && date && date!==day;
+  const expired = preview && ["credit","trend","count"].includes(row.key) &&
+    (now()-instant(bundle.as_of)>120);
+  const state = date>day ? "Conflict" : badDate || expired ? "Late" : n==null ?
+    awaiting ? "Awaiting close" : "Missing" : delayed ? "Last released" : "";
+  const times = (row.key==="credit"?["HYG","LQD"]:symbol?[symbol]:[]).map(k=>obs?.observedAt?.[k]).filter(Boolean);
+  return {n:badDate||date>day ? null:n,state,date:date||day,times,
+    at:row.key==="btc"?row.availableAt:null,captured:obs&&(symbol||row.key==="credit")?bundle.as_of:null};
 }

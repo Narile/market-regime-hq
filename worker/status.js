@@ -81,6 +81,8 @@ function decisionLine(
     );
   if (problem === versionMessage) return out("held", versionMessage);
   if (problem) return hold(problem);
+  if (b.hold?.details?.reason === "final_confirmation_missing")
+    return hold("an incomplete final confirmation on "+datedClose(b.hold.day));
   if (b.hold) return hold("a price disagreement on " + datedClose(b.hold.day));
   if (stale || b.offline || b.suspended)
     return hold("a missing or out-of-date server check");

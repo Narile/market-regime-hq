@@ -57,7 +57,31 @@ async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat) {
   return { rows, today, endpoint };
 }
 
+// Only an authenticated verification job receives this capability. A URL,
+// request header or owner reading the dashboard cannot reserve a comparison.
+const verificationRun = Symbol("scheduled closing verification");
+async function publishedCheck(env, now) {
+  const db = env.DB, day = sectorDay(now);
+  if (!env.TIINGO_API_KEY?.trim()) return {day,state:"unconfigured"};
+  const due = ledgerSlot(day, now);
+  const q = await cachedCheck(db,day,Math.max(checkSlot(day,now),due));
+  if (!q) return {day,state:due?"single":"waiting"};
+  if (q.slot < due && day!==initial.day) return {day,state:"single"};
+  // Retain the original failed comparison for closeContinuity. An old
+  // undated or partially validated result cannot turn the badge green.
+  if (q.state==="verified" || q.state==="warning") {
+    try {
+      validateComparison(q,day,now);
+      if (q.slot===2 && !q.yahoo_lineage && !q.yahoo_reuse)
+        return {...q,yahoo_provenance_unknown:true};
+    } catch (err) {
+      return {day,state:"single",slot:q.slot,quarantine:err.invalidPayload?err.message:"ETF evidence"};
+    }
+  }
+  return q;
+}
 async function eodCheck(env, now, ctx) {
+  if (!env[verificationRun]) return publishedCheck(env,now);
   const day = sectorDay(now),
     slot = checkSlot(day, now);
   const db = env.DB,

@@ -80,11 +80,15 @@ async function intelligenceFeeds(
     Promise.resolve()
       .then(fn)
       .catch(() => null);
+  let termReceived;
   const [iwm, spy, ief, secondary, csv, term, GLD, DBC] = await Promise.all([
     ...["IWM", "SPY", "IEF"].map((k) => optional(() => provider.yahoo(k, day))),
     optional(() => provider.check(env.TIINGO_API_KEY, day)),
     optional(() => provider.real(day)),
-    optional(() => provider.term(day)),
+    optional(async () => {
+      try { return await provider.term(day); }
+      finally { termReceived = new Date().toISOString(); }
+    }),
     optional(() => provider.asset("GLD",day)),
     optional(() => provider.asset("DBC",day)),
   ]);
@@ -119,12 +123,15 @@ async function intelligenceFeeds(
       ief_worst_day = 100 * (ief.get(b) / ief.get(a) - 1);
     }
   }
+  const termSeries = macroFred(term,"THREEFYTP10");
   return {
+    termDelivery: {received:termReceived, rows:termSeries.size,
+      result:term==null?"No response":termSeries.size?"Received":"No valid observations"},
     iwm_status,
     iwm_spy,
     ief_worst_day,
     ...realYieldObservation(csv, day),
     goldDistance:goldAverage67(GLD,day),
-    macroInput:macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:macroFred(term,"THREEFYTP10"),GLD,DBC}),
+    macroInput:macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:termSeries,GLD,DBC}),
   };
 }

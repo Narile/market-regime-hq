@@ -194,10 +194,20 @@
           esc(dateLabel(b.s.day)) +
           "</h3>" +
           para(
-            "Prices can change before the close. Market attention uses the last completed session.",
+            (now()-instant(bundle.as_of)>120 ? "Late preview. Over 120 seconds since the snapshot. " : "")+
+            "Prices can change before the close. Market attention uses the last completed session. " +
+            "Snapshot " + prettyTime(bundle.as_of) + ". ETF times are daily bars. Tick freshness is unavailable.",
           )
         : "") +
       side.map((x) => para(x.text)).join("") +
+      (preview && bundle.quality?.vol ? para("Joint volatility signal suspended. Valid inputs remain available in Compare."):"") +
+      (preview && bundle?.diagnostics?.observedAt ?
+        "<details><summary>Source clocks · "+esc(b.s.day)+"</summary>"+
+        ["SPY","HYG","LQD","^VIX","^MOVE","^TNX"].map(symbol=>{
+          const t = bundle.diagnostics.observedAt[symbol];
+          return para(symbol.replace("^","")+" · "+(t ?
+            (symbol==="^TNX" ? "print " : "daily bar ")+t.replace("T"," ").replace(".000Z"," UTC"):"missing"));
+        }).join("")+"</details>" : "") +
       "<h3>Price check" +
       (preview && matching ? " · " + esc(dateLabel(close)) : "") +
       "</h3>" +
@@ -278,9 +288,8 @@
     const title = held
       ? "Decision on hold"
       : preview
-        ? sideText && clientView()
-          ? "Intraday"
-          : "Intraday preview"
+        ? now()-instant(bundle.as_of)>120 ? "Late preview"
+          : sideText && clientView() ? "Intraday" : "Intraday preview"
         : provisional || side.length
           ? "Provisional close"
           : issues.length
@@ -627,6 +636,61 @@
         .join("") +
       "</div>"
     );
+  }
+  function comparePage(b, preview) {
+    const {s, rows, closed, reports=[]}=b;
+    const intraday = !s.settled;
+    const right = preview || !intraday ? s.day : dates[indexByDay.get(s.day)-1];
+    const left = dates[indexByDay.get(right)-1];
+    const pair = datedReports(right,...reports);
+    const saved = day => indexByDay.has(day) && closed && day<=closed;
+    const previous = savedColumn(left,saved(left) ? pair.prior : null,s.shadow,s.prev);
+    const completed = savedColumn(right,saved(right) ? pair.current : null,s.shadow,s.prev);
+    const toggle = intraday ?
+      '<div class="close-choice" aria-label="Comparison period">' +
+      [["","Completed closes"],["/preview","Intraday preview"]].map(([url,name])=>
+        '<a href="#signals/compare'+url+'"'+(preview===!!url?' aria-current="page"':'')+'>'+name+'</a>').join("")+
+      "</div>" : "";
+    const stamp = t => Number.isFinite(Date.parse(t)) ?
+      new Date(t).toISOString().slice(0,19).replace("T"," ")+" UTC" : "";
+    const render = (r,x) =>
+      '<b class="session-cell"'+(x.n!=null?' data-number="'+x.n+'"':'')+'>'+
+      (x.n==null?"":value(r,x.n))+
+      (x.state?'<small>'+esc(x.state)+'</small>':"")+'</b>';
+    const timing = (r, x, d) => {
+      const times = [...new Set(x.times.map(stamp).filter(Boolean))];
+      const info = [
+        x.state || (preview && d===right ? "Provisional" : "Closing study"),
+        x.date && x.date!==d ? "Observation "+x.date:null,
+        times.length ? (r.key==="yieldRange"?"Print ":"Daily bar ")+times.join(", ") : null,
+        stamp(x.at) ? (r.key==="btc"?"Usable ":"Captured ")+stamp(x.at):null,
+        stamp(x.captured) ? "Snapshot "+stamp(x.captured):null,
+        x.term ? "Window end "+(x.term.windowEnd||"missing")+" · baseline "+(x.term.baseline||"missing"):null,
+        x.term?.delivery ? x.term.delivery.result+" · "+stamp(x.term.delivery.received):null,
+        !times.length && x.n!=null && r.key!=="cycle" ? "Source time unavailable" : null,
+      ].filter(Boolean);
+      return '<p><strong>'+esc(dateLabel(d,true))+'</strong> · '+esc(info.join(" · "))+'</p>';
+    };
+    const cells = rows.map(r=>{
+      const a = previous(r);
+      let c = preview || !intraday ? priceColumn(r,right,preview) : completed(r);
+      // A value stored at the close can be inspected during a later grid
+      // interruption. Never promote it to a fresh sector check or alert.
+      if (!preview && !intraday && r.key==="sectors" && c.n==null) c=completed(r);
+      const field = r.key==="small"?" · 63 sessions":"";
+      return '<details data-study="'+r.key+'"><summary class="nav-metric"><span>'+esc(rowName(r))+field+
+        '</span>'+render(r,a)+render(r,c)+'</summary><div class="study-source"><strong>'+
+        esc(r.source+" · "+r.period)+'</strong>'+timing(r,a,left)+timing(r,c,right)+
+        (r.key==="sectors"?'<p>Stored participation is historical only. A fresh count requires all nine sector closes.</p>':"")+
+        (["equityVol","bondVol"].includes(r.key)?'<p>Both volatility inputs must qualify for the joint signal. A daily bar cannot establish tick freshness.</p>':"")+
+        '<a href="#signals/reading/'+r.key+'">'+(intraday?'Open preview detail':'Open reading')+'</a></div></details>';
+    });
+    return heading(preview?"Intraday preview":"Compare closes")+toggle+
+      note(preview?"Provisional readings can change. Daily bars do not establish live quote freshness.":
+        marketName(s)+" · Completed sessions. Stored observations do not confirm a decision.")+
+      '<div class="nav-table close-table" data-column="'+(preview?"preview":"close")+'">'+
+      label("Reading","<i>"+dateLabel(left)+"</i><i>"+dateLabel(right)+"</i>")+
+      cells.join("")+"</div>";
   }
   function group(s, f, rows, id) {
     const d = f.domains.find((d) => d.id === id);
@@ -1153,6 +1217,8 @@
         scene("macroForecasts");
         return top + heading("Macro readings");
       }
+      if (piece === "compare" && !archive)
+        return top + comparePage(b, !s.settled && key === "preview");
       if (piece === "compare")
         return (
           top +

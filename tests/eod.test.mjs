@@ -9,7 +9,7 @@ const first = "2026-12-24T22:30Z",
 const allowed = "SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY".split(" ");
 const path = "/api/eod-cross-check";
 function fixture(t, prices = {}, daily = day) {
-  const { send, env, db } = setup();
+  const { send, env, db, runComparison } = setup();
   const calls = [],
     yahoo = [],
     errors = [];
@@ -74,13 +74,10 @@ function fixture(t, prices = {}, daily = day) {
     globalThis.fetch = original;
     assert.deepEqual(errors, []);
   });
-  async function check(time) {
-    const r = await send(
-      path + "?ticker=FAKE&day=2001-02-02",
-      null,
-      {},
-      ts(time),
-    );
+  async function check(time,publicRead=false) {
+    const r = publicRead
+      ? await send(path,null,{},ts(time))
+      : Response.json(await runComparison(ts(time)));
     assert.equal(r.status, 200);
     const body = await r.text();
     assert(!body.includes(secret));
@@ -227,21 +224,21 @@ test("first trading morning uses only the newer, validated and sealed holiday pr
   db.prepare("INSERT INTO proof465 (day,started,payload) VALUES(?,?,?)")
     .run(day, verifiedAt, JSON.stringify(proof));
   const invalid = /ETF source or session/;
-  assert.match((await check(morning)).quarantine, invalid);
+  assert.match((await check(morning,true)).quarantine, invalid);
   await api.seedClose(env.DB, verifiedAt, env, () => verifiedAt);
   await api.settleLedger(env, verifiedAt, day, proof, () => verifiedAt);
   const head = await api.verifyLedger(env.DB);
   assert.equal(head.verified, true);
   assert.equal(head.latest.checkSlot, 3);
-  assert.deepEqual(await check(morning), proof);
+  assert.deepEqual(await check(morning,true), proof);
   const broken = structuredClone(proof);
   broken.checks[0].tiingoDate = earlier;
   db.prepare("UPDATE proof465 SET payload=?").run(JSON.stringify(broken));
-  assert.match((await check(morning)).quarantine, invalid);
+  assert.match((await check(morning,true)).quarantine, invalid);
   const mismatch = structuredClone(proof);
   mismatch.max_core_bps = mismatch.checks[0].bps = 1;
   db.prepare("UPDATE proof465 SET payload=?").run(JSON.stringify(mismatch));
-  assert.match((await check(morning)).quarantine, invalid);
+  assert.match((await check(morning,true)).quarantine, invalid);
   assert.equal(calls.length, 12);
   assert.deepEqual(await api.verifyLedger(env.DB), head);
   assert.equal((await check("2026-12-28T21:16Z")).state,"waiting");
@@ -328,10 +325,12 @@ test("Legacy null recheck exposes only matching sealed evidence and never upgrad
     .run(d,q.slot,ts(q.checked_at),JSON.stringify(q));
   const a = evidence(1,"2026-12-28T22:33:35.000Z");
   save(a);
+  await api.settleLedger(env,ts("2026-12-28T22:48Z"),d,a);
   assert.equal((await read("2026-12-28T22:48Z")).state,"verified");
   const b = evidence(2,"2026-12-29T01:01:34.000Z");
   save(b);
   const now = "2026-12-29T01:18Z";
+  await api.settleLedger(env,ts(now),d,b);
   const result = await read(now), ledger = await api.verifyLedger(env.DB);
   assert.equal(result.earlier_check?.checked_at,a.checked_at);
   assert.equal(result.state,"single");

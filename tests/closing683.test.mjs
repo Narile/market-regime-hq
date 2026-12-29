@@ -29,7 +29,7 @@ function local(t) {
     ...ctx,
     post: async (now) =>
       (await ctx.send("/api/scheduled/" + name, {}, header, now)).json(),
-    read: async (path, now) => (await ctx.send(path, null, {}, now)).json(),
+    read: async (path, now) => path==="/api/eod-cross-check" ? ctx.runComparison(now) : (await ctx.send(path, null, {}, now)).json(),
   };
 }
 const blank = [null, null],

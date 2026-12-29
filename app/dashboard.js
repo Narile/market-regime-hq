@@ -2103,7 +2103,7 @@ function boot() {
     }
   });
   window.addEventListener("online", () => refresh());
-  let status = "";
+  let status = "", previewLate = false;
   setInterval(() => {
     if (!bundle) return;
     const t = now(),
@@ -2117,6 +2117,13 @@ function boot() {
         sessions.findLastIndex((s) => s[2] + 900 <= t) +
         "|" +
         sessions.findLastIndex((s) => s[1] <= t);
+    if (!bundle.locked && !sim) {
+      const overdue = t-instant(bundle.as_of)>120;
+      if (activeBrief && previewLate!==overdue) {
+        previewLate=overdue;
+        if (overdue) paintLiveIntel();
+      }
+    }
     if (status !== key) {
       render();
       if (status) void refresh();

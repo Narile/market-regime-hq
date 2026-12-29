@@ -137,7 +137,8 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
             : "Model target only · Verify any trades independently";
   const a = held?.details.primary,
     z = held?.details.secondary;
-  const contested = held
+  const absentConfirmation = held?.details?.reason === 'final_confirmation_missing';
+  const contested = held && !absentConfirmation
     ? held.details.dispute?.label === "equity trend"
       ? "trend"
       : a.credit_spread > 0 !== z.credit_spread > 0
@@ -154,7 +155,9 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
         ) * 100
       : null);
   const trusted = b?.vintage?.verified ?? (agree ? day : null);
-  const warning = held
+  const warning = absentConfirmation
+    ? "Final closing verification incomplete · Holding the prior allocation"
+    : held
     ? "Awaiting verified " +
       (contested === "credit" ? "credit" : "equity trend") +
       " close · " +

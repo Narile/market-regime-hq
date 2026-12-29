@@ -48,7 +48,7 @@ test("Atomic month-end comparison survives failed legacy marker, new requests an
  if(url.hostname==='api.tiingo.com'){requests++;return Response.json([{date:day+"T00:00:00Z",adjClose:100,close:100,divCash:0}])}
  return Response.json({chart:{result:[{meta:{symbol},timestamp:[ts(d0),ts(day)],indicators:{quote:[{close:[100,reuse?null:100]}],adjclose:[{adjclose:[100,reuse?null:100]}]}}]}});
  };
- const get=async time=>(await send('/api/eod-cross-check',null,{},time)).json();
+ const get=async time=>api.eodCheck(api.scheduledFixture(env),time);
  const a=await get(first);assert.equal(a.state,'verified');
  db.exec("CREATE TRIGGER fail_marker BEFORE INSERT ON yahoo_eod_reuse BEGIN SELECT RAISE(ABORT,'marker unavailable'); END");
  assert.throws(()=>db.exec("INSERT INTO yahoo_eod_reuse VALUES('x','x','x','[]')"),/marker unavailable/);

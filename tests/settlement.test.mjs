@@ -60,7 +60,7 @@ async function staged() {
   s.diagnostics.tnx_prior = 4.12;
   await api.saveReading(env.DB, first, s, initial, initial);
   env.TIINGO_API_KEY = "offline-test";
-  const run = async (t) => (await send("/api/operations", null, {}, t)).json();
+  const run = ctx.runSettlement;
   const check = async () => api.verifyLedger(env.DB);
   const cache = (q) =>
     db

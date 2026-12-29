@@ -193,3 +193,28 @@ test("21/63-session outcomes append once, preserve missing paths, and never alte
  }
  assert.deepEqual(item(),x);
 });
+test("RSP-only adjustment creates one later event while the original probability and ledger stay frozen",async()=>{
+ const {db,env,read,count,capture,item,session,receipt,now,req}=fixture();
+ await capture();
+ const original=item(), ledger=await api.verifyLedger(env.DB);
+ assert.equal((await read()).b.state,"MATCH");
+ const respond=async url=>{
+   const response=await req(url);
+   if(!url.includes("tiingo") || !url.includes("RSP"))return response;
+   const tape=await response.json();
+   tape.at(-1).adjClose*=1.02;
+   return Response.json(tape);
+ };
+ const later={...receipt,job_name:"correction_verification"};
+ await capture(session,later,now+9000,respond);
+ await capture(session,later,now+9001,respond);
+ assert.equal(count("six_event"),1);
+ const event=db.prepare("SELECT event,evidence FROM six_event").get();
+ assert.equal(event.event,"CORRECTION");
+ const record=JSON.parse(event.evidence).observation;
+ assert.equal(record.gates.b.state,"REVIEW");
+ assert.equal(record.gates.v.state,"MATCH");
+ assert.ok((await read()).subsequent_review);
+ assert.deepEqual(item(),original);
+ assert.deepEqual(await api.verifyLedger(env.DB),ledger);
+});

@@ -209,6 +209,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     const name = p.split("/").at(-1);
     if (!(await signedJob(request, env, name, now)))
       return send({ error: "Job authentication required" }, 403);
+    await enforceClosingEvidence(db, now);
     const result=await runScheduled(env, now, ctx, clock, name);
     if(result.duplicate)return send(result);
     // Isolated side cache. No additional jobs, receipt changes or core writes.
@@ -314,17 +315,13 @@ async function route(request, env, ctx, now, clock = () => now) {
       row = sessions[indexByDay.get(local)];
     if (!row || row[2] - row[1] !== 12600)
       return send({ day: local, half_day: false });
-    return send({ half_day: true, ...(await marketStatus(env, now)) });
+    return send({ half_day: true, ...(await publicOperations(env, now, clock)) });
   }
   if (get && p === "/api/operations")
-    return send(await settlementRun(env, now, ctx, clock));
+    return send(await publicOperations(env, now, clock));
   if (request.method === "GET" && p === "/api/eod-cross-check") {
     try {
-      const check = await eodCheck(env, now, ctx);
-      // Page refresh is a fallback for the two scheduled settlement runs.
-      // A journal outage must never mislabel a successful vendor check.
-      if (ledgerSlot(check.day, now))
-        await settleLedger(env, now, check.day, check, clock).catch(() => {});
+      const check = await publishedCheck(env, now);
       const evidence = await datedLaunchProof(db, check, now);
       const comparison = await closeContinuity(db, evidence, now);
       const notice = await correctionNotice(db,now);
@@ -363,7 +360,12 @@ async function route(request, env, ctx, now, clock = () => now) {
     }
     let b, s;
     try {
-      b = await readBundle(env, now, true, clock);
+      await enforceClosingEvidence(db, now);
+      // Leave month-end staging and both evening leases to scheduled jobs.
+      const session = target(now);
+      b = await readBundle(env, now, !(session.locked && isME(session.day)), clock);
+      if (b.hold?.details?.reason==="final_confirmation_missing")
+        b.hold.message="Final closing verification incomplete · Hold prior allocation";
       s = assessReading(expose(b, mode, now), now);
     } catch (error) {
       if (!error.invalidPayload) throw error;

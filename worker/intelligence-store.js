@@ -88,7 +88,7 @@ async function captureIntelligence(
   const s = snap.inputs,
     r = dailyState(s).results.base_me,
     m = triangle?.metrics;
-  const { macroInput, goldDistance, ...feeds } = await getFeeds(env, day).catch(() => ({
+  const { macroInput, goldDistance, termDelivery, ...feeds } = await getFeeds(env, day).catch(() => ({
     iwm_status: "unavailable",
     iwm_spy: null,
     ief_worst_day: null,
@@ -167,6 +167,7 @@ async function captureIntelligence(
     vix3m: observations[2]?.vix_curve_radar?.as_of_live,
   };
   record.asOf = JSON.parse(JSON.stringify(record.asOf));
+  if (termDelivery) record.termDelivery = termDelivery;
   record.endpoints = macroInput?.endpoints ?? null;
   record.context67 = {
     gold:goldDistance??null,usd:growth?.metrics.usd_up??null,
@@ -210,6 +211,48 @@ async function captureIntelligence(
   await writeIntelligenceShadow(db, persisted, now);
   return persisted;
 }
+// Attach display metadata to a read, never mutate the archived study.
+async function evidenceClocks(db, row, revision) {
+  const day = row.day;
+  const detail = {
+    version: "hq-close-1", engine: spec.engineVersion, session: day,
+    revision: revision ?? null, dates: row.asOf || {},
+    captured: null, observed: {}, inputs: {}, scores: {},
+    term: { windowEnd:row.endpoints?.[1]?.as_of ?? null,
+      baseline:row.endpoints?.[1]?.baseline ?? null,
+      delivery:row.termDelivery ?? null }
+  };
+  // Only use the exact signed journal revision that produced this study.
+  // Archived seed rows have no tick metadata. Never synthesize a quote time.
+  // Seed and post-launch rows retain separate vintages. Static launch
+  // history has a known snapshot time but no individual tick timestamps.
+  const scoresOf = snap => {
+    const r=dailyState(snap.inputs).results;
+    return Object.fromEntries(modes.map(k=>[k,{score:r[k].score,cycle:r[k].calPts}]));
+  };
+  if (day===initial.day) return {...detail, captured:initial.as_of,
+    inputs:{count:initial.inputs.epPassCount}, scores:scoresOf(initial)};
+  if (!Number.isSafeInteger(revision) || day < initial.day) return detail;
+  try {
+    const raw = await db.prepare(
+      "SELECT b.snapshot, j.payload FROM journal465 j JOIN book45 b ON b.row_id=j.core_id WHERE j.audit_id=? AND b.reading_date_et=?"
+    ).bind(revision,day).first();
+    if (!raw) return detail;
+    const snap = JSON.parse(raw.snapshot), record = JSON.parse(raw.payload);
+    if (record.reading_date_et !== day || record.crossCheckStatus !== "verified" ||
+        !snap.locked || snap.day !== day || snap.inputs.day !== day) return detail;
+    checkObservation(snap);
+    const v = snap.diagnostics, selected = {};
+    for(const name of ["SPY","HYG","LQD","^VIX","^MOVE","^TNX"]) {
+      const at = v.observedAt?.[name] ?? (name==="^TNX"?v.tnx_at:null);
+      if (v.price_dates[name]===day && at?.slice(0,10)===day && instant(at)<=instant(snap.as_of))
+        selected[name]=at;
+    }
+    const scores = scoresOf(snap);
+    return {...detail,captured:snap.as_of,observed:selected,scores,
+      inputs:{count:snap.inputs.epPassCount}};
+  } catch { return detail; }
+}
 async function intelligenceRead(db, date) {
   if (
     date !== null &&
@@ -218,18 +261,19 @@ async function intelligenceRead(db, date) {
       new Date(date).toISOString().slice(0, 10) !== date)
   )
     return send({ error: "Invalid close date" }, 400);
-  let row;
+  let row, revision;
   if (date && date < initial.day) {
     const rows = await archivedIntelligence();
     row = rows.findLast((r) => r.day <= date);
   } else {
     const last = await db
       .prepare(
-        "SELECT record FROM intelligence_daily WHERE day<=? ORDER BY day DESC LIMIT 1",
+        "SELECT record,revision FROM intelligence_daily WHERE day<=? ORDER BY day DESC LIMIT 1",
       )
       .bind(date ?? "9999-12-31")
       .first();
     row = last ? JSON.parse(last.record) : intelSeed.latest;
+    revision = last?.revision;
   }
   if (!row) return send({ error: "No historical reading" }, 404);
   const result = intelligenceSnapshot(row, intelEvidence);
@@ -246,6 +290,7 @@ async function intelligenceRead(db, date) {
     ...result,
     // Display-only observations from the exact dated row already in use.
     // Missing fields stay null. Never reprice the archive or score them again.
+    display_evidence: await evidenceClocks(db,row,revision),
     sector_capture_utc: row.sectorCapturedAt ?? null,
     display_coin: row.context67?.coin ?? null,
     display_inputs: {

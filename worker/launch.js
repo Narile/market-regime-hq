@@ -270,6 +270,45 @@ async function verifyObservation(env, snap, now, review = false) {
   await recordTie(env.DB, snap, q, now);
 }
 
+// Once the final dispatch window has closed, an absent job is an outage,
+// never an approval. Persist the existing suspension exactly once before
+// any T+1 decision is read. No edits to prices, sealed rows or model weights.
+async function enforceClosingEvidence(db, now) {
+  const day = lastME(now);
+  if (!day || day <= initial.day || (day===et(now).day &&
+      eodClock.format(new Date(now*1000)) < "21:30")) return;
+  const row = await db.prepare(
+    "SELECT snapshot FROM book45 WHERE reading_date_et=? AND mode='base_me' AND decision=1 AND NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=?) ORDER BY row_id DESC LIMIT 1"
+  ).bind(day,day).first();
+  if (!row) return;
+  const proof = (await correctionDetails(db,now)).find(x=>x.market_date===day);
+  if (proof?.reconciled && proof.decision_status==="verified" &&
+      proof.coverage?.length===12 && !proof.yahoo_unresolved?.length) return;
+  const snap=JSON.parse(row.snapshot), primary=reviewDecision(snap,{},now).original;
+  const details={reason:"final_confirmation_missing",primary,secondary:primary,
+    decision_review:{status:"incomplete",original:primary,yahoo:null,tiingo:null,
+      recorded_at:stamp(now),changed:[],priceIssues:[],checked_at:null,missing:[proof?.phase || "Final confirmation absent"]}};
+  // Same compact comparison convention as recordTie. Both missing vendor
+  // observations stay null. Never manufacture a dispute or mark it reviewed.
+  await db.prepare("INSERT OR IGNORE INTO discrepancies46(day,detected,details) VALUES(?,?,?)")
+    .bind(day,now,JSON.stringify(details)).run();
+}
+async function publicOperations(env, now, clock) {
+  const db=env.DB;
+  await enforceClosingEvidence(db,now);
+  const b=await readBundle(env,now,false,clock);
+  const q=await publishedCheck(env,now);
+  const ledger=await db.prepare("SELECT COUNT(*) AS rows,MAX(reading_date_et) AS last FROM book45").first();
+  const recent=await db.prepare("SELECT token FROM notices43 ORDER BY id DESC LIMIT 1").first();
+  const pending=await db.prepare("SELECT COUNT(*) AS n FROM dispatch43 JOIN notices43 ON notice=id WHERE stamp>? AND state!='sent'").bind(now-3600).first();
+  return {version:VERSION,day:b.day,locked:b.locked,serverTime:stamp(now),
+    session:target(now).day,score:b.daily.results.base_me.score,ledger,
+    refreshing:b.refreshing,fault:b.hold?.message||b.issues.join(" · ")||null,
+    stale:expose(b,"base_me",now).stale,lastAlert:recent?.token||null,pending:pending.n,channels:channels(env),
+    etfCheck:{state:q.state,slot:q.slot,checkedAt:q.checked_at,day:q.day},
+    audit:await verifyLedger(db),settlement:"scheduled"};
+}
+
 // An owner-linked job signs its own ET date and fixed job name. The request
 // cannot supply prices, outcomes, dates, counters or fabricated historical runs.
 const scheduledJobs = {
@@ -567,7 +606,8 @@ async function performScheduled(env, now, ctx, clock, name, commitCorrection) {
     )
       receipt.status = "outside_window";
     else {
-      result = await settlementRun(env, now, ctx, clock);
+      const authority = verification ? {...env,[verificationRun]:name} : env;
+      result = await settlementRun(authority, now, ctx, clock);
       const report = await verifyLedger(env.DB);
       const locked =
         result.locked && result.day === local && result.ledger.last === local;

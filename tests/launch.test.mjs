@@ -589,9 +589,7 @@ test("Fresh Yahoo and Tiingo independently trigger review on every crossed decis
         },
       });
     };
-    const eod = await (
-      await send("/api/eod-cross-check", null, {}, second - 600)
-    ).json();
+    const eod = await api.eodCheck(api.scheduledFixture(env),second-600);
     const job = "correction_verification",
       key = "fake";
     const header = {
@@ -853,4 +851,67 @@ test("Fresh evidence is mandatory even when the allocation total is unchanged", 
     );
     db.close();
   }
+});
+
+test("Dashboard and operations GETs cannot claim either verification slot, even during a staged month-end",async t=>{
+ const {db,env,send,pending}=await staged();
+ const old=global.fetch;let calls=0;
+ global.fetch=async()=>{calls++;throw Error("unplanned network")};
+ t.after(async()=>{await Promise.allSettled(pending);global.fetch=old;db.close()});
+ const stagedBefore=db.prepare("SELECT * FROM staged465").all();
+ for(const when of [first-900,first,second-900,second]){
+   for (const p of ["/api/eod-cross-check?slot=2","/api/operations","/api/regime-snapshot"]) {
+     const result=await send(p,null,{"X-HQ-Run":"forged"},when);
+     assert.equal(result.status,200,p);
+     const status=await result.json();
+     if(p.includes("eod-cross-check"))assert.notEqual(status.state,"verified");
+   }
+ }
+ assert.deepEqual(db.prepare("SELECT * FROM staged465").all(),stagedBefore);
+ for (const table of ["eod_checks","receipts465","correction_delivery"])
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM "+table).get().n,0,table);
+ assert.equal(calls,0);
+});
+test("Operational cutoff holds both models on missing, interrupted, late or partial evidence. A completed correction remains eligible",async t=>{
+ const old=global.fetch;global.fetch=async()=>{throw Error("offline")};
+ t.after(()=>{global.fetch=old});
+ for (const variant of ["absent","interrupted","outside","unsealed","sector","verified"]){
+  const {db,env,send,load,cache,pending}=await staged();
+  const initialCheck=cache(1);
+  await load(first);
+  await api.settleLedger(env,first,day,initialCheck);
+  const name="correction_verification",key="offline";
+  env.HQ_SCHEDULE_IDS=JSON.stringify({[name]:key});
+  const headers={"X-HQ-Run":createHmac("sha256",key).update(name+"|"+day).digest("hex")};
+  const go=async time=>(await send("/api/scheduled/"+name,{},headers,time)).json();
+  if(variant==="outside")assert.equal((await go(second-20)).receipt.status,"outside_window");
+  if(variant==="interrupted")db.prepare("INSERT INTO correction_delivery(market_date,claimed_at) VALUES(?,?)").run(day,stamp(second));
+  if(["verified","sector","unsealed"].includes(variant)){
+    const q=cache(2);
+    if(variant==="sector"){
+      q.state="single"; q.missing=["XLB"];
+      Object.assign(q.checks.find(x=>x.symbol==="XLB"),{yahooDate:null,bps:null});
+      db.prepare("UPDATE eod_checks SET payload=? WHERE day=? AND slot=2").run(JSON.stringify(q),day);
+    }
+    if(variant!=="unsealed"){
+      const r=await go(second);
+      assert.equal(r.receipt.status==="verified",variant==="verified",JSON.stringify(r.receipt));
+    }
+  }
+  await Promise.allSettled(pending);
+  const prior=await api.verifyLedger(env.DB);
+  const fill=ts("2027-01-04T21:00Z"), cutoff=ts("2027-01-01T02:30Z");
+  await api.enforceClosingEvidence(env.DB,cutoff-1);
+  if(variant!=="sector")assert((await api.decisionsAt(env.DB,cutoff-1)).base_me.pending);
+  await api.enforceClosingEvidence(env.DB,cutoff);
+  await api.enforceClosingEvidence(env.DB,fill);
+  const confirmed=await api.decisionsAt(env.DB,fill);
+  const response=await snapshot(send,cutoff+1);
+  assert.equal(response.hold?.details?.reason,variant==="verified"?undefined:"final_confirmation_missing",variant);
+  assert.equal(confirmed.base_me.share_in_force_pct,variant==="verified"?50:0,variant);
+  if(variant!=="verified")assert.equal(confirmed.extra_patient_me.decision_date_et,"2026-11-30");
+  assert.deepEqual(await api.verifyLedger(env.DB),prior);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM discrepancies46 WHERE reviewed IS NULL").get().n,variant==="verified"?0:1);
+  db.close();
+ }
 });

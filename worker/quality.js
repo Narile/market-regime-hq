@@ -44,6 +44,18 @@ function assessReading(b, now, previous = null) {
     "missing daily reading",
   );
   const faults = sideFaults(i, b.diagnostics, b.staleSeries);
+  // Assess each leg against its own level, observation clock and 756-print
+  // mean. A valid leg can be inspected even when the joint rule is on hold.
+  for (const name of ["VIX","MOVE"]) {
+    const key = name.toLowerCase();
+    if (faults.includes(name)) continue;
+    const gap = i[key] - i[key+"MA"];
+    const at = b.diagnostics?.observedAt?.["^"+name];
+    if ((at && instant(at) > instant(b.as_of)) ||
+        [b.result,...Object.values(b.daily.results)].some(r =>
+          !Number.isFinite(r?.[key+"_gap"]) || Math.abs(r[key+"_gap"]-gap)>1e-8))
+      faults.push(name);
+  }
   const scope = {
     faults,
     rate: faults.includes("10Y"),
@@ -165,16 +177,17 @@ function displayBundle(b, eod) {
   const inputs = { ...b.inputs },
     results = {};
   if (q.rate) inputs.y10 = inputs.t65 = null;
-  if (q.vol) inputs.vix = inputs.move = inputs.vixMA = inputs.moveMA = null;
+  if (q.faults.includes("VIX")) inputs.vix = inputs.vixMA = null;
+  if (q.faults.includes("MOVE")) inputs.move = inputs.moveMA = null;
   for (const m of modes) {
     const r = { ...b.daily.results[m] };
     if (q.scores.has(m)) r.score = null;
     if (q.rate) r.ratePts = r.t65_gate = r.t11_tailwind = null;
     if (q.vol)
       Object.assign(r, {
-        move_status: "MOVE MISSING",
-        move_gap: null,
-        vix_gap: null,
+        move_status: q.faults.includes("MOVE") ? "MOVE MISSING" : "VIX MISSING",
+        move_gap: q.faults.includes("MOVE") ? null : r.move_gap,
+        vix_gap: q.faults.includes("VIX") ? null : r.vix_gap,
         t11_tailwind: null,
       });
     results[m] = r;
