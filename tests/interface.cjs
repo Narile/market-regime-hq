@@ -1171,14 +1171,13 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("sync");
     assert.match(text("decisionLine"), /The lock is late/);
     if(width===390||width===1440){
-      const {initial, datedReading, ts} = await import("./helpers.mjs");
-      const isolated=setup().env;
-      await api.seedClose(isolated.DB,ts("2026-12-26T19:00Z"));
-      const t=ts("2026-12-31T21:15Z");
-      const s=datedReading("2026-12-31");
-      await api.saveReading(isolated.DB,t,s,initial,initial);
+      const { ts } = await import("./helpers.mjs");
+      const { stage } = await import("./settled-fixture.mjs");
+      const h = await stage();
+      const isolated=h.env;
+      await h.settle();
       for(const [stamp,expected,share] of [
-        ["2026-12-31T21:16Z",/Shift for Jan 4, 2027/,"0%"],
+        ["2027-01-01T01:16Z",/Shift for Jan 4, 2027/,"0%"],
         ["2027-01-04T20:46Z",/Shift for Jan 4, 2027.*3:45–3:55/,"0%"],
         ["2027-01-04T21:05Z",/New target in force since today/,"50%"],
       ]){
