@@ -60,10 +60,10 @@
   const external = (path) =>
     path +
     "?" +
-    new URLSearchParams({
+    keepTodayView(new URLSearchParams({
       mode: root.dataset.viewMode,
       theme: root.dataset.theme || "original",
-    });
+    }));
   const act = (key, name, sub = "", tone = "") =>
     '<button class="nav-item ' +
     tone +
@@ -439,6 +439,103 @@
         chevron,
       "nav-driver",
     );
+  // The summary renderer reads immutable, validated facts. Preserve the
+  // native position record, verification sheet, and guarded deep links.
+  function todayPanel(b) {
+    const {s,f,today:t}=b;
+    const risk=t.family==="blocked", plain=t.plain;
+    const pos=(name,value)=>'<div><dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd></div>';
+    const goTo=(id,path,text)=>'<a id="brief-'+id+'" href="#'+path+'">'+esc(text)+chevron+'</a>';
+    const paragraph=x=>x?'<p>'+esc(x)+'</p>':"";
+    const row=(id,title,answer,body,attention=false)=>
+      '<details data-question="'+id+'"><summary id="brief-'+id+'"'+(attention?' class="attention"':'')+'>'+
+      '<span><b>'+title+'</b><span>'+esc(answer)+'</span></span><i aria-hidden="true"></i></summary>'+
+      '<div class="brief-body">'+body+'</div></details>';
+    const exception=sideGaps(b).map(x=>x.text).concat(gaps(b));
+    const verified= t.first ? "Matched at "+t.first+". Recheck incomplete at "+t.timeOfCheck+".":
+      t.timeOfCheck ? "Price check at "+t.timeOfCheck+"." : "No matched price check time.";
+    const concern=t.critical?'<a class="brief-critical" href="#signals/attention" id="brief-alert">'+
+      ovIcon("alert",18)+'<span>'+esc(t.context)+' · 0% allocation weight.'+
+      (t.partial?" Missing evidence can understate risk.":"")+'</span>'+chevron+'</a>':"";
+    const priceCheck='<button type="button" data-tool="eodStatus" id="brief-prices">Review price checks'+chevron+'</button>';
+    const core=t.blocked?paragraph("The underlying evidence is on hold. No conditional allocation is available."):
+      paragraph(t.marginDetail+" · "+t.dollar+".")+paragraph(t.trend+". "+t.credit+".")+
+      paragraph("Trend and credit each carry 50% of the model decision.");
+    const margin=t.closeCall?'<strong class="brief-margin">'+esc((t.family==="fragile"?"":"Current projection · ")+t.closeCall)+'.</strong>':"";
+    const liveRisks=f.risks.filter(x=>!["credit","trend"].includes(x.metric));
+    const moves=liveRisks.map(x=>'<li>'+esc(x.change+" · "+x.text)+'</li>').join("");
+    const attentionChange=liveRisks.find(x=>x.metric);
+    const changeSummary=t.changes+(attentionChange && !t.blocked && t.family!=="changed" &&
+      !t.changes.includes("unavailable") ? " · "+attentionChange.text : "");
+    return '<section class="brief-today" data-family="'+t.family+'" data-mirror="'+t.mirror+'" data-age="'+!!t.ageNote+'" data-frame="'+
+      [plain?"client":"quant",t.mode,t.session].join("-")+'" aria-label="Today">'+
+      '<header><div><h2 tabindex="-1">Today</h2><button type="button" id="brief-sync" data-tool="sync" aria-label="Refresh reading">'+
+      esc(t.day+" · "+t.time)+ovIcon("shift",17)+'</button></div>'+
+      '<p>Month-End model · '+esc(t.stamp)+'</p></header>'+
+      '<div class="brief-grid"><div class="brief-overview">'+
+      '<a href="#today/position" id="brief-position" class="brief-card">'+
+      '<span class="brief-kicker">'+ovIcon(risk?"stop":t.family==="fragile"?"alert":t.family==="changed"?"shift":"check",17)+esc(t.lead)+'</span>'+
+      '<h3>'+esc(t.title)+margin+'</h3>'+paragraph(t.detail)+paragraph(t.activationWindow)+
+      paragraph(t.ageNote && (plain?"Reading delayed · Last observation "+t.day:t.ageNote.replace("· 0h since capture","· Under an hour since capture")))+
+      '<dl>'+pos(risk && t.active!=="Unavailable"?"Last verified · "+t.decided:"In force",t.active)+
+      pos("Confirmed pending",t.pending)+pos("Conditional · "+t.review,t.projection)+'</dl>'+
+      '<span class="brief-record">Position record'+chevron+'</span></a>'+
+      concern+
+      (risk?'<div class="brief-recovery">'+(t.invalid?goTo("native","today/position","Inspect the native decision"):"")+
+        '<button id="brief-recheck" type="button" data-tool="eodStatus">Check the hold'+chevron+'</button></div>':"")+
+      '</div><div class="brief-questions">'+
+      row("trust","Can I trust this reading?",t.trust,
+        paragraph("Input snapshot · "+t.received+". "+(t.phase==="preview"?"Daily bars cannot establish tick freshness.":""))+
+        paragraph(t.clock+" · "+verified)+paragraph(t.notice)+exception.map(paragraph).join("")+
+        paragraph("A ledger seal verifies a stored record. It cannot verify a later price.")+priceCheck+
+        (!plain?goTo("checks","more/verification","Verification history"):""), t.exception || risk)+
+      row("why","Why this projection?",t.driverSummary,core+
+        paragraph("Decision · "+t.decided+". The model target does not establish a trade or actual holdings.")+
+        goTo("trend","signals/reading/trend",plain?"Stock trend":"Equity trend")+
+        goTo("credit","signals/reading/credit",plain?"Credit health":"Credit spread")+
+        goTo("position-detail","today/position","Position and decision dates"))+
+      row("limits","What would change it?",t.condition,
+        (!risk?paragraph(t.marginDetail+". "+t.credit+"."):"")+
+        paragraph("Trend passes when SPY closes at or above its 200-session average, including the current close. That average moves with prices.")+
+        paragraph("Credit passes only when its 63-session adjusted spread is above zero. A margin does not forecast a crossing.")+
+        (!plain?goTo("workbench","today/workbench","Decision workbench"):""))+
+      row("changes","What changed?",changeSummary,paragraph(t.changeDetail)+
+        (moves?"<ul>"+moves+"</ul>":"")+goTo("compare","signals/compare","Compare closes")+
+        goTo("developments","signals/developments","All developments"))+
+      row("context","What else matters?",t.context+" · 0% allocation weight",
+        paragraph(t.partial?"Coverage is incomplete. The reading may understate risk.":"")+
+        paragraph("Shared inputs can move several measures together. They do not provide independent confirmation.")+
+        goTo("attention","signals/attention","Market attention")+
+        goTo("groups","signals","Seven signal groups")+goTo("overlap","signals/domains","Shared inputs")+
+        (plain?"":goTo("board","signals/board","All 25 readings")+goTo("research","research","Research tools")),t.critical)+
+      '</div></div></section>';
+  }
+  const briefStates=new Map();
+  const briefAnnouncement=document.createElement("div");
+  briefAnnouncement.className="brief-announcement";
+  briefAnnouncement.setAttribute("role","status");
+  briefAnnouncement.setAttribute("aria-atomic","true");
+  shell.after(briefAnnouncement);
+  function rememberBrief(){
+    const frame=shell.querySelector("[data-frame]");
+    if (!frame) return;
+    const ids=Array.from(frame.querySelectorAll("details[open]"),d=>d.dataset.question);
+    briefStates.set(frame.dataset.frame,ids);
+    try {sessionStorage.setItem("hq-brief-"+frame.dataset.frame, JSON.stringify(ids));} catch {}
+  }
+  function restoreBrief(b){
+    const frame=shell.querySelector("[data-frame]");
+    if (!frame) {briefAnnouncement.textContent="";return;}
+    const id=frame.dataset.frame;
+    let ids=briefStates.get(id);
+    if(!ids) try {ids=JSON.parse(sessionStorage.getItem("hq-brief-"+id));} catch {}
+    if(Array.isArray(ids)) for(const q of frame.querySelectorAll("details")) q.open=ids.includes(q.dataset.question);
+    const t=b.today;
+    const announcement=[t.lead,t.blocked?t.detail:t.stamp,t.closeCall?"Near threshold":"",t.active+(t.blocked?" last verified":" in force"),"Pending "+t.pending,
+      "Conditional "+t.projection,t.driverSummary,t.critical?t.context:"",t.exception?t.trust:""].join(". ");
+    if (announcement!==briefAnnouncement.textContent) briefAnnouncement.textContent=announcement;
+  }
+  shell.addEventListener("toggle",e=>{if(e.target.dataset.question)rememberBrief()},true);
   function today(s, f, rows, compact = false) {
     const position = q(".ov-position"),
       state = q(".ov-state");
@@ -676,7 +773,8 @@
       let c = preview || !intraday ? priceColumn(r,right,preview) : completed(r);
       // A value stored at the close can be inspected during a later grid
       // interruption. Never promote it to a fresh sector check or alert.
-      if (!preview && !intraday && r.key==="sectors" && c.n==null) c=completed(r);
+      if (!preview && !intraday && ((r.key==="sectors" && c.n==null) ||
+        (r.key==="slope" && pair.current?.display_evidence?.dates?.t10y3m))) c=completed(r);
       const field = r.key==="small"?" · 63 sessions":"";
       return '<details data-study="'+r.key+'"><summary class="nav-metric"><span>'+esc(rowName(r))+field+
         '</span>'+render(r,a)+render(r,c)+'</summary><div class="study-source"><strong>'+
@@ -687,7 +785,9 @@
     });
     return heading(preview?"Intraday preview":"Compare closes")+toggle+
       note(preview?"Provisional readings can change. Daily bars do not establish live quote freshness.":
-        marketName(s)+" · Completed sessions. Stored observations do not confirm a decision.")+
+        marketName(s)+" · "+(s.blocked ? "Decision on hold. " :
+          !intraday && !s.agree ? dateLabel(right)+" provisional close · Awaiting verification. " :
+          "Completed sessions. ")+"Stored observations do not confirm a decision.")+
       '<div class="nav-table close-table" data-column="'+(preview?"preview":"close")+'">'+
       label("Reading","<i>"+dateLabel(left)+"</i><i>"+dateLabel(right)+"</i>")+
       cells.join("")+"</div>";
@@ -1013,6 +1113,7 @@
   };
   function save(origin) {
     if (!tab || !currentPath || activeReading || (!archive && sim)) return;
+    rememberBrief();
     const old = recalled(tab);
     const state = {
       tab,
@@ -1375,6 +1476,9 @@
         link("today", "Return to Month-End", "", "nav-text")
       );
     }
+    if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
+      try { return todayPanel(b); } catch { /* Preserve the native overview. */ }
+    }
     return today(s, f, rows);
   }
   // A copied signal URL must identify the comparison if one was selected.
@@ -1541,10 +1645,12 @@
     }
     if (shell._prior !== html) {
       const old = focusKey(document.activeElement);
+      rememberBrief();
       const restoreSix = sixPreserve(shell);
       shell.innerHTML = html;
       shell._prior = html;
       restoreSix();
+      restoreBrief(b);
       if (
         old &&
         (!document.activeElement || document.activeElement === document.body)

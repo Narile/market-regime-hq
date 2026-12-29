@@ -120,6 +120,8 @@ function showLiveLevels(item) {
     closed: intelligenceClose(bundle),
     reports: [latestIntel, previousIntel],
     status: current.status,
+    source: bundle, comparisonCheck: eod, problem: quarantineReason,
+    notice: liveCorrectionNotice, time: now(), hypothetical: !!sim,
     checking: !intelFailed && !item,
     feed: eod?.state,
     savedClose: !!(eod?.earlier_check && bundle.locked),

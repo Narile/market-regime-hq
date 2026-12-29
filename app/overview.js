@@ -1267,7 +1267,12 @@ function showOverview(s, v, item, earlier, plain, ctx) {
   if (!root || !s?.r) return;
   const rows = signalRows(s, v, item, earlier, ctx);
   const f = ovFacts(s, v, item, earlier, plain, { ...ctx, rows });
-  lastBoard = { s, f, rows, item, closed: ctx.closed, reports: ctx.reports };
+  let today = null;
+  if (!s.replay && !s.shadow && typeof todayFlag==="function" && todayFlag()) {
+    try { today=todayFacts(s,f,item,{...ctx,plain}); }
+    catch { today=null; } // Keep the validated native overview on a presentation failure.
+  }
+  lastBoard = { s, f, rows, item, closed: ctx.closed, reports: ctx.reports, today };
   root.hidden = false;
   const dateKey = s.id + "|" + plain;
   const same = root.dataset.closeKey === dateKey;

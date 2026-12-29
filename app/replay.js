@@ -61,6 +61,7 @@ const icons = {
 const tag = (id, value) => ($(id).textContent = value);
 function urlFor(day) {
   const q = new URLSearchParams();
+  keepTodayView(q);
   if (day) q.set("date", day);
   q.set("mode", client() ? "client" : "quant");
   if (day && ep()) q.set("model", "low-turnover");

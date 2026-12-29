@@ -31,6 +31,7 @@
       mode: role,
       theme: stamp.dataset.theme || "original",
     });
+    keepTodayView(q);
     let date;
     try {
       date = JSON.parse(

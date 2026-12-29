@@ -849,6 +849,7 @@ function datedEvidence(id, plain, day = spec.baseline_snapshot_date) {
     date: day,
     evidence: id,
   });
+  keepTodayView(q);
   return "/history?" + q.toString().replaceAll("&", "&amp;");
 }
 function explainGap(id) {

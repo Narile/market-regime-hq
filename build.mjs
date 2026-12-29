@@ -281,7 +281,7 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
-  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/continuity.js")+"\n"+read("app/intelligence-live.js") + "\n" +
+  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/continuity.js")+"\n"+read("app/today.js") + "\n" + read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/overview.js") + "\n" + read("app/six.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js") +

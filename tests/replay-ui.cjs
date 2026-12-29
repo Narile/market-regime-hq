@@ -97,7 +97,7 @@ async function run() {
       d.title,
       "Historical Snapshot · " +
         $("asOfDate").value +
-        " · Market Regime HQ · v6.9.3",
+        " · Market Regime HQ · v6.9.4",
     );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
@@ -192,7 +192,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.9.3", "Engine v4.6.5"],
+      ["UI v6.9.4", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");

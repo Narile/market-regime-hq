@@ -1305,3 +1305,101 @@
 #reader .close-table .study-source {padding:1rem; line-height:1.45; background:var(--bg-card); border-radius:12px; font-size:.84rem}
 #reader .close-table .study-source p {margin:.45rem 0; color:var(--text-muted)}
 #reader .close-table .study-source a {display:inline-block; padding:.7rem 0}
+
+/* Scoped opt-in governing briefing. Keep print, History and comparison as-is. */
+.brief-announcement {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media screen {
+  #reader .brief-today {
+    --stamp-size:.8125rem;
+    --answer-size:.875rem;
+    --body-size:1rem;
+    --headline-size:1.25rem;
+    --title-size:1.625rem;
+    --caution:var(--accent-amber);
+    --signal:var(--accent-red);
+    font-size:var(--body-size);
+    color:var(--text-primary);
+    line-height:1.4;
+    font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+    padding-bottom:.7rem;
+  }
+  [data-theme="daylight"] #reader .brief-today {--caution:#934207;--signal:#a81818}
+  [data-theme="ft-paper"] #reader .brief-today {--caution:#83460a;--signal:#8c231f}
+  #reader .brief-today :is(a,button,summary){min-width:44px;min-height:44px;scroll-margin-block:8px;font-family:inherit}
+  #reader .brief-today :focus-visible{outline:2px solid var(--aqua);outline-offset:2px;border-radius:4px}
+  #reader .brief-today header>div,#reader .brief-card dl div {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2rem .65rem}
+  #reader .brief-today header>div {align-items:center;gap:0 .65rem}
+  #reader .brief-today h2 {line-height:1.12;font-size:var(--title-size);font-weight:740;letter-spacing:-.035em;text-transform:none}
+  #reader .brief-today header {margin:.36rem 0 .75rem}
+  #reader .brief-today header p,#reader #brief-sync {font-size:var(--stamp-size);color:var(--text-muted)}
+  #reader #brief-sync svg {color:var(--aqua)}
+  #reader .brief-grid>* {min-width:0}
+  #reader a.brief-card {
+    display:block;
+    border:1px solid color-mix(in srgb,var(--text-muted) 32%,var(--bg-card));
+    border-radius:16px;
+    background:var(--bg-card);
+    min-height:0;
+    padding:1rem 1.1rem .76rem;
+    transition:border-color .15s;
+    color:var(--text-primary);
+  }
+  #reader a.brief-card:hover {border-color:var(--aqua)}
+  #reader .brief-kicker,#reader .brief-record {display:flex;align-items:center;gap:.4rem;font-size:var(--stamp-size);font-weight:670}
+  #reader .brief-kicker {letter-spacing:.055em;text-transform:uppercase;color:var(--text-muted)}
+  #reader [data-family=blocked] .brief-kicker {color:var(--signal)}
+  #reader [data-family=blocked] .brief-card {border-color:var(--signal)}
+  #reader [data-family=fragile] .brief-kicker {color:var(--caution)}
+  #reader .brief-today .brief-card h3 {font-size:var(--headline-size);font-weight:710;color:var(--text-primary);line-height:1.22;letter-spacing:-.02em;text-transform:none;margin:.45rem 0 .36rem}
+  #reader .brief-margin {display:block;font-weight:inherit}
+  #reader .brief-card p,#reader .brief-body {font-size:var(--answer-size);color:var(--text-muted);line-height:1.45}
+  #reader .brief-card dl {padding:.55rem 0 0;margin:.76rem 0 .34rem;border-top:1px solid var(--border-subtle)}
+  #reader .brief-card dl div {padding:.21rem 0}
+  #reader .brief-card dt {color:var(--text-muted);font-size:var(--answer-size);font-weight:490}
+  #reader .brief-card dd {margin:0 0 0 auto;color:var(--text-primary);text-align:right;font-size:var(--body-size);font-weight:640}
+  #reader .brief-card dl div:first-child :is(dt,dd) {color:var(--text-primary);font-weight:740}
+  #reader .brief-record {color:var(--aqua);justify-content:end;gap:.16rem}
+  #reader .brief-today .brief-critical {background:var(--bg-card);border-inline-start:4px solid var(--signal);color:var(--text-primary);border-radius:6px;font-size:var(--answer-size);margin:.7rem 0;padding:.64rem;font-weight:650}
+  #reader .brief-critical svg:first-child {color:var(--signal)}
+  #reader .brief-critical svg:last-child {color:var(--aqua)}
+  #reader .brief-questions {padding:.32rem 0 0}
+  #reader .brief-questions details {background:none;border:0;border-bottom:1px solid var(--border-subtle);border-radius:0;margin:0;padding:0;box-shadow:none}
+  #reader .brief-questions summary {cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:.6rem;list-style:none;padding:.72rem .14rem;font-size:var(--answer-size);line-height:1.4;color:var(--text-muted)}
+  #reader .brief-questions summary::-webkit-details-marker {display:none}
+  #reader .brief-questions summary b {display:block;color:var(--text-primary);font-weight:665;margin-bottom:.1rem}
+  #reader .brief-questions summary.attention {color:var(--caution)}
+  #reader .brief-questions summary i {position:relative;display:block;flex:none;width:18px;height:18px;color:var(--aqua)}
+  #reader .brief-questions summary i::after,#reader .brief-questions summary i::before {content:"";position:absolute;left:2px;top:8px;width:14px;height:2px;background:currentColor}
+  #reader .brief-questions summary i::after {transform:rotate(90deg)}
+  #reader .brief-questions details[open] summary i::after {display:none}
+  #reader .brief-today :is(.brief-body,.brief-recovery) :is(a,button) {color:var(--aqua);font-size:var(--answer-size);font-weight:620;width:100%}
+  #reader .brief-body {padding:.12rem .15rem .6rem}
+  #reader .brief-body p,#reader .brief-body li {margin-bottom:.5rem}
+  #reader .brief-body ul {padding-inline-start:1.25rem;margin:.6rem 0}
+  @media(min-width:860px){
+    #reader .brief-today {max-width:1100px;margin:auto}
+    #reader .brief-today header {margin:1.1rem 0 1.55rem}
+    #reader .brief-grid {display:grid;align-items:start;grid-template-columns:1.02fr 1fr;gap:clamp(1.6rem,4vw,4rem)}
+    #reader a.brief-card {padding:1.5rem 1.6rem 1.2rem}
+    #reader .brief-card dl {margin-top:1.4rem;padding-top:.84rem}
+    #reader .brief-card dl div {padding:.57rem 0}
+    #reader .brief-questions {padding-top:0;border-top:1px solid var(--border-subtle)}
+    #reader .brief-questions summary {padding:.96rem .2rem}
+    #reader .brief-questions summary b {font-size:var(--body-size)}
+  }
+  @media(prefers-reduced-motion:reduce){#reader a.brief-card {transition:none}}
+}
+
+@media screen {
+  /* Only the live governing summary mirrors these messages. Cold start,
+     explicit price disputes, other alerts, fallback and print stay native. */
+  .hq-shell body:not(.briefing):has(#reader .brief-today[data-mirror="reading"]) #overviewAlert[data-priority="verification"],
+  .hq-shell body:not(.briefing):has(#reader .brief-today[data-mirror="shift"]) #overviewAlert[data-priority="verification"],
+  .hq-shell body:not(.briefing):has(#reader .brief-today[data-mirror="shift"]) #decisionLine[data-state="shift"],
+  .hq-shell body:not(.briefing):has(#reader .brief-today[data-mirror="held"]) #overviewAlert[data-priority="0"],
+  .hq-shell body:not(.briefing):has(#reader .brief-today[data-mirror="held"]) #decisionLine[data-state="held"],
+  .hq-shell body:not(.briefing):has(#reader .brief-today[data-age="true"]) #disputeNotice {
+    display: none !important;
+  }
+}

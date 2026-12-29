@@ -63,6 +63,14 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
   };
 }
 
+// Forward only the explicit, read-only Today presentation choice across
+// HQ pages. No cookies, API parameters, or retained prices.
+function keepTodayView(params) {
+  if (new URLSearchParams(location.search).get("today") === "brief")
+    params.set("today", "brief");
+  return params;
+}
+
 // Keep actual link destinations ready for middle-click and long-press menus.
 function syncHqLinks() {
   setHomeLinks();
@@ -76,6 +84,7 @@ function syncHqLinks() {
     const url = new URL(link.href);
     url.searchParams.set("mode", viewMode);
     url.searchParams.set("theme", theme);
+    keepTodayView(url.searchParams);
     link.href = url;
   }
 }
@@ -85,7 +94,7 @@ document.addEventListener("hq-theme-change", syncHqLinks);
 // Explicit destination keeps URL overrides without changing saved preferences.
 function hqHome(){
   const q=new URLSearchParams({mode:document.documentElement.dataset.viewMode,theme:document.documentElement.dataset.theme});
-  return "/?"+q;
+  return "/?"+keepTodayView(q);
 }
 function setHomeLinks(){
   for(const a of document.querySelectorAll("[data-home],#auditHome"))a.href=hqHome();

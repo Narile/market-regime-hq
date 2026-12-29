@@ -149,7 +149,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         );
         assert.equal(await dock.locator("a").count(),view==="quant"?5:4);
         assert.equal(await dock.locator("[aria-current]").count(),1);
-        assert.match(await page.locator(".release").textContent(), /UI v6\.9\.3\s*Engine v4\.6\.5/);
+        assert.match(await page.locator(".release").textContent(), /UI v6\.9\.4\s*Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -333,7 +333,14 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             assert.equal(await curveSheet.locator(".curve-history circle").count(),30);
             // A horizontal SVG line has zero bounding-box height. Inspect its painted stroke.
             assert(await curveSheet.locator(".curve-history svg").isVisible());
-            await curveSheet.locator(".curve-history svg").scrollIntoViewIfNeeded();
+            // Independent evidence can repaint the sheet between layout
+            // and scroll. Reacquire once only for that detached node.
+            const chart = curveSheet.locator(".curve-history svg");
+            try { await chart.scrollIntoViewIfNeeded(); }
+            catch (err) {
+              if (!err.message.includes("not attached to the DOM")) throw err;
+              await chart.scrollIntoViewIfNeeded();
+            }
             await page.waitForFunction(()=>{
               const el=document.querySelector("#dialogBody .curve-history line[stroke-dasharray]");
               if(!el?.isConnected || !el.ownerSVGElement?.checkVisibility())return false;
@@ -598,7 +605,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.9\.3$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.9\.4$/);
           await page.locator("#returnLive").click();
           await page.locator("#reader h2").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");
