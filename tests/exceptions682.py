@@ -32,6 +32,7 @@ for row in data:
         observed=before[1]
         measured=after["premium"][0]
         ok &= exact(measured,rel) and exact(after['expected'][4],rel)
+        ok &= [after["metric"],after["headline"],after["headlineDate"]]==after["headlineOracle"]
         proof=after['headline']+' | Real yield '+str(round(v,6))+' bps | Term premium '+str(round(measured,6))+' bps at '+str(after['premium'][3])
         reproduced=observed==row["observed"]
     elif family=="C":
@@ -53,6 +54,9 @@ for row in data:
       "verdict":"PASS" if ok and reproduced else "FAIL"})
 with open(s/'exceptions.csv','w',encoding="utf-8-sig",newline="") as f:
     w=csv.DictWriter(f,fieldnames=out[0].keys());w.writeheader();w.writerows(out)
+labels=collections.Counter(a[r['replay_date']]['metric'] for r in data if r['case']=='B')
+print('Matched rate headline labels',labels)
+assert labels=={'premium':59,'real':5,'bondVol':3}
 # Rebuild audit populations using the original warning flags and availability gates.
 rows=[x["inputs"] for x in read('seed/intelligence-65.json')['rows']]
 rates=lambda r:(r['move_gap']>=15,r['t65']>80,r['t10y3m']<0)

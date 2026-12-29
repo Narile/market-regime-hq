@@ -84,7 +84,7 @@ function meaning(key) {
     case "gate":
       return (
         "The yield sits " +
-        fmt(s.t65, 1) +
+        boardNumber("yieldRange", s.t65, 1) +
         "% of the way up its recent range. " +
         (r.t65_gate
           ? "One primary signal passes, so the rate warning is active."
@@ -128,7 +128,7 @@ function overviewContent(key, item) {
     score: r.score + " / 100",
     calendar: r.calPts + " / 15",
     move: "VIX " + fmt(s.vix, 1) + " · MOVE " + fmt(s.move, 1),
-    gate: sim ? fmt(s.t65, 1) + "% of range" : fmt(s.y10, 3) + "%",
+    gate: sim ? boardNumber("yieldRange", s.t65, 1) + "% of range" : fmt(s.y10, 3) + "%",
     breadth: breadth?.count == null ? "Unavailable" : breadth.count + " of 9",
   }[key];
   const note =

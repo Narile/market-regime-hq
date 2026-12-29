@@ -258,7 +258,7 @@ function signalRows(s, v, item, prior, ctx) {
       distance =
         gap === 0
           ? "At " + boundary
-          : Math.abs(gap).toFixed(precision) +
+          : boardNumber(key, Math.abs(gap), precision, true) +
             (unit === "%" ? " pp" : unit.startsWith(" /") ? "" : unit) +
             " " +
             (gap < 0 ? "below " : "above ") +
@@ -687,6 +687,22 @@ function signalRows(s, v, item, prior, ctx) {
   );
   return values;
 }
+// Do not round a mark across (or onto) its decision boundary. Show only
+// as many extra digits as needed. The comparisons still use raw inputs.
+function boardNumber(key, value, precision, gap = false) {
+  if (!Number.isFinite(value)) return "—";
+  const boundaries = gap ? [0] : ({
+    equityVol: [5], bondVol: [15], volatilityCurve: [1],
+    percentile: [80,90], real: [10,25], premium: [35], yieldRange: [80],
+    spy_gld: [.15], spy_ief: [.15],
+  })[key] || [0];
+  for (let digits = precision; digits <= 6; digits++) {
+    const printed = value.toFixed(digits);
+    if (!boundaries.some(x => Number(printed) === x && value !== x))
+      return printed.replace(/^-/, "−");
+  }
+  return String(value).replace(/^-/, "−");
+}
 const boardValue = (r, n, delta = false) => {
   if (n == null) return "—";
   const suffix = delta
@@ -699,7 +715,7 @@ const boardValue = (r, n, delta = false) => {
   return (
     (delta
       ? displayGap(n, r.precision)
-      : n.toFixed(r.precision).replace(/^-/, "−")) + suffix
+      : boardNumber(r.key, n, r.precision)) + suffix
   );
 };
 function boardMarkup(s, f, rows) {

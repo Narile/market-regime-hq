@@ -315,7 +315,7 @@ function renderDesk(v) {
           : "10-year yields within normal range"
       : (sim ? "Scenario" : fmt(s.y10, 3) + "%") +
           " · " +
-          fmt(s.t65, 1) +
+          boardNumber("yieldRange", s.t65, 1) +
           "% of range",
   );
   $("move").innerHTML = t11Card(s, r);

@@ -106,6 +106,7 @@
 #levels .sb-state[data-tone="good"] {
   color: var(--green);
 }
+#levels .domain-number time { white-space: nowrap; }
 #levels .domain-number {
   display: block;
   color: var(--muted);
@@ -247,6 +248,10 @@
   }
   #levels .domain-number {
     font-size: 12px;
+  }
+  #domainList .ov-domain[data-transition] .ov-meaning {
+    display: block;
+    grid-column: 2/-1;
   }
   #levels #domainList .ov-domain summary {
     padding-block: 9px;

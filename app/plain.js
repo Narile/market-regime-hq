@@ -30,7 +30,7 @@ function plainDetail(s,k){
     score:["The two main checks set the range of this background reading. Interest rates and calendar patterns help place it within that range, but the reading cannot change the stock target.",
       r.score==null?"Reading unavailable":scoreAttribution(r,true)],
     gate:["A sudden rise in long-term borrowing costs can put pressure on companies. This compares the 10-year U.S. government interest rate with its recent high and low.",
-      "10-year rate "+plainNum(i.y10,3)+" · "+plainNum(i.t65,1)+" of the way from the low to the high over 63 trading days."],
+      "10-year rate "+plainNum(i.y10,3)+" · "+(Number.isFinite(i.t65)?boardNumber("yieldRange",i.t65,1)+"%":"Unavailable")+" of the way from the low to the high over 63 trading days."],
     move:["This compares expected swings in stocks and bonds. A jump in stock market fear while bonds stay relatively calm can suggest the pressure is more isolated.",
       (volatilityPhase(r,true)?volatilityPhase(r,true)+" · ":"")+"Stock nervousness "+plainNum(i.vix,2,"")+" versus average "+plainNum(i.vixMA,2,"")+" · Bond nervousness "+plainNum(i.move,2,"")+" versus average "+plainNum(i.moveMA,2,"")],
     calendar:["Some months and parts of the four-year presidential cycle have behaved differently in the past. These patterns give background information only.",

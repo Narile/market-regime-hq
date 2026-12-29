@@ -196,7 +196,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       headers: { Location: "/history" + url.search },
     });
   if (get && p === "/api/decision-history") return decisionReference(db, now);
-  if (get && p === "/api/receipts") return send(await receipts(db));
+  if (get && p === "/api/receipts") return send(await receipts(db,now));
   if (request.method === "POST" && p.startsWith("/api/scheduled/")) {
     const name = p.split("/").at(-1);
     if (!(await signedJob(request, env, name, now)))
@@ -240,7 +240,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && p === "/files/" && publicFiles[p]) {
     await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
-    const panel = receiptPanel(await receipts(db));
+    const panel = receiptPanel(await receipts(db,now));
     const nonce = crypto.randomUUID();
     return htmlPage(
       publicFiles[p][1]
@@ -318,7 +318,9 @@ async function route(request, env, ctx, now, clock = () => now) {
       if (ledgerSlot(check.day, now))
         await settleLedger(env, now, check.day, check, clock).catch(() => {});
       const evidence = await datedLaunchProof(db, check, now);
-      return send(await closeContinuity(db, evidence, now));
+      const comparison = await closeContinuity(db, evidence, now);
+      const notice = await correctionNotice(db,now);
+      return send(notice ? {...comparison,correction_notice:notice} : comparison);
     } catch {
       return send({ state: "single", day: sectorDay(now) });
     }
@@ -393,6 +395,7 @@ async function route(request, env, ctx, now, clock = () => now) {
         .prepare("SELECT id,body FROM notices43 ORDER BY id DESC LIMIT 40")
         .all();
       return send({
+        correction_notice: await correctionNotice(db,now),
         events: orderedNotices(q.results, b),
         day: b.day,
         watch: visibleWatch(b.daily),

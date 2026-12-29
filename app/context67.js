@@ -1,3 +1,7 @@
+// Keep the sign of observations within a fraction of the display unit.
+const contextPct = (n, d = 2) =>
+  Number.isFinite(n) && n !== 0 && Number(n.toFixed(d)) === 0
+    ? displayGap(n, d) + "%" : pct(n, d);
 let contextReadings = {};
 const etfSample = "17.5y history (2009–2026)";
 const readingNames67 = {
@@ -87,7 +91,7 @@ function researchDetail67(key, r, plain) {
       detail =
         row(
           "Small caps vs. large companies · 63 sessions",
-          pct(m.iwm_spy_63d_pct),
+          contextPct(m.iwm_spy_63d_pct),
         ) +
         row(
           "Month-end" + (r.as_of_month_end ? " · " + r.as_of_month_end : ""),
@@ -103,8 +107,8 @@ function researchDetail67(key, r, plain) {
     if (r)
       detail =
         dollarWarning(r.verification, plain, true) + quadCells67(r, plain) +
-        row("Dollar vs. 126-day average", pct(m.uup_dist_ma126_pct, 3)) +
-        row("Gold vs. 126-day average", pct(m.gld_dist_ma126_pct, 3)) +
+        row("Dollar vs. 126-day average", contextPct(m.uup_dist_ma126_pct, 3)) +
+        row("Gold vs. 126-day average", contextPct(m.gld_dist_ma126_pct, 3)) +
         row(
           "Month-end" + (r.as_of_month_end ? " · " + r.as_of_month_end : ""),
           phase67(r.month_end_quad, plain),
@@ -129,7 +133,7 @@ function researchDetail67(key, r, plain) {
       detail =
         row("Bitcoin close", price67(m.btc_close)) +
         row("200-session average", price67(m.btc_ma200)) +
-        row("Distance", pct(m.btc_dist_ma200_pct)) +
+        row("Distance", contextPct(m.btc_dist_ma200_pct)) +
         row("Bitcoin bar · UTC", r.bar_date_utc) +
         row("Available from · UTC", r.available_at_utc.slice(0, 10)) +
         row("Session bar age", r.lag_calendar_days + " calendar days") +
@@ -196,7 +200,7 @@ function renderSmall67(plain, historical, day) {
       " · " +
       "IWM/SPY" +
       " 63d " +
-      pct(r.metrics.iwm_spy_63d_pct) +
+      contextPct(r.metrics.iwm_spy_63d_pct) +
       " · " +
       (r.halted ? phase67(r.live_state, plain) + " · " : "") +
       "Month-end " +
@@ -232,17 +236,17 @@ function contextCard67(key, plain) {
         '<span class="macro-values"><span>126d</span><span class="macro-leg">' +
         (plain ? "Dollar" : "UUP") +
         " <strong>" +
-        pct(m.uup_dist_ma126_pct, 3) +
+        contextPct(m.uup_dist_ma126_pct, 3) +
         '</strong></span><span class="macro-leg">' +
         (plain ? "Gold" : "GLD") +
         " <strong>" +
-        pct(m.gld_dist_ma126_pct, 3) +
+        contextPct(m.gld_dist_ma126_pct, 3) +
         "</strong></span></span>" +
         quadCells67(r, plain) + dollarWarning(r.verification, plain);
     } else {
       html +=
         '<span class="pulse-distance">' +
-        pct(m.btc_dist_ma200_pct) +
+        contextPct(m.btc_dist_ma200_pct) +
         ' <small>vs. 200-session average</small></span><span class="pulse-pair"><span>Bitcoin<strong>' +
         price67(m.btc_close) +
         "</strong></span><span>200-day average<strong>" +

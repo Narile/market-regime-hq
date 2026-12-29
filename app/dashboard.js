@@ -391,7 +391,7 @@ function render() {
   waitingForClose = !sim && governingLine.waiting;
   warningBar(v);
   if (!sim) {
-    activeBrief = snapshotBrief(v, bundle, eod, instant(bundle.serverTime));
+    activeBrief = snapshotBrief(v, bundle, eod, instant(bundle.serverTime), liveCorrectionNotice);
     v.decision = {...v.decision, pending: activeBrief.pending};
   }
   renderAllocation(v);
@@ -583,6 +583,7 @@ async function api(path, post) {
   }
 }
 const closingSession = () => sessions.findLast((r) => r[2] + 900 <= now())?.[0];
+let liveCorrectionNotice = "";
 let lastValid = null,
   quarantineReason = "",
   liveMode = "base_me";
@@ -606,6 +607,14 @@ async function refresh(manual = false) {
   const [live, comparison, sectors] = await Promise.allSettled(
     ["regime-snapshot", "eod-cross-check", "sector-breadth"].map((p) => api(p)),
   );
+  // Operational text is never part of the verified comparison or its cache.
+  liveCorrectionNotice = "";
+  if (comparison.status === "fulfilled" && comparison.value?.correction_notice !== undefined) {
+    const {correction_notice, ...prices} = comparison.value;
+    comparison.value = prices;
+    liveCorrectionNotice = typeof correction_notice === "string" && correction_notice.length <= 8192
+      ? correction_notice : "Correction log unavailable. Check the automation receipts.";
+  }
   const day = closingSession();
   let candidate,
     verified,
@@ -1589,7 +1598,7 @@ function inspection(key) {
             r.t65_gate ? "ACTIVE" : "CLEAR",
             r.t65_gate ? "amber" : "sky",
           ) +
-          row("Range position", fmt(s.t65, 1) + "%") +
+          row("Range position", boardNumber("yieldRange", s.t65, 1) + "%") +
           (sim
             ? para("Hypothetical range position.")
             : row(
@@ -1817,6 +1826,7 @@ $("alerts").onclick = async () => {
       para(
         "Actual readings only. The pre-close watch runs 30 minutes before the final session close of the month for the Month-End Model.",
       ) +
+      (typeof f.correction_notice === "string" && f.correction_notice ? para(f.correction_notice) : "") +
       row("Delivery", ["In-app", ...f.channels].join(" · ")) +
       (bundle.stale || bundle.suspended
         ? badge("Check feed warnings", "red")

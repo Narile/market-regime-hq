@@ -17,7 +17,7 @@ async function load(dir=process.cwd()){
  const s=snapshotBrief(view);
  const rows=signalRows(s,view,item,previous,{});
  const facts=ovFacts(s,view,item,previous,plain,{rows});
- return {s,item,raw,rows,facts,panels:selectedPanels,view,context:contextReadings};
+ return {s,item,raw,rows,facts,format:boardValue,panels:selectedPanels,view,context:contextReadings};
  };
  window.archive=()=>({dates:dates.filter(x=>x>=replay.first && x<="2026-12-24"),machine});
  function show(request) {`).replace('for (const [key, [render, , reading]] of Object.entries(historicalCards))','if(window.fast)return;for (const [key, [render, , reading]] of Object.entries(historicalCards))');

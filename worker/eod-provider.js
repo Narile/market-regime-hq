@@ -1,29 +1,60 @@
-// The late Yahoo chart sometimes has a null close and adjclose for a session
-// it reported in full several hours earlier. Keep the actual pair of daily
-// bars together: the previous adjustment factor matters on ex-dividend dates.
-// This adapter is scoped to the ETF comparison, never the primary lock.
-async function repeatYahooBar(symbol, day, priorDay) {
-  // Bounded query on the other Yahoo host. Only an explicit null pair
-  // permits reusing a confirmed observation. A lagging date does not.
-  const from = sessions[indexByDay.get(priorDay)][1] - 3600;
-  const until = sessions[indexByDay.get(day)][2] + 3600;
-  const response = await fetchVendor(
-    "https://query2.finance.yahoo.com/v8/finance/chart/" +
-      symbol +
-      "?period1=" +
-      from +
+// Capture raw ETF evidence *before* the primary decoder discards partial bars.
+// Only the two relevant dates and price fields are kept. Never persist URLs,
+// request headers, arbitrary vendor messages or authentication data.
+async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat) {
+  const range = symbol === "SPY" ? "4y" : "6mo";
+  const query = repeat
+    ? "period1=" +
+      (sessions[indexByDay.get(priorDay)][1] - 3600) +
       "&period2=" +
-      until +
+      (sessions[indexByDay.get(day)][2] + 3600)
+    : "range=" + range;
+  const host = repeat ? "query2" : "query1";
+  const res = await fetchVendor(
+    "https://" +
+      host +
+      ".finance.yahoo.com/v8/finance/chart/" +
+      encodeURIComponent(symbol) +
+      "?" +
+      query +
       "&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
   );
-  const payload = await response.json();
-  const retry = decodePrices(payload, symbol);
+  const payload = await res.json();
   const r = payload.chart.result[0];
-  const blank =
-    iso(r.timestamp.at(-1)) === day &&
-    r.indicators.quote[0].close.at(-1) === null &&
-    r.indicators.adjclose?.[0]?.adjclose.at(-1) === null;
-  return { retry, blank };
+  ensure(r.meta.symbol === symbol);
+  const endpoint = res.url?.startsWith("https://query2.finance.yahoo.com/")
+    ? "query2"
+    : host;
+  const i = r.timestamp.length - 1;
+  const marks = r.timestamp.flatMap((at, j) => {
+    const date = iso(at);
+    if (date !== day && date !== priorDay) return [];
+    const raw = r.indicators?.quote?.[0]?.close?.[j];
+    const adj = r.indicators?.adjclose?.[0]?.adjclose?.[j];
+    return [
+      {
+        provider: "Yahoo Finance",
+        endpoint,
+        request: repeat ? "alternate" : "primary",
+        symbol,
+        day: date,
+        bar_at: stamp(at),
+        observed_at: stamp(now),
+        close: Number.isFinite(raw) ? raw : null,
+        adj: Number.isFinite(adj) ? adj : null,
+        status:
+          raw === null && adj === null
+            ? "blank"
+            : positive(raw) && positive(adj) && at <= now
+              ? "complete"
+              : "incomplete",
+      },
+    ];
+  });
+  log.push(...marks);
+  const rows = decodePrices(payload, symbol);
+  const today = i >= 0 && iso(r.timestamp[i]) === day ? marks.at(-1) : null;
+  return { rows, today, endpoint };
 }
 
 async function eodCheck(env, now, ctx) {
@@ -32,6 +63,8 @@ async function eodCheck(env, now, ctx) {
   const db = env.DB,
     priorDay = dates[indexByDay.get(day) - 1];
   const observed = {},
+    observations = {},
+    unresolved = new Set(),
     reused = [];
   let saved;
   async function firstBars() {
@@ -61,38 +94,42 @@ async function eodCheck(env, now, ctx) {
     bar.bar_at.slice(0, 10) === date;
   class ClosingYahoo extends YahooProvider {
     async getEquityHistory(symbol, date) {
-      const rows = await super.getEquityHistory(symbol, date);
-      if (date !== day || rows.source !== "Yahoo Finance") return rows;
-      const today = rows.get(day),
-        prior = rows.get(priorDay);
-      if (slot === 1 && valid(today, day) && valid(prior, priorDay)) {
-        observed[symbol] = [prior, today];
-      }
-      // Never replace a returned price, invalid adjustment, later session,
-      // outage, or revised prior-day factor with the earlier observation.
-      if (
-        slot !== 2 ||
-        rows.has(day) ||
-        !valid(prior, priorDay) ||
-        Array.from(rows.keys()).at(-1) !== priorDay
-      )
+      if (date !== day) return super.getEquityHistory(symbol, date);
+      const log = (observations[symbol] = []);
+      const read = (repeat) =>
+        closingYahooEvidence(symbol, day, priorDay, now, log, repeat);
+      const { rows, today, endpoint } = await read(false);
+      const prior = rows.get(priorDay);
+      const withhold = () => {
+        unresolved.add(symbol);
+        rows.delete(day);
         return rows;
-      const attempt = await repeatYahooBar(symbol, day, priorDay).catch(
-        () => null,
-      );
-      const previous = attempt?.retry.get(priorDay);
+      };
+      if (!today) return withhold();
+      if (today.status === "complete") {
+        if (slot === 1 && valid(prior, priorDay))
+          observed[symbol] = [prior, rows.get(day)];
+        return rows;
+      }
+      // No saved price can stand in for an actual revision. A partial
+      // observation is evidence, even when the other endpoint is blank.
+      if (slot !== 2 || !valid(prior, priorDay) || endpoint !== "query1")
+        return withhold();
+      const attempt = await read(true).catch(() => null);
+      const previous = attempt?.rows.get(priorDay);
       if (
+        !attempt?.today ||
         !previous ||
         previous.close !== prior.close ||
-        previous.adj !== prior.adj
+        previous.adj !== prior.adj ||
+        today.status !== "blank"
       )
-        return rows;
-      const corrected = attempt.retry.get(day);
-      if (valid(corrected, day)) {
-        rows.set(day, corrected);
+        return withhold();
+      if (attempt.today.status === "complete") {
+        rows.set(day, attempt.rows.get(day));
         return rows;
       }
-      if (!attempt.blank) return rows;
+      if (attempt.today.status !== "blank") return withhold();
       saved ??= firstBars().catch(() => null);
       const pair = (await saved)?.bars?.[symbol];
       if (
@@ -102,13 +139,21 @@ async function eodCheck(env, now, ctx) {
         pair[0].close !== prior.close ||
         pair[0].adj !== prior.adj
       )
-        return rows;
+        return withhold();
       rows.set(day, pair[1]);
       reused.push(symbol);
       return rows;
     }
   }
   async function attachSource(q) {
+    q.yahoo_observations = observations;
+    for (const [symbol, marks] of Object.entries(observations))
+      if (
+        marks.some((x) => x.status === "incomplete") &&
+        q.missing.includes(symbol)
+      )
+        unresolved.add(symbol);
+    q.yahoo_unresolved = [...unresolved].sort();
     if (q.slot !== 2) return q;
     const observed_at = reused.length ? (await saved).at : q.checked_at;
     const lineage = {

@@ -61,7 +61,7 @@ const driverText = (s, kind, plain = false) => {
       ? s.i.epPassCount + " of 126 closes"
       : displayGap(r.trend_diff, 2) + "% vs. 200-day avg";
 };
-function snapshotBrief(v, b, feed, time) {
+function snapshotBrief(v, b, feed, time, correctionNotice = "") {
   const replay = !b,
     i = v.inputs,
     r = v.result,
@@ -174,6 +174,7 @@ function snapshotBrief(v, b, feed, time) {
       ]
     : [...v.warnings];
   if (warning) warnings.unshift(warning);
+  if (!replay && correctionNotice) warnings.push(correctionNotice);
   if (!replay && !agree) warnings.push("Dual-feed verification incomplete");
   if (r.score == null) warnings.push("Context unavailable");
   if (!replay && (b.offline || v.health.stale))

@@ -319,7 +319,7 @@ function contextCards() {
     "gate",
     "gate",
     hasRate ? (r.t65_gate ? "ACTIVE" : "CLEAR") : null,
-    fmt(s.y10, 3) + "% · " + fmt(s.t65, 1) + "% of range",
+    fmt(s.y10, 3) + "% · " + boardNumber("yieldRange", s.t65, 1) + "% of range",
     r.t65_gate ? "amber" : "sky",
   );
   cell(
@@ -420,7 +420,7 @@ function explain(key) {
     ],
     gate: [
       hasRate
-        ? fmt(s.y10, 3) + "% · " + fmt(s.t65, 1) + "% of range"
+        ? fmt(s.y10, 3) + "% · " + boardNumber("yieldRange", s.t65, 1) + "% of range"
         : unavailable,
       hasRate
         ? "The 10-year Treasury yield ranged from " +

@@ -172,7 +172,6 @@ function ovDomains(s, v, item, earlier, plain, context) {
   const globalStress = ok(metal) && metal.stress_active;
   const coinWeak = ok(coin) && !coin.metrics.liq_on;
   const creditOpposes = cr !== tr;
-  const coinWeek = ok(coin) && coin.week_end_state;
   const pressure =
     globalStress || coinWeak ? true : ok(coin) && ok(metal) ? false : null;
   const def = [
@@ -277,11 +276,7 @@ function ovDomains(s, v, item, earlier, plain, context) {
       plain ? "Access to money" : "Liquidity",
       "liquidity",
       [pressure, null],
-      globalStress
-        ? "Dollar and gold rising"
-        : coinWeak
-          ? "Tightening"
-          : "Supportive",
+      globalStress ? "Joint stress" : coinWeak ? "Tightening" : "Supportive",
       globalStress
         ? "Both the dollar and gold are above trend."
         : coinWeak
@@ -362,14 +357,6 @@ function ovDomains(s, v, item, earlier, plain, context) {
         if (metal?.verification?.uup_divergence_warning)
           notices.push("Dollar sources differ");
       }
-      const transition =
-        id === "liquidity" && coinWeek && !globalStress
-          ? coinWeek === coin.live_state
-            ? "Stable vs. week"
-            : coinWeak
-              ? "Weaker vs. week"
-              : "Stronger vs. week"
-          : change;
       const near =
         core &&
         (id === "credit"
@@ -399,7 +386,7 @@ function ovDomains(s, v, item, earlier, plain, context) {
         overlap,
         notices,
         condition: unavailable ? "Unavailable" : condition,
-        change: transition,
+        change,
         meaning: unavailable ? "Current evidence is incomplete." : meaning,
         link,
         clears,
@@ -504,7 +491,7 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
         " of 9" +
         (x.current <= 1 ? " · washout" : "")
       : [x.then, x.current]
-          .map((n) => displayGap(n, x.precision) + x.unit)
+          .map((n) => (n > 0 ? "+" : "") + boardValue(x, n))
           .join(" → "));
   for (const d of domains) {
     const group = observations.filter((x) => x.domain === d.id);
@@ -522,8 +509,98 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
       group.find((x) => x.current != null);
     if (line) {
       d.primaryMetric = line.key;
+      d.primaryDate = line.observationDate;
       d.readout =
         (line.auth ? "" : label(line) + " ") + boardValue(line, line.current);
+    }
+    if (d.id === "liquidity") {
+      const usd = byKey("dollar"),
+        gold = byKey("gold"),
+        btc = byKey("btc");
+      const joint = (field) =>
+        [usd, gold].every((x) => Number.isFinite(x?.[field]))
+          ? usd[field] > 0 && gold[field] > 0
+          : null;
+      const now = joint("current"),
+        before = joint("then");
+      const jointMove = now != null && before != null && now !== before;
+      const coin = contextReadings.coin;
+      const week =
+        btc.risk != null && coin?.week_end_state
+          ? " Bitcoin " +
+            (coin.week_end_state === coin.live_state
+              ? "stable"
+              : btc.risk
+                ? "weaker"
+                : "stronger") +
+            " vs. last week."
+          : "";
+      const jointText =
+        now == null
+          ? "Dollar and gold comparison unavailable"
+          : jointMove
+            ? "Dollar and gold stress " + (now ? "began" : "cleared")
+            : now
+              ? "Dollar and gold stress " +
+                (before == null ? "active" : "persists")
+              : "No joint dollar and gold stress";
+      const coinText =
+        btc.risk == null
+          ? "Bitcoin unavailable"
+          : btc.flip
+            ? transition(btc)
+            : btc.risk
+              ? "Bitcoin below trend"
+              : "Bitcoin at or above trend";
+      const opposed = jointMove && btc.flip && now !== btc.worse;
+      d.meaning =
+        (jointMove || btc.flip ? "Since prior close · " : "") +
+        jointText +
+        ". " +
+        coinText +
+        "." +
+        week;
+      if (jointMove || btc.flip) {
+        d.changed = d.reported = true;
+        d.conflict = !!opposed;
+        d.priority = Math.min(d.priority, 2);
+        const worse = jointMove ? now : btc.worse;
+        d.change = opposed ? "Mixed" : worse ? "Deterioration" : "Recovery";
+        d.componentMoves = [
+          ...(jointMove ? ["dollarGold"] : []),
+          ...(btc.flip ? ["btc"] : []),
+        ];
+        // One account of the transition, including any warning still in force.
+        const text = jointMove
+          ? jointText + (btc.flip || btc.risk ? " · " + coinText : "")
+          : coinText + (now ? " · " + jointText : "");
+        risks.push({
+          id: jointMove ? "macro12" : "macro13",
+          metric: jointMove ? "" : "btc",
+          domain: d.id,
+          priority: opposed ? 1.5 : 2,
+          tone: worse || d.risk ? "watch" : d.risk === false ? "good" : "quiet",
+          change: opposed
+            ? "Mixed"
+            : worse
+              ? "New"
+              : jointMove
+                ? "Cleared"
+                : "Recovery",
+          text,
+        });
+      } else if (d.risk != null) {
+        const known =
+          (now && before) ||
+          (btc.risk && btc.was) ||
+          (before != null && btc.was != null);
+        d.change = !known
+          ? "No comparison"
+          : d.risk
+            ? "Persistent"
+            : "Unchanged";
+      }
+      continue;
     }
     if (d.id === "rates") {
       for (const key of ["real", "premium"])
@@ -696,15 +773,13 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
                 d.change,
               )
             ? "Persistent"
-            : d.change === "Stable vs. week"
-              ? "Ongoing"
-              : d.change === "New stress"
-                ? "New"
-                : d.change === "Improved"
-                  ? "Cleared"
-                  : d.change === "No comparison"
-                    ? "Active"
-                    : d.change,
+            : d.change === "New stress"
+              ? "New"
+              : d.change === "Improved"
+                ? "Cleared"
+                : d.change === "No comparison"
+                  ? "Active"
+                  : d.change,
     });
   }
   for (const risk of risks) {
@@ -734,6 +809,7 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
         ? "Neither primary signal changed."
         : "Previous close unavailable.";
   return {
+    day: s.day,
     a,
     held,
     locked,
@@ -1082,13 +1158,19 @@ function ovDomain(d, f, plain, open) {
     '" data-key="' +
     d.id +
     '"' +
+    (d.id === "liquidity" && d.componentMoves ? " data-transition" : "") +
     (open ? " open" : "") +
     "><summary>" +
     ovIcon(d.icon, 18) +
     "<b>" +
     esc(d.title) +
     (d.readout && !plain
-      ? '<span class="domain-number">' + esc(d.readout) + "</span>"
+      ? '<span class="domain-number">' +
+        esc(d.readout) +
+        (d.primaryDate && d.primaryDate !== f.day
+          ? " · <time>" + esc(d.primaryDate) + "</time>"
+          : "") +
+        "</span>"
       : "") +
     "</b>" +
     ovTone(

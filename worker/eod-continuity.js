@@ -4,7 +4,7 @@
 async function closeContinuity(db, q, now) {
   const day = sectorDay(now);
   if (q.day !== day || q.slot !== 2 || q.state !== "single" ||
-      !q.missing?.length || q.quarantine || isME(day)) return q;
+      q.yahoo_unresolved?.length || !q.missing?.length || q.quarantine || isME(day)) return q;
   try {
     const [first, snap, ledger] = await Promise.all([
       cachedCheck(db, day, 1), latest(db), verifyLedger(db)

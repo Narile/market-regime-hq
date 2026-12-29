@@ -220,6 +220,128 @@ async function signedJob(request, env, name, now) {
 // One effective delivery for a correction session, even across isolates.
 // Earlier authenticated triggers only record the miss and a retry time.
 // The external dispatcher must send the separately authenticated follow-up.
+// A prepared result proves the job finished evaluating the lock. Only the
+// receipt may be recovered from it. A reservation alone proves no outcome.
+async function correctionEvidence(db, day) {
+  const check = await cachedCheck(db, day, 2);
+  if (check?.slot !== 2) return {};
+  const reused = check.yahoo_reuse;
+  return {
+    checked_at: check.checked_at,
+    observed_at:
+      reused?.observed_at ?? check.yahoo_lineage?.observed_at ?? null,
+    reused: reused?.symbols ?? [],
+    missing: check.missing ?? [],
+    divergent: check.divergent ?? [],
+    pending: check.pending ?? [],
+    yahoo_unresolved: check.yahoo_unresolved ?? [],
+    coverage: (check.checks || [])
+      .filter((x) => sameSession(x, day) && !x.divergent && !x.pending.length)
+      .map((x) => x.symbol),
+  };
+}
+async function finishCorrection(db, day, prepared) {
+  const data = JSON.parse(prepared),
+    r = data.receipt;
+  ensure(r.job_name === "correction_verification" && r.market_date === day);
+  // A competing retry can finish first. The conditional insert and completion
+  // commit atomically, and a mismatched old receipt never becomes a match.
+  const [insert, complete] = await db.batch([
+    db
+      .prepare(
+        "INSERT INTO receipts465(job_name,run_at_et,market_date,status,symbols_verified) " +
+          "SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM receipts465 WHERE market_date=? AND job_name=? AND status NOT IN ('outside_window','skipped')) " +
+          "AND EXISTS (SELECT 1 FROM correction_delivery WHERE market_date=? AND completed IS NULL)",
+      )
+      .bind(
+        r.job_name,
+        r.run_at_et,
+        day,
+        r.status,
+        r.symbols_verified,
+        day,
+        r.job_name,
+        day,
+      ),
+    db
+      .prepare(
+        "UPDATE correction_delivery SET completed=? WHERE market_date=? AND completed IS NULL " +
+          "AND EXISTS (SELECT 1 FROM receipts465 WHERE market_date=? AND job_name=? AND run_at_et=? AND status=? AND symbols_verified=?)",
+      )
+      .bind(
+        prepared,
+        day,
+        day,
+        r.job_name,
+        r.run_at_et,
+        r.status,
+        r.symbols_verified,
+      ),
+  ]);
+  if (!complete.meta.changes) {
+    const row = await db
+      .prepare("SELECT completed FROM correction_delivery WHERE market_date=?")
+      .bind(day)
+      .first();
+    ensure(row?.completed === prepared, "Conflicting correction receipt");
+  }
+  return { ...data, inserted: !!insert.meta.changes };
+}
+async function correctionTrace(db, day) {
+  return db
+    .prepare(
+      "SELECT c.*,t.last_attempt_at,t.attempts,t.prepared FROM correction_delivery c " +
+        "LEFT JOIN correction_trace t USING(market_date) WHERE market_date=?",
+    )
+    .bind(day)
+    .first();
+}
+async function reconcileCorrection(db, day, name) {
+  const claim = await correctionTrace(db, day);
+  if (claim.completed)
+    return { duplicate: true, ...JSON.parse(claim.completed) };
+  if (claim.prepared) {
+    const outcome = await finishCorrection(db, day, claim.prepared);
+    return { ...outcome, duplicate: true, recovered: outcome.inserted };
+  }
+  // A pre-upgrade crash may have committed the immutable receipt but lost
+  // the acknowledgement. Require the exact claimed execution time.
+  const row = await db
+    .prepare(
+      "SELECT job_name,run_at_et,market_date,status,symbols_verified FROM receipts465 " +
+        "WHERE market_date=? AND job_name=? AND run_at_et=? AND status NOT IN ('outside_window','skipped')",
+    )
+    .bind(day, name, writtenET(claim.claimed_at))
+    .first();
+  if (row) {
+    const evidence = await correctionEvidence(db, day);
+    const data = {
+      receipt: row,
+      ...evidence,
+      resolution: row.status === "verified" ? "verified" : "unresolved",
+    };
+    await db
+      .prepare(
+        "UPDATE correction_delivery SET completed=? WHERE market_date=? AND completed IS NULL",
+      )
+      .bind(JSON.stringify(data), day)
+      .run();
+    return { ...data, duplicate: true, recovered: true };
+  }
+  return {
+    duplicate: true,
+    resolution: "unresolved",
+    receipt: {
+      job_name: name,
+      market_date: day,
+      run_at_et: writtenET(claim.claimed_at),
+      status: "unresolved",
+      symbols_verified: 0,
+    },
+    reason:
+      "Claim exists without a durable result. Settlement was not repeated.",
+  };
+}
 async function runScheduled(env, now, ctx, clock, name) {
   if (name !== "correction_verification")
     return performScheduled(env, now, ctx, clock, name);
@@ -233,46 +355,54 @@ async function runScheduled(env, now, ctx, clock, name) {
       outcome.retry_at_et = day + " 20:20";
     return outcome;
   }
-  const claim = await db
-    .prepare(
-      "INSERT OR IGNORE INTO correction_delivery(market_date,claimed_at) VALUES(?,?)",
-    )
-    .bind(day, stamp(now))
-    .run();
+  const [claim] = await db.batch([
+    db
+      .prepare(
+        "INSERT OR IGNORE INTO correction_delivery(market_date,claimed_at) VALUES(?,?)",
+      )
+      .bind(day, stamp(now)),
+    db
+      .prepare(
+        "INSERT INTO correction_trace(market_date,last_attempt_at,attempts) " +
+          "VALUES(?,?,1 + (SELECT claimed_at < ? FROM correction_delivery WHERE market_date=?)) " +
+          "ON CONFLICT(market_date) DO UPDATE SET " +
+          "last_attempt_at=max(last_attempt_at,excluded.last_attempt_at),attempts=attempts+1",
+      )
+      .bind(day, stamp(now), stamp(now), day),
+  ]);
   if (!claim.meta.changes) {
-    const stored = await db
-      .prepare("SELECT completed FROM correction_delivery WHERE market_date=?")
-      .bind(day)
-      .first();
-    const prior = stored?.completed ? JSON.parse(stored.completed) : null;
-    return {
-      duplicate: true,
-      ...(prior ?? {
-        receipt: {
-          job_name: name,
-          market_date: day,
-          status: "in_progress",
-          symbols_verified: 0,
-        },
-      }),
-    };
+    const known = await reconcileCorrection(db, day, name);
+    // A retry that inserted the first durable receipt is the only process
+    // allowed to start the usual post-receipt work. Never replay settlement.
+    if (known.inserted) await afterReceipt(env, now, ctx, clock, known.receipt);
+    return known;
   }
-  const result = await performScheduled(env, now, ctx, clock, name);
-  const data = {
-    receipt: result.receipt,
-    checked_at: result.checked_at ?? null,
-    resolution:
-      result.receipt.status === "verified" ? "verified" : "unresolved",
-  };
-  await db
-    .prepare(
-      "UPDATE correction_delivery SET completed=? WHERE market_date=? AND completed IS NULL",
-    )
-    .bind(JSON.stringify(data), day)
-    .run();
-  return { ...result, ...data };
+  return performScheduled(
+    env,
+    now,
+    ctx,
+    clock,
+    name,
+    async (receipt, result) => {
+      const data = {
+        receipt,
+        ...(await correctionEvidence(db, day)),
+        checked_at: result.checked_at ?? null,
+        resolution: receipt.status === "verified" ? "verified" : "unresolved",
+      };
+      const prepared = JSON.stringify(data);
+      const staged = await db
+        .prepare(
+          "UPDATE correction_trace SET prepared=? WHERE market_date=? AND prepared IS NULL",
+        )
+        .bind(prepared, day)
+        .run();
+      ensure(staged.meta.changes === 1);
+      return finishCorrection(db, day, prepared);
+    },
+  );
 }
-async function performScheduled(env, now, ctx, clock, name) {
+async function performScheduled(env, now, ctx, clock, name, commitCorrection) {
   const local = et(now).day,
     session = sessions[indexByDay.get(local)];
   const receipt = {
@@ -340,17 +470,29 @@ async function performScheduled(env, now, ctx, clock, name) {
   } catch {
     receipt.status = "failed";
   }
-  await env.DB.prepare(
-    "INSERT INTO receipts465(job_name,run_at_et,market_date,status,symbols_verified) VALUES(?,?,?,?,?)",
-  )
-    .bind(
-      name,
-      receipt.run_at_et,
-      local,
-      receipt.status,
-      receipt.symbols_verified,
+  const outcome = commitCorrection
+    ? await commitCorrection(receipt, result)
+    : {};
+  if (!commitCorrection)
+    await env.DB.prepare(
+      "INSERT INTO receipts465(job_name,run_at_et,market_date,status,symbols_verified) VALUES(?,?,?,?,?)",
     )
-    .run();
+      .bind(
+        name,
+        receipt.run_at_et,
+        local,
+        receipt.status,
+        receipt.symbols_verified,
+      )
+      .run();
+  if (!commitCorrection || outcome.inserted)
+    await afterReceipt(env, now, ctx, clock, receipt);
+  return { ...result, receipt, ...outcome };
+}
+async function afterReceipt(env, now, ctx, clock, receipt) {
+  const local = receipt.market_date,
+    name = receipt.job_name;
+  const verification = name.endsWith("_verification");
   // Build only after the full verification receipt. A display cache fault
   // must never change the receipt, decision, ledger or job response.
   let publish;
@@ -381,9 +523,111 @@ async function performScheduled(env, now, ctx, clock, name) {
       );
     }
   }
-  return { ...result, receipt };
 }
-async function receipts(db) {
+async function correctionDetails(db, now) {
+  const records = (
+    await db
+      .prepare(
+        "WITH days AS (SELECT market_date FROM correction_delivery UNION SELECT market_date FROM receipts465 " +
+          "WHERE job_name='correction_verification' AND status!='skipped'), " +
+          "runs AS (SELECT market_date,count(*) n,sum(status='outside_window') early,max(status='verified') ok," +
+          "max(run_at_et) last_et FROM receipts465 WHERE job_name='correction_verification' AND status!='skipped' GROUP BY market_date) " +
+          "SELECT days.market_date,c.claimed_at,c.completed,t.last_attempt_at,t.attempts,t.prepared,r.n,r.early,r.ok,r.last_et " +
+          "FROM days LEFT JOIN correction_delivery c USING(market_date) LEFT JOIN correction_trace t USING(market_date) " +
+          "LEFT JOIN runs r USING(market_date) WHERE (c.claimed_at IS NOT NULL AND c.completed IS NULL) " +
+          "OR days.market_date IN (SELECT market_date FROM days ORDER BY market_date DESC LIMIT 30) ORDER BY days.market_date DESC",
+      )
+      .all()
+  ).results;
+  const result = [];
+  for (const row of records) {
+    const open = !!row.claimed_at && !row.completed;
+
+    const data = JSON.parse(row.completed || row.prepared || "{}");
+    const meta =
+      open && !row.prepared
+        ? await correctionEvidence(db, row.market_date)
+        : data;
+    const count = row.attempts ?? (row.claimed_at ? 1 : 0);
+    const last = row.last_attempt_at ?? row.claimed_at;
+    const info = {
+      market_date: row.market_date,
+      attempts: Math.max(row.n || 0, count + (row.early || 0)),
+      resolution: !open && row.ok ? "verified" : "unresolved",
+      open,
+      claimed_at: row.claimed_at,
+      last_attempt_at: last,
+      last_run_et: row.last_et,
+      age_seconds: open
+        ? Math.max(0, Math.floor(now - instant(row.claimed_at)))
+        : null,
+      checked_at: meta.checked_at ?? null,
+      observed_at: meta.observed_at ?? null,
+      coverage: meta.coverage ?? [],
+      reused: meta.reused ?? [],
+      missing: meta.missing ?? [],
+      divergent: meta.divergent ?? [],
+      pending: meta.pending ?? [],
+      yahoo_unresolved: meta.yahoo_unresolved ?? [],
+      phase: open
+        ? row.prepared
+          ? "Receipt pending"
+          : "No durable result"
+        : row.ok
+          ? "Verified"
+          : "Review required",
+    };
+    info.notice = correctionDescription(info);
+    result.push(info);
+  }
+  return result;
+}
+function correctionDescription(x) {
+  const affected = [
+    ...new Set([
+      ...x.missing,
+      ...x.divergent,
+      ...x.pending,
+      ...x.yahoo_unresolved,
+    ]),
+  ];
+  return [
+    (x.resolution === "verified"
+      ? "Verified correction"
+      : "Unresolved correction") +
+      " · " +
+      x.market_date,
+    x.resolution === "verified" ? "" : x.phase,
+    "Attempts " + x.attempts,
+    "Last attempt " +
+      (x.last_attempt_at
+        ? writtenET(x.last_attempt_at)
+        : x.last_run_et || "unknown"),
+    x.open ? "Open " + Math.floor(x.age_seconds / 60) + " min" : "",
+    "Yahoo observed " + (x.observed_at ? writtenET(x.observed_at) : "unknown"),
+    x.reused.length ? "Earlier prices " + x.reused.join(", ") : "",
+    "Compared " + (x.checked_at ? writtenET(x.checked_at) : "unknown"),
+    x.checked_at ? "Matched " + x.coverage.length + "/12" : "Coverage unknown",
+    affected.length ? "Review " + affected.join(", ") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+async function correctionNotice(db, now) {
+  try {
+    return (await correctionDetails(db, now))
+      .filter(
+        (x) =>
+          x.open ||
+          (x.market_date === sectorDay(now) && x.resolution !== "verified"),
+      )
+      .map((x) => x.notice)
+      .join("\n");
+  } catch {
+    return "Correction log unavailable. Check the automation receipts.";
+  }
+}
+async function receipts(db, now) {
   const latest_verified = await db
     .prepare(
       "SELECT job_name,run_at_et,market_date,status,symbols_verified FROM receipts465 WHERE status='verified' ORDER BY run_at_et DESC,id DESC LIMIT 1",
@@ -396,17 +640,7 @@ async function receipts(db) {
       )
       .all()
   ).results;
-  const corrections = (
-    await db
-      .prepare(
-        "SELECT market_date, count(*) attempts, max(CASE WHEN status='verified' THEN 1 ELSE 0 END) ok FROM receipts465 WHERE job_name='correction_verification' AND status!='skipped' GROUP BY market_date ORDER BY market_date DESC LIMIT 30",
-      )
-      .all()
-  ).results.map(({ market_date, attempts, ok }) => ({
-    market_date,
-    attempts,
-    resolution: ok ? "verified" : "unresolved",
-  }));
+  const corrections = await correctionDetails(db, now);
   return { latest_verified, recent, corrections };
 }
 function receiptLabel(x) {
@@ -425,17 +659,27 @@ function receiptLabel(x) {
 function receiptPanel(log) {
   const last = log.latest_verified;
   return (
-    (log.corrections
-      ?.filter((x) => x.resolution === "unresolved")
-      .map(
-        (x) =>
-          '<p class="sub">Unresolved correction · ' +
-          escapeText(x.market_date) +
-          " · Attempts " +
-          x.attempts +
-          "</p>",
-      )
-      .join("") || "") +
+    log.corrections
+      .filter((x) => x.resolution === "unresolved")
+      .map((x) => '<p class="sub">' + escapeText(x.notice) + "</p>")
+      .join("") +
+    (log.corrections.length
+      ? "<details><summary>Correction evidence</summary>" +
+        log.corrections
+          .map(
+            (x) =>
+              '<p class="sub">' +
+              escapeText(
+                x.notice +
+                  (x.coverage.length
+                    ? " · Matched " + x.coverage.join(", ")
+                    : ""),
+              ) +
+              "</p>",
+          )
+          .join("") +
+        "</details>"
+      : "") +
     '<h2>Latest verified cron run</h2><p class="sub">' +
     (last
       ? escapeText(
