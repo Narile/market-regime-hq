@@ -1167,7 +1167,10 @@ function ovDomain(d, f, plain, open) {
     '" data-key="' +
     d.id +
     '"' +
-    (d.id === "liquidity" && d.componentMoves ? " data-transition" : "") +
+    ((d.id === "liquidity" && d.componentMoves) ||
+      (d.id === "rates" && d.risk === false &&
+        d.componentMoves?.some(key => key === "real" || key === "premium"))
+      ? " data-transition" : "") +
     (open ? " open" : "") +
     "><summary>" +
     ovIcon(d.icon, 18) +
