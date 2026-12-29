@@ -68,7 +68,7 @@ function headline(group,values,prior,day,bar,stamp,shadow,plain) {
  const j=candidates.sort((i,k)=>rank(i)-rank(k))[0];
  if(j==null)return [];
  const [key,name,unit]=j===0&&shadow?["count","Qualifying closes"," / 126"]:definitions[j];
- const label=j===0||j===3?"":(j===5?plain?"Small stocks":"Small caps":names[j]??name)+" ";
+ const label=j===0||j===3?"":(j===5?plain?"Small stocks over 63 sessions":"Small caps · 63 sessions":names[j]??name)+" ";
  const date=j===20?bar?.[3]:j>=14&&j<=17?stamp[j-14]:day;
  return [key,label+printed(j,values[j],shadow)+unit,date];
 }

@@ -469,7 +469,7 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
   // components separately, then compose disagreements without changing votes.
   const labels = {
     sectors: "Sectors",
-    small: plain ? "Small stocks" : "Small caps",
+    small: plain ? "Small stocks over 63 sessions" : "Small caps · 63 sessions",
     cyclicals: "Cyclicals",
     bondVol: "Bond volatility",
     real: "Real yield",
@@ -1267,7 +1267,7 @@ function showOverview(s, v, item, earlier, plain, ctx) {
   if (!root || !s?.r) return;
   const rows = signalRows(s, v, item, earlier, ctx);
   const f = ovFacts(s, v, item, earlier, plain, { ...ctx, rows });
-  lastBoard = { s, f, rows };
+  lastBoard = { s, f, rows, item };
   root.hidden = false;
   const dateKey = s.id + "|" + plain;
   const same = root.dataset.closeKey === dateKey;
@@ -1373,7 +1373,7 @@ function showOverview(s, v, item, earlier, plain, ctx) {
   if (s.replay && !plain) paths.push(["stressLink", "Stress Test"]);
   if (!plain && !s.replay)
     paths.push(["stressLink", "Stress Test"], ["auditFiles", "Audit & Files"]);
-  if (!plain) paths.push(["macroMatrix", "Decision Matrix"]);
+  if (!plain) paths.push(["macroMatrix", "Macro forecast matrix"]);
 
   ovSet(
     $("researchLinks"),

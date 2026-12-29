@@ -853,7 +853,7 @@ function explainGap(id) {
   const title =
     ovNames[id]?.[+plain] ||
     {
-      macroMatrix: "Decision Matrix",
+      macroMatrix: "Macro forecast matrix",
       intelEvidence: "Historical evidence",
       hero: "Current position",
     }[id] ||

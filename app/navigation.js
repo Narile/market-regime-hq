@@ -6,6 +6,14 @@
   const shell = document.createElement("div");
   shell.id = "reader";
   $("workspace").before(shell);
+  // Keep the board controls below the replay date strip, even when it
+  // grows to multiple lines at large text sizes.
+  const dateStrip = archive && document.querySelector(".replay-strip");
+  if (dateStrip && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => {
+      shell.style.setProperty("--replay-height", dateStrip.offsetHeight + "px");
+    }).observe(dateStrip);
+  }
   const chevron = ovIcon("right", 16);
   const sectionNames = {
     trend: "Trend",
@@ -95,30 +103,151 @@
     title +
     "</a>";
   const price = () => $("eodStatus")?.textContent || "Checking";
+  // Explain the exceptions from the same session-scoped board used by attention.
+  function gaps(b) {
+    if (!b) return [];
+    const { item, rows } = b;
+    if (!item || item.as_of_et !== b.s.day)
+      return ["Market attention unavailable for this close."];
+    const late = new Map(
+      (item.stale_sources || []).map((x) => [x.id, x.as_of]),
+    );
+    return [...new Set([...(item.missing_inputs || []), ...late.keys()])].map(
+      (k) => {
+        const why = late.has(k) ? "delayed · " + late.get(k) : "missing";
+        if (k === "breadth")
+          return (
+            "Sector participation " +
+            why +
+            ". All nine sector closes must pass verification."
+          );
+        if (k === "THREEFYTP10") {
+          const real = rows.find((r) => r.key === "real");
+          return (
+            "Term premium " +
+            why +
+            ". Real yield forecast excluded." +
+            (real?.current != null
+              ? " Observed 126-session change " +
+                boardValue(real, real.current).replace(
+                  / bps$/,
+                  clientView() ? " basis points" : " bps",
+                ) +
+                "."
+              : "")
+          );
+        }
+        return researchLabel(k) + " " + why + " · excluded";
+      },
+    );
+  }
+  function paintIssues(b) {
+    const block = $("closeIssues");
+    if (!block || archive) return;
+    const issues = gaps(b);
+    const matching = eod && b && eod.day === b.s.day;
+    const correction = matching && liveCorrectionNotice;
+    const detail =
+      matching && eod.earlier_check
+        ? "Recheck incomplete · " +
+          prettyTime(eod.checked_at) +
+          ". Yahoo prices missing. Tiingo matched the earlier three model prices."
+        : b?.f.held
+          ? "Decision on hold. " + feedScope()
+          : b?.f.provisional
+            ? "Provisional close. " + feedScope()
+            : feedScope();
+    const content =
+      "<h3>Price check</h3>" +
+      para(detail) +
+      (matching && eod.earlier_check
+        ? para(
+            "All 12 funds matched at " +
+              prettyTime(eod.earlier_check.checked_at) +
+              " on " +
+              eod.day +
+              ".",
+          )
+        : "") +
+      (correction
+        ? "<details><summary>Correction record · " +
+          esc(eod.day) +
+          "</summary>" +
+          para(correction) +
+          "</details>"
+        : "") +
+      (issues.length
+        ? "<h3>Data gaps</h3>" +
+          issues.map((x) => para(x)).join("") +
+          (b?.item?.attention_uncertain
+            ? para("Missing data may understate risk.")
+            : "")
+        : "") +
+      para(
+        "The ledger seal checks saved records separately from current prices and inputs.",
+      );
+    if (content !== block._content) {
+      block.innerHTML = content;
+      block._content = content;
+    }
+  }
   const strip = (s, f) => {
     if (archive || !$("eodStatus") || $("eodStatus").hidden) return "";
-    const tone =
-      f?.held || !s
-        ? "stop"
-        : f.provisional || !$("eodStatus").classList.contains("green")
-          ? "warn"
-          : "pass";
-    const title =
-      tone === "stop"
-        ? "Decision on hold"
-        : tone === "warn"
-          ? "Provisional close"
+    const issues = gaps(s && lastBoard);
+    const missingKeys = s && lastBoard.item?.missing_inputs;
+    const missing =
+      issues.length > 0 &&
+      missingKeys?.length === issues.length &&
+      !lastBoard.item.stale_sources?.length;
+    const named =
+      missing && issues.length <= 2
+        ? issues.length +
+          " missing · " +
+          missingKeys
+            .map((k) =>
+              k === "breadth"
+                ? "sector breadth"
+                : researchLabel(k).toLowerCase(),
+            )
+            .join(" & ")
+        : "";
+    const problem =
+      issues.length +
+      (issues.length === 1 ? " input" : " inputs") +
+      (missing ? " missing" : " unavailable");
+    const held = f?.held || !s;
+    const provisional =
+      f?.provisional || !$("eodStatus").classList.contains("green");
+    const tone = held ? "stop" : provisional ? "warn" : "pass";
+    const title = held
+      ? "Decision on hold"
+      : provisional
+        ? "Provisional close"
+        : issues.length
+          ? "Prices verified"
           : "Verified close";
+    const cause =
+      eod?.earlier_check && eod.day === s?.day
+        ? "Recheck incomplete"
+        : held || provisional
+          ? price().replace("Saved close", "Recheck pending")
+          : "";
     return (
       '<button type="button" data-tool="eodStatus" class="price-note ' +
       tone +
+      (issues.length ? " gaps" : "") +
       '">' +
-      ovIcon(tone === "pass" ? "check" : "info", 19) +
-      "<b>" +
+      ovIcon(tone === "pass" && !issues.length ? "check" : "info", 19) +
+      "<span><b>" +
       title +
-      "</b><span>" +
-      esc(price()) +
-      "</span>" +
+      (named && cause ? " · " + esc(cause) : "") +
+      "</b><small>" +
+      esc(
+        named ||
+          [cause, issues.length ? problem : ""].filter(Boolean).join(" · ") ||
+          price(),
+      ) +
+      "</small></span>" +
       chevron +
       "</button>"
     );
@@ -171,6 +300,51 @@
     body +
     "</a>";
   const accent = (r) => (r.current == null ? "warn" : r.risk ? "fail" : "pass");
+  function driverSummary(f, drivers) {
+    const prior = lastBoard.item?.prior_attention;
+    const unknown = drivers.some((r) => r.current == null);
+    const incomplete =
+      drivers.length !== 2 ||
+      drivers.some((r) => r.then == null || r.was == null);
+    const headline = f.held
+      ? "Decision on hold."
+      : f.movement.startsWith("Change ")
+        ? f.movement + "."
+        : "";
+    const changed = drivers.filter((r) => r.flip);
+    const verdict = changed
+      .map(
+        (r) =>
+          sectionNames[r.domain] + (r.risk ? " turned weak." : " recovered."),
+      )
+      .join(" ");
+    return [
+      headline,
+      verdict,
+      unknown
+        ? "Signal data unavailable."
+        : incomplete
+          ? "Prior close unavailable."
+          : !verdict
+            ? "Neither signal changed status."
+            : "",
+      f.a && prior && prior !== f.a.level
+        ? "Attention moved from " + prior + " to " + f.a.level + "."
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  const motion = (r) =>
+    r.current == null || r.then == null || r.flip || r.current === r.then
+      ? ""
+      : '<span class="trend-cue">' +
+        (r.current > r.then
+          ? "Improved"
+          : r.key === "trend" && !r.risk
+            ? "Narrowed"
+            : "Weakened") +
+        "</span> ";
   const driver = (r) =>
     metric(
       r,
@@ -181,8 +355,10 @@
         '</small></span><b class="' +
         accent(r) +
         '">' +
+        motion(r) +
         esc(r.condition) +
-        "　" +
+        " " +
+        (r.current > 0 && r.key !== "count" ? "+" : "") +
         value(r, r.current) +
         "</b>" +
         chevron,
@@ -199,7 +375,10 @@
     const projection = position.querySelector(
       "[data-state=projection] > span:last-child",
     ).innerHTML;
-    const risk = f.risks[0];
+    const drivers = rows.filter((r) => r.auth);
+    const count = f.risks.length + f.more.length;
+    const level = read(state, ".ov-attention strong");
+    const partial = read(state, ".ov-partial");
     const title = archive
       ? heading(
           "History",
@@ -224,7 +403,7 @@
       "</b></span>" +
       '<span class="nav-data">Conditional · ' +
       dateLabel(s.review) +
-      " <b>" +
+      " review <b>" +
       projection +
       "</b></span></a>" +
       '<a class="nav-state" href="#signals/attention"><span>' +
@@ -232,41 +411,37 @@
       '</span><b data-tone="' +
       esc(state.querySelector(".ov-attention").dataset.tone) +
       '">' +
-      read(state, ".ov-attention strong") +
-      "</b>" +
-      "<div>" +
-      read(state, ".ov-caption") +
-      "</div><small>" +
-      read(state, ".ov-partial") +
-      " " +
-      read(state, ".ov-hit > small") +
+      (f.a ? "Why " + level.toLowerCase() + "?" : level) +
+      "</b><small>" +
+      [partial || read(state, ".ov-caption"), read(state, ".ov-hit > small")]
+        .filter(Boolean)
+        .join(" ") +
       "</small></a></div>" +
       '<div><div class="nav-line"><h3>Model signals</h3><a href="#' +
-      (clientView() ? "signals" : "signals/board") +
-      '">' +
-      (clientView() ? "All groups" : "All " + rows.length + " readings") +
-      chevron +
-      "</a></div>" +
-      rows
-        .filter((r) => r.auth)
-        .map(driver)
-        .join("") +
-      '<div class="nav-line"><h3>Since the prior close</h3><a href="#' +
       (archive ? "history/compare" : "signals/compare") +
       '">Compare' +
       chevron +
       "</a></div>" +
-      '<a class="nav-change" href="#signals/developments">' +
-      esc(risk?.text || q(".ov-calm")?.textContent || f.note) +
-      "</a>" +
+      '<p class="nav-change">' +
+      esc(driverSummary(f, drivers)) +
+      "</p>" +
+      drivers.map(driver).join("") +
+      '<div class="daily-links">' +
       link(
         "signals/developments",
-        f.risks.length + f.more.length > 1
-          ? "Review all developments"
-          : "Developments & thresholds",
+        count
+          ? count + (count === 1 ? " development" : " developments")
+          : "Review changes",
         "",
         "nav-text " + (f.critical ? "warn" : ""),
       ) +
+      link(
+        clientView() ? "signals" : "signals/board",
+        clientView() ? "All groups" : rows.length + " readings",
+        "",
+        "nav-text",
+      ) +
+      "</div>" +
       (!clientView()
         ? link(
             "today/workbench",
@@ -274,6 +449,9 @@
             "",
             "nav-text",
           )
+        : "") +
+      (!archive && !$("eodStatus")?.hidden
+        ? act("eodStatus", "Verification history", "", "nav-text")
         : "") +
       (archive
         ? link("signals", "Historical signals", "", "nav-cta") +
@@ -316,9 +494,15 @@
     return (
       heading(archive ? "Historical signals" : "Signals", dateTag(s, f)) +
       '<div class="nav-groups"><div>' +
+      '<div class="group-heading">' +
       label("Model drivers", s.shadow ? "Comparison only" : "50% each") +
+      '<a href="#' +
+      (archive ? "history/compare" : "signals/compare") +
+      '">Compare closes</a></div>' +
       part(true) +
-      label("Market context", "0% model weight") +
+      '<div class="group-heading">' +
+      label("Market context", "0% weight") +
+      '<a href="#signals/domains">Shared inputs</a></div>' +
       part(false) +
       "</div><div>" +
       (clientView()
@@ -338,7 +522,6 @@
       link("signals/context", "Observational context") +
       link("signals/macro", "Macro readings") +
       link("signals/drivers", "Allocation drivers") +
-      link("signals/domains", "Group evidence & shared inputs") +
       (archive && !clientView() ? link("research", "Historical studies") : "") +
       "</div></div>"
     );
@@ -361,6 +544,7 @@
             r,
             "<span>" +
               esc(rowName(r)) +
+              (r.key === "small" ? " · 63 sessions" : "") +
               "</span><b>" +
               value(r, compare ? r.then : r.current) +
               "</b><b>" +
@@ -405,6 +589,14 @@
       ) +
       "</p></div>" +
       table(list, s) +
+      (id === "rates" &&
+      lastBoard.item?.macro?.tile10?.halted &&
+      list.some((r) => r.key === "premium" && r.current == null)
+        ? note(
+            "Term premium unavailable. Real yield forecast excluded. Any observed changes above are readings only.",
+          )
+        : "") +
+      link("signals/domains/" + id, "Shared inputs", "", "nav-text") +
       sixRow(id, s) +
       label("How to read it") +
       note(esc([d.overlap, d.clears].filter(Boolean).join(" "))) +
@@ -430,7 +622,7 @@
           "</div>"
         : "") +
       (clientView()
-        ? link("signals/domains", "Evidence & relationships", "", "nav-cta")
+        ? ""
         : link("signals/board", "Open Full Signal Board", "", "nav-cta"))
     );
   }
@@ -444,11 +636,21 @@
             ? (r) => r.risk
             : (r) => !filter || filter === "all" || r.domain === filter;
     const list = rows.filter(chosen);
-    const page = piece === "2" ? 2 : 1,
-      all = piece === "detail";
+    const all = piece === "detail";
+    const paged = list.length > 14;
+    const page =
+      paged && (piece === "2" || (all && currentPath.endsWith("/2"))) ? 2 : 1;
+    const suffix =
+      filter && filter !== "all" ? "/" + encodeURIComponent(filter) : "";
+    const compactPath = "signals/board/" + page + suffix;
+    const detailPath =
+      "signals/board/detail" +
+      (page === 2 ? (suffix || "/all") + "/2" : suffix);
+    let showing = 0;
     const blocks = f.domains.map((d, i) => {
       const set = list.filter((r) => r.domain === d.id);
-      if (!set.length || (!filter && i < 4 !== (page === 1))) return "";
+      if (!set.length || (paged && i < 4 !== (page === 1))) return "";
+      showing += set.length;
       return (
         '<section class="nav-mini"><a href="#signals/group/' +
         d.id +
@@ -493,36 +695,34 @@
             "</option>",
         )
         .join("") +
-      '</select><a href="#signals/board/' +
-      (all ? "1" : "detail") +
-      (filter ? "/" + filter : "") +
+      '</select><a data-board-switch href="#' +
+      esc(all ? compactPath : detailPath) +
       '">' +
       (all ? "Compact" : "Full detail") +
       "</a></div>";
     return (
-      heading(
-        "Full Signal Board",
-        !all && !filter
-          ? '<span class="nav-stamp">' + page + " / 2</span>"
-          : "",
-      ) +
+      heading("Full Signal Board", "") +
+      '<div class="nav-page">' +
+      "<span>" +
+      (all ? list.length : showing) +
+      " of " +
+      list.length +
+      (list.length === 1 ? " reading" : " readings") +
+      "</span>" +
+      (!all && paged
+        ? '<a href="#signals/board/' +
+          (page === 1 ? "2" : "1") +
+          esc(suffix) +
+          '">' +
+          (page === 1 ? "Next " : "Previous ") +
+          (list.length - showing) +
+          chevron +
+          "</a>"
+        : "") +
+      "</div>" +
       controls +
       (!list.length ? note("No matching readings for this close.") : "") +
-      (all
-        ? ""
-        : '<div class="nav-minis">' +
-          blocks.join("") +
-          "</div>" +
-          (!filter
-            ? link(
-                "signals/board/" + (page === 1 ? "2" : "1"),
-                page === 1
-                  ? "Rates, liquidity and correlations"
-                  : "Trend, credit, breadth and volatility",
-                "",
-                "nav-cta",
-              )
-            : "")) +
+      (all ? "" : '<div class="nav-minis">' + blocks.join("") + "</div>") +
       '<p class="nav-note">Select a reading for prior values, thresholds and evidence.</p>'
     );
   }
@@ -541,7 +741,7 @@
       label("Interpret") +
       act(
         "macroMatrix",
-        "Decision Matrix",
+        "Macro forecast matrix",
         "Agreement, conflicting evidence and overlap",
       ) +
       link(
@@ -596,7 +796,11 @@
             "Audit & Files",
             "Decision record, ledger, methods and exports",
           ) +
-          act("alerts", "Alerts", "Review notification settings and delivery")
+          act(
+            "alerts",
+            "Active alerts &amp; history",
+            "Current conditions and delivery records",
+          )
         : "") +
       label("Share") +
       (!clientView()
@@ -641,7 +845,8 @@
       return {};
     }
   };
-  let currentPath = "",
+  let lastCompactFocus = "",
+    currentPath = "",
     tab = "",
     resume,
     entered = "",
@@ -675,6 +880,9 @@
     const old = recalled(tab);
     const state = {
       tab,
+      ...(currentPath === tab && old.bookmark
+        ? { bookmark: old.bookmark }
+        : {}),
       path: currentPath,
       y: window.scrollY,
       focus:
@@ -732,7 +940,19 @@
       url.searchParams.set("model", "low-turnover");
     url.hash = path;
     history[replace ? "replaceState" : "pushState"](
-      { place: restore || null, from: currentPath },
+      {
+        place: restore || null,
+        from: currentPath,
+        ...(path.startsWith("signals/board/detail") &&
+        origin?.hasAttribute("data-board-switch")
+          ? {
+              compact: {
+                ...history.state?.place,
+                focus: lastCompactFocus || focusKey(origin),
+              },
+            }
+          : {}),
+      },
       "",
       url,
     );
@@ -799,17 +1019,35 @@
           : "")
       );
     }
-    const up = back(
-      archive ? "history" : page,
-      archive
-        ? "History"
-        : page === "signals"
-          ? "Signals"
-          : page === "today"
-            ? "Today"
-            : "Research",
-    );
-    const top = '<div class="nav-line">' + up + dateTag(s, f) + "</div>";
+    const via = history.state?.from;
+    const home = archive ? "history" : "today";
+    const daily = page === "signals" && piece && via === home;
+    const viaGroup =
+      piece === "domains" &&
+      key &&
+      via === "signals/group/" + key &&
+      Object.hasOwn(sectionNames, key);
+    const up = viaGroup
+      ? back(via, "Back to " + sectionNames[key])
+      : daily
+        ? back(home, archive ? "Back to History" : "Back to Today")
+        : page === "signals" && piece
+          ? back("signals", "Signals overview")
+          : back(
+              archive ? "history" : page,
+              archive
+                ? "History"
+                : page === "signals"
+                  ? "Signals"
+                  : page === "today"
+                    ? "Today"
+                    : "Research",
+            );
+    const top =
+      '<div class="nav-line">' +
+      up +
+      (daily ? back("signals", "Signals overview") : dateTag(s, f)) +
+      "</div>";
     if (page === "signals") {
       if (!piece) return (archive ? up : "") + groups(s, f, rows);
       if (piece === "group") return top + group(s, f, rows, key);
@@ -826,6 +1064,7 @@
               const r = rows.find((r) => r.key === line.dataset.metric);
               line.hidden =
                 !!filter &&
+                filter !== "all" &&
                 !(
                   { changed: r.flip, risk: r.risk, missing: r.current == null }[
                     filter
@@ -862,9 +1101,44 @@
         if (id === "domains") paintBoard(false);
         scene(id);
         root.dataset.detail = piece;
+        if (
+          piece === "developments" &&
+          q("#overview .ov-more") &&
+          entered !== currentPath
+        )
+          q("#overview .ov-more").open = true;
+        if (
+          piece === "attention" &&
+          $("intelFactors") &&
+          entered !== currentPath
+        )
+          $("intelFactors").open = true;
+        if (
+          piece === "domains" &&
+          Object.hasOwn(sectionNames, key) &&
+          entered !== currentPath
+        ) {
+          const group = q('#domainList details[data-key="' + key + '"]');
+          if (group) {
+            group.open = true;
+            if (!resume?.y)
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  if (root.dataset.detail !== "domains") return;
+                  group.querySelector("summary").focus({ preventScroll: true });
+                  group.scrollIntoView({ block: "start", behavior: "instant" });
+                }),
+              );
+          }
+        }
         return (
           top +
-          heading(name) +
+          heading(piece === "developments" ? "Material developments" : name) +
+          (piece === "attention"
+            ? note(
+                "The four risk groups can share inputs. Their count does not measure independent evidence.",
+              )
+            : "") +
           ($(id)?.hidden
             ? note(
                 "Unavailable for this close. " +
@@ -1080,7 +1354,53 @@
       shell.innerHTML = "";
       return;
     }
-    const html = renderPage(page, piece, key, filter, b);
+    if (!archive && $("sheet").open) paintIssues(b);
+    let html = renderPage(page, piece, key, filter, b);
+    if (!archive && !piece && ["signals", "more", "research"].includes(page)) {
+      const prev = recalled(page);
+      const bm = prev.path === page ? prev.bookmark : prev;
+      if (
+        bm?.path?.startsWith(page + "/") &&
+        bm.day === b?.s.day &&
+        !clientView()
+      ) {
+        const key = bm.path.split("/")[1];
+        const title =
+          key === "group"
+            ? sectionNames[bm.path.split("/")[2]]
+            : {
+                board: "Signal Board",
+                domains: "Shared inputs",
+                comparison: "Low-Turnover",
+                developments: "Developments",
+                macro: "Macro readings",
+                compare: "Compare closes",
+                appearance: "Appearance",
+                attention: "Market attention",
+                context: "Context",
+                backdrop: "Market backdrop",
+                drivers: "Allocation drivers",
+              }[key];
+        if (title) {
+          html +=
+            '<a data-resume class="nav-item nav-text" href="#' +
+            esc(bm.path) +
+            '">Resume ' +
+            esc(title) +
+            chevron +
+            "</a>";
+          try {
+            sessionStorage.setItem(
+              keyFor(page),
+              JSON.stringify({
+                ...prev,
+                bookmark: { ...bm, bookmark: undefined },
+              }),
+            );
+          } catch {}
+        }
+      }
+    }
     if (shell._prior !== html) {
       const old = focusKey(document.activeElement);
       const restoreSix = sixPreserve(shell);
@@ -1120,9 +1440,22 @@
       }
       // When a shared link lands before its independent study resolves,
       // reconcile the visible detail with the same dated board observation.
-      const stamp = row && JSON.stringify([row.asOf,row.current,row.then,row.reason,row.state,row.model]);
-      if (row && (activeReading !== metricKey || (readingStamp !== stamp && $("sheet").open))) {
-        readingStamp=stamp;
+      const stamp =
+        row &&
+        JSON.stringify([
+          row.asOf,
+          row.current,
+          row.then,
+          row.reason,
+          row.state,
+          row.model,
+        ]);
+      if (
+        row &&
+        (activeReading !== metricKey ||
+          (readingStamp !== stamp && $("sheet").open))
+      ) {
+        readingStamp = stamp;
         activeReading = metricKey;
         if (clientView() && row.id === "intelEvidence") {
           const info =
@@ -1193,6 +1526,10 @@
     if (history.state?.from) history.back();
     else go(currentPath, null, null, true);
   });
+  shell.addEventListener("focusin", (e) => {
+    if (e.target.closest(".nav-mini")) lastCompactFocus = focusKey(e.target);
+    else if (!e.target.hasAttribute("data-board-switch")) lastCompactFocus = "";
+  });
   shell.addEventListener("change", (e) => {
     if (e.target.id !== "navFilter") return;
     const filter = e.target.value;
@@ -1231,7 +1568,9 @@
         const saved = recalled(dest);
         if (dest === "signals" && dest === tab) rememberBoard(false);
         const path =
-          dest === "today" || dest === tab
+          dest === "today" ||
+          dest === tab ||
+          (currentPath === "today" && dest !== "history")
             ? dest
             : saved.path ||
               (dest === "signals" && boardOpen && !clientView()
@@ -1251,7 +1590,11 @@
         go(
           path,
           button,
-          dest === tab || dest === "today" ? null : saved.path ? saved : null,
+          dest === tab || dest === "today" || currentPath === "today"
+            ? null
+            : saved.path
+              ? saved
+              : null,
         );
         return;
       }
@@ -1275,7 +1618,15 @@
                 "This action requires a valid close. Review price verification or open History for dated evidence.",
               ),
             );
-        } else control.click();
+        } else {
+          control.click();
+          if (target === "eodStatus")
+            paintIssues(
+              $("workspace").classList.contains("no-snapshot")
+                ? null
+                : lastBoard,
+            );
+        }
         return;
       }
       const href = button.getAttribute("href");
@@ -1296,7 +1647,24 @@
         e.preventDefault();
         if (href === "#signals/board") rememberBoard(true);
         if (href === "#signals") rememberBoard(false);
-        go(href.slice(1), button);
+        const compact = history.state?.compact;
+        if (
+          button.hasAttribute("data-board-switch") &&
+          compact &&
+          compact.day === lastBoard.s.day &&
+          compact.comparison === lastBoard.s.shadow &&
+          (compact.path === href.slice(1) ||
+            (compact.path === "signals/board" && href === "#signals/board/1"))
+        ) {
+          go(compact.path, button, compact);
+        } else if (
+          button.matches(".nav-back") &&
+          href.slice(1) === history.state?.from
+        ) {
+          history.back();
+        } else if (button.hasAttribute("data-resume")) {
+          go(href.slice(1), button, recalled(tab).bookmark);
+        } else go(href.slice(1), button);
       }
       if (button.id === "returnLive" && !archive)
         setTimeout(() => go("today"), 0);

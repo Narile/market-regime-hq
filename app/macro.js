@@ -18,7 +18,7 @@ function macroMatrix(m) {
   if (!m?.matrix) return "";
   const vote = (x) => (x === 1 ? "1 vote" : x === 0 ? "0 votes" : "Excluded");
   return (
-    '<section class="macro-matrix"><h3>Decision Matrix</h3>' +
+    '<section class="macro-matrix"><h3>Macro forecast matrix</h3>' +
     row(macroTitles[0], vote(m.matrix.rateRepricingVote)) +
     macroChip(m) +
     row(macroTitles[1], vote(m.matrix.inflationVote)) +
@@ -244,7 +244,7 @@ function paintMacro(m, plain, historical) {
     root.innerHTML =
       '<div class="macro-heading"><h2>Macro Regime Forecasters</h2><span>0% weight</span></div>' +
       '<p class="macro-gap">Real Yield Pressure and Physical Inflation Shock lack a verified report for this close. ' +
-      (plain ? "" : "Decision Matrix unavailable. ") + '</p><div class="macro-grid">' + contextCard67("metal", plain) + contextCard67("coin", plain) + "</div>";
+      (plain ? "" : "Macro forecast matrix unavailable. ") + '</p><div class="macro-grid">' + contextCard67("metal", plain) + contextCard67("coin", plain) + "</div>";
     attachPanel67($("macro12"), "metal", plain, historical, day);
     attachPanel67($("macro13"), "coin", plain, historical, day);
     root.hidden = false;
@@ -256,7 +256,7 @@ function paintMacro(m, plain, historical) {
     " close · Research Preview through 2027 · 0% weight</span>" +
     (plain
       ? ""
-      : '<button id="macroMatrix" type="button" aria-haspopup="dialog">Decision Matrix <span aria-hidden="true">↗</span></button>') +
+      : '<button id="macroMatrix" type="button" aria-haspopup="dialog">Macro forecast matrix <span aria-hidden="true">↗</span></button>') +
     "</div>" +
     '<div class="macro-grid">' +
     macroCard(m, 0, plain) +

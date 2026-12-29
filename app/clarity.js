@@ -170,7 +170,7 @@ async function showVerification() {
   const selected = eod;
   const id = dialog(
     "Market data verification",
-    '<section id="verificationFeeds">' +
+    '<div id="closeIssues"></div><section id="verificationFeeds">' +
       verificationFeeds() +
       "</section>" +
       '<section class="receipt" id="receipt" aria-live="polite">Checking the ledger…</section>' +

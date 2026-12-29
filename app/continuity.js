@@ -151,7 +151,7 @@ function continuityPanel(cold, held) {
     link("triangle", "Correlations") +
     (plain
       ? ""
-      : link("macroMatrix", "Decision Matrix") +
+      : link("macroMatrix", "Macro forecast matrix") +
         link(
           "intelEvidence",
           "Historical analogues &amp; forecast validation",

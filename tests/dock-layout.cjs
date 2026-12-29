@@ -149,7 +149,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         );
         assert.equal(await dock.locator("a").count(),view==="quant"?5:4);
         assert.equal(await dock.locator("[aria-current]").count(),1);
-        assert.match(await page.locator(".release").textContent(), /UI v6\.9\.1\s*Engine v4\.6\.5/);
+        assert.match(await page.locator(".release").textContent(), /UI v6\.9\.2\s*Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -266,6 +266,10 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             assert.equal(await box.locator(".intel-brief dd").count(),7);
             assert.match(await box.innerText(),/0% allocation weight/);
             const toggle=box.locator("#intelFactors>summary");
+            // Why elevated opens the four groups immediately. Check the default and both toggle directions.
+            assert(await box.locator("#intelFactors[open]").count()===1);
+            await toggle.click();
+            assert.equal(await box.locator("#intelFactors[open]").count(),0);
             await toggle.click();
             const content=await box.innerText();
             assert.match(content,/10Y−3M/);
@@ -594,7 +598,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.9\.1$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.9\.2$/);
           await page.locator("#returnLive").click();
           await page.locator("#reader h2").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

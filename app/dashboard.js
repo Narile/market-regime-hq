@@ -565,7 +565,7 @@ async function api(path, post) {
             typeof data.paused === "boolean" &&
             data.watch &&
             Object.values(data.watch).every((x) => typeof x === "string"),
-          "Regime alerts",
+          "Active alerts & history",
         );
     } else if (path === "policy")
       check(
@@ -1806,7 +1806,7 @@ function watchMarkup() {
 }
 $("alerts").onclick = async () => {
   if (!bundle) return;
-  const id = dialog("Regime alerts", para("Retrieving server activity…"));
+  const id = dialog("Active alerts & history", para("Retrieving server activity…"));
   try {
     const f = await api("alerts");
     if (dialogId !== id) return;

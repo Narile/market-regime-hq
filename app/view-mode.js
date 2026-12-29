@@ -57,7 +57,7 @@ function clientContext(v) {
 async function clientVerification() {
   const id = dialog(
     "Market data",
-    '<div id="clientFeeds">' +
+    '<div id="closeIssues"></div><div id="clientFeeds">' +
       clientFeedText() +
       '</div><div id="receipt" aria-live="polite">Checking the daily record…</div>',
   );
