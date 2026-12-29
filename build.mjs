@@ -54,6 +54,21 @@ const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
 const versionMeta =
   `<meta name="release-version" content="${releaseVersion}"><meta name="application-version" content="${uiVersion}"><meta name="engine-version" content="${engineVersion}">`;
+// Static references work offline and without scripts. The fragment selects a
+// fixed, allow-listed return destination for links opened from the audit page.
+function referenceHome(page) {
+  const mark = read("app/index.html").match(/<svg width="36".*?<\/svg>/)[0];
+  const link = (key,route) => '<a '+key+'href="/'+route+'">'+mark+"Market Regime HQ</a>";
+  const variants = ["client","quant"].flatMap(mode =>
+    ["original","daylight","obsidian-gold","ft-paper"].map(theme =>
+      link('id="home-'+mode+'-'+theme+'" ', '?mode='+mode+'&amp;theme='+theme)
+    )
+  );
+  const style = ".reference-home a{display:inline-flex;align-items:center;gap:.6em;font-weight:650;text-decoration:none}.reference-home svg{width:1.5em;height:1.5em}.reference-home a[id],.reference-home a:target~a:last-child{display:none}.reference-home a[id]:target{display:inline-flex}";
+  return page.replace(/<a href="\/">(?:Dashboard|Market Regime HQ)<\/a>/,
+    () => '<span class="reference-home">'+variants.join("")+link("","")+"</span>")
+    .replace("</style>",style+"</style>");
+}
 const file = (name) => {
   const page = read("app/" + name + ".html")
     // A same-page URL change can prompt a favicon request in Chromium.
@@ -67,7 +82,7 @@ const file = (name) => {
     .replaceAll("{{engineVersion}}", engineVersion);
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
-    return page
+    return referenceHome(page)
       .replace("<style>", versionMeta + "<style>")
       .replace("/*APP_CSS*/", () => originalCss);
   const styled = ["index", "replay", "stress"].includes(name)
@@ -83,7 +98,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
-      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") + "\n" + read("app/overview.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -265,7 +280,7 @@ const pageScript =
   read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
-  read("app/briefing.js") +
+  read("app/overview.js") + "\n" + read("app/briefing.js") +
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
@@ -443,7 +458,7 @@ const replayScript = [
   read("app/time-machine.js"),
   read("app/panel-parts.js"),
   ...["growth","triangle","curve","slope","replay-observations"].map(k=>read("app/"+k+".js")),
-  read("app/briefing.js"),
+  read("app/overview.js") + "\n" + read("app/briefing.js"),
   read("app/plain.js"),
   read("app/replay.js"),
   "})();",
@@ -522,7 +537,7 @@ const files = {
     true,
   ],
   "/assets/Inter-OFL.txt": ["text/plain", read("client/Inter-OFL.txt"), false],
-  "/files/month-end-check.html": [config, read("app/month-end-check.html"), false],
+  "/files/month-end-check.html": [config, referenceHome(read("app/month-end-check.html")), false],
   "/files/research-v2.14.csv": ["text/csv; charset=utf-8", summary, false],
   "/": [config, html, false],
   "/files/": [

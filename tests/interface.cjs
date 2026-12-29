@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.7.1Engine v4.6.5",
+      "UI v6.8.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.7.1Engine v4.6.5",
+      "UI v6.8.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.7.1"), true);
+    assert.equal(d.title.endsWith("v6.8.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -697,6 +697,10 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mutate(mockLive);
       await click("sync");
       assert.match(text("decisionLine"), /Decision held due to .+/);
+      assert.doesNotMatch(text("decisionLine"), /\b(?:base_me|extra_patient_me)\b/);
+      assert.equal($("overviewAlert").dataset.priority,"0");
+      assert.match(text("overviewAlert"),/New decisions suspended/);
+      assert.match(text("overview"),/Last verified/);
       assert.match(text("sifValue"), /^0%$/);
       assert(!text("projectionNote").startsWith("Effective"));
       assert.match(text("decisionLine"), /holding 0% stock target/i);

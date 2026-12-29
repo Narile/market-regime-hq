@@ -508,7 +508,9 @@ function show(request) {
     renderHistoricalPanels(day);
     historical67(day,early);
     const intel=machine.intelligence.get(day);
-    paintIntelligence(intel?intelligenceSnapshot(intel,intelEvidence):early?{macro:macroUnpack(day,machine.macroWarmup[machine.index.get(day)])}:null,client(),{historical:true,early});
+    const report = intel ? intelligenceSnapshot(intel,intelEvidence) : null;
+    paintIntelligence(report ?? (early?{macro:macroUnpack(day,machine.macroWarmup[machine.index.get(day)])}:null),client(),{historical:true,early});
+    $("levels").hidden = $("positionRecord").hidden = early;
     if(early){
       $("marketBackdrop").hidden = true;
       activeBrief=null;
@@ -529,6 +531,11 @@ function show(request) {
     renderLiving(snapshotBrief(view), client());
     contextCards();
     sharedLabels(client());
+    const prevReport = machine.intelligence.get(dates[indexByDay.get(day)-1]);
+    const previousSession=dates[indexByDay.get(day)-1];
+    const justActivated=view.effective===day && previousSession>=replay.first &&
+      replay.snapshot(previousSession,mode).share!==view.share;
+    showOverview(activeBrief,view,report,prevReport?intelligenceSnapshot(prevReport,intelEvidence):null,client(),{justActivated});
     if(client())plainSurface(activeBrief,view.breadth);
     else {tag("nextLabel","Earliest T+1");$("sifNext").previousElementSibling.textContent="Review";}
     tag(
@@ -637,7 +644,13 @@ async function bootReplay() {
         e.target.close();
     }
   };
-  $("timeControls").hidden = false;
+  $("browseDate").onclick = () => {
+    const controls = $("timeControls");
+    controls.hidden = !controls.hidden;
+    $("browseDate").setAttribute("aria-expanded",String(!controls.hidden));
+    $("browseDate").textContent = controls.hidden ? "Change date" : "Done";
+    if(!controls.hidden) controls.scrollIntoView?.({block:"nearest"});
+  };
   const requested =
     new URL(location.href).searchParams.get("date") || replay.last;
   try {

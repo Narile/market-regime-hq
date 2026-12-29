@@ -94,7 +94,11 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
       assert.deepEqual(errors, []);
       assert.deepEqual(faults, []);
       if(fault.startsWith("batch-")){
-        for (const contextual of [/INCOMPLETE EVIDENCE/,/attention level too low/,/options.vix3m/,/THREEFYTP10 · 2026-12-11 · 8 sessions/]) assert.match(txt("intelligence"),contextual);
+        for (const contextual of [/INCOMPLETE EVIDENCE/,/attention level too low/,/Three-month volatility missing/,/Term premium · 2026-12-11 · 8 sessions/]) assert.match(txt("intelligence"),contextual);
+        assert.doesNotMatch(txt("intelligence"), /options\.vix3m|THREEFYTP10/);
+        assert.match(txt("overview"),/Missing data may understate risk/);
+        assert.equal($("overviewAlert").hidden,true);
+        assert.match(d.querySelector('.ov-domain[data-key="vol"]').textContent,/Reading incomplete/);
         assert.match(txt("macro10"),/STALE — HALTED/);
         assert.match(txt("macro10"),/Term Prem.*0.88%.*Dec 11/);
         assert.match(txt("macro11"),/Watch/);
@@ -111,7 +115,7 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
         if (fault === "real") assert.match(txt("macro10"), /Real yield unavailable/);
         assert.match(
           d.querySelector(".intel-caution").textContent,
-          fault === "iwm" ? /IWM check unavailable/ : /DFII10 unavailable/,
+          fault === "iwm" ? /Small-company check unavailable/ : /Real yield unavailable/,
         );
       } else if (fault === "suppression") {
         $("intelEvidence").click();

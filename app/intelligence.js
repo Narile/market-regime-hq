@@ -14,7 +14,19 @@ const intelGroups = {
   C_rates_bondvol: "Rates & bond volatility",
   D_hedge_efficacy: "Diversification",
 };
-const clientLevels = ["Calm", "Watch", "High Caution", "Extreme Volatility"];
+const clientLevels = ["Routine", "Monitor", "Elevated", "Critical"];
+function researchLabel(key) {
+  const names = {
+    "options.vix":"Stock volatility","options.vix3m":"Three-month volatility",
+    "options.move":"Bond volatility",rv20:"Recent market swings",credit:"Credit",
+    breadth:"Sector participation", T10Y3M:"Long and short rates",yield_range:"Yield range",
+    "IWM/SPY":"Small companies","XLI/XLU":"Industrials and utilities",hedge_triangle:"Diversification",
+    DFII10:"Real yields",THREEFYTP10:"Term premium",GLD:"Gold",DBC:"Commodities",
+    SPY:"Stocks",HYG:"High-yield credit",LQD:"Investment-grade credit"
+  };
+  const [id,part] = String(key).split(/\.(?=change$|baseline$)/);
+  return (names[id] || id.replaceAll("_"," ")) + (part ? " "+part : "");
+}
 function validIntelligence(s) {
   const a = s?.attention;
   return (
@@ -62,11 +74,11 @@ function evidenceNotice(s) {
   const failed = s?.evidence_status !== "COMPLETE";
   if (!failed) return "";
   const detail = (s?.missing_inputs ?? ["intelligence snapshot"]).map((k) =>
-    k + " missing",
+    researchLabel(k) + " missing",
   );
   for (const x of s?.stale_sources ?? []) {
     detail.push(
-      x.id +
+      researchLabel(x.id) +
         " · " +
         x.as_of +
         " · " +
@@ -184,8 +196,8 @@ function intelCluster(s, k) {
       k === "B_credit_breadth" &&
       !["verified", "historical"].includes(g.iwm_status)
         ? g.iwm_status === "divergent"
-          ? "IWM prices disagree"
-          : "IWM check unavailable"
+          ? "Small-company prices disagree"
+          : "Small-company check unavailable"
         : "";
   const tone =
     g.stressed === null ? "missing" : g.stressed ? "pressure" : "normal";
@@ -212,7 +224,7 @@ function intelCluster(s, k) {
       ? '<span class="' +
         (g.real_yield_available ? "intel-context" : "intel-caution") +
         '">' +
-        esc(g.context_badge) +
+        esc(g.context_badge.replace(/\bDFII10\b/g, "Real yield")) +
         "</span>"
       : "") +
     (warn ? '<span class="intel-caution">' + warn + "</span>" : "") +

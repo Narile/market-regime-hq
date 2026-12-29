@@ -122,7 +122,7 @@ function feedScope() {
       ? "Latest closes dual-verified: SPY, HYG, LQD"
       : "Dual verification unavailable";
   const reason =
-    quarantineReason || bundle?.staleSeries?.map(lagLabel).join(" · ");
+    quarantineReason ? readerText(quarantineReason) : bundle?.staleSeries?.map(lagLabel).join(" · ");
   return [scope, "VIX, MOVE, 10Y · Single-Source", reason]
     .filter(Boolean)
     .join(" · ");
@@ -295,6 +295,7 @@ function allocationText(d) {
 }
 function render() {
   if (!bundle) {
+    $("levels").hidden = $("overviewAlert").hidden = true;
     $("workspace").hidden = true;
     $("decisionLine").hidden=$("clockNote").hidden=true;
     if (quarantineReason) $("marketDay").textContent = "No verified reading";
@@ -318,12 +319,15 @@ function render() {
   const time=instant(bundle.serverTime);
   const governingLine=decisionLine(bundle,now(),quarantineReason,mode!=="base_me",!!sim);
   current=viewOf(bundle,mode,time,sim);
-  current.status=governingLine;
+  // Retain the original validation outcome. Translate technical field names only for display.
+  current.status = governingLine.held
+    ? { ...governingLine, message: readerText(governingLine.message) }
+    : governingLine;
   current.decision={...current.decision,next_decision_date_et:governingLine.review};
   if(current.decision.pending?.share===current.decision.share_in_force_pct)delete current.decision.pending;
   if(!sim){
     current.health.withdraw=false;
-    current.withheld=governingLine.held ? governingLine.message : "";
+    current.withheld=governingLine.held ? current.status.message : "";
     current.health.stale=governingLine.held;
     current.warnings=current.warnings.filter(t=>!t.startsWith("NEAR-TIE")&&!t.startsWith("STALE —")&&!t.startsWith("Decision Withheld")&&t!==bundle.hold?.message&&!/^(MOVE|VIX) MISSING/.test(t));
     const near = bundle.daily.nearTies;

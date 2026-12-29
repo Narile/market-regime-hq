@@ -34,12 +34,25 @@
  </header>
  <div id="sandboxBanner" role="status" data-quant-only hidden><strong>SCENARIO SANDBOX ACTIVE · LIVE RECORDS UNCHANGED</strong><button id="exitSandbox" type="button">Return to Verified View</button></div>
  <div id="simFrame" hidden></div>
+ <div role="status" id="overviewAlert" hidden></div>
  <div id="decisionLine" role="status" hidden></div>
  <div id="clockNote" role="alert" hidden></div>
  <div id="warnings" role="alert" hidden></div>
  <div id="disputeNotice" role="alert" hidden></div>
  <div id="loading" class="card" role="status">Retrieving the confirmed month-end decision…</div>
  <div class="desk-grid" id="workspace" hidden>
+ <div id="levels" hidden>
+   <nav id="levelNav" aria-label="Analysis levels"></nav>
+   <div id="overview" role="region" aria-label="Executive overview" tabindex="-1"></div>
+   <section id="domains" aria-labelledby="domainTitle" tabindex="-1">
+    <header class="level-heading"><h2 id="domainTitle">Market intelligence</h2><span id="domainWeight"></span></header>
+    <div id="domainList"></div>
+   </section>
+   <header id="research" class="level-heading" tabindex="-1"><h2 id="researchTitle">Quantitative research</h2><nav aria-label="Research shortcuts" id="researchLinks"></nav></header>
+ </div>
+ <details id="positionRecord">
+  <summary>Position details and decision record</summary>
+  <div class="desk-grid">
  <button id="hero" type="button" data-inspect="share" aria-haspopup="dialog" hidden>
   <span class="position">
    <span class="allocation-heading">
@@ -77,6 +90,8 @@
     <div id="livingText"></div>
     <div id="marketNotice" role="status" hidden></div>
   </section>
+  </div>
+ </details>
   <section id="intelligence" aria-label="Market attention" hidden></section>
   <div id="dashboard" hidden>
   <section aria-labelledby="core-title" class="signal-group">

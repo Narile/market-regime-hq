@@ -1,4 +1,5 @@
 // Only the live dashboard calls this endpoint. A simulation never gets a live badge.
+let previousIntel = null;
 let latestIntel = null,
   intelRequest = 0,
   intelFailed = false;
@@ -21,6 +22,7 @@ function paintLiveIntel() {
     !intelligenceClose(bundle) ||
     current?.health?.stale
   ) {
+    showLiveLevels(null);
     $("intelligence").hidden = true;
     $("intelligence").replaceChildren();
     paintedIntel = null;
@@ -31,6 +33,18 @@ function paintLiveIntel() {
   const item =
     latestIntel?.as_of_et === intelligenceClose(bundle) ? latestIntel : null;
   paintIntelligence(item, clientView(), { waiting: !item && !intelFailed });
+  showLiveLevels(item);
+}
+function showLiveLevels(item) {
+  if (!activeBrief || !bundle || sim) {
+    $("levels").hidden = $("overviewAlert").hidden = true;
+    if(sim) $("positionRecord").open = true;
+    return;
+  }
+  showOverview(activeBrief, current, item, previousIntel, clientView(), {
+    prior: priorReading(), status: current.status, checking: !intelFailed && !item,
+    feed: eod?.state, faults: bundle.quality, halted: !!(quarantineReason || bundle.suspended || bundle.offline)
+  });
 }
 async function refreshIntelligence() {
   const id = ++intelRequest;
@@ -56,4 +70,17 @@ async function refreshIntelligence() {
     intelFailed = true;
   }
   paintLiveIntel();
+  // The previous session is optional display evidence. Never infer persistence from absence.
+  const before = dates[indexByDay.get(latestIntel?.as_of_et) - 1];
+  if (!before || previousIntel?.as_of_et === before) return;
+  try {
+    const response = await fetch("/api/intelligence-snapshot?date=" + before, {
+      cache: "no-store", signal: hqDeadline(9000)
+    });
+    if (!response.ok || id !== intelRequest) return;
+    const prior = await response.json();
+    if (id !== intelRequest || !validIntelligence(prior) || prior.as_of_et !== before) return;
+    previousIntel = prior;
+    paintLiveIntel();
+  } catch { /* No dated comparison. The current reading stands. */ }
 }

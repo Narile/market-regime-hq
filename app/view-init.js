@@ -67,6 +67,9 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
 function syncHqLinks() {
   setHomeLinks();
   const { viewMode, theme } = document.documentElement.dataset;
+  for (const link of document.querySelectorAll('a[href^="/files/methodology/"],a[href^="/files/month-end-check.html"]:not([download])')) {
+    link.hash = "home-" + viewMode + "-" + theme;
+  }
   for (const link of document.querySelectorAll(
     "a#replayLink, a#stressLink, a#labLive, a#returnLive, a#timeMachine, a#auditFiles",
   )) {

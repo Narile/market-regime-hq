@@ -22,10 +22,12 @@
 <div class="replay-strip">
  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>
  <div class="stamp" aria-live="polite"><strong>Historical Snapshot</strong><span id="asOf">Loading close…</span> <span class="read-only">(Read-only replay)</span></div>
- <a id="returnLive" href="/">Return to Live Dashboard →</a>
+ <button type="button" id="browseDate" aria-expanded="false" aria-controls="timeControls">Change date</button>
+ <a id="returnLive" href="/" aria-label="Return to Live Dashboard">Live →</a>
 </div>
 <div id="notice" role="status">Loading historical closes…</div>
 <section class="time-controls" id="timeControls" aria-label="Historical date" hidden>
+
  <div class="timebar">
   <label for="asOfDate">As of</label>
   <input type="date" id="asOfDate" required aria-label="Historical date">
@@ -39,7 +41,7 @@
   </div>
   <button id="copyDate" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round"><path d="M9 15l6-6M6 12l-1 1a4 4 0 0 0 6 6l2-2M18 12l1-1a4 4 0 0 0-6-6l-2 2"/></svg><span>Copy link</span></button>
  </div>
- <div id="dateNote" role="status" hidden></div>
+
  <div class="bookmarks" role="group" aria-label="Historical bookmarks">
   <span>Jump to</span>
   <button type="button" data-date="2026-11-20" title="Before the November decision">Nov 20, 2026</button>
@@ -50,6 +52,7 @@
   <button type="button" data-date="2008-10-15" title="Global financial crisis">Oct 15, 2008</button>
  </div>
 </section>
+<div id="dateNote" role="status" hidden></div>
 {{workspace}}
 <footer class="dock">
  <nav aria-label="Display">{{themePicker}}<a href="/" id="labLive">{{dock:live}}Live</a><a aria-current="page">{{dock:history}}Time Machine</a><a data-quant-only id="stressLink" href="/stress-test">{{dock:stress}}Stress Test</a><a id="auditFiles" data-quant-only href="/files/">{{dock:audit}}Audit &amp; Files</a><button data-quant-only type="button" id="committee" disabled aria-haspopup="dialog">{{dock:memo}}Committee briefing</button></nav>

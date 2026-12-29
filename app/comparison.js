@@ -77,6 +77,7 @@ async function loadReference(candidate) {
   comparisonBook = next;
   if (current) {
     paintCompare(current);
+    if(!sim && activeBrief?.day===bundle.day) paintLiveIntel();
     if(clientView()&&!sim&&activeBrief?.day===bundle.day){
       const prior=priorReading();
       if(prior?.verified&&!activeBrief.old)renderLiving({...activeBrief,prev:prior},true);

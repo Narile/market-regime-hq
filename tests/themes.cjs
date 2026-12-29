@@ -52,7 +52,7 @@ async function load(path, saved, blocked = false, view = null) {
   ]) {
     const html = files[path][1];
     assert(
-      html.includes('<meta name="application-version" content="v6.7.1">'),
+      html.includes('<meta name="application-version" content="v6.8.0">'),
       path,
     );
     assert(
@@ -62,7 +62,7 @@ async function load(path, saved, blocked = false, view = null) {
     if (path === "/files/methodology/") {
       assert(
         html.includes(
-          "<title>Methodology &amp; Validation · Market Regime HQ · UI v6.7.1 · Engine v4.6.5</title>",
+          "<title>Methodology &amp; Validation · Market Regime HQ · UI v6.8.0 · Engine v4.6.5</title>",
         ),
       );
       assert(!html.includes("<script"));

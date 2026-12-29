@@ -141,7 +141,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.7\.1\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.8\.0\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -379,6 +379,22 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(home.searchParams.get("mode"), view);
           assert.equal(home.searchParams.get("theme"), theme);
           assert.equal(await page.locator("dialog[open]").count(),0);
+          const overview=page.locator("#overview");
+          await overview.locator(".ov-amount").waitFor();
+          assert.deepEqual(await overview.locator("h3").allTextContents(),[
+            "Current Position","Market State","Material Developments","Decision Thresholds"
+          ]);
+          assert.equal(await overview.locator(".ov-amount strong").innerText(),"0%");
+          assert.match(await overview.locator("[data-state=pending]").innerText(),/None/);
+          assert.match(await overview.locator("[data-state=projection]").innerText(),/50%/);
+          assert.equal(await page.locator(".ov-domain").count(),7);
+          assert.equal(await page.locator("#positionRecord[open]").count(),0);
+          assert.match(await page.locator("#overviewAlert").innerText(),/Provisional/);
+          await overview.locator("[data-open-reading=hero]").focus();
+          await page.keyboard.press("Enter");
+          await page.locator("#sheet[open]").waitFor();
+          await page.keyboard.press("Escape");
+          await page.locator("#positionRecord>summary").click();
           assert.equal(await page.locator("#sifValue").innerText(), "0%");
           assert.equal(await page.locator("#projectedPct").innerText(), "50%");
           assert.match(await page.locator("#sifNext").innerText(), /Dec 31/);
@@ -414,23 +430,43 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             // loading the separate, synthetic dual-source test case.
             verified = true;
             await page.reload();
+            await page.locator("#levels[data-attention=Elevated]").waitFor();
+            assert(await page.locator("#overviewAlert").isHidden());
+            const end = await overview.evaluate(n=>n.getBoundingClientRect().bottom+scrollY);
+            assert(end <= height, label+" overview ends at "+end+"px");
             if(theme==="original") await page.evaluate(()=>location.hash="sim");
             else await page.locator("#sandboxShortcut").click();
             await page.locator("#sandboxBanner").waitFor();
             await page.screenshot({ path: dest + "-sandbox.png" });
             await page.locator("#exitSandbox").click();
-            assert.equal(await page.locator("#sifValue").innerText(), "0%");
+            assert.equal(await overview.locator(".ov-amount strong").innerText(),"0%");
+            assert.equal(await page.locator("#sifValue").textContent(), "0%");
             assert(await page.locator("#sandboxBanner").isHidden());
           }
         }
         if (path === "/history") {
           const cards = ["growth","triangle","curve","slope"];
           const privateTerms=/\b(SPY|XLU|XLI|UUP|GLD|IEF|VIX|VIX3M|TNX|CA266|CA127|CA151|2SC|T10Y2Y|T10Y3M)\b/;
+          await page.locator("#browseDate").click();
           const keyDate=async day=>{
             await page.locator("#asOfDate").fill(day);
             await page.waitForFunction(d=>document.title.includes(d),day);
             assert(!await page.locator("#workspace").isHidden());
           };
+          await keyDate("2026-11-30");
+          await page.locator("#browseDate").click();
+          assert(await page.locator(".stamp .read-only").isVisible());
+          const last = await page.locator("#overview").evaluate(n=>n.getBoundingClientRect().bottom+scrollY);
+          assert(last<=height, label+" November overview ends at "+last);
+          await page.locator("#browseDate").click();
+          assert.match(await page.locator(".ov-main").innerText(),/50%/);
+          assert.match(await page.locator(".ov-entry[data-state=pending]").innerText(),/0%.*Dec 1/s);
+          assert.match(await page.locator(".ov-foot").innerText(),/Dec 31, 2026/);
+          await keyDate("2026-12-01");
+          assert.match(await page.locator(".ov-main").innerText(),/0%/);
+          assert.match(await page.locator(".ov-position header").innerText(),/Change effective/);
+          assert.match(await page.locator(".ov-entry[data-state=pending]").innerText(),/None/);
+          await page.locator("#positionRecord>summary").click();
           if(view==="quant"){
             await keyDate("2025-03-31");
             assert.match(await page.locator("#macro10").innerText(),/Bond Tantrum Confirmed/);
@@ -518,7 +554,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.7\.1$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.8\.0$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");
