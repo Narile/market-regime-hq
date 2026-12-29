@@ -11,7 +11,7 @@ const dec='2026-12-31',jan='2027-01-29',feb='2027-02-26',fill=api.fillTime(dec);
 const later=ts('2027-04-01T20:00Z');
 const control=api.startingDecisions();
 const build=readFileSync('dist/server/index.js','utf8').split('export default {')[0];
-const restart=()=>Function(build+';return {decisionsAt,verifyLedger,officialBook}')();
+const restart=()=>Function(build+';return {decisionsAt,verifyLedger,officialBook,liveStudy}')();
 const history=db=>db.prepare('SELECT audit_id,row_sha256 FROM journal465 ORDER BY audit_id').all();
 const get=async(h,path,at=fill)=>{const r=await h.send('/api/'+path,null,{},at);
   assert.equal(r.status,200,path);
@@ -112,9 +112,11 @@ test('Two skipped months cannot sell a verified 100% holding. A later valid 0% c
  const held=await api.decisionsAt(DB,when);
  for(const a of Object.values(held))assert.deepEqual([a.decision_date_et,a.share_in_force_pct],[dec,100]);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM discrepancies46 WHERE reviewed IS NULL').get().n,2);
+ assert.equal((await restart().liveStudy(DB,feb,when)).observed,0);
  const march='2027-03-31',h=await stage(ctx,march,{SPY:95,declining:true});
  await h.settle();
  const t=api.fillTime(march),e={};
+ assert.equal((await restart().liveStudy(DB,march,t)).observed,1);
  const before=await api.decisionsAt(DB,t-1),after=await api.decisionsAt(DB,t,e);
  for(const mode of Object.keys(control)){
    assert.equal(before[mode].share_in_force_pct,100);assert.equal(before[mode].pending.share,0);

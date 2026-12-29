@@ -50,10 +50,15 @@ test("2027 observer counts verified decision pairs only and honors subsequent co
     CREATE TABLE discrepancies46(day TEXT,reviewed INTEGER);`);
   let ok=true,n=0;
   const dates=["2027-01-29","2027-02-26"];
-  const study=Function("verifyLedger","recordOf","monthEnds","isME",
+  const study=Function("verifyLedger","recordOf","monthEnds","isME","officialBook",
     readFileSync("worker/disagreement.js","utf8")+";return liveStudy")(
       async()=>({verified:ok,chain_valid:true,rows_verified:n,rows:n}),
-      row=>JSON.parse(row.payload),dates,d=>dates.includes(d));
+      row=>JSON.parse(row.payload),dates,d=>dates.includes(d),
+      // This isolated pairing test mocks both ledger dependencies. The full
+      // authorization test below uses the built worker and real migrations.
+      async()=>({accepted:new Map(dates.map(day=>[day,memory.prepare(
+        "SELECT row_id,audit_id revision FROM book45 JOIN journal465 ON row_id=core_id WHERE reading_date_et=?"
+      ).all(day)]))}));
   function put(id,day,mode,target,status="verified",replaces=null,decision=1){
     memory.prepare("INSERT OR IGNORE INTO book45 VALUES(?,?,?,?,?,?,NULL)").run(id,day,mode,target,decision,replaces);
     memory.prepare("INSERT INTO journal465 VALUES(?,?,?)").run(n++,id,JSON.stringify({
