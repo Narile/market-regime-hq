@@ -1,15 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { datedReading, api, setup, initial, ts } from "./helpers.mjs";
+import { datedReading, api, setup, initial, ts, sessions } from "./helpers.mjs";
 const day = "2026-12-31",
   close = ts("2026-12-31T21:15Z"),
   first = ts("2026-12-31T22:45Z"),
   second = ts("2027-01-01T01:15Z");
 const symbols = "SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY".split(" ");
+// Use two independently dated, full provider histories. The settlement
+// adapter receives the already accepted first-slot decision below.
+function prints(source, time) {
+  const end=sessions.findIndex(([d])=>d===day);
+  return Object.fromEntries(symbols.slice(0,3).map(symbol=>{
+    const rows=new Map(sessions.slice(end-324,end+1).map(([d])=>{
+      const price=d===day ? {SPY:102,HYG:101.2,LQD:100}[symbol] : 100;
+      return [d,{close:price,adj:price,bar_at:d+"T00:00:00.000Z"}];
+    }));
+    rows.source=source;
+    return [symbol,api.observedPrint(symbol,rows,day,new Date(1000*time).toISOString())];
+  }));
+}
 const fixture = (slot, extra = {}) => ({
   day,
   slot,
   state: "verified",
+  yahooPrints: prints("Yahoo Finance",slot===1?first:second),
+  tiingoPrints: prints("Tiingo EOD",slot===1?first:second),
   checked_at: new Date(1000 * (slot === 1 ? first : second)).toISOString(),
   checks: symbols.map((symbol, i) => ({
     symbol,
@@ -33,9 +48,17 @@ async function staged() {
   const ctx = setup(),
     { env, db, send } = ctx;
   await api.seedClose(env.DB, ts("2026-12-26T18:00Z"));
-  const s = datedReading(day, { hyg: 1.2 });
+  const prints0=prints("Yahoo Finance",close);
+  const {SPY,HYG,LQD}=prints0;
+  const s = datedReading(day, { spy:SPY.close,sma:SPY.sma,epPct:SPY.epPct,
+    hyg:HYG.return_pct,lqd:LQD.return_pct });
+  for (const k of ["HYG","LQD"]) Object.assign(s.diagnostics.credit[k],{
+    start_adj:prints0[k].start_adj,end_adj:prints0[k].end_adj
+  });
+  s.diagnostics.yahoo_prints=prints0;
+  s.diagnostics.near_tie_quotes=api.nearTieEvidence(s,fixture(1));
   s.diagnostics.tnx_prior = 4.12;
-  await api.saveReading(env.DB, close, s, initial, initial);
+  await api.saveReading(env.DB, first, s, initial, initial);
   env.TIINGO_API_KEY = "offline-test";
   const run = async (t) => (await send("/api/operations", null, {}, t)).json();
   const check = async () => api.verifyLedger(env.DB);
@@ -45,7 +68,7 @@ async function staged() {
       .run(q.day, q.slot, ts(q.checked_at), JSON.stringify(q));
   return { ...ctx, run, cache, check };
 }
-test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:15 ET without duplicating matching results", async () => {
+test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then appends fresh 20:15 ET proof once without duplicating the decision", async () => {
   const { run, check, cache, env, send } = await staged();
   const before = await check();
   assert.equal(before.latest.reading_date_et, initial.day);
@@ -80,8 +103,14 @@ test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then checks 20:
   assert.equal((await run(first + 120)).settlement, "current");
   cache(fixture(2));
   assert.equal((await run(second - 1)).settlement, "waiting");
-  assert.equal((await run(second)).settlement, "unchanged");
-  assert.deepEqual(await check(), v);
+  assert.equal((await run(second)).settlement, "EOD_CORRECTION");
+  const refreshed=await check();
+  assert(refreshed.verified);
+  assert.equal(refreshed.rows,v.rows+2);
+  assert.equal(refreshed.latest.coreSha256,v.latest.coreSha256);
+  assert.equal(JSON.parse(refreshed.latest.near_tie_quotes).decision_review.status,"verified");
+  assert.equal((await run(second+30)).settlement,"current");
+  assert.deepEqual(await check(),refreshed);
   const csv = await (await send("/api/ledger.csv", null, {}, second)).text();
   const tail = await (
     await send("/api/ledger.csv?latest=1", null, {}, second)

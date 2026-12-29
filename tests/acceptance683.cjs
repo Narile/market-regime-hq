@@ -68,6 +68,8 @@ async function check() {
         for (const date of [
           "2021-12-16",
           "2021-12-22",
+          "2026-07-01",
+          "2026-08-24",
           "2026-09-04",
           "2026-09-09",
         ]) {
@@ -77,6 +79,20 @@ async function check() {
             '.ov-domain[data-key="liquidity"] summary',
           );
           const changes = page.locator(".ov-developments");
+          if (date === "2026-08-24") {
+            await save(liquidity, date + "-week");
+            if (!before) {
+              assert.match(await liquidity.innerText(), /No newer reading since 2026-08-21/i);
+              assert.doesNotMatch(await liquidity.innerText(), /stable vs. last week/i);
+            }
+            continue;
+          }
+          if (date === "2026-07-01") {
+            const rates=page.locator('.ov-domain[data-key="rates"] summary');
+            await save(rates, date + "-rates");
+            if (!before) assert.match(await rates.innerText(),/Core rate tests clear.*Real-yield pressure increased/is);
+            continue;
+          }
           if (date === "2026-09-09") {
             if (mode === "quant") {
               await page.click("#boardToggle");

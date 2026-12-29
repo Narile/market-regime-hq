@@ -424,6 +424,10 @@ async function settleLedger(env, now, day, check, clock = () => now) {
   if (check?.state === "checking") return "checking";
   if (check?.slot > due) return "waiting";
   if (!check || check.day !== day) check = await cachedCheck(db, day, due);
+  // A missing second comparison must not silently reuse the first slot.
+  // During an in-flight request the checking branch above leaves the lock alone.
+  if (isME(day) && due === 2 && now < fillTime(day) && check?.slot !== 2)
+    check = {day, slot:2, state:"single", missing:coreSymbols};
   const slot = check?.proof
     ? 3
     : (check?.slot ?? (env.TIINGO_API_KEY?.trim() ? due : 0));
@@ -438,7 +442,7 @@ async function settleLedger(env, now, day, check, clock = () => now) {
   let correction = null,
     disputed = false;
   if (
-    locked.diagnostics.yahoo_prints &&
+    (locked.diagnostics.yahoo_prints || isME(day)) &&
     check?.slot > (locked.diagnostics.near_tie_quotes?.slot ?? 0) &&
     (!isME(day) || now < fillTime(day))
   ) {
@@ -449,6 +453,9 @@ async function settleLedger(env, now, day, check, clock = () => now) {
       if (e.code === "POLARITY") {
         correction = e.details.near_tie_quotes;
         disputed = true;
+      } else if (isME(day)) {
+        // An evidence or storage error can never create a verified seal.
+        throw e;
       }
     }
   }
@@ -509,7 +516,9 @@ async function settleLedger(env, now, day, check, clock = () => now) {
       correction_of_row_id: parent?.audit_id,
       checkSlot: slot,
       note: disputed
-        ? "Vendor sign disagreement. Pending activation suspended."
+        ? correction?.decision_review?.missing.length
+          ? "Incomplete decision evidence. Pending activation suspended."
+          : "Vendor decision changed or requires review. Pending activation suspended."
         : archived
           ? "Post-lock ETF verification and T11 replay. Original Core inputs and decisions unchanged."
           : prior

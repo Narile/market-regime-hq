@@ -262,10 +262,10 @@ function ovDomains(s, v, item, earlier, plain, context) {
       plain ? "Interest rates" : "Rates",
       "rates",
       ratePair,
-      ratePair[0] ? "Under pressure" : "No pressure flag",
+      ratePair[0] ? "Under pressure" : "Core tests clear",
       ratePair[0]
         ? "Borrowing or bond-market stress is present."
-        : "The existing rate tests show no stress.",
+        : "Core rate tests clear. Yield range, yield curve and bond volatility are within limits.",
       "Rates can move with bond volatility. They do not change the credit signal.",
       "Pressure clears when the yield is at or below 80% of its range, long rates are at least short rates and bond volatility is less than 15 points above average.",
       ["gate", "slope", "move", "macro10", "macro11"],
@@ -526,15 +526,15 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
       const jointMove = now != null && before != null && now !== before;
       const coin = contextReadings.coin;
       const week =
-        btc.risk != null && coin?.week_end_state
-          ? " Bitcoin " +
-            (coin.week_end_state === coin.live_state
-              ? "stable"
-              : btc.risk
-                ? "weaker"
-                : "stronger") +
-            " vs. last week."
-          : "";
+        btc.risk == null || !coin?.week_end_state || !coin.as_of_week_end || !coin.as_of_live
+          ? ""
+          : coin.as_of_live === coin.as_of_week_end
+            ? " Weekly comparison · No newer reading since " + coin.as_of_live + "."
+            : coin.as_of_live > coin.as_of_week_end
+              ? " Bitcoin " + (coin.week_end_state === coin.live_state
+                  ? "stable" : btc.risk ? "weaker" : "stronger") +
+                " vs. last week. " + coin.as_of_week_end + " → " + coin.as_of_live + "."
+              : "";
       const jointText =
         now == null
           ? "Dollar and gold comparison unavailable"
@@ -611,7 +611,7 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
         d.conflict = true;
         d.link =
           pressure.map(label).join(" and ") +
-          " above the reference despite a clear rates warning.";
+          " above the reference. The yield range, curve and bond volatility remain within limits.";
       }
     }
     if (d.id === "breadth") {
@@ -646,6 +646,15 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
             : "Deterioration"
           : "Recovery";
         d.meaning = flips.map(transition).join(" · ") + ". " + d.meaning;
+      }
+      if (d.id === "rates" && d.risk === false) {
+        const moves = flips.filter(x => ["real","premium"].includes(x.key));
+        if (moves.length) {
+          d.meaning = "Core rate tests clear. " + moves.map(x =>
+            (x.key === "real" ? "Real-yield pressure" : "Term premium pressure") +
+            (x.worse ? " increased" : " eased") + " (" + transition(x) + ")."
+          ).join(" ");
+        }
       }
       // Use a single compact paired development. Keep each study accessible
       // independently in the domain and on the board.

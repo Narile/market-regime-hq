@@ -64,6 +64,7 @@ async function eodCheck(env, now, ctx) {
     priorDay = dates[indexByDay.get(day) - 1];
   const observed = {},
     observations = {},
+    yahooPrints = {},
     unresolved = new Set(),
     reused = [];
   let saved;
@@ -105,11 +106,23 @@ async function eodCheck(env, now, ctx) {
         rows.delete(day);
         return rows;
       };
+      // Build the decision inputs from this request's entire history. A
+      // reused ETF quote is never eligible as a fresh decision observation.
+      const fresh = () => {
+        if (coreSymbols.includes(symbol)) {
+          try {
+            yahooPrints[symbol] = observedPrint(symbol, rows, day, stamp(now));
+          } catch {
+            // An incomplete lookback cannot verify the decision.
+          }
+        }
+        return rows;
+      };
       if (!today) return withhold();
       if (today.status === "complete") {
         if (slot === 1 && valid(prior, priorDay))
           observed[symbol] = [prior, rows.get(day)];
-        return rows;
+        return fresh();
       }
       // No saved price can stand in for an actual revision. A partial
       // observation is evidence, even when the other endpoint is blank.
@@ -127,7 +140,7 @@ async function eodCheck(env, now, ctx) {
         return withhold();
       if (attempt.today.status === "complete") {
         rows.set(day, attempt.rows.get(day));
-        return rows;
+        return fresh();
       }
       if (attempt.today.status !== "blank") return withhold();
       saved ??= firstBars().catch(() => null);
@@ -147,6 +160,7 @@ async function eodCheck(env, now, ctx) {
   }
   async function attachSource(q) {
     q.yahoo_observations = observations;
+    q.yahooPrints = yahooPrints;
     for (const [symbol, marks] of Object.entries(observations))
       if (
         marks.some((x) => x.status === "incomplete") &&

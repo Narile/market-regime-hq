@@ -141,7 +141,8 @@ function researchDetail67(key, r, plain) {
         row(
           "Weekly reference" +
             (r.as_of_week_end ? " · " + r.as_of_week_end : ""),
-          phase67(r.week_end_state, plain),
+          r.as_of_week_end && r.as_of_week_end === r.as_of_live
+            ? "No newer reading" : phase67(r.week_end_state, plain),
         );
     rule =
       "BTC-USD close divided by its 200-session NYSE average, minus one. A negative distance flags tightening. Yahoo dates bars at midnight UTC. The Eastern date of that timestamp labels the session. The daily close is eligible only after the bar ends. Weekend prices do not add extra sessions. The feed halts after three calendar days without a complete print.";

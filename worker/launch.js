@@ -22,6 +22,8 @@ function observedPrint(symbol, rows, day, at) {
     ...print,
     start,
     start_adj: prior.adj,
+    start_close: prior.close,
+    start_bar_at: prior.bar_at,
     end_adj: q.adj,
     return_pct: roc(q.adj, prior.adj),
   };
@@ -115,14 +117,92 @@ function verifyTie(snap, evidence, now) {
     });
   return true;
 }
+// Compare each independent price history with the ORIGINAL locked rule
+// outcome. Agreement between two revised feeds cannot ratify a changed lock.
+function reviewDecision(snap, q, now) {
+  const {day, inputs} = snap;
+  const read = (values, source) => {
+    const {trend, credit, trend_diff, credit_spread, projected_share_pct} = model(values, "base_me");
+    return {source, trend, credit, trend_diff, credit_spread, projected_share_pct,
+      epPct: values.epPct, epPassCount: values.epPassCount};
+  };
+  const original = read(inputs, "Locked close");
+  const missing = [], changed = [];
+  const fresh = (source, prints) => {
+    const bad = [];
+    for (const symbol of coreSymbols) {
+      const p = prints?.[symbol];
+      const quote = q.checks?.find(x => x.symbol === symbol);
+      if (!p || p.symbol !== symbol || p.day !== day || p.source !== source ||
+          !positive(p.close) || !positive(p.adjClose) ||
+          p.observed_at !== q.checked_at || !(instant(q.checked_at) <= now) ||
+          checkSlot(day, instant(q.checked_at)) !== q.slot ||
+          !(instant(p.bar_at) <= instant(q.checked_at)) || p.bar_at.slice(0,10) !== day ||
+          (source === "Yahoo Finance"
+            ? quote?.yahooDate !== day || quote.yahooSource !== source ||
+              q.yahoo_reuse?.symbols?.includes(symbol) || q.yahoo_unresolved?.includes(symbol)
+            : quote?.tiingoDate !== day || quote.tiingoSource !== source || quote.status !== 200) ||
+          (symbol === "SPY" ? !positive(p.sma) || p.spy !== p.close :
+            p.start !== dates[indexByDay.get(day)-63] || !positive(p.start_adj) ||
+            !positive(p.start_close) || p.start_bar_at?.slice(0,10) !== p.start ||
+            !Number.isFinite(instant(p.start_bar_at)) || p.end_adj !== p.adjClose ||
+            !Number.isFinite(p.return_pct) || p.return_pct !== roc(p.end_adj,p.start_adj))) {
+        bad.push(symbol);
+      }
+    }
+    if (bad.length) {
+      missing.push(source + " · " + bad.join(", "));
+      return null;
+    }
+    const {SPY, HYG, LQD} = prints;
+    const outcome = read({...inputs, spy:SPY.close, sma:SPY.sma,
+      epPct:SPY.epPct, epPassCount:SPY.epPassCount,
+      hyg:HYG.return_pct, lqd:LQD.return_pct}, source);
+    for (const k of ["trend","credit","projected_share_pct"])
+      if (outcome[k] !== original[k]) changed.push(source + " · " +
+        (k === "projected_share_pct" ? "target" : k));
+    return outcome;
+  };
+  const yahoo = fresh("Yahoo Finance",q.yahooPrints);
+  const tiingo = fresh("Tiingo EOD",q.tiingoPrints);
+  const priceIssues = coreSymbols.filter(k => {
+    const row = q.checks?.find(x=>x.symbol===k);
+    return !row || !sameSession(row,day) || !Number.isFinite(row.bps) ||
+      row.bps > 10 || row.divergent || row.pending?.length !== 0;
+  });
+  return {original, yahoo, tiingo, changed, missing, priceIssues,
+    checked_at:q.checked_at ?? null, recorded_at:stamp(now),
+    status:changed.length ? "review" : missing.length ? "incomplete" :
+      priceIssues.length ? "review" : "verified"};
+}
 async function recordTie(db, snap, q, now) {
   const evidence = nearTieEvidence(snap, q);
+  const decision = isME(snap.day) ? reviewDecision(snap, q, now) : null;
+  if (decision) {
+    evidence.decision_review = decision;
+    evidence.fresh_yahoo = q.yahooPrints ?? {};
+    evidence.yahoo_observations = Object.fromEntries(coreSymbols.map(k =>
+      [k, q.yahoo_observations?.[k] ?? []]));
+  }
   let error = null;
   try {
     verifyTie(snap, evidence, now);
   } catch (e) {
-    if (e.code !== "POLARITY") throw e;
+    if (e.code !== "POLARITY" && (!decision || decision.status === "verified")) throw e;
     error = e;
+  }
+  if (decision && decision.status !== "verified") {
+    // Preserve an absent vendor as null in the review. Only populated
+    // observations may appear in the compact discrepancy summary.
+    const baseline = decision.original;
+    const candidate = [decision.yahoo, decision.tiingo].find(x =>
+      x && (x.trend !== baseline.trend || x.credit !== baseline.credit))
+      ?? decision.yahoo ?? decision.tiingo;
+    const secondary = candidate && Number.isFinite(candidate.epPct) ? candidate : baseline;
+    error = Object.assign(new Error(mismatchMessage), { code:"POLARITY", details:{
+      primary:baseline, secondary, dispute:thresholdDispute(baseline,secondary),
+      decision_review:decision, near_tie_quotes:evidence,
+    }});
   }
   const coreOK = coreSymbols.every((k) => {
     const row = q.checks?.find((x) => x.symbol === k);
@@ -136,7 +216,7 @@ async function recordTie(db, snap, q, now) {
       snap.day,
       q.slot,
       stamp(now),
-      error ? "disagreement" : coreOK ? "agreed" : "pending",
+      decision?.status === "incomplete" ? "pending" : error ? "disagreement" : coreOK ? "agreed" : "pending",
       JSON.stringify(evidence),
     )
     .run();
@@ -443,6 +523,7 @@ async function runScheduled(env, now, ctx, clock, name) {
         receipt,
         ...(await correctionEvidence(db, day)),
         ledger_head: result.audit?.head_sha256 ?? null,
+        decision_status: result.decision_status ?? "unresolved",
         checked_at: result.checked_at ?? null,
         resolution: receipt.status === "verified" ? "verified" : "unresolved",
       };
@@ -499,6 +580,16 @@ async function performScheduled(env, now, ctx, clock, name, commitCorrection) {
       if (verification) {
         const q = await cachedCheck(env.DB, local, ledgerSlot(local, now));
         result.checked_at = q?.checked_at ?? null;
+        const dispute = await env.DB.prepare(
+          "SELECT 1 FROM discrepancies46 WHERE day=? AND reviewed IS NULL"
+        ).bind(local).first();
+        const reviewed = report.latest?.reading_date_et === local &&
+          report.latest.near_tie_quotes && JSON.parse(report.latest.near_tie_quotes).decision_review;
+        result.decision_status = dispute ? "withheld" : !locked ? "unresolved"
+          : !isME(local) ? "no month-end decision"
+          : reviewed?.status === "verified" && reviewed.checked_at === q?.checked_at
+            ? "verified" : "unresolved";
+        if (dispute || result.decision_status === "unresolved") ok = false;
         receipt.symbols_verified = twelve.filter((k) =>
           q?.checks?.some(
             (x) =>
@@ -587,16 +678,16 @@ async function correctionDetails(db, now) {
   const closed = eodClock.format(new Date(now * 1000)) >= "21:30";
   const due = sessions.findLast(([day]) => day < date || (day === date && closed))?.[0];
   const since = "2026-12-28";
-  const expected = due && due >= since ? due : null;
+  // An entirely missing session has no receipt and no claim. Enumerate
+  // expected NYSE dates first, including half days and excluding holidays.
+  const expected = dates.filter(d => d >= since && d <= due);
   const records = (
     await db
       .prepare(
         `WITH days AS (
            SELECT market_date FROM correction_delivery
            UNION SELECT market_date FROM receipts465 WHERE job_name='correction_verification' AND status!='skipped'
-           UNION SELECT market_date FROM receipts465 WHERE market_date BETWEEN ? AND ?
-             AND job_name IN ('eod_close','early_close','eod_verification') AND status!='skipped'
-           UNION SELECT ? WHERE ? IS NOT NULL
+           UNION SELECT value FROM json_each(?)
          ), runs AS (
            SELECT market_date, count(*) n, sum(status='outside_window') early,
              max(CASE WHEN status!='outside_window' THEN run_at_et END) run_at_et,
@@ -606,16 +697,20 @@ async function correctionDetails(db, now) {
            FROM receipts465 WHERE job_name='correction_verification' AND status!='skipped' GROUP BY market_date
          )
          SELECT days.market_date,c.claimed_at,c.completed,t.last_attempt_at,t.attempts,t.prepared,
-           r.n,r.early,r.run_at_et,r.status,r.symbols_verified,r.last_et
+           r.n,r.early,r.run_at_et,r.status,r.symbols_verified,r.last_et,
+           json_extract(j.payload,'$.reading_date_et') AS sealed_day,
+           json_extract(j.payload,'$.crossCheckStatus') AS sealed_status,
+           json_extract(j.payload,'$.checkedAt') AS sealed_at
          FROM days LEFT JOIN correction_delivery c USING(market_date) LEFT JOIN correction_trace t USING(market_date)
-         LEFT JOIN runs r USING(market_date) WHERE (c.claimed_at IS NOT NULL AND c.completed IS NULL)
-           OR days.market_date IN (SELECT market_date FROM days ORDER BY market_date DESC LIMIT 30)
+         LEFT JOIN runs r USING(market_date)
+         LEFT JOIN audit465 j ON j.row_sha256=json_extract(c.completed,'$.ledger_head')
          ORDER BY days.market_date DESC`,
       )
-      .bind(since, expected, expected, expected)
+      .bind(JSON.stringify(expected))
       .all()
   ).results;
   const result = [];
+  let verifiedCount = 0;
   for (const row of records) {
     const open = !!row.claimed_at && !row.completed;
 
@@ -623,9 +718,15 @@ async function correctionDetails(db, now) {
     const activeReceipts = (row.n || 0) - (row.early || 0);
     const matches = !!row.completed && activeReceipts === 1 &&
       sameCorrection(row.market_date, row.claimed_at, data.receipt, row);
-    const verified = matches && row.status === "verified" && data.resolution === "verified";
+    const linked = row.sealed_day === row.market_date &&
+      row.sealed_status === "verified" && !!row.sealed_at && row.sealed_at === data.checked_at;
+    const verified = matches && linked && row.status === "verified" &&
+      data.resolution === "verified" && twelve.every(k => data.coverage?.includes(k));
+    // Keep all unresolved dates even after the recent activity list rolls over.
+    if (verified && ++verifiedCount > 30) continue;
     let phase;
     if (verified) phase = "Verified";
+    else if (matches && row.status === "verified") phase = "Ledger evidence incomplete";
     else if (matches) phase = "Review required";
     else if (activeReceipts > 1) phase = "Conflicting receipts";
     else if (open && activeReceipts) phase = "Receipt recorded · completion pending";
@@ -641,11 +742,18 @@ async function correctionDetails(db, now) {
     const last = row.last_attempt_at ?? row.claimed_at;
     const info = {
       market_date: row.market_date,
+      scheduled_et: row.market_date + " " + scheduledJobs.correction_verification + " ET",
+      backup_et: row.market_date >= "2026-12-29" ? row.market_date + " 20:20 ET" : null,
+      completed_jobs: row.completed ? 1 : 0,
+      reconciled: verified,
+      ledger_matched: linked,
+      decision_status: data.decision_status ?? (verified ? "verified" : "unresolved"),
       attempts: Math.max(row.n || 0, count + (row.early || 0)),
       resolution: verified ? "verified" : "unresolved",
       phase,
       receipt_at_et: row.run_at_et ?? null,
-      requires_reconciliation: !matches && (activeReceipts > 0 || !!row.claimed_at),
+      requires_reconciliation: (!matches && (activeReceipts > 0 || !!row.claimed_at)) ||
+        (row.status === "verified" && !verified),
       open,
       claimed_at: row.claimed_at,
       last_attempt_at: last,
@@ -684,6 +792,7 @@ function correctionDescription(x) {
       " · " +
       x.market_date,
     x.resolution === "verified" ? "" : x.phase,
+    "Scheduled " + x.scheduled_et + (x.backup_et ? " · Backup 20:20 ET" : ""),
     "Attempts " + x.attempts,
     "Last attempt " +
       (x.last_attempt_at
@@ -694,6 +803,7 @@ function correctionDescription(x) {
     x.reused.length ? "Earlier prices " + x.reused.join(", ") : "",
     "Compared " + (x.checked_at ? writtenET(x.checked_at) : "unknown"),
     x.checked_at ? "Matched " + x.coverage.length + "/12" : "Coverage unknown",
+    "Decision " + x.decision_status,
     affected.length ? "Review " + affected.join(", ") : "",
   ]
     .filter(Boolean)
@@ -738,7 +848,20 @@ async function receipts(db, now) {
     r.reconciled = corrections.some((x) => x.market_date === r.market_date &&
       x.receipt_at_et === r.run_at_et && x.resolution === "verified");
   }
-  return { latest_verified, recent, corrections };
+  // Monitoring never treats a bare verified receipt as a completed job.
+  // A signed retry of an existing claim only reconciles durable evidence.
+  const local = et(now).day;
+  const today = corrections.find(r => r.market_date === local);
+  const monitor = {
+    market_date: local,
+    applicable: indexByDay.has(local),
+    action: !indexByDay.has(local) ? "closed" :
+      today?.reconciled ? "complete" :
+      eodClock.format(new Date(now * 1000)) >= "21:30" ? "escalate" :
+      today?.open ? "reconcile" :
+      !today || today.phase === "Outside window only" ? "check" : "escalate",
+  };
+  return { latest_verified, recent, corrections, monitor };
 }
 function receiptLabel(x) {
   if (x.reconciled === false) return "Unresolved · receipt needs reconciliation";
@@ -769,6 +892,8 @@ function receiptPanel(log) {
               '<p class="sub">' +
               escapeText(
                 x.notice +
+                  " · Completed jobs " + x.completed_jobs +
+                  (x.ledger_matched ? " · Ledger matched " + x.ledger_head : " · Ledger match unconfirmed") +
                   (x.coverage.length
                     ? " · Matched " + x.coverage.join(", ")
                     : ""),

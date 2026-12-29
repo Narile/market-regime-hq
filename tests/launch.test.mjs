@@ -178,7 +178,7 @@ function observation(patch = {}) {
   }
   return s;
 }
-async function staged() {
+async function staged(start = {}) {
   const ctx = setup(),
     { db, env } = ctx;
   await api.seedClose(env.DB, at);
@@ -189,13 +189,13 @@ async function staged() {
       t,
       initial,
       db.prepare("SELECT * FROM sync45").get(),
-      async () => observation(),
+      async () => observation(start),
     );
   const cache = (slot, patch = {}) => {
     const time = slot === 1 ? first : second;
     const q = {
       ...fixture(slot),
-      tiingoPrints: prints("Tiingo EOD", time, patch),
+      yahooPrints: prints("Yahoo Finance", time, start), tiingoPrints: prints("Tiingo EOD", time, patch),
     };
     db.prepare("INSERT INTO eod_checks VALUES(?,?,?,?)").run(
       day,
@@ -488,7 +488,7 @@ test("Interrupted " + failure + " recovers one receipt with a sealed comparison"
  const headers={"X-HQ-Run":createHmac("sha256",key).update(name+"|"+day).digest("hex")};
  const go=async time=>(await send("/api/scheduled/"+name,{},headers,time)).json();
  const q=cache(2);
- q.yahoo_lineage={observed_at:stamp(first),compared_at:q.checked_at,symbols:["SPY"],provider:"Yahoo Finance"};
+ q.yahoo_lineage={observed_at:stamp(first),compared_at:q.checked_at,symbols:["XLY"],provider:"Yahoo Finance"};
  q.yahoo_reuse=q.yahoo_lineage;
  db.prepare("UPDATE eod_checks SET payload=? WHERE slot=2").run(JSON.stringify(q));
  db.exec("CREATE TRIGGER fail_receipt BEFORE "+failure+" BEGIN SELECT RAISE(ABORT,'interrupted'); END");
@@ -517,4 +517,340 @@ test("Interrupted " + failure + " recovers one receipt with a sealed comparison"
  assert.equal(log.corrections[0].attempts,3);
  assert.equal(log.corrections[0].resolution,"verified");
  assert.deepEqual(chain(),sealed);
+});
+
+test("Fresh Yahoo and Tiingo independently trigger review on every crossed decision boundary", async (t) => {
+  const prior = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = prior;
+  });
+  const target = sessions.findIndex((x) => x[0] === day);
+  const d = sessions.slice(target - 324, target + 1).map((x) => x[0]);
+  const cases = [];
+  for (const symbol of ["SPY", "HYG", "LQD"]) {
+    const dir = symbol === "HYG" ? 1 : -1;
+    for (const start of [100, 100 - dir * 0.01, 100 + dir * 0.01]) {
+      const next = start === 100 ? 100 + dir * 0.01 : 200 - start;
+      for (const [source, yahoo, tiingo] of [
+        ["Yahoo", next, start],
+        ["Tiingo", start, next],
+        ["Both", next, next],
+        ["Neither", start, start],
+      ])
+        cases.push([symbol, start, source, yahoo, tiingo]);
+    }
+  }
+  for (const [symbol, start, source, yraw, traw] of cases) {
+    globalThis.fetch = async () => {
+      throw Error("offline");
+    };
+    const yadj = yraw,
+      tadj = traw;
+    const { db, env, send, load, cache, pending } = await staged({
+      [symbol]: start,
+    });
+    cache(1, { [symbol]: start });
+    await load(first);
+    const seals = () =>
+      db.prepare("SELECT row_sha256 FROM journal465 ORDER BY audit_id").all();
+    const originalRows = seals();
+    const old = await api.decisionsAt(env.DB, first);
+    const oldShare = old.base_me.pending?.share;
+    const original = api.dailyState(observation({ [symbol]: start }).inputs)
+      .results.base_me.projected_share_pct;
+    assert.equal(oldShare, original);
+    globalThis.fetch = async (input) => {
+      const u = new URL(input),
+        isT = u.hostname === "api.tiingo.com",
+        sym = u.pathname.split("/").at(isT ? -2 : -1);
+      if (!symbols.includes(sym)) throw Error("outside test");
+      const px = (v, x) => (v === day && sym === symbol ? x : 100);
+      if (isT)
+        return Response.json(
+          d.map((v) => ({
+            date: v + "T00:00:00Z",
+            close: px(v, traw),
+            adjClose: px(v, tadj),
+            divCash: 0,
+          })),
+        );
+      return Response.json({
+        chart: {
+          result: [
+            {
+              meta: { symbol: sym },
+              timestamp: d.map((v) => ts(v)),
+              indicators: {
+                quote: [{ close: d.map((v) => px(v, yraw)) }],
+                adjclose: [{ adjclose: d.map((v) => px(v, yadj)) }],
+              },
+            },
+          ],
+        },
+      });
+    };
+    const eod = await (
+      await send("/api/eod-cross-check", null, {}, second - 600)
+    ).json();
+    const job = "correction_verification",
+      key = "fake";
+    const header = {
+      "X-HQ-Run": createHmac("sha256", key)
+        .update(job + "|" + day)
+        .digest("hex"),
+    };
+    env.HQ_SCHEDULE_IDS = JSON.stringify({ [job]: key });
+    const result = await (
+      await send("/api/scheduled/" + job, {}, header, second)
+    ).json();
+    await Promise.allSettled(pending);
+    const v = await api.verifyLedger(env.DB);
+    const hypothetical = api.dailyState(observation({ [symbol]: yraw }).inputs)
+      .results.base_me;
+    const booked = (await api.decisionsAt(env.DB, second)).base_me;
+    const control = source === "Neither";
+    assert.equal(eod.yahoo_observations[symbol].at(-1).close, yraw);
+    assert.equal(result.receipt.status, control ? "verified" : "review");
+    assert.equal(booked.pending?.share ?? null, control ? original : null);
+    assert(v.verified);
+    assert.deepEqual(seals().slice(0, originalRows.length), originalRows);
+    assert.equal(
+      v.latest.crossCheckStatus,
+      control ? "verified" : "divergence",
+    );
+    const proof = JSON.parse(v.latest.near_tie_quotes);
+    assert.equal(proof.fresh_yahoo[symbol].close, yraw);
+    assert.equal(proof.tiingo[symbol].adjClose, traw);
+    assert.equal(
+      proof.decision_review.yahoo.projected_share_pct,
+      hypothetical.projected_share_pct,
+    );
+    assert.equal(
+      proof.decision_review.tiingo.projected_share_pct,
+      api.dailyState(observation({ [symbol]: traw }).inputs).results.base_me
+        .projected_share_pct,
+    );
+    db.close();
+  }
+});
+test("Monitor requires a matched ledger and completed claim, and recovery cannot repeat a settlement", async (t) => {
+  const prior = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = prior;
+  });
+  global.fetch = async () => {
+    throw Error("offline");
+  };
+  for (const mode of [
+    "noPrimary",
+    "early",
+    "healthy",
+    "outage",
+    "interrupt",
+    "completion_interrupt",
+    "prepare_interrupt",
+    "evidence_lost",
+    "legacy_unacked",
+  ]) {
+    const { db, env, send, load, cache, pending } = await staged();
+    cache(1);
+    await load(first);
+    const name = "correction_verification",
+      path = "/api/scheduled/" + name,
+      key = "correction-fixture";
+    env.HQ_SCHEDULE_IDS = JSON.stringify({ [name]: key });
+    const headers = {
+      "X-HQ-Run": createHmac("sha256", key)
+        .update(name + "|" + day)
+        .digest("hex"),
+    };
+    const go = async (time) => (await send(path, {}, headers, time)).json();
+    if (mode === "prepare_interrupt")
+      db.exec(
+        "CREATE TRIGGER offline_failure BEFORE UPDATE OF prepared ON correction_trace BEGIN SELECT RAISE(ABORT,'prepare interrupted'); END",
+      );
+    if (mode === "interrupt" || mode === "evidence_lost")
+      db.exec(
+        "CREATE TRIGGER offline_failure BEFORE INSERT ON receipts465 BEGIN SELECT RAISE(ABORT,'write interrupted'); END",
+      );
+    if (mode === "completion_interrupt")
+      db.exec(
+        "CREATE TRIGGER offline_failure BEFORE UPDATE ON correction_delivery BEGIN SELECT RAISE(ABORT,'completion interrupted'); END",
+      );
+    if (mode !== "outage") cache(2);
+    let before = null;
+    if (mode !== "noPrimary")
+      try {
+        before = (await go(second - (mode === "early" ? 206 : 0))).receipt
+          .status;
+      } catch (e) {
+        before = e.message;
+      }
+    await Promise.allSettled(pending);
+    if (mode.includes("interrupt") || mode === "evidence_lost")
+      db.exec("DROP TRIGGER offline_failure");
+    if (mode === "outage") {
+      db.exec("DELETE FROM eod_checks WHERE slot=2");
+      cache(2);
+    }
+    if (mode === "legacy_unacked") {
+      db.exec(
+        "DELETE FROM correction_trace;UPDATE correction_delivery SET completed=NULL",
+      );
+    }
+    if (mode === "evidence_lost") {
+      db.exec("DELETE FROM eod_checks WHERE slot=2");
+    }
+    const seals = () =>
+      db.prepare("SELECT row_sha256 FROM journal465 ORDER BY audit_id").all();
+    const sealed = seals();
+    // Model the planned receipt check, then exercise server deduplication separately.
+    const beforeLog = await (
+        await send("/api/receipts", null, {}, second + 300)
+      ).json(),
+      recent = beforeLog.recent;
+    const today = recent.filter(
+      (x) => x.market_date === day && x.job_name === name,
+    );
+    const action = beforeLog.monitor.action;
+    assert.equal(beforeLog.monitor.market_date, day);
+    if (mode === "legacy_unacked") assert.equal(today[0].reconciled, false);
+    // Force an offline request even where the planned task would stop or escalate.
+    const result = await go(second + 300);
+    await Promise.allSettled(pending);
+    const log = await (
+      await send("/api/receipts", null, {}, second + 4600)
+    ).json();
+    const n = db
+      .prepare(
+        "SELECT count(*) n FROM correction_delivery WHERE completed is null",
+      )
+      .get().n;
+    const actual = [
+      action,
+      before,
+      result.receipt.status,
+      !!result.duplicate,
+      result.receipt.symbols_verified,
+      log.corrections[0]?.resolution ?? null,
+      n,
+    ];
+    const expected = {
+      noPrimary: ["check", null, "verified", false, 12, "verified", 0],
+      early: ["check", "outside_window", "verified", false, 12, "verified", 0],
+      healthy: ["complete", "verified", "verified", true, 12, "verified", 0],
+      outage: ["escalate", "review", "review", true, 0, "unresolved", 0],
+      interrupt: [
+        "reconcile",
+        "write interrupted",
+        "verified",
+        true,
+        12,
+        "verified",
+        0,
+      ],
+      completion_interrupt: [
+        "reconcile",
+        "completion interrupted",
+        "verified",
+        true,
+        12,
+        "verified",
+        0,
+      ],
+      prepare_interrupt: [
+        "reconcile",
+        "prepare interrupted",
+        "unresolved",
+        true,
+        0,
+        "unresolved",
+        1,
+      ],
+      evidence_lost: [
+        "reconcile",
+        "write interrupted",
+        "unresolved",
+        true,
+        0,
+        "unresolved",
+        1,
+      ],
+      legacy_unacked: [
+        "reconcile",
+        "verified",
+        "verified",
+        true,
+        12,
+        "verified",
+        0,
+      ],
+    };
+    if (result.receipt.status === "verified") {
+      assert.equal(log.monitor.action, "complete");
+      assert.equal(log.corrections[0].completed_jobs, 1);
+      assert.equal(log.corrections[0].ledger_matched, true);
+    } else assert.notEqual(log.monitor.action, "complete");
+    if (mode !== "noPrimary" && mode !== "early")
+      assert.deepEqual(seals(), sealed);
+
+    assert.deepEqual(actual, expected[mode]);
+    db.close();
+  }
+});
+
+test("Fresh evidence is mandatory even when the allocation total is unchanged", async (t) => {
+  const save = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = save;
+  });
+  globalThis.fetch = async () => {
+    throw Error("offline");
+  };
+  for (const kind of [
+    "opposing lights",
+    "reused",
+    "stale",
+    "missing price",
+    "missing lookback",
+    "missing recheck",
+  ]) {
+    const { db, env, cache, load } = await staged();
+    const initialCheck = cache(1);
+    await load(first);
+    await api.settleLedger(env, first, day, initialCheck);
+    const q = kind === "missing recheck" ? null : cache(2);
+    if (kind === "opposing lights")
+      q.yahooPrints = prints("Yahoo Finance", second, {
+        SPY: 99.99,
+        HYG: 100.01,
+      });
+    if (kind === "reused") q.yahoo_reuse = { symbols: ["SPY"] };
+    if (kind === "stale") q.yahooPrints.SPY.observed_at = stamp(first);
+    if (kind === "missing price") delete q.tiingoPrints.HYG.adjClose;
+    if (kind === "missing lookback") delete q.yahooPrints.LQD.start_adj;
+    await api.settleLedger(env, second, day, q);
+    const report = await api.verifyLedger(env.DB);
+    assert.equal(report.verified, true, kind);
+    const proof = JSON.parse(report.latest.near_tie_quotes).decision_review;
+    if (kind === "opposing lights") {
+      assert.equal(
+        proof.original.projected_share_pct,
+        proof.yahoo.projected_share_pct,
+      );
+      assert.equal(proof.changed.length, 2);
+      assert.equal(proof.status, "review");
+    } else assert.equal(proof.status, "incomplete", kind);
+    assert.equal(
+      (await api.decisionsAt(env.DB, second)).base_me.pending,
+      undefined,
+      kind,
+    );
+    assert.equal(
+      (await api.decisionsAt(env.DB, ts("2027-01-04T21:00Z"))).base_me
+        .share_in_force_pct,
+      0,
+    );
+    db.close();
+  }
 });

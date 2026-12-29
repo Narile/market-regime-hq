@@ -56,7 +56,18 @@ function note(text) {
 }
 // Use the same display precision as the settlement archive. Keep vendor inputs intact.
 const feedBps = (value) => fmt(value, 5) + " bps";
+function decisionReviewRows(review) {
+  return [review.original, review.yahoo, review.tiingo].filter(Boolean).map(x =>
+    row(x.source + " · trend / credit / target",
+      pct(x.trend_diff, 4) + " / " + pct(x.credit_spread, 4) + " / " + x.projected_share_pct + "%")
+  ).join("") + (review.missing.length ? row("Missing evidence", review.missing.join(" · ")) : "") +
+    (review.priceIssues.length ? row("Price review", review.priceIssues.join(", ")) : "") +
+    (review.changed.length ? row("Changed", review.changed.join(", ")) : "") +
+    (review.checked_at ? row("Comparison", prettyTime(review.checked_at)) : "");
+}
 function eodLabel(data) {
+  if (bundle?.hold?.details?.decision_review && data?.day === bundle.hold.day)
+    return "Decision on hold · Vendor review required";
   if(data?.state==="verified" && (data.yahoo_reuse||data.yahoo_provenance_unknown))
     return (data.yahoo_reuse?"Matched · Earlier Yahoo observations":"Matched · Yahoo observation time unknown")+" · max "+feedBps(data.max_core_bps);
   switch (data?.state) {
@@ -84,7 +95,7 @@ function eodLabel(data) {
 function renderEod() {
   const el = $("eodStatus");
   el.hidden = false;
-  const verified = eod?.state === "verified" && !current?.withheld;
+  const verified = eod?.state === "verified" && !current?.withheld && !bundle?.hold;
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
@@ -1909,7 +1920,9 @@ $("settings").onclick = () => {
       (bundle.hold
         ? '<div class="notice">' +
           row("Review required", bundle.hold.day) +
-          [
+          (bundle.hold.details.decision_review
+            ? decisionReviewRows(bundle.hold.details.decision_review)
+            : [
             ["Yahoo", bundle.hold.details.primary],
             [
               bundle.hold.details.secondary.source === "Tiingo EOD"
@@ -1929,7 +1942,7 @@ $("settings").onclick = () => {
                   "%",
               ),
             )
-            .join("") +
+            .join("")) +
           (bundle.can_review
             ? '<label>Manual review note<textarea id="resolution" maxlength="220"></textarea></label><button id="reviewPrices">Recheck both sources and confirm if they agree</button><div id="reviewOutcome" role="status"></div>'
             : '<a href="/signin-with-chatgpt?return_to=%2F">Site owner sign-in for review</a>') +

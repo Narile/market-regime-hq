@@ -222,3 +222,15 @@ test("Missing start becomes visible only at the end of the eligible window", asy
   assert.equal(log.recent.length, 0);
   assert.match((await read("/api/alerts", at + 4500)).correction_notice, /No correction attempt/);
 });
+
+test("Missing expected checks remain open past the recent window, excluding holidays",async t=>{
+  const {read}=local(t);
+  const log=await read("/api/receipts",ts("2027-03-02T03:00Z"));
+  assert(log.corrections.length>30);
+  assert(!log.corrections.some(x=>x.market_date==="2027-01-01"));
+  for(const day of ["2026-12-28","2026-12-29","2026-12-30"]){
+    const x=log.corrections.find(x=>x.market_date===day);
+    assert.equal(x.phase,"No correction attempt");
+    assert.equal(x.reconciled,false);
+  }
+});

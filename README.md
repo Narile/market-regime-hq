@@ -1,6 +1,16 @@
-# Market Regime HQ · UI v6.8.3
+# Market Regime HQ · UI v6.8.4
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
+
+## v6.8.4 · Independent month-end checks · December 29, 2026
+
+Engine v4.6.5 · changes_the_share: false. The computation is unchanged. A changed decision now requires review before activation even if the latest vendor prices agree.
+
+- At each month-end verification, compare each vendor's fresh Base trend, credit and target separately to the locked decision. Preserve the original price record. The appended evidence contains `fresh_yahoo`, `tiingo`, observation times, adjustments and `decision_review`. Missing, stale or reused Core evidence cannot clear a hold. Settings shows the comparisons. The owner review process remains required for disputed decisions.
+- `GET /api/receipts` matches expected exchange dates since December 28 against corrections. A missed date stays open. `monitor.action` distinguishes a closed market, an eligible new check, an existing claim needing reconciliation, failed evidence requiring escalation and a completed verification. “Complete” requires the matched receipt, the completed claim, 12 funds and corresponding ledger evidence. Check the full chain separately at `/api/ledger/verify`. An open claim can only reconcile stored results. Do not repeat settlement.
+- The evening checks remain scheduled for 20:15 and 20:20 ET. Keep the December 28 outside-window exception on the record. Do not replay a missed market date. Neither isolated fault tests nor historical results prove successful live delivery.
+- Bitcoin comparisons identify coincident observations. The rates summary distinguishes the three Core tests from real yields and term premium.
+- Restore Sites release 61, UI v6.8.3, commit `5d9e81ca5e927aab87c63270df0cfe95bdcc35a3`, if rollback is necessary. Preserve the database, receipt history, job identities, credentials and the append-only journal. Review any in-flight claim before rollback. Release 61 lacks monitor.action and requires supervised checks for threshold revisions.
 
 ## v6.8.3 · Release review · 2026-12-29 07:09 ET
 

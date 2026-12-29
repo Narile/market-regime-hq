@@ -26,6 +26,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
   const origin = "https://dashboard.test";
   for (const [width, height] of viewports) {
     for (const theme of themes) {
+      if (process.env.HQ_TEST_THEME && theme !== process.env.HQ_TEST_THEME) continue;
       const context = await browser.newContext({
         viewport: { width, height },
         serviceWorkers: "block",
@@ -141,7 +142,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             layout.theme === theme,
           label + " " + JSON.stringify(layout),
         );
-        assert.match(await dock.innerText(), /UI v6\.8\.3\s+Engine v4\.6\.5/);
+        assert.match(await dock.innerText(), /UI v6\.8\.4\s+Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -311,9 +312,15 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             assert.equal(await curveSheet.locator(".curve-history circle").count(),30);
             // A horizontal SVG line has zero bounding-box height. Inspect its painted stroke.
             assert(await curveSheet.locator(".curve-history svg").isVisible());
-            assert(await curveSheet.locator(".curve-history line[stroke-dasharray]").evaluate(el=>
-              el.getTotalLength()>300 && getComputedStyle(el).stroke!=="none" &&
-              el.y1.baseVal.value===el.y2.baseVal.value && el.y1.baseVal.value>0 && el.y1.baseVal.value<96));
+            await curveSheet.locator(".curve-history svg").scrollIntoViewIfNeeded();
+            await page.waitForFunction(()=>{
+              const el=document.querySelector("#dialogBody .curve-history line[stroke-dasharray]");
+              if(!el?.isConnected || !el.ownerSVGElement?.checkVisibility())return false;
+              try{
+                return el.getTotalLength()>300 && getComputedStyle(el).stroke!=="none" &&
+                   el.y1.baseVal.value===el.y2.baseVal.value && el.y1.baseVal.value>0 && el.y1.baseVal.value<96;
+              }catch(e){if(e.name!=="InvalidStateError")throw e;return false}
+            });
             assert.match(await curveSheet.innerText(),/medium-term volatility/);
           }else{
             assert.match(await curveSheet.innerText(),/sudden short-term shock/);
@@ -565,7 +572,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.8\.3$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.8\.4$/);
           await page.locator("#returnLive").click();
           await page.locator("#workspace").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");
