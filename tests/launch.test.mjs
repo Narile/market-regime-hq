@@ -476,7 +476,8 @@ test("Release 682 · Early correction then signed retry resolves once with origi
  console.log(JSON.stringify({early:early.receipt,retry:checked.receipt,duplicate,rows:n,corrections:log.corrections}));
 });
 
-test("Interrupted correction with a sealed comparison recovers just one receipt",async t=>{
+for (const failure of ["INSERT ON receipts465", "UPDATE ON correction_delivery"])
+test("Interrupted " + failure + " recovers one receipt with a sealed comparison",async t=>{
  const {db,env,send,load,cache,pending}=await staged();
  const original=global.fetch;
  global.fetch=async()=>{throw Error("isolated")};
@@ -490,12 +491,16 @@ test("Interrupted correction with a sealed comparison recovers just one receipt"
  q.yahoo_lineage={observed_at:stamp(first),compared_at:q.checked_at,symbols:["SPY"],provider:"Yahoo Finance"};
  q.yahoo_reuse=q.yahoo_lineage;
  db.prepare("UPDATE eod_checks SET payload=? WHERE slot=2").run(JSON.stringify(q));
- db.exec("CREATE TRIGGER fail_receipt BEFORE INSERT ON receipts465 BEGIN SELECT RAISE(ABORT,'interrupted'); END");
+ db.exec("CREATE TRIGGER fail_receipt BEFORE "+failure+" BEGIN SELECT RAISE(ABORT,'interrupted'); END");
  await assert.rejects(go(second),/interrupted/);
  const chain=()=>db.prepare("SELECT row_sha256 FROM journal465 ORDER BY audit_id").all();
  const sealed=chain();
  const read=async path=>(await send(path,null,{},second+180)).json();
- const open=(await read("/api/receipts")).corrections[0];
+ const preflight=await read("/api/receipts");
+ assert.equal(preflight.recent.length,0);
+ assert(!preflight.latest_verified);
+ const open=preflight.corrections[0];
+ assert.equal(open.ledger_head,sealed.at(-1).row_sha256);
  assert.equal(open.phase,"Receipt pending");assert.equal(open.resolution,"unresolved");
  assert.equal(open.observed_at,stamp(first));assert.equal(open.checked_at,q.checked_at);
  assert.deepEqual(open.coverage,symbols);

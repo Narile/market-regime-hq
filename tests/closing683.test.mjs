@@ -163,3 +163,62 @@ test("Provider outage + lost receipt never promotes a pending outcome", async (t
   for (const r of results) assert.equal(r.resolution, "unresolved");
   assert.equal((await read("/api/receipts", at + 4500)).recent.length, 1);
 });
+
+function seedReceipt(db, count = 12) {
+  db.prepare(
+    "INSERT INTO receipts465(job_name,market_date,run_at_et,status,symbols_verified) VALUES(?,?,?,?,?)",
+  ).run(name, day, day + " 20:15:00.000 ET", "verified", count);
+}
+function seedJob(db, open) {
+  const receipt = {
+    job_name: name,
+    market_date: day,
+    run_at_et: day + " 20:15:00.000 ET",
+    status: "verified",
+    symbols_verified: 12,
+  };
+  db.prepare("INSERT INTO correction_delivery VALUES(?,?,?)").run(
+    day, new Date(at * 1000).toISOString(),
+    open ? null : JSON.stringify({receipt, resolution: "verified"}),
+  );
+}
+for (const [phase, job, count] of [
+  ["Job record missing", "missing", 12],
+  ["Receipt recorded · completion pending", "open", 12],
+  ["Receipt mismatch", "done", 7],
+  ["Receipt missing", "done", 0],
+  ["Conflicting receipts", "done", 24],
+]) {
+  test("Prevent false completion and repeat settlement · " + phase, async t => {
+    const {db, read, post} = local(t);
+    if (job !== "missing") seedJob(db, job === "open");
+    if (count) seedReceipt(db, Math.min(12, count));
+    if (count === 24) seedReceipt(db);
+    const before = db.prepare("SELECT * FROM receipts465").all();
+    const log = await read("/api/receipts", at + 180);
+    assert.equal(log.corrections[0].phase, phase);
+    assert.equal(log.corrections[0].resolution, "unresolved");
+    assert(!log.latest_verified);
+    assert(log.recent.every(r => !r.reconciled));
+    assert((await read("/api/alerts", at + 180)).correction_notice.includes(phase));
+    // Alerts loads the normal seeded baseline into the empty fixture.
+    const seals = () => db.prepare("SELECT row_sha256 FROM journal465 ORDER BY audit_id").all();
+    const chain = seals();
+    // Even a forced request cannot re-run the close or bless an unproven result.
+    const result = await post(at + 300);
+    assert(result.duplicate);
+    assert.equal(result.resolution, "unresolved");
+    assert.deepEqual(db.prepare("SELECT * FROM receipts465").all(), before);
+    assert.deepEqual(seals(), chain);
+    assert.equal((await read("/api/receipts", at + 4400)).corrections[0].phase, phase);
+  });
+}
+test("Missing start becomes visible only at the end of the eligible window", async t => {
+  const {read} = local(t);
+  assert.equal((await read("/api/receipts", at + 4499)).corrections.length, 0);
+  const log = await read("/api/receipts", at + 4500);
+  assert.equal(log.corrections[0].phase, "No correction attempt");
+  assert.equal(log.corrections[0].attempts, 0);
+  assert.equal(log.recent.length, 0);
+  assert.match((await read("/api/alerts", at + 4500)).correction_notice, /No correction attempt/);
+});
