@@ -104,10 +104,37 @@
     "</a>";
   const price = () => $("eodStatus")?.textContent || "Checking";
   // Explain the exceptions from the same session-scoped board used by attention.
+  // During market hours, attention and the price recheck still describe the
+  // last completed session. Keep their dates distinct from preview inputs.
+  const reportDay = (b) =>
+    b?.s.settled ? b.s.day : b?.item?.as_of_et || bundle?.lastLocked;
+  function sideGaps(b) {
+    if (!b || archive || b.s.day !== bundle?.day) return [];
+    return (bundle?.quality?.faults || []).map((k) => {
+      const symbol = k === "10Y" ? "^TNX" : "^" + k;
+      const d = bundle.diagnostics?.price_dates?.[symbol];
+      const label =
+        {
+          MOVE: "Bond volatility",
+          VIX: "Stock volatility",
+          "10Y": "Treasury yield",
+        }[k] || k;
+      const name = label + (clientView() ? "" : " (" + k + ")");
+      return {
+        short: clientView() ? label : k,
+        text:
+          name +
+          (d && d !== b.s.day ? " last observed " + d : " unavailable") +
+          ". Excluded from the " +
+          b.s.day +
+          " reading.",
+      };
+    });
+  }
   function gaps(b) {
     if (!b) return [];
     const { item, rows } = b;
-    if (!item || item.as_of_et !== b.s.day)
+    if (!item || item.as_of_et !== reportDay(b))
       return ["Market attention unavailable for this close."];
     const late = new Map(
       (item.stale_sources || []).map((x) => [x.id, x.as_of]),
@@ -145,7 +172,10 @@
     const block = $("closeIssues");
     if (!block || archive) return;
     const issues = gaps(b);
-    const matching = eod && b && eod.day === b.s.day;
+    const side = sideGaps(b);
+    const close = reportDay(b);
+    const preview = b && !b.s.settled;
+    const matching = eod && b && eod.day === close;
     const correction = matching && liveCorrectionNotice;
     const detail =
       matching && eod.earlier_check
@@ -155,10 +185,22 @@
         : b?.f.held
           ? "Decision on hold. " + feedScope()
           : b?.f.provisional
-            ? "Provisional close. " + feedScope()
+            ? (preview ? "Intraday preview. " : "Provisional close. ") +
+              feedScope()
             : feedScope();
     const content =
-      "<h3>Price check</h3>" +
+      (preview
+        ? "<h3>Intraday preview · " +
+          esc(dateLabel(b.s.day)) +
+          "</h3>" +
+          para(
+            "Prices can change before the close. Market attention uses the last completed session.",
+          )
+        : "") +
+      side.map((x) => para(x.text)).join("") +
+      "<h3>Price check" +
+      (preview && matching ? " · " + esc(dateLabel(close)) : "") +
+      "</h3>" +
       para(detail) +
       (matching && eod.earlier_check
         ? para(
@@ -177,7 +219,9 @@
           "</details>"
         : "") +
       (issues.length
-        ? "<h3>Data gaps</h3>" +
+        ? "<h3>Data gaps" +
+          (preview && close ? " · " + esc(dateLabel(close)) : "") +
+          "</h3>" +
           issues.map((x) => para(x)).join("") +
           (b?.item?.attention_uncertain
             ? para("Missing data may understate risk.")
@@ -193,7 +237,13 @@
   }
   const strip = (s, f) => {
     if (archive || !$("eodStatus") || $("eodStatus").hidden) return "";
-    const issues = gaps(s && lastBoard);
+    const b = s && lastBoard;
+    const issues = gaps(b);
+    const side = sideGaps(b);
+    const preview = s && !s.settled;
+    const sideText = side.length
+      ? side.map((x) => x.short).join(", ") + " missing"
+      : "";
     const missingKeys = s && lastBoard.item?.missing_inputs;
     const missing =
       issues.length > 0 &&
@@ -213,22 +263,34 @@
         : "";
     const problem =
       issues.length +
-      (issues.length === 1 ? " input" : " inputs") +
-      (missing ? " missing" : " unavailable");
+      (sideText
+        ? issues.length === 1
+          ? " gap"
+          : " gaps"
+        : issues.length === 1
+          ? " input"
+          : " inputs") +
+      (sideText ? "" : missing ? " missing" : " unavailable");
     const held = f?.held || !s;
     const provisional =
       f?.provisional || !$("eodStatus").classList.contains("green");
-    const tone = held ? "stop" : provisional ? "warn" : "pass";
+    const tone = held ? "stop" : provisional || side.length ? "warn" : "pass";
     const title = held
       ? "Decision on hold"
-      : provisional
-        ? "Provisional close"
-        : issues.length
-          ? "Prices verified"
-          : "Verified close";
+      : preview
+        ? sideText && clientView()
+          ? "Intraday"
+          : "Intraday preview"
+        : provisional || side.length
+          ? "Provisional close"
+          : issues.length
+            ? "Prices verified"
+            : "Verified close";
     const cause =
-      eod?.earlier_check && eod.day === s?.day
-        ? "Recheck incomplete"
+      eod?.earlier_check && s && eod.day === reportDay(b)
+        ? preview
+          ? dateLabel(eod.day) + " recheck incomplete"
+          : "Recheck incomplete"
         : held || provisional
           ? price().replace("Saved close", "Recheck pending")
           : "";
@@ -240,10 +302,14 @@
       ovIcon(tone === "pass" && !issues.length ? "check" : "info", 19) +
       "<span><b>" +
       title +
-      (named && cause ? " · " + esc(cause) : "") +
+      (sideText
+        ? " · " + esc(sideText)
+        : named && cause
+          ? " · " + esc(cause)
+          : "") +
       "</b><small>" +
       esc(
-        named ||
+        (!sideText && named) ||
           [cause, issues.length ? problem : ""].filter(Boolean).join(" · ") ||
           price(),
       ) +
@@ -413,7 +479,13 @@
       '">' +
       (f.a ? "Why " + level.toLowerCase() + "?" : level) +
       "</b><small>" +
-      [partial || read(state, ".ov-caption"), read(state, ".ov-hit > small")]
+      [
+        !s.settled && f.a && lastBoard.item?.as_of_et
+          ? "Attention at " + dateLabel(lastBoard.item.as_of_et) + " close."
+          : "",
+        partial || read(state, ".ov-caption"),
+        s.settled || !f.a ? read(state, ".ov-hit > small") : "",
+      ]
         .filter(Boolean)
         .join(" ") +
       "</small></a></div>" +
