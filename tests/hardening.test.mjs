@@ -1,3 +1,4 @@
+import {stage} from "./settled-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { api, setup, initial, ts, datedReading } from "./helpers.mjs";
@@ -105,10 +106,9 @@ test("A late observation cannot overwrite newer timestamps in memory, cache, or 
   );
 });
 test("One new observation drives alerts, projection, both ledger modes and a dated pending decision", async () => {
-  const { env, db } = setup();
-  await api.seedClose(env.DB, at);
-  const s = datedReading(day, { hyg: 1.2 });
-  await api.saveReading(env.DB, close, s, initial, initial);
+  const h=await stage(setup(),day,{HYG:101.2});
+  await h.settle();
+  const {env,db,second:close}=h;
   const read = async (t) =>
     api.validateSnapshot(
       api.expose(await api.readBundle(env, t, false), "base_me", t),

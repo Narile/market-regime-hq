@@ -38,7 +38,7 @@ function disagreementReport(book, inputs, live) {
 }
 // Require the latest paired, sealed, verified decisions. A revised entry
 // supersedes its original. Do not count daily forecasts or disputed closes.
-async function liveStudy(db,through) {
+async function liveStudy(db,through,now) {
   if(through<"2027-01-01")return {through,count:0,observed:0,examined:0};
   const seal=await verifyLedger(db);
   if(!seal.verified || !seal.chain_valid || seal.rows!==seal.rows_verified)return null;
@@ -56,6 +56,7 @@ async function liveStudy(db,through) {
       AND a.audit_id=(SELECT MAX(j.audit_id) FROM journal465 j WHERE j.core_id=b.row_id)
     ORDER BY a.audit_id
   `).bind(through).all();
+  const {accepted}=await officialBook(db,now,through);
   const pairs=new Map();
   for (const row of q.results){
     if(row.audit_id>=seal.rows)return null;

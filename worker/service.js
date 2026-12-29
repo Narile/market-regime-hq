@@ -199,7 +199,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       headers: { ...headers, "Content-Type": type },
     });
   }
-  if (get && p === replayPath) return replayFile(request, db);
+  if (get && p === replayPath) return replayFile(request, db, now);
   if (get && p === "/history/")
     return new Response(null, {
       status: 308,

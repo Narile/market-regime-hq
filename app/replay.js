@@ -582,6 +582,7 @@ async function bootReplay() {
   ensure(res.ok);
   const raw = res.body.pipeThrough(new DecompressionStream("gzip"));
   const data = await new Response(raw).json();
+  data.authorized=JSON.parse(res.headers.get("X-HQ-Authorized") || "[]");
   replay = createReplay(data);
   const picker = $("asOfDate");
   const compressed=Uint8Array.from(atob(historicalBytes),c=>c.charCodeAt(0));

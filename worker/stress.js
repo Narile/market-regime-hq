@@ -237,7 +237,7 @@ async function stressResponse(db, url, now) {
   const result=stressWindow(book, start, end, shadow === "true");
   if(shadow==="true" && q.get("analysis")==="disagreements"){
     try {
-      const live=await liveStudy(db,sectorDay(now)).catch(()=>null);
+      const live=await liveStudy(db,sectorDay(now),now).catch(()=>null);
       result.disagreement=disagreementReport(book,studyInputs,live);
     } catch {result.disagreement=null}
   }

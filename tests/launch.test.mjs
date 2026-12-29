@@ -1,3 +1,4 @@
+import {stage} from "./settled-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -219,21 +220,23 @@ test("Near-tie staging holds until both raw prints are sealed and pending can ac
   assert.equal(shown.decisions.base_me.pending,undefined);
   assert.equal(shown.allocations.base_me.evidence.final_review.state,"Final verification pending");
   // The sealed candidate still needs the strict original T+1 chronology tests.
-  const s=api.expose(await api.readBundle(env,first,false),"base_me",first);
-  api.validateSnapshot(s, first);
+  const control=await stage();
+  await control.settle();
+  const s=api.expose(await api.readBundle(control.env,second,false),"base_me",second);
+  api.validateSnapshot(s, second);
   const fill = ts("2027-01-04T21:00Z");
   assert.equal(s.decisions.base_me.pending.at, fill);
   for (const at of [close - 1, first, fill - 1, fill + 1]) {
     const bad = structuredClone(s);
     bad.decisions.base_me.pending.at = at;
-    assert.throws(() => api.validateSnapshot(bad, first), /pending/);
+    assert.throws(() => api.validateSnapshot(bad, second), /pending/);
   }
   assert.equal(
     (await api.decisionsAt(env.DB, fill - 1)).base_me.share_in_force_pct,
     0,
   );
   assert.equal(
-    (await api.decisionsAt(env.DB, fill)).base_me.share_in_force_pct,
+    (await api.decisionsAt(control.env.DB, fill)).base_me.share_in_force_pct,
     50,
   );
   for (const x of db
@@ -428,7 +431,8 @@ test("HQ-04 and fixture 12: append a real v2 pair without rewriting the sealed v
   assert.equal(v2.vintage.versions.base_me.previous.credit, 0);
   assert.equal(v2.governingPolicy, "base_me");
   assert.equal(v2.activeEquityPct, v1.activeEquityPct);
-  assert.equal((await api.decisionsAt(env.DB,second)).base_me.pending.share,100);
+  assert.equal((await api.decisionsAt(env.DB,second)).base_me.pending,undefined);
+  assert.equal(v2.projections.base_me,100);
   assert.equal(v2.decisions.base_me.pending,undefined);
   assert.equal(v2.allocations.base_me.evidence.final_review.state,"Final verification pending");
   assert.throws(() => api.validateSnapshot(v1, second, v2), /rollback/);
@@ -565,7 +569,8 @@ test("Fresh Yahoo and Tiingo independently trigger review on every crossed decis
     const oldShare = old.base_me.pending?.share;
     const original = api.dailyState(observation({ [symbol]: start }).inputs)
       .results.base_me.projected_share_pct;
-    assert.equal(oldShare, original);
+    assert.equal(oldShare, undefined);
+    assert.equal((await api.latest(env.DB)).daily.results.base_me.projected_share_pct, original);
     globalThis.fetch = async (input) => {
       const u = new URL(input),
         isT = u.hostname === "api.tiingo.com",
@@ -909,7 +914,7 @@ test("Operational cutoff holds both models on missing, interrupted, late or part
   const prior=await api.verifyLedger(env.DB);
   const fill=ts("2027-01-04T21:00Z"), cutoff=ts("2027-01-01T02:30Z");
   await api.enforceClosingEvidence(env.DB,cutoff-1);
-  if(variant!=="sector")assert((await api.decisionsAt(env.DB,cutoff-1)).base_me.pending);
+  assert.equal(!!(await api.decisionsAt(env.DB,cutoff-1)).base_me.pending, variant==="verified");
   await api.enforceClosingEvidence(env.DB,cutoff);
   await api.enforceClosingEvidence(env.DB,fill);
   const confirmed=await api.decisionsAt(env.DB,fill);

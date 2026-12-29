@@ -1,3 +1,4 @@
+import {stage} from "./settled-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -173,13 +174,10 @@ test("Core boundaries remain disjoint across calendar, credit, trend and rate th
         }
 });
 test("No midmonth switch, both modes take effect only at the T+1 NYSE close", async () => {
-  const {
-    env: { DB },
-  } = setup();
-  await api.seedClose(DB, stamp);
-  const t = ts("2026-12-31T21:15Z"),
-    reading = snap("2026-12-31", { hyg: 2, epPct: 1 });
-  await api.saveReading(DB, t, reading, initial, initial);
+  const h=await stage(setup(),"2026-12-31",{SPY:102,HYG:102,declining:true});
+  const {env:{DB}}=h,t=h.second;
+  await h.settle();
+  const reading=await api.latest(DB);
   const before = await api.decisionsAt(DB, t);
   assert.equal(before.base_me.share_in_force_pct, 0);
   assert.equal(before.base_me.pending.share, 100);
@@ -350,13 +348,9 @@ test("Missing source returns the last verified close with named fault; simulatio
 });
 
 test("Missing MOVE isolates the side panel and preserves both pending decisions", async () => {
-  const {
-    env: { DB },
-  } = setup();
-  await api.seedClose(DB, stamp);
-  const close = ts("2026-12-31T21:15Z");
-  const s = snap("2026-12-31", { move: null, moveMA: null });
-  await api.saveReading(DB, close, s, initial, initial);
+  const h=await stage(setup(),"2026-12-31",{},{move:null,moveMA:null});
+  await h.settle();
+  const {env:{DB},second:close}=h;
   const d = await api.decisionsAt(DB, close);
   for (const [mode, starting] of Object.entries(api.startingDecisions())) {
     assert.equal(d[mode].share_in_force_pct, starting.share_in_force_pct);
@@ -372,7 +366,8 @@ test("A2 old snapshots and queued alerts cannot restore removed readings", async
     vt: "ARMED",
     shadowDays: 63,
   });
-  await api.saveReading(env.DB, stamp, old, initial, initial);
+  await api.seedClose(env.DB,stamp);
+  await api.appendCorrection(env.DB,old,stamp+1,"legacy snapshot",1);
   const body = JSON.stringify({
     day: initial.day,
     changes: [{ signal: "T74" }, { signal: "T02" }],

@@ -193,6 +193,14 @@ function createReplay(data) {
     return dates[l];
   }
   function inForce(i, mode) {
+    // An observed month-end point is a projection, not an execution record.
+    // Keep prelaunch simulated history distinct from the live authority.
+    if(dates[i]>="2026-12-01" && (data.authorized || dates[i]>"2026-12-31")){
+      const row=data.authorized?.find(([d])=>indexByDay.get(d)<i);
+      const share=row?.[mode==="base_me"?1:2];
+      if(!row||![0,50,100].includes(share))return {decided:null,effective:null,share:null};
+      return {decided:row[0],effective:dates[indexByDay.get(row[0])+1],share};
+    }
     const decided =
       monthEnds.findLast((d) => indexByDay.get(d) + 1 <= i) ?? null;
     const prev = decided ? point(indexByDay.get(decided), mode) : null;

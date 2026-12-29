@@ -571,7 +571,7 @@ async function auditCSV(db, latestOnly = false, now = Date.now()/1000) {
       ensure(r.audit_id === after + 1);
       const entry=recordOf(r);
       if (latestOnly) entry.release_version = publicVersion(entry.release_version);
-      lines.push(auditLine(entry)+","+statusFor(entry.reading_date_et)+","+forecastCSV(entry,observations));
+      lines.push(auditLine(entry)+","+statusFor(entry.reading_date_et,entry)+","+forecastCSV(entry,observations));
       after = r.audit_id;
     }
   }

@@ -82,7 +82,8 @@ test("Day Zero locks Core at 16:15 but settles once at 17:45 ET, then appends fr
   assert.equal(before.genesis.previous_sha256, "0".repeat(64));
   const d = await api.decisionsAt(env.DB, close);
   assert.equal(d.base_me.share_in_force_pct, 0);
-  assert.equal(d.base_me.pending.share, 100);
+  assert.equal(d.base_me.pending, undefined);
+  assert.equal((await api.latest(env.DB)).daily.results.base_me.projected_share_pct,100);
   cache(fixture(1));
   assert.equal((await run(first - 1)).audit.day, initial.day);
   const r = await run(first);

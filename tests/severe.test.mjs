@@ -143,7 +143,8 @@ test('A missed month-end cannot leak into SD-1 after a subsequent month-end, wit
    assert.equal(result.pct,null);assert.match(result.reason,/HOLDING_/);
    assert.equal(result.day,h.day);
    assert.equal(fingerprint(h.db),before);
-   console.log('Separate operational case',value,'widget',widget.share_in_force_pct,'screen',snap.decisions.base_me.share_in_force_pct,'research',result.reason);
+   assert.equal(widget.share_in_force_pct,0);
+   assert.deepEqual(snap.decisions,api.startingDecisions());
  }
 });
 test('Disputed, missing, altered or wrong-vintage official evidence cannot supply a holding',async t=>{

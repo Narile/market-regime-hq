@@ -276,3 +276,19 @@ test("Reproduce the audit's concurrent breadth and fast-crash observations witho
 
 import {testPanels} from "./time-machine.mjs";
 testPanels({test,assert,json,read,api,base,playbackCalendar,spec,replay,create,setup,datedReading,gunzipSync});
+test("Post-launch replay does not convert a withheld recorded close into a holding",()=>{
+ const data=structuredClone(base);
+ for(const day of ["2026-12-31","2027-01-04"]){
+   const {inputs}=datedReading(day);
+   data.captured.push({day,inputs,lo:4,hi:6,breadth:3});
+ }
+ data.authorized=[["2026-11-30",0,50]];
+ const day="2027-01-04",withheld=create(data);
+ assert.equal(withheld.snapshot(day,"base_me").share,0);
+ assert.equal(withheld.snapshot(day,"extra_patient_me").share,50);
+ data.authorized.unshift(["2026-12-31",100,50]);
+ assert.equal(create(data).snapshot("2026-12-31","base_me").share,0);
+ assert.equal(create(data).snapshot(day,"base_me").share,100);
+ data.authorized=[];
+ assert.equal(create(data).snapshot(day,"base_me").share,null);
+});

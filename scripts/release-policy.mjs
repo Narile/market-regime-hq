@@ -30,6 +30,10 @@ export function verifyCore(spec, read = readFileSync) {
     "worker/operations.js",
   ];
   assert.deepEqual(Object.keys(safety), approved);
+  const gate = json("evidence/eligibility74.json");
+  assert.equal(gate.before, safety["worker/ledger.js"].after);
+  safety["worker/ledger.js"].after=gate.after;
+  assert.equal(sha(read("worker/launch.js")),gate.proof);
   const comparison = json("evidence/verification-v641.json");
   assert.deepEqual(Object.keys(comparison), ["worker/providers.js"]);
   Object.assign(safety, comparison);

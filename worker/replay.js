@@ -15,14 +15,23 @@ async function archivedFile(db) {
         ),
       };
 }
-async function replayFile(request, db) {
+async function replayFile(request, db, now) {
   const { through, revision, archive } = await archivedFile(db);
-  const etag = '"' + spec.uiVersion + "-" + through + "-" + revision + '"';
+  // The price archive remains byte-for-byte unchanged. Include authorized
+  // dates and shares separately, so a later correction invalidates the cache.
+  const {accepted}=await officialBook(db,now,through);
+  const history=[...accepted.values()].filter(([r])=>fillTime(r.day)<=now)
+    .map(pair=>[pair[0].day,...pair.map(r=>r.projected_share_pct)]);
+  if(await provenHandoff(db))history.push([handoff.decision_date_et,handoff.share_in_force_pct,parallelHandoff.share_in_force_pct]);
+  const timeline=JSON.stringify(history);
+  const tag=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(timeline))),x=>x.toString(16).padStart(2,"0")).join("");
+  const etag = '"' + spec.uiVersion + "-" + through + "-" + revision + '-' + tag + '"';
   const headers = {
     ...safeHeaders,
     "Content-Type": "application/gzip",
     "Cache-Control": "private, no-cache",
     ETag: etag,
+    "X-HQ-Authorized":timeline,
   };
   if (request.headers.get("If-None-Match") === etag)
     return new Response(null, { headers, status: 304 });

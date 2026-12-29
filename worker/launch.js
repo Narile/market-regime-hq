@@ -277,22 +277,135 @@ function reconciledClose(proof) {
     proof.decision_status==="verified" && proof.coverage?.length===12 &&
     twelve.every(k=>proof.coverage.includes(k)) && !proof.yahoo_unresolved?.length);
 }
+// The official book is a positive list. A lock, a first comparison, absence
+// of a dispute, or even a receipt for another revision cannot confer authority.
+// Select both latest revisions and their final evidence in ONE database read.
+async function officialBook(db, now, through=et(now).day) {
+  const {results}=await db.prepare(`
+    WITH chosen AS (
+      SELECT reading_date_et, mode, MAX(row_id) id FROM book45
+      WHERE reading_date_et IN (SELECT reading_date_et FROM book45 WHERE decision=1 AND reading_date_et<=?)
+      GROUP BY reading_date_et,mode
+    ), runs AS (
+      SELECT market_date, COUNT(*) n, MAX(status) status, MAX(run_at_et) run_at_et,
+        MAX(symbols_verified) symbols_verified FROM receipts465
+      WHERE job_name='correction_verification' AND status NOT IN ('skipped','outside_window') GROUP BY market_date
+    )
+    SELECT b.*, chosen.reading_date_et day, a.payload mark, a.audit_id revision,
+      a.row_sha256 seal, a.previous_sha256 parent, c.claimed_at,c.completed, r.n,r.status,r.run_at_et,
+      r.symbols_verified, x.payload comparison,
+      EXISTS(SELECT 1 FROM discrepancies46 d WHERE d.day=chosen.reading_date_et AND d.reviewed IS NULL) disputed,
+      (SELECT MAX(j.audit_id) FROM journal465 j WHERE j.core_id=chosen.id) latest_revision
+    FROM chosen LEFT JOIN ledger46 b ON b.row_id=chosen.id
+    LEFT JOIN audit465 a ON a.core_id=chosen.id AND a.slot=2
+    LEFT JOIN correction_delivery c ON c.market_date=chosen.reading_date_et
+    LEFT JOIN runs r ON r.market_date=chosen.reading_date_et
+    LEFT JOIN eod_checks x ON x.day=chosen.reading_date_et AND x.slot=2
+    ORDER BY day DESC,chosen.id
+  `).bind(through).all();
+  const days=new Map(), accepted=new Map();
+  for(const row of results){
+    if(!days.has(row.day))days.set(row.day,[]);
+    days.get(row.day).push(row);
+  }
+  for(const [day,pair] of days){
+    try{
+      if(await finalPair(day,pair,now))accepted.set(day,pair);
+    }catch(error){
+      // Malformed evidence withholds this vintage. Database read errors above
+      // must propagate, never silently degrade a holding to a default.
+      if(!(error.invalidPayload || error instanceof SyntaxError || error instanceof TypeError))throw error;
+    }
+  }
+  return {days,accepted};
+}
+async function finalPair(day,pair,now) {
+  const [base,extra]=pair;
+  if(pair.length!==2 || !indexByDay.has(day)||!isME(day)||base.disputed||base.n!==1||
+    base.status!=="verified"||!base.completed||!base.comparison||!base.mark||!extra.mark||
+    extra.previous_sha256!==base.row_sha256||extra.row_id!==base.row_id+1||
+    extra.parent!==base.seal||extra.revision!==base.revision+1)return false;
+  const done=JSON.parse(base.completed),q=JSON.parse(base.comparison);
+  const within=(iso,start)=>{
+    const t=instant(iso);
+    if(!(t<=now&&t<fillTime(day))||et(t).day!==day)return false;
+    const clock=eodClock.format(new Date(t*1000));
+    return clock>=start && clock<"21:30";
+  };
+  if(!within(base.claimed_at,scheduledJobs.correction_verification)||
+    !sameCorrection(day,base.claimed_at,done.receipt,base)||done.ledger_head!==extra.seal||
+    done.resolution!=="verified"||done.decision_status!=="verified"||
+    !Array.isArray(done.coverage)||done.coverage.length!==12||!twelve.every(k=>done.coverage.includes(k))||
+    ["missing","pending","divergent","yahoo_unresolved"].some(k=>done[k]?.length||q[k]?.length)||
+    done.checked_at!==q.checked_at||q.slot!==2||q.state!=="verified"||!within(q.checked_at,"20:00"))return false;
+  validateComparison(q,day,now);
+  const checks=provenance(q,day,now).etfChecks;
+  let inputs;
+  for(const [i,b] of pair.entries()){
+    const mark=JSON.parse(b.mark),snap=JSON.parse(b.snapshot),s=snap.inputs;
+    const locked=instant(b.write_timestamp_utc);
+    if(b.mode!==modes[i]||b.decision!==1||b.reading_date_et!==day||b.latest_revision!==b.revision||
+       b.row_sha256!==await digestRow(b,b.previous_sha256)||mark.row_id!==b.revision||
+       mark.previous_sha256!==b.parent||b.seal!==await auditHash(mark)||
+       mark.mode!==b.mode||mark.reading_date_et!==day||mark.source!=="locked_core"||
+       mark.coreRowId!==b.row_id||mark.coreSha256!==b.row_sha256||mark.corePreviousSha256!==b.previous_sha256||
+       mark.coreWriteUtc!==b.write_timestamp_utc||mark.checkSlot!==2||mark.checkedAt!==q.checked_at||
+       mark.crossCheckStatus!=="verified"||mark.etfChecks!==checks||
+       !within(mark.write_timestamp_utc,"20:00")||!(locked>=sessions[indexByDay.get(day)][2]+900&&
+       locked<=instant(q.checked_at)&&instant(q.checked_at)<=instant(mark.write_timestamp_utc))||
+       !snap.locked||snap.day!==day||s.day!==day||mark.spy_close!==s.spy||mark.sma200!==s.sma||
+       mark.ep_pct_126d!==s.epPct||mark.hyg_63d_tr!==s.hyg||mark.lqd_63d_tr!==s.lqd||
+       !coreSymbols.every(k=>snap.diagnostics.price_dates[k]===day)||
+       (i && inputs!==JSON.stringify(s)))return false;
+    inputs=JSON.stringify(s);
+    validateInputs(s,snap.diagnostics,day);
+    const proof=JSON.parse(mark.near_tie_quotes),review=proof.decision_review;
+    try { verifyTie(snap,proof,now); } catch { return false; }
+    const expected=reviewDecision(snap,q,instant(review.recorded_at));
+    if(proof.day!==day||proof.slot!==2||expected.status!=="verified"||
+       !within(review.recorded_at,"20:00")||JSON.stringify(review)!==JSON.stringify(expected)||
+       JSON.stringify(proof.fresh_yahoo)!==JSON.stringify(q.yahooPrints)||
+       JSON.stringify(proof.tiingo)!==JSON.stringify(q.tiingoPrints)||
+       JSON.stringify(proof.yahoo)!==JSON.stringify(snap.diagnostics.yahoo_prints))return false;
+    const result=model(s,b.mode),target=result.projected_share_pct;
+    if(!shareValid(target)||target!==b.projected_share_pct||target!==mark.projected_share_pct||
+       !["trend","credit","projected_share_pct"].every(k=>result[k]===snap.recorded?.[k]))return false;
+    for(const p of [q.yahooPrints,q.tiingoPrints]){
+      const test=model({...s,spy:p.SPY.close,sma:p.SPY.sma,epPassCount:p.SPY.epPassCount,
+        epPct:p.SPY.epPct,hyg:p.HYG.return_pct,lqd:p.LQD.return_pct},b.mode);
+      if(!Number.isInteger(p.SPY.epPassCount)||p.SPY.epPassCount<0||p.SPY.epPassCount>126||
+        test.trend!==result.trend||test.credit!==result.credit||test.projected_share_pct!==target)return false;
+    }
+  }
+  return true;
+}
+async function provenHandoff(db) {
+  const rows=(await db.prepare("SELECT * FROM journal465 WHERE core_id IS NULL ORDER BY audit_id").all()).results;
+  if(rows.length!==2)return false;
+  for(const [i,row] of rows.entries()){
+    let s;
+    try {s=JSON.parse(row.payload);}catch{return false;}
+    const expected=i?parallelHandoff:handoff;
+    if(!s||(!i&&(row.audit_id!==0||row.previous_sha256!==genesis))||s.row_id!==row.audit_id||
+      s.previous_sha256!==row.previous_sha256||await auditHash(s)!==row.row_sha256||
+      !["mode","source","entryType","reading_date_et","decision_date_et","effectiveFrom",
+      "next_decision_date_et","share_in_force_pct"].every(k=>s[k]===expected[k]))return false;
+  }
+  return true;
+}
 async function closingLabels(db,now) {
-  const end=et(now).day, closed=eodClock.format(new Date(now*1000)) >= "21:30";
-  const proofs=new Map((await correctionDetails(db,now,true)).map(x=>[x.market_date,x]));
-  const holds=new Set((await db.prepare("SELECT day FROM discrepancies46 WHERE reviewed IS NULL").all()).results.map(x=>x.day));
-  return day=>{
+  const {accepted,days}=await officialBook(db,now);
+  return (day,entry)=>{
     if (!day || day<=initial.day || !isME(day)) return "";
-    if (holds.has(day)) return "Withheld";
-    if (reconciledClose(proofs.get(day))) return "Final verification complete";
-    return day===end && !closed ? "Final verification pending" : "Withheld";
+    const pair=accepted.get(day);
+    if(pair && (!entry||pair.some(r=>r.row_id===entry.coreRowId&&r.mode===entry.mode)))return "Final verification complete";
+    const attempted=days.get(day)?.some(r=>r.disputed||r.completed||r.n);
+    return !attempted && day===et(now).day && eodClock.format(new Date(now*1000))<"21:30" ? "Final verification pending" : "Withheld";
   };
 }
 async function gatePresentation(db,b,now) {
-  const day=b.decisions.base_me.pending?.day;
-  if(!day || day<=initial.day || b.hold) return;
-  // Validate the entire sealed decision, including pending inputs, before
-  // limiting the read model. Neither book45 nor journal465 is rewritten.
+  const day=b.decisions.base_me.pending?.day ?? lastME(now);
+  if(!day || day<=initial.day || b.hold || day<=b.decisions.base_me.decision_date_et || day>b.day)return;
   assessReading(expose(b,"base_me",now),now);
   const state=(await closingLabels(db,now))(day);
   for(const mode of modes) {
@@ -372,33 +485,38 @@ async function capturePreClose(env,now,clock,name,reader=observe) {
 // never an approval. Persist the existing suspension exactly once before
 // any T+1 decision is read. No edits to prices, sealed rows or model weights.
 async function enforceClosingEvidence(db, now) {
-  const day = lastME(now);
-  if (!day || day <= initial.day || (day===et(now).day &&
-      eodClock.format(new Date(now*1000)) < "21:30")) return;
-  const row = await db.prepare(
-    "SELECT snapshot FROM book45 WHERE reading_date_et=? AND mode='base_me' AND decision=1 AND NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=?) ORDER BY row_id DESC LIMIT 1"
-  ).bind(day,day).first();
-  if (!row) return;
-  const proof = (await correctionDetails(db,now)).find(x=>x.market_date===day);
-  if (reconciledClose(proof)) return;
-  const snap=JSON.parse(row.snapshot), primary=reviewDecision(snap,{},now).original;
+  const {accepted,days}=await officialBook(db,now);
+  for(const [day,rows] of days){
+    if(accepted.has(day)||rows[0].disputed||day<=initial.day||!isME(day)||
+       (day===et(now).day && eodClock.format(new Date(now*1000))<"21:30"))continue;
+    const row=rows.find(r=>r.mode==="base_me");
+    if(!row?.snapshot)continue;
+    let primary;
+    try {primary=reviewDecision(JSON.parse(row.snapshot),{},now).original;}
+    catch {continue;} // malformed lock already withheld in officialBook
   const details={reason:"final_confirmation_missing",primary,secondary:primary,
     decision_review:{status:"incomplete",original:primary,yahoo:null,tiingo:null,
-      recorded_at:stamp(now),changed:[],priceIssues:[],checked_at:null,missing:[proof?.phase || "Final confirmation absent"]}};
+      recorded_at:stamp(now),changed:[],priceIssues:[],checked_at:null,missing:["Final confirmation absent or mismatched"]}};
   // Same compact comparison convention as recordTie. Both missing vendor
   // observations stay null. Never manufacture a dispute or mark it reviewed.
   await db.prepare("INSERT OR IGNORE INTO discrepancies46(day,detected,details) VALUES(?,?,?)")
     .bind(day,now,JSON.stringify(details)).run();
+  }
 }
 async function publicOperations(env, now, clock) {
   const db=env.DB;
   await enforceClosingEvidence(db,now);
-  const b=await readBundle(env,now,false,clock);
+  let b;
+  try { b=await readBundle(env,now,false,clock); }
+  catch(error) {
+    if(!error.invalidPayload)throw error;
+    return {version:VERSION,withheld:true,decisions:null,fault:error.message,stale:true};
+  }
   const q=await publishedCheck(env,now);
   const ledger=await db.prepare("SELECT COUNT(*) AS rows,MAX(reading_date_et) AS last FROM book45").first();
   const recent=await db.prepare("SELECT token FROM notices43 ORDER BY id DESC LIMIT 1").first();
   const pending=await db.prepare("SELECT COUNT(*) AS n FROM dispatch43 JOIN notices43 ON notice=id WHERE stamp>? AND state!='sent'").bind(now-3600).first();
-  return {version:VERSION,day:b.day,locked:b.locked,serverTime:stamp(now),
+  return {version:VERSION,authorityRelease:74,day:b.day,locked:b.locked,serverTime:stamp(now),decisions:b.decisions,
     session:target(now).day,score:b.daily.results.base_me.score,ledger,
     refreshing:b.refreshing,fault:b.hold?.message||b.issues.join(" · ")||null,
     freshness:previewHealth(b,now),stale:previewHealth(b,now).delayed || expose(b,"base_me",now).stale,lastAlert:recent?.token||null,pending:pending.n,channels:channels(env),
@@ -540,7 +658,7 @@ function sameCorrection(day, claimed, saved, receipt) {
     receipt.symbols_verified === saved.symbols_verified &&
     (saved.status !== "verified" || saved.symbols_verified === twelve.length));
 }
-async function reconcileCorrection(db, day, name) {
+async function reconcileCorrection(db, day, name, now) {
   const claim = await correctionTrace(db, day);
   const conflict = () => unresolvedCorrection(
     day, name, "Correction records disagree. Review before any further action.",
@@ -592,6 +710,15 @@ async function reconcileCorrection(db, day, name) {
       ledger_head: row.status === "verified" ? (await auditTip(db))?.row_sha256 : null,
       resolution: row.status === "verified" ? "verified" : "unresolved",
     };
+    if(row.status==="verified"&&isME(day)){
+      // Recover lost acknowledgement only if the original record and both
+      // linked final reviews still prove this exact decision.
+      const pair=(await officialBook(db,instant(claim.claimed_at),day)).days.get(day);
+      if(!pair)return conflict();
+      data.decision_status="verified";
+      const proof=JSON.stringify(data);
+      if(!await finalPair(day,pair.map(r=>({...r,completed:proof})),now))return conflict();
+    }
     await db
       .prepare(
         "UPDATE correction_delivery SET completed=? WHERE market_date=? AND completed IS NULL",
@@ -645,7 +772,7 @@ async function runScheduled(env, now, ctx, clock, name) {
       .bind(day, stamp(now), stamp(now), day),
   ]);
   if (!claim.meta.changes) {
-    const known = await reconcileCorrection(db, day, name);
+    const known = await reconcileCorrection(db, day, name, now);
     // A retry that inserted the first durable receipt is the only process
     // allowed to start the usual post-receipt work. Never replay settlement.
     if (known.inserted) await afterReceipt(env, now, ctx, clock, known.receipt);
@@ -854,6 +981,8 @@ async function correctionDetails(db, now, allMonths=false) {
       .all()
   ).results;
   const result = [];
+  const monthly = records.some(r=>r.completed && isME(r.market_date))
+    ? (await officialBook(db,now)).accepted : new Map();
   let verifiedCount = 0;
   for (const row of records) {
     const open = !!row.claimed_at && !row.completed;
@@ -864,7 +993,7 @@ async function correctionDetails(db, now, allMonths=false) {
       sameCorrection(row.market_date, row.claimed_at, data.receipt, row);
     const linked = row.sealed_day === row.market_date &&
       row.sealed_status === "verified" && !!row.sealed_at && row.sealed_at === data.checked_at;
-    const verified = matches && linked && row.status === "verified" &&
+    const verified = matches && linked && (!isME(row.market_date)||monthly.has(row.market_date)) && row.status === "verified" &&
       data.resolution === "verified" && twelve.every(k => data.coverage?.includes(k));
     // Keep all unresolved dates even after the recent activity list rolls over.
     if (verified && ++verifiedCount > 30 && !(allMonths && isME(row.market_date))) continue;

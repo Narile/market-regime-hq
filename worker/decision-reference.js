@@ -53,7 +53,7 @@ async function decisionReference(db, now) {
       // The original seal used effectiveFrom. Alias it only in this read model.
       if (entry.entryType === "GENESIS_HANDOFF" && entry.effectiveFrom)
         reference.effective_date ??= entry.effectiveFrom;
-      reference.month_end_verification=statusFor(entry.reading_date_et);
+      reference.month_end_verification=statusFor(entry.reading_date_et,entry);
       records.push(reference);
     }
   }

@@ -1,17 +1,16 @@
+import {stage} from "./settled-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { api, setup, sessions, ts, initial, datedReading } from "./helpers.mjs";
 import { monthEndWindow, json } from "../scripts/release-policy.mjs";
 const clock = ts("2026-12-26T18:00Z");
-const first = ts("2026-12-31T21:15Z");
+const first = ts("2027-01-01T01:15Z");
 const firstOrder = ts("2027-01-04T21:00Z");
 async function setupDay(day = "2026-12-31", patch = {}) {
-  const { env } = setup();
-  await api.seedClose(env.DB, clock);
-  const snap = datedReading(day, patch);
-  const now = ts(snap.as_of);
-  await api.saveReading(env.DB, now, snap, initial, initial);
+  const {spy,...side}=patch;
+  const h=await stage(setup(),day,spy?{SPY:99}:{},side);
+  const {env}=await h.settle();
   return env;
 }
 async function snapshot(env, time) {
@@ -109,7 +108,7 @@ test("Short and regular close settlement, stale server and device-clock guards",
   }
 });
 test("A skipped December remains in history and does not block a January lock", async () => {
-  const { env, db } = setup();
+  const ctx=setup(),{env,db}=ctx;
   await api.seedClose(env.DB, clock);
   const time = ts("2027-01-04T16:00Z");
   assert.match(
@@ -122,13 +121,12 @@ test("A skipped December remains in history and does not block a January lock", 
     "2026-12-31",
     first,
     JSON.stringify({
-      primary: { trend_diff: 0.02 },
-      secondary: { trend_diff: -0.02 },
+      primary: { credit_spread:1,epPct:20,trend_diff: 0.02 },
+      secondary: { credit_spread:1,epPct:20,trend_diff: -0.02 },
     }),
   );
-  const s = datedReading("2027-01-29"),
-    t = ts(s.as_of);
-  await api.saveReading(env.DB, t, s, initial, initial);
+  const h=await stage(ctx,"2027-01-29"),t=h.second;
+  await h.settle();
   const b = await snapshot(env, t);
   assert(!b.hold);
   assert.equal(b.decisions.base_me.pending.day, "2027-01-29");

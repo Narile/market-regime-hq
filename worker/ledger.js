@@ -77,18 +77,18 @@ function startingDecisions() {
   );
 }
 async function decisionsAt(db, t, evidence = {}) {
-  const q = await db
-    .prepare(
-      "SELECT mode,snapshot,reading_date_et AS day,projected_share_pct AS share, write_timestamp_utc AS lockedAt FROM book45 WHERE decision=1 AND NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=reading_date_et AND reviewed IS NULL) AND reading_date_et<=? ORDER BY reading_date_et DESC,row_id DESC LIMIT 100",
-    )
-    .bind(et(t).day)
-    .all();
+  const book = await officialBook(db,t);
+  const rowsByDay = [...book.accepted.values()].flat().map(row=>({
+    ...row, share:row.projected_share_pct, lockedAt:row.write_timestamp_utc,
+  }));
+  const hasHandoff=await provenHandoff(db);
   const out = startingDecisions();
   for (const m of modes) {
-    const rows = q.results.filter(
+    const rows = rowsByDay.filter(
       (row) => row.mode === m && sessions[indexByDay.get(row.day)][2] <= t,
     );
     const active = rows.find((row) => fillTime(row.day) <= t);
+    check(active || hasHandoff, "Official holding unavailable · no proven decision");
     evidence[m] = {
       active: { day: "2026-11-30", provenance: "manual_handoff" },
     };
@@ -126,9 +126,11 @@ async function decisionsAt(db, t, evidence = {}) {
           targetEquityPct: row.share,
         };
       }
-    if (active)
-      evidence[m].active.priorEquityPct =
-        rows.find(row => row.day < active.day)?.share ?? startingDecisions()[m].share_in_force_pct;
+    const prior = active && rows.find(row => row.day < active.day);
+    if (active && (prior || hasHandoff)) {
+      evidence[m].active.priorEquityPct = prior?.share ?? startingDecisions()[m].share_in_force_pct;
+      evidence[m].active.priorDecisionDate = prior?.day ?? "2026-11-30";
+    }
     if (active)
       out[m] = {
         share_in_force_pct: active.share,
@@ -408,12 +410,8 @@ async function saveReading(db, now, snap, last, prior, review = null) {
   const diffs = changes(last.inputs, snap.inputs, snap.daily).filter(
     (v) => !calendarSignals.includes(v.signal),
   );
-  const confirm = await db
-    .prepare(
-      "SELECT snapshot FROM book45 WHERE decision=1 AND mode='base_me' AND reading_date_et<? ORDER BY reading_date_et DESC,row_id DESC LIMIT 1",
-    )
-    .bind(snap.day)
-    .first();
+  const confirm = [...(await officialBook(db,now)).accepted.values()]
+    .find(([row])=>row.day<snap.day && fillTime(row.day)<=now)?.[0];
   const prev = confirm ? JSON.parse(confirm.snapshot) : prior;
   const checks = preClose(snap, prior, now, {
     Base: prev,
@@ -559,12 +557,11 @@ async function readBundle(env, now, active = true, clock = () => now) {
       : locked;
   const issues = (snap.issues || []).filter((x) => !/^\^?MOVE MISSING/.test(x));
   if (info?.problem) issues.push(info.problem);
-  const hold = await db
-    .prepare(
-      "SELECT day,detected,details FROM discrepancies46 d WHERE reviewed IS NULL AND NOT EXISTS (SELECT 1 FROM book45 n WHERE n.decision=1 AND n.mode='base_me' AND n.reading_date_et>d.day AND n.reading_date_et<=?) ORDER BY day DESC LIMIT 1",
-    )
-    .bind(et(now).day)
-    .first();
+  const evidence = {};
+  const decisions = await decisionsAt(db, now, evidence);
+  const lastAccepted=decisions.base_me.pending?.day ?? decisions.base_me.decision_date_et;
+  const hold = await db.prepare("SELECT day,detected,details FROM discrepancies46 WHERE reviewed IS NULL AND day>? AND day<=? ORDER BY day DESC LIMIT 1")
+    .bind(lastAccepted,et(now).day).first();
   const details = hold && JSON.parse(hold.details);
   const disputed = details
     ? [
@@ -576,12 +573,6 @@ async function readBundle(env, now, active = true, clock = () => now) {
           details.secondary.credit_spread > 0 && "HYG/LQD credit",
       ].filter(Boolean)
     : [];
-  const evidence = {};
-  const decisions = await decisionsAt(
-    db,
-    hold ? Math.min(now, sessions[indexByDay.get(hold.day)][2] - 1) : now,
-    evidence,
-  );
   const lastLock = await db
     .prepare(
       "SELECT write_timestamp_utc AS at FROM book45 WHERE reading_date_et=? AND mode='base_me' ORDER BY row_id DESC LIMIT 1",
@@ -688,6 +679,10 @@ async function marketStatus(env, now, clock = () => now) {
   const b = await readBundle(env, now, true, clock),
     db = env.DB;
   const s = expose(b, "base_me", now);
+  // A past dispute still protects the prior holding. It cannot prevent a
+  // later, independent final verification from completing.
+  const checking = s.locked && s.day===et(now).day && isME(s.day);
+  const hold = checking && s.hold?.day<s.day ? null : s.hold;
   const ledger = await db
     .prepare("SELECT COUNT(*) AS rows,MAX(reading_date_et) AS last FROM book45")
     .first();
@@ -709,8 +704,11 @@ async function marketStatus(env, now, clock = () => now) {
     score: s.result.score,
     ledger,
     refreshing: s.refreshing,
-    fault: s.hold?.message || s.issues.join(" · ") || null,
-    stale: s.stale,
+    fault: hold?.message || s.issues.join(" · ") || null,
+    // The scheduled job is checking today's lock. Requiring its own future
+    // receipt here would deadlock settlement. Only test input freshness.
+    stale: checking && !hold && !b.suspended
+      ? clockHealth(b,now,{decision_date_et:s.day}).stale : s.stale,
     lastAlert: recent?.token || null,
     pending: pending.n,
     channels: channels(env),
