@@ -1,0 +1,95 @@
+{
+  "replay_commit": "b8c00fc074676f166a4aa62932382a253a4aa800",
+  "raw_sha256": {
+    "base": "89c3dc668c4282d5ca301c60fb31e601312c6746a05ce80236678ce284053b18",
+    "prices": "7b5f8a08d154b90ba32b24cf4a90848e0acfdd3b6c32f55bae38fa194fc857c0"
+  },
+  "archive_curve_source": "seed/time-machine.json [dates,curve] cents divided by 100",
+  "archive_curve_source_sha256": "e550ca9a30a01bd2ec2c1075f98962f293bbbf538375631f0896b450ded5485e",
+  "check_date_utc": "2026-12-29",
+  "archive_through": "2026-12-24",
+  "urls": {
+    "VIX": {
+      "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv",
+      "sha256": "2dfe605e2de0dcf87bd09c8e5dcb418b1a4e4d64b906b58c31de2f4e204661a3"
+    },
+    "VIX3M": {
+      "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX3M_History.csv",
+      "sha256": "51942d539a009b290378309b074e7bb654d5b4e57d9728ba46303dd765ff280d"
+    },
+    "VIXCLS": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS",
+      "sha256": "a4c138def21a397227c16faee3fe189fbb5bc73308dee7895464154677b640c6"
+    },
+    "VXVCLS": {
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VXVCLS",
+      "sha256": "3199b1f4f0fe4306989139709e676e79203d1f3cec1871576cb75b03fd024e67"
+    }
+  },
+  "independence": "FRED republishes Cboe. Two channels, one originating exchange. Dated history is not proof of historical availability.",
+  "overlap": {
+    "VIX": {
+      "first_date": "2003-05-01",
+      "last_date": "2026-12-24",
+      "fred_overlap": 5952,
+      "cboe_overlap": 5952,
+      "disagreements": 17,
+      "direct_disagreements": 17
+    },
+    "VIX3M": {
+      "first_date": "2007-12-04",
+      "last_date": "2026-12-24",
+      "fred_overlap": 4795,
+      "cboe_overlap": 4344,
+      "disagreements": 13,
+      "direct_disagreements": 12
+    }
+  },
+  "conflict_sessions": 22,
+  "amendment": {
+    "date": "2026-02-06",
+    "spot": 17.76,
+    "vix3m": 20.37
+  },
+  "exclude_spot": [
+    "2004-11-26",
+    "2008-07-03",
+    "2008-11-28",
+    "2009-11-27",
+    "2014-08-29",
+    "2014-10-15",
+    "2014-12-01",
+    "2014-12-03",
+    "2014-12-05",
+    "2014-12-09",
+    "2021-08-11",
+    "2021-10-01",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ],
+  "exclude_vix3m": [
+    "2008-12-24",
+    "2014-03-18",
+    "2014-03-19",
+    "2014-04-14",
+    "2014-08-29",
+    "2014-10-15",
+    "2014-12-01",
+    "2014-12-03",
+    "2014-12-05",
+    "2014-12-09",
+    "2015-07-23",
+    "2021-08-11",
+    "2021-10-01"
+  ],
+  "exclude_short": [
+    "2021-08-11",
+    "2021-10-01",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+  ]
+}

@@ -151,6 +151,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if (p === "/api/research/k3") return k3.handle(request,env,clock);
   if(p==="/files/attention-episodes.csv")return get?attentionEpisodes(db):send({error:"Read only."},405);
   // Date-addressed research documents are independent of the replay tape.
   // No operational API, live feed or mutable data path is used by Time Machine.

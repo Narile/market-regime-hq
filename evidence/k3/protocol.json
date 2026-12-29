@@ -1,0 +1,17 @@
+{
+ "id":"k3-1","release":"HQ Predictive Stress & Volatility 1.0.0","base_release":71,
+ "baseline":"7cf534984d0495361d6555130c4f377a6ad3b894","engine":"v4.6.5","ui":"v6.9.6",
+ "allocation_authority_pct":0,"alert_authority_pct":0,"confidence_change":0,
+ "first_session":"2026-12-29","last_origin":"2039-12-31","review_utc":"2040-01-31T00:00:00Z",
+ "seed":"Release 69 immutable replay through 2026-12-24, separately versioned K3 corrected VIX 2026-02-06 with 16 other spot conflicts quarantined and 6 overlapping modern dates excluded for the short panel. Original tape unchanged. Observed 2026-12-28 raw close may bridge lagged RV only as dual-checked historical context, never a prospective forecast or decision.",
+ "issue":"After the exact session's final correction receipt and before the next NYSE open. Earliest action is that open. Missing dates get abstentions, never live estimates. Append first prints, revisions and outcomes separately.",
+ "outcomes":"Raw SPY running-peak close drawdown including t through t+h, half-even to six percent decimals. Primary 5%/21 and safety 10%/63. Annualized sample SD of 21 following close-to-close natural log returns times 100 sqrt(252). No gap filling.",
+ "stress":"Primary long_vix = ln(spot VIX) since May 1 2003 versus original base7 complete since Jan 2016 and both matched event frequencies. Controls core4, raw_vix, log_vix on short history and long_raw. Standardize training only. Logistic C=0.1, unpenalized intercept.",
+ "volatility":"Trailing RV21 vs OLS on trailing RV21 vs OLS adding ln(spot VIX), intercept included, no clipping. Compare MAE and underestimation at or above training outcome p90.",
+ "freeze":"First exchange session each calendar quarter. Include only complete outcomes available before that session, no current-quarter corrections or tunable parameters. Use exchange dates for all windows. Save training counts, coefficients and p90s.",
+ "timing":"Per horizon cluster positive matched origins at most h sessions apart transitively. First peak and first breach from first origin. First action before peak close, in decline with positive session lead, late (same breach session or later), or missed. Count each cluster once. False notices per 100 matched origins. Calm subset = trend and credit passing and RV20 percentile below 80.",
+ "budget":"Cross from below to at least each training p90 on adjacent exchange sessions, 21 sessions spacing. Separately rank top round-half-even(10% of matched origins) per calendar year per model, ties earlier. Equal-count comparison uses hindsight only. No live notices.",
+ "sample_floor":{"expected_sessions":3024,"matched_mature_21":3000,"matched_mature_63":2900,"matched_coverage":0.9,"distinct_21_clusters":25},
+ "decision":"One sealed forward review using only matured outcomes at cutoff. Floors are minimum study design choices, not a power guarantee. Paired moving blocks of 63 sessions, 2000 draws seeded 69+h, percentile 95% bounds, leave one cluster out. Require >=5% Brier gain vs base7 and both frequencies and positive lower bounds for each, improved log loss, no worse absolute bias, slope distance to 1, safety Brier, false notices, missed episodes or usable lead vs base7. Insufficiency is inconclusive. No promotion by software.",
+ "separation":"No prospective performance readout. six-1 remains separate with its 2049-01-31 review and six effective dimensions objective."
+}
