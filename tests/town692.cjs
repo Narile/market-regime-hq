@@ -52,7 +52,7 @@ const host = "https://audit.example.org";
         });
       });
       await p.goto(host + "/?mode=quant");
-      await wait(".daily-links");
+      await wait(".brief-today");
       await p.waitForLoadState("networkidle");
       for (const repeat of [false, true]) {
         for (const [id, target, result] of [
@@ -73,7 +73,7 @@ const host = "https://audit.example.org";
             );
             await stable();
             await nav("today");
-            await wait(".daily-links");
+            await wait(".brief-today");
           }
           await nav(id);
           const item = at("#reader a").filter({ hasText: target }).first();
@@ -103,22 +103,22 @@ const host = "https://audit.example.org";
           await wait(result);
           stamp(width, repeat ? "return" : "cold", target, 2);
           await nav("today");
-          await wait(".daily-links");
+          await wait(".brief-today");
         }
       }
-      await tap(path("signals/compare"));
+      await tap("#brief-changes");await tap("#brief-compare");
       assert.match(await read("#reader"), /Back to Today/);
       await tap(".nav-back");
-      await wait(".daily-links");
-      await tap(".nav-state");
+      await wait(".brief-today");
+      await tap("#brief-context");await tap("#brief-attention");
       await wait("#intelFactors[open]");
       assert.match(await read("#reader"), /independent evidence/);
       await nav("today");
-      await tap(path("signals/reading/credit"));
+      await tap("#brief-why");await tap("#brief-credit");
       await wait(".sb-observation");
       const credit = await read(".sb-observation");
       await p.keyboard.press("Escape");
-      await wait(".daily-links");
+      await wait(".brief-today");
       await nav("signals");
       for (const key of [
         "trend",
@@ -245,7 +245,7 @@ const host = "https://audit.example.org";
         if (!replay) await nav("signals");
       }
       await nav("today");
-      await wait(".daily-links");
+      await wait(".brief-today");
       assert.match(await read("#reader"), /Dec 24, 2026/);
       assert(!p.url().includes("date="));
       stamp(width, "Today restored live");

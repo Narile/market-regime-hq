@@ -58,7 +58,7 @@ async function refreshGrowth() {
   growthData = data;
   if (bundle || quarantineReason) {
     renderGrowth();
-    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
+    if (activeBrief && !sim) showLiveLevels(currentIntelEvidence(intelligenceClose(bundle)));
     if (inspected === "growth" && $("sheet").open) updateInspection("growth");
   }
 }
@@ -133,7 +133,7 @@ async function refreshTriangle() {
   trianglePending = false;
   if (bundle || quarantineReason) {
     renderTriangle();
-    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
+    if (activeBrief && !sim) showLiveLevels(currentIntelEvidence(intelligenceClose(bundle)));
     if (inspected === "triangle" && $("sheet").open)
       updateInspection("triangle");
   }
@@ -219,7 +219,7 @@ async function refreshCurve() {
   curvePending = false;
   if (bundle || quarantineReason) {
     renderCurve();
-    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
+    if (activeBrief && !sim) showLiveLevels(currentIntelEvidence(intelligenceClose(bundle)));
     if (inspected === "curve" && $("sheet").open) updateInspection("curve");
   }
 }
@@ -321,7 +321,7 @@ async function refreshSlope() {
   slopePending = false;
   if (bundle || quarantineReason) {
     renderSlope();
-    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
+    if (activeBrief && !sim) showLiveLevels(currentIntelEvidence(intelligenceClose(bundle)));
     if (inspected === "slope" && $("sheet").open) updateInspection("slope");
   }
 }

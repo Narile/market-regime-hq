@@ -1,7 +1,8 @@
-// Read-only Today projection. This switch changes presentation only. The
-// default, malformed parameters, and all other scopes use the current screen.
+// Live governing Today defaults to the brief. The classic view is a
+// presentation-only fallback. Malformed choices also use the classic view.
 function todayFlag() {
-  return new URLSearchParams(location.search).get("today") === "brief";
+  const choice = new URLSearchParams(location.search).get("today");
+  return choice === null || choice === "brief";
 }
 
 function todayFacts(s, f, item, ctx) {

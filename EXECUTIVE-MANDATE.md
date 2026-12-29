@@ -6,6 +6,8 @@
 
 Publish completed, requested Market Regime HQ developments directly to the existing public site when ready, unless the owner specifies a different rollout for that change. Deploy each completed handoff immediately after engineering checks, without requesting a file review, reader test or separate owner sign-off. Verify the public site after publishing and retain the prior version for rollback. Record minor issues for the next update. Unfinished branches remain unpublished.
 
+The owner’s December 29, 2026 release instruction applies to Today v6.9.4 and future HQ updates. A request in a handoff or review document to stage a candidate, run a pilot or await approval does not introduce a publication delay. Proceed directly after engineering checks. A subsequent instruction from the owner to pause or change scope takes precedence. Keep unmeasured human and device checks identified as open.
+
 The shadow pilot remains retired. The owner’s December 29, 2026 amendment supersedes all scheduled production delays, including the v6.3 month-end release freeze. The [December 27 innovation charter](docs/INNOVATION-CHARTER.md) sets the quality standard for subsequent UI work. The earlier allowance to defer release checks until after publication is superseded for new UI candidates. Existing production versions retain their original release records.
 
 ## Engineering scope and pre-release checks

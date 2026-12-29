@@ -316,7 +316,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await rateBody.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
           await page.locator("#sheet").screenshot({path:dest+"-slope.png",animations:"disabled"});
           await page.locator("#sheet [data-home]").click();
-          await page.locator(".nav-position").waitFor();await visit("signals/context");
+          await page.locator("#brief-position").waitFor();await visit("signals/context");
           await page.locator("#slope .pill.sky").waitFor();
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
           assert.equal(new URL(page.url()).searchParams.get("mode"),view);
@@ -364,7 +364,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await page.locator("#sheet").screenshot({path:dest+"-curve-detail.png",animations:"disabled"});
           }
           await page.locator("#sheet [data-home]").click();
-          await page.locator(".nav-position").waitFor();await visit("signals/context");
+          await page.locator("#brief-position").waitFor();await visit("signals/context");
           await page.locator("#curve .pill.green").waitFor();
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
           assert.equal(new URL(page.url()).searchParams.get("mode"),view);
@@ -403,7 +403,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await body.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
           await page.locator("#sheet").screenshot({path:dest+"-triangle.png",animations:"disabled"});
           await page.locator("#sheet [data-home]").click();
-          await page.locator(".nav-position").waitFor();await visit("signals/context");
+          await page.locator("#brief-position").waitFor();await visit("signals/context");
           await page.locator("#growth .signal-data b").first().waitFor({state:"attached"});
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
           assert.equal(new URL(page.url()).searchParams.get("mode"),view);
@@ -428,7 +428,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(home.searchParams.get("theme"), theme);
           assert.equal(await page.locator("dialog[open]").count(),0);
           const overview=page.locator("#overview");
-          await page.locator("#reader .ov-amount").waitFor();
+          await page.locator("#reader #brief-position").waitFor();
+          assert.equal(await page.locator(".brief-today details").count(),5);
           assert.deepEqual(await overview.locator("h3").allTextContents(),[
             "Current Position","Market State","Material Developments","Decision Thresholds"
           ]);
@@ -438,7 +439,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(await page.locator(".ov-domain").count(),7);
           assert.equal(await page.locator("#positionRecord[open]").count(),0);
           assert.match(await page.locator("#overviewAlert").innerText(),/Provisional/);
-          await page.locator(".nav-position").click();await page.locator("#hero").focus();
+          await page.locator("#brief-position").click();await page.locator("#hero").focus();
           await page.keyboard.press("Enter");
           await page.locator("#sheet[open]").waitFor();
           await page.keyboard.press("Escape");
@@ -461,7 +462,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await close.waitFor();
             assert.match(await close.innerText(), /−54\.18 bps/);
             await page.keyboard.press("Escape");
-            await visit("today");await page.locator(".price-note").click();
+            await visit("today");await page.locator("#brief-trust").click();await page.locator("#brief-prices").click();
             await page.locator("#receipt code").first().waitFor();
             assert.match(
               await page.locator("#receipt").innerText(),
@@ -480,7 +481,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await visit("today");await page.reload();
             await page.locator("#levels[data-attention=Elevated]").waitFor({state:"attached"});
             assert(await page.locator("#overviewAlert").isHidden());
-            const end = await page.locator(".nav-change").evaluate(n=>n.getBoundingClientRect().bottom+scrollY);
+            const end = await page.locator("#brief-position").evaluate(n=>n.getBoundingClientRect().bottom+scrollY);
             assert(end <= height, label+" overview ends at "+end+"px");
             if(theme==="original") await page.evaluate(()=>location.hash="sim");
             else await visit("research/sandbox");

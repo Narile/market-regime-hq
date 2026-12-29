@@ -95,6 +95,7 @@ fs.mkdirSync(out, { recursive: true });
             log.push(rec);
             console.log("Checking", tag);
             await visit("/?mode=" + role);
+            await loc("#brief-position").waitFor();
             await shot("home");
             rec.height = await p.evaluate(
               () => document.documentElement.scrollHeight,
@@ -142,6 +143,7 @@ fs.mkdirSync(out, { recursive: true });
             );
             if (desk) {
               if (now) {
+                await click("#brief-context");
                 await click('#reader a[href="#signals/board"]');
                 await click('#reader a[href="#signals/board/detail"]');
               } else await click("#boardToggle");
@@ -245,13 +247,14 @@ fs.mkdirSync(out, { recursive: true });
               await click(".nav-back");
             }
             await tab("today");
-            await click(".nav-position");
+            await click("#brief-position");
             await loc("#hero").waitFor();
             await click("#hero");
             await loc("#sheet[open]").waitFor();
             await close();
             await tab("today");
-            await click(".price-note");
+            await click("#brief-trust");
+            await click("#brief-prices");
             await loc("#sheet[open]").waitFor();
             await close();
             if (desk) {
@@ -284,7 +287,7 @@ fs.mkdirSync(out, { recursive: true });
               await click("#presets button");
               await loc("#simFrame").waitFor();
               await tab("today");
-              await loc(".nav-position").waitFor();
+              await loc("#brief-position").waitFor();
               assert(await loc("#simFrame").isHidden());
             }
             await tab("more");

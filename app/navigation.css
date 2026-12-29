@@ -1306,7 +1306,7 @@
 #reader .close-table .study-source p {margin:.45rem 0; color:var(--text-muted)}
 #reader .close-table .study-source a {display:inline-block; padding:.7rem 0}
 
-/* Scoped opt-in governing briefing. Keep print, History and comparison as-is. */
+/* Scoped governing briefing. Keep print, History and comparison as-is. */
 .brief-announcement {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media screen {
   #reader .brief-today {

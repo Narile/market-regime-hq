@@ -4,7 +4,7 @@ Use this workflow for a UI candidate before publishing to the existing site. It 
 
 ## Release calendar and records
 
-The December 29, 2026 owner amendment removes all scheduled release delays. Publish verified handoffs immediately. Month-end clock messages are advisory. Preserve active database operations, market deadlines and scheduled checks.
+The December 29, 2026 owner amendment removes all scheduled release delays. Publish verified handoffs immediately. The standing owner instruction supersedes staged approval language in handoffs. Retain rollback evidence and disclose any unmeasured usability results. Month-end clock messages are advisory. Preserve active database operations, market deadlines and scheduled checks.
 
 Record the UI version, engine, Eastern timestamp, whether any share changed and every added, renamed or removed server field in the release notice. Retain the current Sites version and source bundle for recovery. Stop promotion on any allocation difference. Defer locked-order persistence and correction broadcasts for separate server review.
 

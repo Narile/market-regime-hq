@@ -24,6 +24,15 @@ const adapt = Function(
   ...Object.keys(deps),
   readFileSync("app/today.js", "utf8") + "; return todayFacts;",
 )(...Object.values(deps));
+const displayBrief = Function(
+  "location",
+  readFileSync("app/today.js", "utf8") + "; return todayFlag();",
+);
+for (const search of ["", "?mode=client", "?mode=quant", "?today=brief"])
+  assert.equal(displayBrief({search}), true);
+for (const search of ["?today=classic", "?mode=client&today=classic", "?today=unknown"])
+  assert.equal(displayBrief({search}), false);
+
 const active = "2026-11-30",
   end = "2026-12-31",
   order = "2027-01-04",
@@ -334,4 +343,31 @@ run(
   }),
   "changed",
 );
+
+// Every optional observation may arrive after the first scoped rendering.
+{
+  const live = readFileSync("app/intelligence-live.js", "utf8");
+  const observations = readFileSync("app/live-observations.js", "utf8");
+  const read = Function("latestIntel", "breadth", "day",
+    live.slice(live.indexOf("function scopedEvidence"), live.indexOf("function paintLiveIntel")) +
+    ";return currentIntelEvidence(day)");
+  const day = "2026-12-28";
+  const report = {
+    as_of_et: day, display_inputs: {c06_cnt: 3}, credit_ok: true,
+    clusters: {B_credit_breadth: {primary: ["sector breadth"]}},
+    observed: "sector participation", seven_questions: {}, attention_uncertain: false
+  };
+  const frozen = structuredClone(report);
+  for (const grid of [null, {day: "2026-12-24", count: 3}, {day, count: 2}]) {
+    const item = read(report, grid, day);
+    assert.equal(item.attention_uncertain, true);
+    assert.equal(item.display_inputs.c06_cnt, null);
+    assert.deepEqual(item.missing_inputs, ["breadth"]);
+  }
+  assert.equal(read(report, {day, count: 3}, day), report);
+  assert.equal(read(report, null, "2026-12-24"), null);
+  assert.deepEqual(report, frozen);
+  assert.equal(observations.match(/showLiveLevels\(currentIntelEvidence\(intelligenceClose\(bundle\)\)\)/g)?.length, 4);
+}
+
 console.log(process.argv[2] ? JSON.stringify(results, null, 1) : results.length+" native Today checks passed");

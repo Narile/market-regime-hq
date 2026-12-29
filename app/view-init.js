@@ -66,8 +66,8 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
 // Forward only the explicit, read-only Today presentation choice across
 // HQ pages. No cookies, API parameters, or retained prices.
 function keepTodayView(params) {
-  if (new URLSearchParams(location.search).get("today") === "brief")
-    params.set("today", "brief");
+  const choice = new URLSearchParams(location.search).get("today");
+  if (choice !== null) params.set("today", choice === "brief" ? "brief" : "classic");
   return params;
 }
 

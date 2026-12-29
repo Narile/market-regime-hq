@@ -52,7 +52,7 @@ const host = "https://hq.example.org";
         await loc("#reader h2").waitFor();
       };
       await p.goto(host + "/?mode=" + mode);
-      await loc("#reader .nav-position").waitFor();
+      await loc("#reader .brief-today").waitFor();
       for (const a of main)
         for (const z of main)
           if (a !== z) {
@@ -215,7 +215,7 @@ const host = "https://hq.example.org";
           await nav("history");
           await loc(".nav-position").waitFor();
         } else {
-          await loc(".price-note.pass").waitFor();
+          await loc("#reader .brief-today").waitFor();assert.match(await loc("#reader").innerText(),/Verified close/i);
           if (mode === "quant") {
             await nav("research");
             await loc('a[href="#research/sandbox"]').tap();

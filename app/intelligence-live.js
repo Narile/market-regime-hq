@@ -64,6 +64,13 @@ function scopedEvidence(report, grid) {
     },
   };
 }
+// A late sidebar response must not reinstate an unverified sector count
+// or clear the partial-coverage message established by the close check.
+function currentIntelEvidence(date) {
+  return date && latestIntel?.as_of_et === date
+    ? scopedEvidence(latestIntel, breadth)
+    : null;
+}
 function paintLiveIntel() {
   const close = intelligenceClose(bundle);
   const suspended = !!(
@@ -93,10 +100,7 @@ function paintLiveIntel() {
   if (!bundle) coldOverview();
   else continuityPanel(false, suspended);
   const date = close || closingSession();
-  const item =
-    latestIntel?.as_of_et === date
-      ? scopedEvidence(latestIntel, breadth)
-      : null;
+  const item = currentIntelEvidence(date);
   paintIntelligence(item, clientView());
   if (!eligible) {
     $("marketBackdrop").hidden = false;
