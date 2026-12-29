@@ -73,6 +73,8 @@ function currentIntelEvidence(date) {
     : null;
 }
 function paintLiveIntel() {
+  // A delayed close report can resolve after navigation has torn down the page.
+  if (typeof document === "undefined" || !document.documentElement) return;
   const close = intelligenceClose(bundle);
   const suspended = !!(
     quarantineReason ||
