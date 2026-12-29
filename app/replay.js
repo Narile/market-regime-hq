@@ -491,7 +491,10 @@ function show(request) {
     drawHeader(day);
     const evidence=new URL(location.href).searchParams.get("evidence");
     const url = urlFor(day);
-    history.replaceState(null, "", url);
+    const requested = new URL(location.href).searchParams.get("date");
+    const changeDate = view && day !== view.day && day !== requested;
+    if (changeDate) history.pushState(null, "", url + location.hash);
+    else history.replaceState(history.state, "", url + location.hash);
     $("dateNote").hidden = request === day;
     tag(
       "dateNote",
@@ -545,7 +548,7 @@ function show(request) {
           paintBoard(true);
           $("fullBoard").focus();
         } else if(evidence==="marketBackdrop" && !$("marketBackdrop").hidden) $("marketBackdrop").scrollIntoView();
-        else if($(evidence)?.tagName==="BUTTON" && !$(evidence).disabled && !$(evidence).closest("[hidden]")) $(evidence).click();
+        else if($(evidence)?.tagName==="BUTTON" && !$(evidence).disabled && !$(evidence).hidden) $(evidence).click();
         else explainGap(evidence);
       });
     }

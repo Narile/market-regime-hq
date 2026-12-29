@@ -1386,6 +1386,24 @@ function showOverview(s, v, item, earlier, plain, ctx) {
       '<a href="#overview">Back to overview</a>',
   );
 }
+// Only resolve a metric against the currently selected, validated snapshot.
+// The visual placement of its legacy button is irrelevant to authorization.
+function openReading(id, key, origin) {
+  const entry = lastBoard?.rows.find(row => row.key === key);
+  const target = $(entry?.id || id);
+  if (key && (!entry || entry.asOf !== lastBoard.s.day)) return explainGap(id);
+  const eligible = target && !target.disabled && !target.hidden &&
+    !(clientView() && target.closest("[data-quant-only]"));
+  if (eligible && target.id === "intelligence" && target.querySelector("button"))
+    target.querySelector("button").click();
+  else if (eligible && (target.tagName === "A" || (target.tagName === "BUTTON" &&
+    (target.onclick || target.id === "hero" || target.dataset.inspect)))) target.click();
+  else explainGap(id);
+  const dialog = $("sheet");
+  if (entry && !clientView()) showObservation(entry.key, dialog);
+  if (dialog?.open && origin) dialog.addEventListener("close", () =>
+    origin.isConnected && origin.focus({preventScroll:true}), {once:true});
+}
 function installOverview() {
   const root = document.getElementById("levels");
   if (!root) return;
@@ -1404,52 +1422,7 @@ function installOverview() {
     }
     const btn = e.target.closest("button[data-open-reading]");
     if (!btn) return;
-    const target = $(btn.dataset.openReading);
-    if (
-      !target ||
-      target.hidden ||
-      target.disabled ||
-      target.closest("[hidden]") ||
-      (target.tagName === "BUTTON" &&
-        !target.onclick &&
-        target.id !== "hero" &&
-        !target.dataset.inspect)
-    ) {
-      const domain = $("domainList").querySelector(
-        '[data-key="' + btn.dataset.openReading + '"]',
-      );
-      if (domain && !domain.closest("[hidden]")) {
-        domain.open = true;
-        domain.querySelector("summary").focus();
-      } else {
-        explainGap(btn.dataset.openReading);
-        if (btn.dataset.metric) showObservation(btn.dataset.metric, $("sheet"));
-      }
-      return;
-    }
-    if (target.id === "intelligence") {
-      const evidence = target.querySelector("button");
-      if (evidence) evidence.click();
-      else {
-        target.tabIndex = -1;
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: "center" });
-      }
-    } else if (target.tagName === "A" || target.tagName === "BUTTON")
-      target.click();
-    else {
-      target.tabIndex = -1;
-      target.focus();
-      target.scrollIntoView({ block: "center" });
-    }
-    const dialog = $("sheet");
-    if (btn.dataset.metric) showObservation(btn.dataset.metric, dialog);
-    if (dialog?.open)
-      dialog.addEventListener(
-        "close",
-        () => btn.isConnected && btn.focus({ preventScroll: true }),
-        { once: true },
-      );
+    openReading(btn.dataset.openReading,btn.dataset.metric,btn);
   });
 }
 installOverview();

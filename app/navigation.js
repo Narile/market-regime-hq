@@ -1,0 +1,1366 @@
+// Presentation only. The live dashboard and the read-only replay each own
+// their snapshot. Routes hold locations and focus keys, never market data.
+(() => {
+  const root = document.documentElement,
+    archive = historicalPanels;
+  const shell = document.createElement("div");
+  shell.id = "reader";
+  $("workspace").before(shell);
+  const chevron = ovIcon("right", 16);
+  const sectionNames = {
+    trend: "Trend",
+    credit: "Credit",
+    breadth: "Breadth",
+    vol: "Volatility",
+    rates: "Rates",
+    liquidity: "Liquidity",
+    hedge: "Correlations",
+  };
+  const legacy = {
+    overview: "today",
+    levelNav: "today",
+    domains: "signals",
+    domainList: "signals",
+    fullBoard: "signals/board",
+    researchLinks: "research",
+    marketBackdrop: "signals/backdrop",
+    intelligence: "signals/attention",
+    contextMap: "signals/context",
+    radar: "signals/context",
+    "context-title": "signals/context",
+    "core-title": "signals/drivers",
+    macroForecasts: "research/macro",
+    workbench: "today/workbench",
+    sim: "research/sandbox",
+    positionRecord: "today/position",
+    hero: "today/position",
+    continuity: "more/verification",
+    simToggle: "research/simulator",
+    macroMatrix: "research/matrix",
+    intelEvidence: "research/analogues",
+  };
+  const dateLabel = (d, full = false) =>
+    d
+      ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", {
+          timeZone: "UTC",
+          month: "short",
+          day: "numeric",
+          year: full ? "numeric" : undefined,
+        })
+      : "—";
+  const q = (s) => document.querySelector(s);
+  const external = (path) =>
+    path +
+    "?" +
+    new URLSearchParams({
+      mode: root.dataset.viewMode,
+      theme: root.dataset.theme || "original",
+    });
+  const act = (key, name, sub = "", tone = "") =>
+    '<button class="nav-item ' +
+    tone +
+    '" type="button" data-tool="' +
+    key +
+    '"><span>' +
+    name +
+    (sub ? "<small>" + sub + "</small>" : "") +
+    "</span>" +
+    chevron +
+    "</button>";
+  const link = (path, name, sub = "", tone = "") =>
+    '<a class="nav-item ' +
+    tone +
+    '" href="' +
+    esc(path.startsWith("/") ? path : "#" + path) +
+    '"><span>' +
+    name +
+    (sub ? "<small>" + sub + "</small>" : "") +
+    "</span>" +
+    chevron +
+    "</a>";
+  const label = (name, aside = "") =>
+    '<div class="nav-label">' + name + "<span>" + aside + "</span></div>";
+  const heading = (name, aside = "") =>
+    '<div class="nav-heading"><h2 tabindex="-1">' +
+    name +
+    "</h2>" +
+    aside +
+    "</div>";
+  const note = (text) => '<p class="nav-note">' + text + "</p>";
+  const back = (path, title) =>
+    '<a class="nav-back" href="#' +
+    path +
+    '">' +
+    ovIcon("right", 15) +
+    title +
+    "</a>";
+  const price = () => $("eodStatus")?.textContent || "Checking";
+  const strip = (s, f) => {
+    if (archive || !$("eodStatus") || $("eodStatus").hidden) return "";
+    const tone =
+      f?.held || !s
+        ? "stop"
+        : f.provisional || !$("eodStatus").classList.contains("green")
+          ? "warn"
+          : "pass";
+    const title =
+      tone === "stop"
+        ? "Decision on hold"
+        : tone === "warn"
+          ? "Provisional close"
+          : "Verified close";
+    return (
+      '<button type="button" data-tool="eodStatus" class="price-note ' +
+      tone +
+      '">' +
+      ovIcon(tone === "pass" ? "check" : "info", 19) +
+      "<b>" +
+      title +
+      "</b><span>" +
+      esc(price()) +
+      "</span>" +
+      chevron +
+      "</button>"
+    );
+  };
+  const clock = (s) =>
+    '<div class="nav-clock"><span>' +
+    dateLabel(s?.day, true) +
+    "<small>" +
+    esc($("marketDay")?.textContent?.split(" · ").slice(-1)[0] || "") +
+    "</small></span>" +
+    '<button type="button" data-tool="sync" aria-label="Refresh close" title="Refresh close">' +
+    ovIcon("shift", 19) +
+    "</button></div>";
+  const dateTag = (s, f) =>
+    '<span class="nav-stamp">' +
+    dateLabel(s?.day) +
+    (s?.shadow ? " · Comparison" : "") +
+    " · " +
+    (archive
+      ? "Read-only"
+      : f?.held
+        ? "Held"
+        : f?.provisional
+          ? "Provisional"
+          : esc(price())) +
+    "</span>";
+  const marketName = (s) =>
+    s.shadow ? "Low-Turnover · Comparison only" : "Month-End model";
+  const rowName = (r) =>
+    r.key === "trend" && clientView()
+      ? "Stocks vs. average"
+      : r.key === "trend"
+        ? "SPY vs. average"
+        : r.key === "credit"
+          ? "Credit spread"
+          : r.name;
+  const value = (r, n) =>
+    esc(
+      boardValue(r, n).replace(
+        / bps$/,
+        clientView() ? " basis points" : " bps",
+      ),
+    );
+  const metric = (r, body, cls = "") =>
+    '<a class="nav-metric ' +
+    cls +
+    '" href="#signals/reading/' +
+    r.key +
+    '">' +
+    body +
+    "</a>";
+  const accent = (r) => (r.current == null ? "warn" : r.risk ? "fail" : "pass");
+  const driver = (r) =>
+    metric(
+      r,
+      "<span>" +
+        sectionNames[r.domain] +
+        " <small>· " +
+        (lastBoard.s.shadow ? "Comparison" : "50%") +
+        '</small></span><b class="' +
+        accent(r) +
+        '">' +
+        esc(r.condition) +
+        "　" +
+        value(r, r.current) +
+        "</b>" +
+        chevron,
+      "nav-driver",
+    );
+  function today(s, f, rows, compact = false) {
+    const position = q(".ov-position"),
+      state = q(".ov-state");
+    const read = (node, selector) =>
+      esc(node.querySelector(selector)?.textContent || "");
+    const pending = position.querySelector(
+      "[data-state=pending] > span:last-child",
+    ).innerHTML;
+    const projection = position.querySelector(
+      "[data-state=projection] > span:last-child",
+    ).innerHTML;
+    const risk = f.risks[0];
+    const title = archive
+      ? heading(
+          "History",
+          link("history/compare", "Compare closes", "", "nav-text"),
+        )
+      : heading("Today", clock(s));
+    return (
+      (compact ? "" : title) +
+      strip(s, f) +
+      '<div class="daily-layout"><div><a class="nav-position" href="#today/position">' +
+      '<span class="nav-label">' +
+      marketName(s) +
+      " " +
+      (s.shadow ? "" : " / " + read(position, ".ov-main .ov-cap")) +
+      chevron +
+      "</span>" +
+      '<span class="nav-amount">' +
+      position.querySelector(".ov-amount,.ov-no-position").outerHTML +
+      "</span>" +
+      '<span class="nav-data">Confirmed pending <b>' +
+      pending +
+      "</b></span>" +
+      '<span class="nav-data">Conditional · ' +
+      dateLabel(s.review) +
+      " <b>" +
+      projection +
+      "</b></span></a>" +
+      '<a class="nav-state" href="#signals/attention"><span>' +
+      read(state, ".ov-regime") +
+      '</span><b data-tone="' +
+      esc(state.querySelector(".ov-attention").dataset.tone) +
+      '">' +
+      read(state, ".ov-attention strong") +
+      "</b>" +
+      "<div>" +
+      read(state, ".ov-caption") +
+      "</div><small>" +
+      read(state, ".ov-partial") +
+      " " +
+      read(state, ".ov-hit > small") +
+      "</small></a></div>" +
+      '<div><div class="nav-line"><h3>Model signals</h3><a href="#' +
+      (clientView() ? "signals" : "signals/board") +
+      '">' +
+      (clientView() ? "All groups" : "All " + rows.length + " readings") +
+      chevron +
+      "</a></div>" +
+      rows
+        .filter((r) => r.auth)
+        .map(driver)
+        .join("") +
+      '<div class="nav-line"><h3>Since the prior close</h3><a href="#' +
+      (archive ? "history/compare" : "signals/compare") +
+      '">Compare' +
+      chevron +
+      "</a></div>" +
+      '<a class="nav-change" href="#signals/developments">' +
+      esc(risk?.text || q(".ov-calm")?.textContent || f.note) +
+      "</a>" +
+      link(
+        "signals/developments",
+        f.risks.length + f.more.length > 1
+          ? "Review all developments"
+          : "Developments & thresholds",
+        "",
+        "nav-text " + (f.critical ? "warn" : ""),
+      ) +
+      (!clientView()
+        ? link(
+            "today/workbench",
+            archive ? "Historical changes" : "Decision workbench",
+            "",
+            "nav-text",
+          )
+        : "") +
+      (archive
+        ? link("signals", "Historical signals", "", "nav-cta") +
+          (clientView() ? "" : act("committee", "Committee briefing")) +
+          link(external("/"), "Return to Today", "", "nav-text")
+        : "") +
+      "</div></div>"
+    );
+  }
+  function groups(s, f, rows) {
+    const part = (core) =>
+      f.domains
+        .filter((d) => !!d.core === core)
+        .map((d) => {
+          const r = rows.find((r) => r.domain === d.id);
+          return (
+            '<a class="nav-metric nav-group" href="#signals/group/' +
+            d.id +
+            '"><span>' +
+            sectionNames[d.id] +
+            "</span>" +
+            (d.core
+              ? '<b class="' +
+                accent(r) +
+                '">' +
+                esc(r.condition) +
+                "　" +
+                value(r, r.current) +
+                "</b>"
+              : '<b data-tone="' +
+                d.tone +
+                '">' +
+                esc(d.notices.length ? "Limited data" : d.condition) +
+                "</b>") +
+            chevron +
+            "</a>"
+          );
+        })
+        .join("");
+    return (
+      heading(archive ? "Historical signals" : "Signals", dateTag(s, f)) +
+      '<div class="nav-groups"><div>' +
+      label("Model drivers", s.shadow ? "Comparison only" : "50% each") +
+      part(true) +
+      label("Market context", "0% model weight") +
+      part(false) +
+      "</div><div>" +
+      (clientView()
+        ? ""
+        : link(
+            "signals/board",
+            "Full Signal Board　·　" + rows.length + " readings",
+            "",
+            "nav-cta",
+          )) +
+      note(
+        "Signals can share the same market inputs. Only trend and credit set the model allocation.",
+      ) +
+      link("signals/developments", "Developments & thresholds") +
+      link("signals/attention", "Attention breakdown") +
+      link("signals/backdrop", "Market backdrop") +
+      link("signals/context", "Observational context") +
+      link("signals/macro", "Macro readings") +
+      link("signals/drivers", "Allocation drivers") +
+      link("signals/domains", "Group evidence & shared inputs") +
+      (archive && !clientView() ? link("research", "Historical studies") : "") +
+      "</div></div>"
+    );
+  }
+  function table(rows, s, compare = false) {
+    const prev = dates[indexByDay.get(s.day) - 1];
+    return (
+      '<div class="nav-table">' +
+      label(
+        "Reading",
+        "<i>" +
+          (compare ? dateLabel(prev) : dateLabel(s.day)) +
+          "</i><i>" +
+          (compare ? dateLabel(s.day) : "Prior") +
+          "</i>",
+      ) +
+      rows
+        .map((r) =>
+          metric(
+            r,
+            "<span>" +
+              esc(rowName(r)) +
+              "</span><b>" +
+              value(r, compare ? r.then : r.current) +
+              "</b><b>" +
+              value(r, compare ? r.current : r.then) +
+              "</b>",
+          ),
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  function group(s, f, rows, id) {
+    const d = f.domains.find((d) => d.id === id);
+    if (!d) return groups(s, f, rows);
+    const list = rows.filter((r) => r.domain === id);
+    const graph = id === "hedge" || id === "credit";
+    const series =
+      id === "credit"
+        ? [
+            ["Prior", list[0].then],
+            [dateLabel(s.day), list[0].current],
+          ]
+        : list.slice(0, 3).map((r) => [r.name, r.current]);
+    const scale =
+      id === "credit" ? Math.max(...series.map((x) => Math.abs(x[1]))) : 1;
+    return (
+      heading(
+        sectionNames[id],
+        '<span class="nav-stamp">' +
+          (d.core && !s.shadow ? "50% driver" : "0% live weight") +
+          "</span>",
+      ) +
+      '<div class="nav-summary"><strong data-tone="' +
+      d.tone +
+      '">' +
+      esc(d.condition) +
+      "</strong><p>" +
+      esc(
+        [...new Set([d.meaning, d.link, ...d.notices].filter(Boolean))].join(
+          " ",
+        ),
+      ) +
+      "</p></div>" +
+      table(list, s) +
+      label("How to read it") +
+      note(esc([d.overlap, d.clears].filter(Boolean).join(" "))) +
+      (graph && scale > 0 && series.every((x) => Number.isFinite(x[1]))
+        ? '<div class="nav-graph">' +
+          label(
+            id === "credit"
+              ? "Spread relative to zero"
+              : "Correlation around zero",
+          ) +
+          series
+            .map(
+              ([name, n]) =>
+                "<div>" +
+                esc(name) +
+                '<span><i style="left:' +
+                Math.min(50, 50 + (50 * n) / scale) +
+                "%;width:" +
+                Math.abs((50 * n) / scale) +
+                '%"></i></span></div>',
+            )
+            .join("") +
+          "</div>"
+        : "") +
+      (clientView()
+        ? link("signals/domains", "Evidence & relationships", "", "nav-cta")
+        : link("signals/board", "Open Full Signal Board", "", "nav-cta"))
+    );
+  }
+  function board(s, f, rows, piece, filter) {
+    const chosen =
+      filter === "changed"
+        ? (r) => r.flip
+        : filter === "missing"
+          ? (r) => r.current == null
+          : filter === "risk"
+            ? (r) => r.risk
+            : (r) => !filter || filter === "all" || r.domain === filter;
+    const list = rows.filter(chosen);
+    const page = piece === "2" ? 2 : 1,
+      all = piece === "detail";
+    const blocks = f.domains.map((d, i) => {
+      const set = list.filter((r) => r.domain === d.id);
+      if (!set.length || (!filter && i < 4 !== (page === 1))) return "";
+      return (
+        '<section class="nav-mini"><a href="#signals/group/' +
+        d.id +
+        '">' +
+        sectionNames[d.id] +
+        "<small>" +
+        (d.core ? "Driver" : "Context") +
+        chevron +
+        "</small></a>" +
+        set
+          .map((r) =>
+            metric(
+              r,
+              "<span>" +
+                esc(rowName(r)) +
+                "</span><b>" +
+                value(r, r.current) +
+                "</b>",
+            ),
+          )
+          .join("") +
+        "</section>"
+      );
+    });
+    const controls =
+      '<div class="nav-tools"><select id="navFilter" aria-label="Filter readings">' +
+      Object.entries({
+        all: "All groups",
+        changed: "Reversals",
+        risk: "Under stress",
+        missing: "Missing",
+        ...sectionNames,
+      })
+        .map(
+          ([k, t]) =>
+            '<option value="' +
+            k +
+            '" ' +
+            (filter === k ? "selected" : "") +
+            ">" +
+            t +
+            "</option>",
+        )
+        .join("") +
+      '</select><a href="#signals/board/' +
+      (all ? "1" : "detail") +
+      (filter ? "/" + filter : "") +
+      '">' +
+      (all ? "Compact" : "Full detail") +
+      "</a></div>";
+    return (
+      heading(
+        "Full Signal Board",
+        !all && !filter
+          ? '<span class="nav-stamp">' + page + " / 2</span>"
+          : "",
+      ) +
+      controls +
+      (!list.length ? note("No matching readings for this close.") : "") +
+      (all
+        ? ""
+        : '<div class="nav-minis">' +
+          blocks.join("") +
+          "</div>" +
+          (!filter
+            ? link(
+                "signals/board/" + (page === 1 ? "2" : "1"),
+                page === 1
+                  ? "Rates, liquidity and correlations"
+                  : "Trend, credit, breadth and volatility",
+                "",
+                "nav-cta",
+              )
+            : "")) +
+      '<p class="nav-note">Select a reading for prior values, thresholds and evidence.</p>'
+    );
+  }
+  function research(s) {
+    const lock =
+      !archive &&
+      (!$("caseTab") || $("caseTab").disabled || $("workbench")?.hidden);
+    return (
+      heading(archive ? "Historical studies" : "Research") +
+      note(
+        (archive
+          ? "Read-only · " + dateLabel(s?.day, true)
+          : "Studies and scenarios") + "　 /　 0% model weight",
+      ) +
+      '<div class="nav-columns"><section>' +
+      label("Interpret") +
+      act(
+        "macroMatrix",
+        "Decision Matrix",
+        "Agreement, conflicting evidence and overlap",
+      ) +
+      link(
+        "research/macro",
+        "Macro forecasters",
+        "Inflation, real yields, dollar, gold and Bitcoin",
+      ) +
+      act(
+        "intelEvidence",
+        "Analogues & forecast validation",
+        "Past regimes and subsequent outcomes",
+      ) +
+      "</section><section>" +
+      label("Test") +
+      link(
+        external("/stress-test"),
+        "Stress Test",
+        "Explore historical drawdowns and recoveries",
+      ) +
+      (archive
+        ? ""
+        : link(
+            "research/comparison",
+            "Low-Turnover comparison",
+            "Compare with the governing Month-End model",
+          ) +
+          link(
+            "research/sandbox",
+            "Scenario Sandbox",
+            lock
+              ? "Locked until the close is verified"
+              : "Test changes against the verified close",
+          ) +
+          link(
+            "research/simulator",
+            "Simulator & Checks",
+            "Review model behavior under test inputs",
+          )) +
+      "</section></div>" +
+      note("Hypothetical results stay separate from Today.")
+    );
+  }
+  function more(s, f) {
+    return (
+      heading("More") +
+      strip(s, f) +
+      '<div class="nav-columns"><div>' +
+      (!clientView()
+        ? label("Records") +
+          link(
+            external("/files/"),
+            "Audit & Files",
+            "Decision record, ledger, methods and exports",
+          ) +
+          act("alerts", "Alerts", "Review notification settings and delivery")
+        : "") +
+      label("Share") +
+      (!clientView()
+        ? act(
+            "committee",
+            "Committee briefing",
+            "Prepare the latest decision summary",
+          ) + act("copy", "Copy summary")
+        : "") +
+      act(
+        "brief",
+        "Print view",
+        "Include the date, model and verification state",
+      ) +
+      "</div><div>" +
+      label("Preferences") +
+      link(
+        "more/appearance",
+        "View and appearance",
+        "Client or Quant　 ·　 Four themes",
+      ) +
+      (clientView()
+        ? ""
+        : act("settings", "Settings", "Workspace and display preferences")) +
+      act("sync", "Refresh close", esc($("marketDay").textContent)) +
+      "</div></div>" +
+      '<p class="nav-note">' +
+      esc(
+        Array.from(
+          document.querySelectorAll(".release span"),
+          (n) => n.textContent,
+        ).join("　 /　 "),
+      ) +
+      "</p>"
+    );
+  }
+  const keyFor = (tab) => "hq-route-" + root.dataset.viewMode + "-" + tab;
+  const recalled = (tab) => {
+    try {
+      return JSON.parse(sessionStorage.getItem(keyFor(tab))) || {};
+    } catch {
+      return {};
+    }
+  };
+  let currentPath = "",
+    tab = "",
+    resume,
+    entered = "",
+    lastURL = "",
+    activeReading = "",
+    readingStamp = "",
+    legacyModal = "";
+  const scene = (id, on = true) => {
+    if (on) $(id)?.classList.add("nav-visible");
+  };
+  function focusKey(el) {
+    if (!el || el === document.body || el.closest("#destinations")) return "";
+    if (el.id) return "#" + el.id;
+    if (el.dataset.metric)
+      return '.sb-row[data-metric="' + el.dataset.metric + '"]';
+    if (el.dataset.tool) return '[data-tool="' + el.dataset.tool + '"]';
+    if (el.matches("summary") && el.parentNode.dataset.key)
+      return '[data-key="' + el.parentNode.dataset.key + '"]>summary';
+    const path = el.getAttribute("href");
+    return path?.startsWith("#") ? '#reader a[href="' + path + '"]' : "";
+  }
+  const find = (selector) => {
+    try {
+      return selector ? q(selector) : null;
+    } catch {
+      return null;
+    }
+  };
+  function save(origin) {
+    if (!tab || !currentPath || activeReading || (!archive && sim)) return;
+    const old = recalled(tab);
+    const state = {
+      tab,
+      path: currentPath,
+      y: window.scrollY,
+      focus:
+        focusKey(origin || document.activeElement) ||
+        (old.path === currentPath ? old.focus : ""),
+      day: lastBoard?.s.day,
+      comparison: lastBoard?.s.shadow,
+      opens: Array.from(
+        document.querySelectorAll("#domainList details[open]"),
+        (el) => el.dataset.key,
+      ),
+    };
+    try {
+      history.replaceState({ ...history.state, place: state }, "");
+      sessionStorage.setItem(keyFor(tab), JSON.stringify(state));
+    } catch {}
+  }
+  function rememberBoard(on) {
+    boardOpen = on;
+    try {
+      localStorage.setItem(boardKey, on ? "open" : "closed");
+    } catch {}
+  }
+  const tabs = ["today", "signals", "research", "more"];
+  function resolve(path) {
+    if (!path) return archive ? "history" : "today";
+    if (path === "macroForecasts" && clientView()) return "signals/macro";
+    if (Object.hasOwn(legacy, path)) return legacy[path];
+    const reading = lastBoard?.rows.find((r) => r.id === path);
+    if (reading) return "signals/reading/" + reading.key;
+    if (Object.hasOwn(ovNames, path)) return "signals/context";
+    if (!tabs.includes(path.split("/")[0]) && !path.startsWith("history"))
+      return archive ? "history" : "today";
+    if (
+      clientView() &&
+      /^(research|today\/workbench|signals\/board)/.test(path)
+    )
+      return archive
+        ? "history"
+        : path.startsWith("signals")
+          ? "signals"
+          : "today";
+    return path;
+  }
+  function go(path, origin, restore, replace = false) {
+    save(origin);
+    const url = new URL(location.href);
+    if (!archive && (path === "today" || restore?.comparison === false))
+      url.searchParams.delete("model");
+    if (
+      !archive &&
+      (path === "research/comparison" ||
+        (restore?.comparison && path !== "today"))
+    )
+      url.searchParams.set("model", "low-turnover");
+    url.hash = path;
+    history[replace ? "replaceState" : "pushState"](
+      { place: restore || null, from: currentPath },
+      "",
+      url,
+    );
+    resume = restore || { focus: "#reader h2", y: 0 };
+    draw();
+  }
+  function renderPage(page, piece, key, filter, b) {
+    const { s, f, rows } = b || {};
+    if (page === "more") {
+      if (piece === "appearance")
+        return (
+          back("more", "More") +
+          heading("View and appearance") +
+          label("View") +
+          ["Client", "Quant"]
+            .map((t) =>
+              act(
+                "view" + t,
+                t,
+                root.dataset.viewMode === t.toLowerCase() ? "Selected" : "",
+              ),
+            )
+            .join("") +
+          label("Theme") +
+          Array.from(
+            document.querySelectorAll("#themeMenu [data-choice]"),
+            (btn) =>
+              act(
+                "theme-" + btn.dataset.choice,
+                btn.textContent,
+                btn.dataset.choice === root.dataset.theme ? "Selected" : "",
+              ),
+          ).join("")
+        );
+      return more(s, f);
+    }
+    if (page === "research" && !piece) return research(s);
+    if (page === "research" && ["matrix", "analogues"].includes(piece))
+      return research(s);
+
+    if (!b) {
+      if (archive) return "";
+      if ($("workspace").hidden) return "";
+      scene("overview", page === "today");
+      scene("domains", page === "signals");
+      scene("macroForecasts", piece === "macro");
+      scene("contextZone", piece === "context");
+      scene("intelligence", page === "signals");
+      return (
+        heading(
+          page === "today"
+            ? "Today"
+            : page === "signals"
+              ? "Signals"
+              : "Research",
+          clock(),
+        ) +
+        strip() +
+        note("A verified reading is unavailable. Decisions remain suspended.") +
+        link(external("/history"), "Read-only historical evidence") +
+        (page === "signals"
+          ? link("signals/context", "Available observational studies") +
+            link("signals/macro", "Macro readings")
+          : "")
+      );
+    }
+    const up = back(
+      archive ? "history" : page,
+      archive
+        ? "History"
+        : page === "signals"
+          ? "Signals"
+          : page === "today"
+            ? "Today"
+            : "Research",
+    );
+    const top = '<div class="nav-line">' + up + dateTag(s, f) + "</div>";
+    if (page === "signals") {
+      if (!piece) return (archive ? up : "") + groups(s, f, rows);
+      if (piece === "group") return top + group(s, f, rows, key);
+      if (piece === "board" && !clientView()) {
+        const detail = key === "detail";
+        if (detail) {
+          paintBoard(true);
+          scene("domains");
+          root.dataset.detail = "board";
+
+          for (const section of document.querySelectorAll(".sb-section")) {
+            let visible = 0;
+            for (const line of section.querySelectorAll(".sb-row")) {
+              const r = rows.find((r) => r.key === line.dataset.metric);
+              line.hidden =
+                !!filter &&
+                !(
+                  { changed: r.flip, risk: r.risk, missing: r.current == null }[
+                    filter
+                  ] ?? r.domain === filter
+                );
+              if (!line.hidden) visible++;
+            }
+            section.hidden = !visible;
+          }
+        }
+        return top + board(s, f, rows, key, filter);
+      }
+      if (piece === "macro") {
+        scene("macroForecasts");
+        return top + heading("Macro readings");
+      }
+      if (piece === "compare")
+        return (
+          top +
+          heading("Compare closes") +
+          note(marketName(s) + " · Previous session and selected close") +
+          table(rows, s, true)
+        );
+      const parts = {
+        drivers: ["dashboard", "Allocation drivers"],
+        developments: ["overview", "Developments"],
+        backdrop: ["marketBackdrop", "Market backdrop"],
+        attention: ["intelligence", "Market attention"],
+        context: ["contextZone", "Observational context"],
+        domains: ["domains", "Evidence & overlap"],
+      };
+      if (Object.hasOwn(parts, piece)) {
+        const [id, name] = parts[piece];
+        if (id === "domains") paintBoard(false);
+        scene(id);
+        root.dataset.detail = piece;
+        return (
+          top +
+          heading(name) +
+          ($(id)?.hidden
+            ? note(
+                "Unavailable for this close. " +
+                  (archive
+                    ? "Select another historical date."
+                    : "Inspect the price check for details."),
+              )
+            : "")
+        );
+      }
+      return groups(s, f, rows);
+    }
+    if (piece === "compare")
+      return (
+        top +
+        heading("Compare closes") +
+        note(
+          "Read-only · " +
+            marketName(s) +
+            " · Prior trading session and selected close",
+        ) +
+        table(rows, s, true)
+      );
+    if (piece === "position") {
+      scene("positionRecord");
+      $("positionRecord").open = true;
+      return (
+        top +
+        heading("Position record") +
+        note(dateLabel(s.day, true) + "　/　" + marketName(s)) +
+        strip(s, f) +
+        note(
+          "The model allocation does not confirm portfolio holdings or executed trades.",
+        ) +
+        link("signals", "See the model signals", "", "nav-text")
+      );
+    }
+    if (piece === "workbench" || piece === "sandbox") {
+      scene("workbench");
+      const locked = piece === "sandbox" && $("caseTab")?.disabled;
+      if (
+        !archive &&
+        entered !== currentPath &&
+        $("workbench") &&
+        !$("workbench").hidden
+      ) {
+        if (!locked && piece === "sandbox") $("caseTab").click();
+        else if (piece === "workbench") $("deltaTab").click();
+      }
+      return (
+        top +
+        heading(
+          piece === "sandbox"
+            ? "Scenario Sandbox"
+            : archive
+              ? "Historical changes"
+              : "Decision workbench",
+        ) +
+        (locked || $("workbench")?.hidden
+          ? note("Locked until the close is verified. No scenario is active.")
+          : "")
+      );
+    }
+    if (piece === "macro") {
+      scene("macroForecasts");
+      return (
+        top +
+        heading("Macro forecasters") +
+        ($("macroForecasts").hidden
+          ? note("Forecasts unavailable for this date.")
+          : "")
+      );
+    }
+    if (piece === "simulator" && !archive) {
+      if ($("sim").hidden && !$("simToggle").disabled) {
+        $("sim").hidden = false;
+        $("simToggle").setAttribute("aria-expanded", "true");
+      }
+      scene("sim");
+      root.dataset.detail = "simulator";
+      return (
+        top +
+        heading("Simulator & Checks") +
+        ($("sim").hidden ? note("Unavailable until a valid close loads.") : "")
+      );
+    }
+    if (piece === "comparison" && !archive) {
+      return (
+        top +
+        heading("Low-Turnover") +
+        (s.shadow
+          ? note("Comparison only · Month-End governs") +
+            today(s, f, rows, true) +
+            link("signals", "Compare model evidence", "", "nav-cta")
+          : note("Comparison withheld. No model change.")) +
+        link("today", "Return to Month-End", "", "nav-text")
+      );
+    }
+    return today(s, f, rows);
+  }
+  // A copied signal URL must identify the comparison if one was selected.
+  // This controls the view only. The saved governing policy is never written.
+  function reflectModel(shadow) {
+    const u = new URL(location.href);
+    if (shadow) u.searchParams.set("model", "low-turnover");
+    else if (u.searchParams.get("model") === "low-turnover")
+      u.searchParams.delete("model");
+    if (u.href !== location.href) history.replaceState(history.state, "", u);
+  }
+  function draw() {
+    if (!shell.isConnected || typeof location === "undefined") return;
+    const raw = location.hash.slice(1);
+
+    const b =
+      $("workspace").classList.contains("no-snapshot") || (archive && !view)
+        ? null
+        : lastBoard;
+    let path = resolve(raw);
+    if (
+      clientView() &&
+      /^(research|today\/workbench|signals\/board)/.test(path)
+    )
+      path = archive ? "history" : "today";
+    const isReading = path.startsWith("signals/reading/");
+    const metricKey = isReading ? path.split("/")[2] : "";
+    const row = b?.rows.find((r) => r.key === metricKey);
+    if (isReading)
+      path =
+        history.state?.from ||
+        (row ? "signals/group/" + row.domain : "signals");
+    if (
+      clientView() &&
+      /^(research|today\/workbench|signals\/board)/.test(path)
+    )
+      path = "signals";
+    if (!archive && path.startsWith("history")) path = "today";
+    const [page, piece, key, filter] = path.split("/");
+    if (
+      !archive &&
+      b &&
+      !sim &&
+      !clientView() &&
+      (path !== currentPath ||
+        isReading ||
+        path === "research/comparison" ||
+        (new URLSearchParams(location.search).get("model") === "low-turnover" &&
+          !b.s.shadow))
+    ) {
+      const selected = new URLSearchParams(location.search).get("model");
+      const comparison =
+        path === "research/comparison" ||
+        (selected === "low-turnover" && path !== "today");
+      if (comparison !== b.s.shadow) {
+        const control = $(comparison ? "btnEP" : "btnBase");
+        if (control && !control.disabled) {
+          control.click();
+          return;
+        }
+      }
+    }
+    if (!archive && b && !sim) reflectModel(b.s.shadow);
+    if (activeReading && !isReading) {
+      activeReading = "";
+      if ($("sheet").open) $("sheet").close();
+    }
+
+    if (path !== currentPath) {
+      if (!archive && piece !== "simulator" && sim) {
+        reset();
+        return;
+      }
+      if (
+        !archive &&
+        piece !== "simulator" &&
+        $("sim") &&
+        !$("sim").hidden &&
+        location.hash !== "#sim"
+      )
+        setSimulatorExpanded(false);
+      if (
+        !archive &&
+        piece !== "sandbox" &&
+        piece !== "workbench" &&
+        $("sandboxBanner") &&
+        !$("sandboxBanner").hidden
+      )
+        $("exitSandbox")?.click();
+
+      entered = "";
+    }
+    currentPath = path;
+    tab = archive ? "history" : page;
+    root.dataset.tab = tab;
+    root.dataset.detail = "";
+    root.classList.add("hq-shell");
+    document
+      .querySelectorAll(".nav-visible")
+      .forEach((el) => el.classList.remove("nav-visible"));
+    if (!archive && sim) {
+      for (const id of ["positionRecord", "sim", "dashboard", "contextZone"])
+        scene(id);
+      root.dataset.detail = "simulator";
+      shell._prior = null;
+      shell.innerHTML =
+        back("research", "Research") + heading("Hypothetical scenario");
+      return;
+    }
+    if (archive && !view) {
+      ["dashboard", "contextZone", "macroForecasts", "intelligence"].forEach(
+        (id) => scene(id),
+      );
+      shell._prior = null;
+      shell.innerHTML = "";
+      return;
+    }
+    const html = renderPage(page, piece, key, filter, b);
+    if (shell._prior !== html) {
+      const old = focusKey(document.activeElement);
+      shell.innerHTML = html;
+      shell._prior = html;
+      if (
+        old &&
+        (!document.activeElement || document.activeElement === document.body)
+      )
+        find(old)?.focus({ preventScroll: true });
+    }
+    if (b) {
+      entered = currentPath;
+      if (archive) {
+        try {
+          sessionStorage.setItem(
+            keyFor(tab),
+            JSON.stringify({
+              ...recalled(tab),
+              day: b.s.day,
+              comparison: b.s.shadow,
+            }),
+          );
+        } catch {}
+      }
+      if (
+        !isReading &&
+        legacyModal !== raw &&
+        ["macroMatrix", "intelEvidence", "continuity"].includes(raw) &&
+        !clientView()
+      ) {
+        legacyModal = raw;
+        const control = raw === "continuity" ? "eodStatus" : raw;
+        if ($(control)) $(control).click();
+        else explainGap(control);
+      }
+      // When a shared link lands before its independent study resolves,
+      // reconcile the visible detail with the same dated board observation.
+      const stamp = row && JSON.stringify([row.asOf,row.current,row.then,row.reason,row.state,row.model]);
+      if (row && (activeReading !== metricKey || (readingStamp !== stamp && $("sheet").open))) {
+        readingStamp=stamp;
+        activeReading = metricKey;
+        if (clientView() && row.id === "intelEvidence") {
+          const info =
+            "<p>" +
+            esc(dateLabel(row.asOf, true)) +
+            " · " +
+            value(row, row.current) +
+            "</p><p>Prior close · " +
+            value(row, row.then) +
+            "</p><p>" +
+            esc(
+              row.reason ||
+                "This measure describes recent stock market fluctuations. It has no allocation weight.",
+            ) +
+            "</p>";
+          if (archive) openResearchSheet(row.name, info, row.asOf, true);
+          else dialog(row.name, info);
+        } else openReading(row.id, row.key, null);
+      }
+    }
+    if (resume && (b || !["signals", "history", "today"].includes(page))) {
+      const place = resume;
+      resume = null;
+      if (place.opens && piece === "domains")
+        for (const el of document.querySelectorAll("#domainList details"))
+          el.open = place.opens.includes(el.dataset.key);
+      requestAnimationFrame(() => {
+        if (currentPath !== path || activeReading) return;
+        const focus = find(place.focus);
+        focus?.focus({ preventScroll: true });
+        if (typeof window.scrollTo === "function" && window.scrollY !== place.y)
+          window.scrollTo({ top: place.y || 0, behavior: "instant" });
+      });
+    }
+    lastURL = location.href;
+  }
+  $("dashboard").querySelector(".context-zone").id = "contextZone";
+  if (!archive) $("dashboard").after($("continuity"));
+  const restore = () => {
+    if (lastURL === location.href) return;
+    const requested = new URLSearchParams(location.search);
+    if (
+      archive &&
+      view &&
+      requested.get("date") &&
+      (requested.get("date") !== view.day ||
+        (!clientView() && modelQuery() !== mode))
+    ) {
+      mode = clientView() ? "base_me" : modelQuery();
+      show(requested.get("date"));
+    }
+    resume = history.state?.place || { y: 0, focus: "#reader h2" };
+    draw();
+  };
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.addEventListener("popstate", restore);
+  window.addEventListener("hashchange", restore);
+  window.addEventListener("pagehide", () => save());
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      resume = history.state?.place;
+      draw();
+    }
+  });
+  $("sheet").addEventListener("close", () => {
+    if (!activeReading) return;
+    activeReading = "";
+    if (history.state?.from) history.back();
+    else go(currentPath, null, null, true);
+  });
+  shell.addEventListener("change", (e) => {
+    if (e.target.id !== "navFilter") return;
+    const filter = e.target.value;
+    go(
+      "signals/board/" +
+        (root.dataset.detail === "board" ? "detail" : "1") +
+        (filter === "all" ? "" : "/" + filter),
+      e.target,
+      { focus: "#navFilter", y: 0 },
+    );
+  });
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button > 0
+      )
+        return;
+      const button = e.target.closest("a,button");
+      if (!button) return;
+      if (button.matches("#destinations a")) {
+        const dest = button.dataset.page;
+        if (
+          dest === "today" &&
+          !archive &&
+          currentPath === "today" &&
+          mode !== "base_me" &&
+          !sim
+        )
+          $("btnBase")?.click();
+        const saved = recalled(dest);
+        if (dest === "signals" && dest === tab) rememberBoard(false);
+        const path =
+          dest === "today" || dest === tab
+            ? dest
+            : saved.path ||
+              (dest === "signals" && boardOpen && !clientView()
+                ? "signals/board"
+                : dest);
+        if ((dest === "history") !== archive) {
+          if (dest !== "today" && dest !== tab && saved.path) {
+            const url = new URL(button.href);
+            url.hash = saved.path;
+            if (saved.comparison) url.searchParams.set("model", "low-turnover");
+            button.href = url;
+          }
+          save();
+          return;
+        }
+        e.preventDefault();
+        go(
+          path,
+          button,
+          dest === tab || dest === "today" ? null : saved.path ? saved : null,
+        );
+        return;
+      }
+
+      const target = button.dataset.tool;
+      if (target) {
+        if (target.startsWith("theme-")) {
+          q('#themeMenu [data-choice="' + target.slice(6) + '"]').click();
+          draw();
+          find('[data-tool="' + target + '"]')?.focus();
+          return;
+        }
+        const control = $(target);
+        if (!control || control.disabled || control.hidden) {
+          if (target === "intelEvidence" || target === "macroMatrix")
+            explainGap(target);
+          else if (!archive)
+            dialog(
+              "Unavailable",
+              para(
+                "This action requires a valid close. Review price verification or open History for dated evidence.",
+              ),
+            );
+        } else control.click();
+        return;
+      }
+      const href = button.getAttribute("href");
+      const detail = button.closest("#levels") && button.dataset.metric;
+      if (detail && lastBoard?.rows.some((r) => r.key === detail)) {
+        e.preventDefault();
+        e.stopPropagation();
+        go("signals/reading/" + detail, button);
+        return;
+      }
+      if (
+        href?.startsWith("#") &&
+        !button.closest("dialog") &&
+        (button.closest("#reader") ||
+          Object.hasOwn(legacy, href.slice(1)) ||
+          lastBoard?.rows.some((r) => r.id === href.slice(1)))
+      ) {
+        e.preventDefault();
+        if (href === "#signals/board") rememberBoard(true);
+        if (href === "#signals") rememberBoard(false);
+        go(href.slice(1), button);
+      }
+      if (button.id === "returnLive" && !archive)
+        setTimeout(() => go("today"), 0);
+      if (button.id === "exitSandbox" && e.isTrusted)
+        setTimeout(() => go("today"), 0);
+    },
+    true,
+  );
+  // Also preserve the state of expanded, in-place evidence after a reload.
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      if (event.target.closest?.("#domainList")) save();
+    },
+    true,
+  );
+  const observe = new MutationObserver(() => draw());
+  for (const id of [
+    "overview",
+    "marketDay",
+    "eodStatus",
+    "notice",
+    "overviewAlert",
+    "domainList",
+    "simFrame",
+  ]) {
+    const node = $(id);
+    if (node)
+      observe.observe(node, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+  }
+  observe.observe(root, {
+    attributes: true,
+    attributeFilter: ["data-view-mode", "data-theme"],
+  });
+  observe.observe($("workspace"), {
+    attributes: true,
+    attributeFilter: ["hidden"],
+  });
+  if (
+    archive &&
+    new URL(location.href).searchParams.get("evidence") === "board" &&
+    !clientView()
+  )
+    history.replaceState(
+      null,
+      "",
+      location.pathname + location.search + "#signals/board/detail",
+    );
+  if (
+    archive &&
+    new URL(location.href).searchParams.get("evidence") === "marketBackdrop"
+  )
+    history.replaceState(
+      null,
+      "",
+      location.pathname + location.search + "#signals/backdrop",
+    );
+  resume =
+    history.state?.place ||
+    (location.hash &&
+    recalled(archive ? "history" : location.hash.slice(1).split("/")[0])
+      .path === location.hash.slice(1)
+      ? recalled(archive ? "history" : location.hash.slice(1).split("/")[0])
+      : null);
+  draw();
+})();

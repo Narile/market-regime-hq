@@ -107,8 +107,9 @@ const file = (name) => {
       ? css + "\n" + read("app/file-audit.css") + "\n" + read("app/experience.css")
       : css;
   return page
+    .replace("</body>", () => "<script>" + read("app/destinations.js") + "</script></body>")
     .replace("<style>", versionMeta + "<style>")
-    .replace("/*APP_CSS*/", () => styled)
+    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css"))
     .replace("</style>", () =>
       "</style><script>" + read("app/themes.js") + "</script>" +
       (["index", "replay", "stress","report"].includes(name)
@@ -293,7 +294,7 @@ const pageScript =
   read("app/comparison.js") +
   "\n" +
   read("worker/slope-rules.js") + "\n" + read("app/slope.js") + "\n" +
-  read("worker/curve-rules.js") + "\n" + read("app/curve.js") + "\n" + read("worker/triangle-rules.js") + "\n" + read("app/triangle.js") + "\n" + read("app/growth.js") + "\n" + read("app/status.js") + "\n" + read("app/dashboard.js") +
+  read("worker/curve-rules.js") + "\n" + read("app/curve.js") + "\n" + read("worker/triangle-rules.js") + "\n" + read("app/triangle.js") + "\n" + read("app/growth.js") + "\n" + read("app/status.js") + "\n" + read("app/dashboard.js") + "\n" + read("app/navigation.js") +
   "\n})();";
 const html = file("index").replace("/*APP_JS*/", () =>
   pageScript.replaceAll("</script", "<\\/script"),
@@ -464,6 +465,7 @@ const replayScript = [
   read("app/overview.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js"),
   read("app/plain.js"),
   read("app/replay.js"),
+  read("app/navigation.js"),
   "})();",
 ].join("\n");
 const home = read("app/index.html");

@@ -1737,6 +1737,7 @@ function updateInspection(key) {
   }
   const detail = inspectionContent(key);
   const body = $("dialogBody"),
+    reading = body.querySelector(".sb-observation")?.dataset.reading,
     opened = Array.from(body.querySelectorAll("details"), (el) => el.open);
   const tab = activeTab();
   const plot = $("plot"),
@@ -1746,6 +1747,12 @@ function updateInspection(key) {
     );
   $("dialogTitle").textContent = detail.title;
   body.innerHTML = detail.html;
+  // A verification refresh can finish after a shared evidence link opens.
+  // Restore only the selected observation from the current dated board.
+  if (reading && lastBoard?.rows.some(row => row.key === reading &&
+        row.id === key && row.asOf === lastBoard.s.day)) {
+    showObservation(reading, $("sheet"));
+  }
   if (plot && $("plot")) $("plot").replaceWith(plot);
   if (key !== "sim") selectCardTab(tab);
   body.querySelectorAll("details").forEach((el, i) => {

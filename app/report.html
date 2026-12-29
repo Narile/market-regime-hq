@@ -38,6 +38,7 @@
           <a id="exportAudit" download="Regime-Audit.json" hidden>Export raw JSON</a>
         </div>
         <noscript>Enable JavaScript to run the audit. You can still download the ledger.</noscript>
+        <a href="#navigation">Navigation changes and feature directory ↓</a>
         <p class="sub" id="releaseEntry">{{releaseLine}}</p>
       </section>
       <section class="card ledger-record">
@@ -156,6 +157,67 @@
           entry with the header and test the 63-session volatility hold. Test results
           do not establish investment performance.
         </p>
+      </section>
+      <section id="navigation" class="card nav-report">
+        <p class="sub">Release comparison • UI v6.8.4 to v6.9.0</p>
+        <h2>Where each feature moved</h2>
+        <p>The daily decision, market evidence and research used to share a single page. Today puts the decision first. Quant has five destinations. Client has four, with its original access limits. Select a feature below to open it in Quant.</p>
+        <p>At 390 × 844, the Quant landing page measured 6,785 px before and 1,163 px after. Both measurements use the same December 24, 2026 reference close with a single feed. Alerts, text size and screen dimensions can change those heights.</p>
+        <p>Both models matched across 233 month-ends and 4,897 daily snapshots. All 25 readings matched on the reference close. The engine remains v4.6.5. Navigation was tested in a browser. Physical phone and timed reader tests remain open.</p>
+      <details><summary>Feature directory</summary><dl>
+      <dt>Position and decision record</dt><dd><a href="/?mode=quant#today/position">Today → Position record</a><p>In force, effective dates, pending, conditional projection, review and order dates, policy, execution caveats, rationale, historical methodology</p></dd>
+      <dt>Close &amp; status</dt><dd><a href="/?mode=quant#today">Today / More → Price verification</a><p>Session, refresh, verification, comparison, holds, source details, digital seals, correction notices and escalation links</p></dd>
+      <dt>Executive overview</dt><dd><a href="/?mode=quant#today">Today → Market state &amp; changes</a><p>Attention, drivers, leading development, unresolved risk, all changes and thresholds</p></dd>
+      <dt>Market intelligence</dt><dd><a href="/?mode=quant#signals">Signals → seven groups</a><p>Interpretation, change, thresholds, condition, overlap, related evidence and prior values</p></dd>
+      <dt>Full Signal Board</dt><dd><a href="/?mode=quant#signals/board">Signals → Full Signal Board</a><p>All 25 readings, reference, delta, condition, source and date, freshness, shared inputs and authority</p></dd>
+      <dt>Allocation drivers</dt><dd><a href="/?mode=quant#signals/drivers">Today → Trend / Credit or Signals</a><p>Driver details, charts, reference lines, time windows, methodology, research, validation, quick views</p></dd>
+      <dt>Context map and radar</dt><dd><a href="/?mode=quant#signals/context">Signals → Context</a><p>Mood, election cycle, volatility, rates, participation, growth and dollar, correlations, curve, slope, small companies</p></dd>
+      <dt>Market Backdrop</dt><dd><a href="/?mode=quant#signals/backdrop">Signals → Backdrop</a><p>Four pillars, directional summary and overlaps</p></dd>
+      <dt>Attention</dt><dd><a href="/?mode=quant#signals/attention">Signals → Attention</a><p>Breakdown, independent evidence, uncertainty and validation</p></dd>
+      <dt>Material developments</dt><dd><a href="/?mode=quant#signals/developments">Signals → Developments</a><p>Priorities, all changes, ongoing risks, thresholds and evidence</p></dd>
+      <dt>Decision workbench</dt><dd><a href="/?mode=quant#today/workbench">Today → Workbench</a><p>What changed, why unchanged, decision history, sandbox controls and resets</p></dd>
+      <dt>History picker</dt><dd><a href="/history?mode=quant">History → Change date</a><p>Session and month-end steps, date correction, presets, link copy, read-only stamp</p></dd>
+      <dt>Historical dashboard</dt><dd><a href="/history?mode=quant">History → Historical signals</a><p>Archived model switching, allocation and changes, historical details, charts, paired dates, context, forecasters, matrix and analogues</p></dd>
+      <dt>Decision Matrix</dt><dd><a href="/?mode=quant#research">Research → Decision Matrix</a><p>Read-only diagnostics, agreement, conflicting evidence and shared inputs</p></dd>
+      <dt>Macro forecasters</dt><dd><a href="/?mode=quant#research/macro">Research → Macro forecasters</a><p>Real yields, physical inflation, dollar and gold, liquidity, attribution and evidence drawers</p></dd>
+      <dt>Regime studies</dt><dd><a href="/?mode=quant#research">Research → Analogues &amp; forecast validation</a><p>Similar closes, outcomes, attention study, validation evidence and limits</p></dd>
+      <dt>Model selector</dt><dd><a href="/?mode=quant#research/comparison">Research → Low-Turnover comparison</a><p>Parallel comparison, selected policy, date and live return</p></dd>
+      <dt>Scenario Sandbox</dt><dd><a href="/?mode=quant#research/sandbox">Research → Scenario Sandbox</a><p>Locks, conditional inputs, undo, rebase, reset, forward table, unavailable cases and exit</p></dd>
+      <dt>Simulator</dt><dd><a href="/?mode=quant#research/simulator">Research → Simulator &amp; Checks</a><p>Scenarios, presets, editor, stale and missing quote tests, ten checks, feedback, undo, reset and return</p></dd>
+      <dt>Stress Test Lab</dt><dd><a href="/stress-test?mode=quant">Research → Stress Test</a><p>Windows, presets, overlays, attribution, scale, charts, metrics, scheduled average, steady mix, protection, catch-up, disagreement study, switches and assumptions</p></dd>
+      <dt>Verification &amp; files</dt><dd><a href="/files/?mode=quant">More → Audit &amp; Files</a><p>Ledger download, combined audit, JSON, legacy CSVs, methodology, month-end checklist, research and attention exports</p></dd>
+      <dt>Notifications &amp; settings</dt><dd><a href="/?mode=quant#more">More → Alerts / Settings</a><p>Saved preferences, delivery status, policy and verification settings</p></dd>
+      <dt>Reporting</dt><dd><a href="/?mode=quant#more">More → Share</a><p>Committee briefing, copy summary, printable view, print and exit</p></dd>
+      <dt>View and theme</dt><dd><a href="/?mode=quant#more/appearance">Header / More → Appearance</a><p>Client and Quant, four themes and existing URL preferences</p></dd>
+      <dt>Legacy routes</dt><dd><a href="/?mode=quant#today">Main navigation + contextual links</a><p>Dashboard, history, historical evidence and model links, stress, files and fragments</p></dd>
+      </dl></details>
+      <details><summary>25 readings and their evidence</summary><dl>
+      <dt>Equity trend</dt><dd><a href="/?mode=quant#signals/reading/trend">Signals → Trend → Equity trend</a></dd>
+      <dt>Context score</dt><dd><a href="/?mode=quant#signals/reading/score">Signals → Trend → Context score</a></dd>
+      <dt>Election cycle</dt><dd><a href="/?mode=quant#signals/reading/cycle">Signals → Trend → Election cycle</a></dd>
+      <dt>Credit health</dt><dd><a href="/?mode=quant#signals/reading/credit">Signals → Credit → Credit health</a></dd>
+      <dt>Sector participation</dt><dd><a href="/?mode=quant#signals/reading/sectors">Signals → Breadth → Sector participation</a></dd>
+      <dt>Small-cap breadth</dt><dd><a href="/?mode=quant#signals/reading/small">Signals → Breadth → Small-cap breadth</a></dd>
+      <dt>Cyclical leadership</dt><dd><a href="/?mode=quant#signals/reading/cyclicals">Signals → Breadth → Cyclical leadership</a></dd>
+      <dt>Volatility stress</dt><dd><a href="/?mode=quant#signals/reading/equityVol">Signals → Volatility → Volatility stress</a></dd>
+      <dt>Bond volatility</dt><dd><a href="/?mode=quant#signals/reading/bondVol">Signals → Rates → Bond volatility</a></dd>
+      <dt>Volatility curve</dt><dd><a href="/?mode=quant#signals/reading/volatilityCurve">Signals → Volatility → Volatility curve</a></dd>
+      <dt>Realized volatility</dt><dd><a href="/?mode=quant#signals/reading/rv">Signals → Volatility → Realized volatility</a></dd>
+      <dt>Volatility percentile</dt><dd><a href="/?mode=quant#signals/reading/percentile">Signals → Volatility → Volatility percentile</a></dd>
+      <dt>10-year yield range</dt><dd><a href="/?mode=quant#signals/reading/yieldRange">Signals → Rates → 10-year yield range</a></dd>
+      <dt>Yield curve</dt><dd><a href="/?mode=quant#signals/reading/slope">Signals → Rates → Yield curve</a></dd>
+      <dt>Real yield change</dt><dd><a href="/?mode=quant#signals/reading/real">Signals → Rates → Real yield change</a></dd>
+      <dt>Term premium change</dt><dd><a href="/?mode=quant#signals/reading/premium">Signals → Rates → Term premium change</a></dd>
+      <dt>Physical inflation · gold</dt><dd><a href="/?mode=quant#signals/reading/physical">Signals → Rates → Physical inflation · gold</a></dd>
+      <dt>Broad commodities</dt><dd><a href="/?mode=quant#signals/reading/commodities">Signals → Rates → Broad commodities</a></dd>
+      <dt>Dollar trend</dt><dd><a href="/?mode=quant#signals/reading/dollar">Signals → Liquidity → Dollar trend</a></dd>
+      <dt>Gold trend</dt><dd><a href="/?mode=quant#signals/reading/gold">Signals → Liquidity → Gold trend</a></dd>
+      <dt>Global liquidity</dt><dd><a href="/?mode=quant#signals/reading/btc">Signals → Liquidity → Global liquidity</a></dd>
+      <dt>Stocks / bonds</dt><dd><a href="/?mode=quant#signals/reading/spy_ief">Signals → Correlations → Stocks / bonds</a></dd>
+      <dt>Stocks / gold</dt><dd><a href="/?mode=quant#signals/reading/spy_gld">Signals → Correlations → Stocks / gold</a></dd>
+      <dt>Bonds / gold</dt><dd><a href="/?mode=quant#signals/reading/ief_gld">Signals → Correlations → Bonds / gold</a></dd>
+      <dt>Bond return on weak days</dt><dd><a href="/?mode=quant#signals/reading/weak">Signals → Correlations → Bond return on weak days</a></dd>
+      </dl></details>
       </section>
       <details class="legacy-links">
         <summary>Legacy Archives <span aria-hidden="true">▸</span></summary>

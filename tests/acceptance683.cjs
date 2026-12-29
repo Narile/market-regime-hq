@@ -74,7 +74,8 @@ async function check() {
           "2026-09-09",
         ]) {
           await page.goto(origin + "/history?mode=" + mode + "&date=" + date);
-          await page.waitForSelector("#overview .ov-amount");
+          if(!before)await page.evaluate(()=>location.hash="signals/domains");
+          await page.waitForSelector(before?"#overview .ov-amount":".ov-domain");
           const liquidity = page.locator(
             '.ov-domain[data-key="liquidity"] summary',
           );
@@ -95,7 +96,7 @@ async function check() {
           }
           if (date === "2026-09-09") {
             if (mode === "quant") {
-              await page.click("#boardToggle");
+              if(before)await page.click("#boardToggle");else await page.evaluate(()=>location.hash="signals/board/detail");
               const row = page.locator('.sb-row[data-metric="premium"]');
               await save(row, date);
               assert.match(
@@ -115,6 +116,7 @@ async function check() {
               assert.match(await changes.textContent(), /stress cleared/i);
             }
           } else {
+            if(!before)await page.evaluate(()=>location.hash="signals/developments");
             await save(changes, date + "-changes");
             if (!before) {
               assert.match(await liquidity.innerText(), /Mixed/);
@@ -139,7 +141,7 @@ async function check() {
           await page.goto(origin + "/?mode=quant", {
             waitUntil: "networkidle",
           });
-          await page.click("#committee");
+          await page.click('[data-page="more"]');await page.click('[data-tool="committee"]');
           const report = page.locator(".committee-sheet pre");
           assert.match(
             await report.innerText(),
@@ -147,7 +149,7 @@ async function check() {
           );
           await save(report, "committee");
           await page.keyboard.press("Escape");
-          await page.click("#alerts");
+          await page.click('[data-tool="alerts"]');
           await page.waitForSelector("#alertWatch");
           const message = page
             .locator("#dialogBody .detail")

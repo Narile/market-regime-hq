@@ -879,6 +879,7 @@ function showObservation(key, dialog) {
   const body = $("dialogBody");
   const heading = document.createElement("section");
   heading.className = "sb-observation";
+  heading.dataset.reading = key;
   const provenance =
     r.key === "btc"
       ? " · Equity session " +
