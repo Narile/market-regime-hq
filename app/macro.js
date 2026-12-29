@@ -228,7 +228,7 @@ function macroDetail(m, i, plain) {
 }
 function paintMacro(m, plain, historical) {
   const root = $("macroForecasts");
-  const day = m?.day ?? (historical ? selectedPanels?.as_of_date : bundle?.day);
+  const day = m?.day ?? (historical ? selectedPanels?.as_of_date : bundle?.day || closingSession());
   if (plain != null) renderSmall67(plain, historical, day);
   if (!root) return;
   root.hidden = true;
@@ -243,7 +243,8 @@ function paintMacro(m, plain, historical) {
     if (plain == null || !day) return;
     root.innerHTML =
       '<div class="macro-heading"><h2>Macro Regime Forecasters</h2><span>0% weight</span></div>' +
-      '<div class="macro-grid">' + contextCard67("metal", plain) + contextCard67("coin", plain) + "</div>";
+      '<p class="macro-gap">Real Yield Pressure and Physical Inflation Shock lack a verified report for this close. ' +
+      (plain ? "" : "Decision Matrix unavailable. ") + '</p><div class="macro-grid">' + contextCard67("metal", plain) + contextCard67("coin", plain) + "</div>";
     attachPanel67($("macro12"), "metal", plain, historical, day);
     attachPanel67($("macro13"), "coin", plain, historical, day);
     root.hidden = false;

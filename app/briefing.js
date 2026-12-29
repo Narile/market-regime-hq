@@ -95,7 +95,12 @@ function snapshotBrief(v, b, feed, time) {
       : d.share_in_force_pct;
   const decided = replay ? v.decided : d.decision_date_et;
   const nextClose = dates[indexByDay.get(decided) + 1];
-  const pending = replay
+  // One presentation snapshot for every consumer. Raw engine results and
+  // historical corrections stay intact, including in a verification hold.
+  const blocked = !replay && !!(held || v.withheld || v.status?.held ||
+    v.health.stale || b.suspended || b.offline || feed?.state === "warning");
+  const projection = blocked ? null : r.projected_share_pct;
+  const pending = blocked || v.status?.waiting ? null : replay
     ? v.review === day
       ? { day, share: r.projected_share_pct }
       : null
@@ -106,8 +111,6 @@ function snapshotBrief(v, b, feed, time) {
       ? v.review
       : d.next_decision_date_et;
   const due = pending ? dates[indexByDay.get(pending.day) + 1] : nextClose;
-  const blocked =
-    !replay && !!(held || v.withheld || v.health.stale || b.offline);
   const agree =
     !blocked && settled && feed?.state === "verified" && feed.day === day;
   const calendar = b?.daily.calendarDate ?? day;
@@ -191,7 +194,7 @@ function snapshotBrief(v, b, feed, time) {
     calendar,
     share ?? "NA",
     pending?.share ?? "none",
-    held ? "hold" : agree ? "verified" : "reference",
+    blocked ? "hold" : agree ? "verified" : "reference",
     spec.engineVersion,
   ].join("/");
   const change =
@@ -247,6 +250,8 @@ function snapshotBrief(v, b, feed, time) {
     execution_verified: null,
     proofTimes,
     pending,
+    projection,
+    verification: replay ? "Historical" : blocked ? "Suspended" : agree ? "Verified" : "Provisional",
     share,
     decided,
     due,
@@ -304,6 +309,7 @@ function committeeText(s, plain = false) {
             briefDate(s.due),
         ]
       : []),
+    "Conditional projection · " + (s.projection == null ? "Unavailable" : allocationWords(s.projection,plain)),
     "Execution status · " + s.execution,
     "Decisive drivers · Equity trend " +
       driverText(s, "trend", plain) +
@@ -511,7 +517,7 @@ function openProof(s, key, trigger, plain) {
           {
             credit: s.r.credit_bps,
             trend: s.r.trend_diff,
-            projection: s.r.projected_share_pct,
+            projection: s.projection,
             at: s.lockedAt,
           },
         ],

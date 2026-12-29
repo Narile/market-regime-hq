@@ -458,6 +458,56 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
         });
       }
   const risks = [];
+  // Report component moves even when another warning keeps the group active.
+  // These are developments, not additional independent confirmations.
+  const observations = ctx.rows || [];
+  for (const d of domains) {
+    const group = observations.filter(x=>x.domain===d.id);
+    d.readings=group;
+    const reversals=group.filter(x=>x.flip && !x.auth);
+    const main=group.find(x=>x.current!=null && (x.id===d.target || x.risk)) ??
+      group.find(x=>x.current!=null) ?? group[0];
+    const line=reversals[0] || main;
+    if(line && line.current!=null) d.readout=(line.id===d.target?"":({
+      smallcap:"Small caps ",macro10:"Real yield ",macro13:"BTC ",macro12:line.name.split(" ")[0]+" ",
+      growth:"Cyclicals ",slope:"Slope ",gate:"10Y ",curve:"VIX ",intelEvidence:"Volatility "
+    })[line.id] || "")+boardValue(line,line.current);
+    if(d.id==="rates" && group.some(x=>x.id==="macro10" && x.risk) && d.risk===false) {
+      d.conflict=true;
+      d.meaning="Real yields are rising despite a clear rate range.";
+      d.link="The 126-session yield change differs from the 63-session rate position.";
+    }
+    if (held && d.core) continue;
+    if(d.id==="breadth" && d.target==="smallcap" && group.some(x=>x.id==="smallcap" && x.risk && x.was))d.change="Persistent";
+    if(reversals.length){
+      d.priority=Math.min(2,d.priority);
+      d.change=reversals.some(x=>x.risk) ? "Deterioration" : "Recovery";
+      if(reversals.some(x=>x.risk) && reversals.some(x=>!x.risk)) d.change="Diverging";
+    }
+    if(d.id==="breadth"){
+      const small=group.find(x=>x.id==="smallcap");
+      if(small?.risk!=null && d.risk!=null && small.risk!==d.risk){
+        d.conflict=true;
+        d.link=small.risk?"Small stocks lag despite wider sector participation.":"Small stocks lead despite limited sector participation.";
+      }
+      if(small?.flip) {
+        d.change=small.risk?"Reversal ↓":"Recovery ↑";
+        d.readout=boardValue(small,small.current);
+        d.meaning=plain?(small.risk?"Small stocks fell behind.":"Small stocks regained the lead."):
+          "Small caps "+displayGap(small.then,2)+"% → "+displayGap(small.current,2)+"%.";
+      }
+    }
+    for(const x of group) {
+      if (x.auth || !x.flip && !(x.risk && x.id==="smallcap")) continue;
+      if(d.changed && d.target===x.id && x.id!=="smallcap") continue;
+      const label=x.id==="smallcap" ? (plain?"Small stocks":"Small caps") :
+        plain ? (ovNames[x.id]?.[1] || d.title) : x.name;
+      risks.push({id:x.id,priority:x.flip?2:3,tone:x.risk?"watch":"good",
+        change:x.flip?(x.risk?(x.id==="smallcap"?"Reversal":"New"):"Recovery"):"Persistent",
+        text:label+(x.flip?" "+displayGap(x.then,x.precision)+x.unit+" → "+displayGap(x.current,x.precision)+x.unit:
+          " lag · "+boardValue(x,x.current))});
+    }
+  }
   if (riskChange)
     risks.push({
       id: "intelligence",
@@ -486,7 +536,7 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
   };
   // Rank changes to governing evidence first, then existing attention groups.
   for (const d of domains) {
-    if (!d.risk && !d.changed) continue;
+    if ((held && d.core) || (!d.risk && !d.changed)) continue;
     const text = d.risk
       ? descriptions[d.id]
       : d.id === "trend" && !s.shadow
@@ -509,7 +559,15 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
                 : d.change,
     });
   }
-  risks.sort((x, y) => x.priority - y.priority);
+  for(const risk of risks) {
+    const domain=domains.find(d=>d.target===risk.id || d.targets.includes(risk.id));
+    if(domain?.core && domain.changed)risk.priority=1;
+    if(a?.level==="Critical" && domain?.risk) {
+      risk.priority=Math.min(2,risk.priority);
+      risk.tone="danger";
+    }
+  }
+  risks.sort((x,y)=>x.priority-y.priority || Number(y.tone==="danger")-Number(x.tone==="danger"));
   const critical = a?.level === "Critical";
   const current =
     domains[0].changed ||
@@ -534,7 +592,8 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
     flips,
     priority,
     movement,
-    risks: held ? [] : risks.slice(0, 3),
+    risks: risks.slice(0,3),
+    more: risks.slice(3),
     critical,
     note,
   };
@@ -609,7 +668,7 @@ function ovPosition(s, f, plain, ctx) {
           : "None";
   const projected = f.held
     ? "Unavailable"
-    : ovAllocation(s.r.projected_share_pct, plain);
+    : ovAllocation(s.projection, plain);
   const status = f.held
     ? "Last verified"
     : s.shadow
@@ -724,20 +783,8 @@ function ovState(s, f, item, plain, ctx) {
     "</section>"
   );
 }
-function ovChanges(f, plain) {
-  const hint =
-    f.note === "Since the previous close" && f.risks.length
-      ? ""
-      : '<div class="ov-since"><small>' + esc(f.note) + "</small></div>";
-  return (
-    '<section class="ov-card ov-developments">' +
-    ovHead(
-      "change",
-      "Material Developments",
-      hint ? "" : "<small>Since prior close</small>",
-    ) +
-    hint +
-    (f.risks
+function ovRiskRows(rows) {
+  return rows
       .map((d) =>
         ovInspect(
           d.id,
@@ -758,7 +805,22 @@ function ovChanges(f, plain) {
           "ov-risk",
         ),
       )
-      .join("") ||
+      .join("");
+}
+function ovChanges(f, plain) {
+  const hint =
+    f.note === "Since the previous close" && f.risks.length
+      ? ""
+      : '<div class="ov-since"><small>' + esc(f.note) + "</small></div>";
+  return (
+    '<section class="ov-card ov-developments">' +
+    ovHead(
+      "change",
+      "Material Developments",
+      hint ? "" : "<small>Since prior close</small>",
+    ) +
+    hint +
+    (ovRiskRows(f.risks) ||
       '<p class="ov-calm">' +
         ovIcon(f.held ? "stop" : "clear") +
         (f.held
@@ -767,6 +829,9 @@ function ovChanges(f, plain) {
             ? "No material change in the available readings."
             : "Market context unavailable.") +
         "</p>") +
+    (f.more.length ? '<details class="ov-more"><summary>' + f.more.length +
+      (f.more.length===1?' more development':' more developments') + (f.more.some(d=>d.tone==="danger")?' · includes unresolved stress':'')+
+      ovIcon("down",14)+'</summary>'+ovRiskRows(f.more)+'</details>' : "") +
     "</section>"
   );
 }
@@ -839,7 +904,7 @@ function ovDomain(d, f, plain, open) {
       const el = $(id),
         name = ovNames[id][+plain];
       return !el || el.hidden || el.disabled
-        ? "<span>" + esc(name) + " unavailable</span>"
+        ? ovInspect(id, name+" availability", esc(name)+" · unavailable"+ovIcon("info",14))
         : ovInspect(id, name, esc(name) + ovIcon("out", 14));
     })
     .join("");
@@ -849,11 +914,12 @@ function ovDomain(d, f, plain, open) {
     '" data-key="' +
     d.id +
     '"' +
-    (open || flagged ? " open" : "") +
+    (open ? " open" : "") +
     "><summary>" +
     ovIcon(d.icon, 18) +
     "<b>" +
     esc(d.title) +
+    (d.readout && !plain ? '<span class="domain-number">'+esc(d.readout)+'</span>' : "")+
     "</b>" +
     ovTone(
       status,
@@ -929,7 +995,9 @@ function ovSet(node, html) {
 function showOverview(s, v, item, earlier, plain, ctx) {
   const root = $("levels");
   if (!root || !s?.r) return;
-  const f = ovFacts(s, v, item, earlier, plain, ctx);
+  const rows = signalRows(s,v,item,earlier,ctx);
+  const f = ovFacts(s, v, item, earlier, plain, {...ctx,rows});
+  lastBoard = {s,f,rows};
   root.hidden = false;
   const dateKey = s.id + "|" + plain;
   const same = root.dataset.closeKey === dateKey;
@@ -945,6 +1013,7 @@ function showOverview(s, v, item, earlier, plain, ctx) {
     links
       .map(([hash, title]) => '<a href="#' + hash + '">' + title + "</a>")
       .join("") +
+      (plain ? "" : '<button type="button" id="boardToggle" aria-controls="fullBoard" aria-expanded="false">Full Signal Board</button>') +
       '<span class="ov-nav-aside">' +
       (s.replay
         ? "Historical · " + esc(briefDate(s.day))
@@ -974,6 +1043,7 @@ function showOverview(s, v, item, earlier, plain, ctx) {
           "clock",
         )
       : "";
+  paintBoard(boardOpen);
   const alert = $("overviewAlert");
   if (alert) {
     alert.hidden = !quality;
@@ -992,7 +1062,7 @@ function showOverview(s, v, item, earlier, plain, ctx) {
     : "Market Intelligence";
   $("domainWeight").textContent = plain
     ? "Background only · 0% weight"
-    : "Observational · 0% allocation weight";
+    : "Two governing signals · All other readings 0%";
   const list = $("domainList");
   const opens = new Set(
     same
@@ -1002,12 +1072,8 @@ function showOverview(s, v, item, earlier, plain, ctx) {
         )
       : [],
   );
-  const expanded = (d) =>
-    opens.has(d.id) ||
-    d.priority <= 2 ||
-    ((f.critical || f.a?.level === "Elevated" || f.a?.level === "Monitor") &&
-      d.priority === 3 &&
-      (d.conflict || d.near || (f.critical && d.risk) || d.notices.length));
+  const expanded = (d) => opens.has(d.id) ||
+    (!same && f.critical && d.priority<=2 && d.risk===true);
   ovSet(
     list,
     f.domains.map((d) => ovDomain(d, f, plain, expanded(d))).join("") +
@@ -1026,34 +1092,45 @@ function showOverview(s, v, item, earlier, plain, ctx) {
   const paths = [];
   if (!s.replay)
     paths.push(["replayLink", plain ? "Past dates" : "Time Machine"]);
-  if (!plain && $("intelEvidence"))
-    paths.push(["intelEvidence", "Historical evidence"]);
+  if (!plain) paths.push(["intelEvidence", s.replay ? "Historical analogues" : "Analogues & forecast validation"]);
   if (s.replay && !plain) paths.push(["stressLink", "Stress Test"]);
   if (!plain && !s.replay)
     paths.push(["stressLink", "Stress Test"], ["auditFiles", "Audit & Files"]);
-  if (!plain && $("macroMatrix"))
-    paths.push(["macroMatrix", "Decision Matrix"]);
+  if (!plain) paths.push(["macroMatrix","Decision Matrix"]);
+
   ovSet(
     $("researchLinks"),
     paths.map(([id, t]) => ovInspect(id, t, t + ovIcon("out", 14))).join("") +
-      '<a href="#overview">Back to overview</a>',
+      (plain ? "" : '<a href="#marketBackdrop">Market Backdrop</a><a href="#workbench">'+(s.replay?'Changes':'Workbench')+'</a><a href="#macroForecasts">Forecasters</a>')+
+    '<a href="#overview">Back to overview</a>',
   );
 }
 function installOverview() {
   const root = document.getElementById("levels");
   if (!root) return;
   root.addEventListener("click", (e) => {
+    if(e.target.closest("#boardToggle")){
+      boardOpen=!boardOpen;
+      try { localStorage.setItem(boardKey,boardOpen?"open":"closed"); } catch {}
+      paintBoard(boardOpen);
+      if(boardOpen) {
+        $("fullBoard").focus({preventScroll:true});
+        $("fullBoard").scrollIntoView({block:"start"});
+      }
+      return;
+    }
     const btn = e.target.closest("button[data-open-reading]");
     if (!btn) return;
     const target = $(btn.dataset.openReading);
-    if (!target || target.hidden || target.disabled) {
+    if (!target || target.hidden || target.disabled || target.closest("[hidden]") ||
+        (target.tagName==="BUTTON" && !target.onclick && target.id!=="hero" && !target.dataset.inspect)) {
       const domain = $("domainList").querySelector(
         '[data-key="' + btn.dataset.openReading + '"]',
       );
-      if (domain) {
+      if (domain && !domain.closest("[hidden]")) {
         domain.open = true;
         domain.querySelector("summary").focus();
-      }
+      } else explainGap(btn.dataset.openReading);
       return;
     }
     if (target.id === "intelligence") {
@@ -1064,7 +1141,8 @@ function installOverview() {
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: "center" });
       }
-    } else target.click();
+    } else if(target.tagName==="A" || target.tagName==="BUTTON") target.click();
+    else { target.tabIndex=-1;target.focus();target.scrollIntoView({block:"center"}); }
     const dialog = $("sheet");
     if (dialog?.open)
       dialog.addEventListener(

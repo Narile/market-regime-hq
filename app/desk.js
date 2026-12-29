@@ -43,6 +43,7 @@ function riskText(v, key) {
     .filter((x) => ticker.test(x));
   if (dispute.length)
     return "Verify " + dispute.join(", ") + " · Feed disagreement";
+  if (!sim && activeBrief?.blocked) return "Reference only · " + v.inputs.day;
   if (message && ticker.test(message)) return readerText(message);
   if (v.health.stale || message) return "Prior reading · " + v.inputs.day;
   return "";
@@ -137,7 +138,7 @@ function renderDesk(v) {
   const { inputs: s, result: r, decision: d, health: h } = v,
     shadow = !governing();
   const { when, next, window: windowText } = reviewInfo(d);
-  const paused = v.withheld || h.stale || h.withdraw;
+  const paused = v.withheld || h.stale || h.withdraw || (!sim && activeBrief?.blocked);
   $("workspace").hidden = false;
   document.body.dataset.roleView = shadow ? "comparison" : "governing";
   document.body.dataset.scenario = sim ? "active" : "live";
@@ -366,8 +367,8 @@ function deskSummary() {
           "% Short-Term Treasury Bills") +
       " · Decided " +
       d.decision_date_et + " · " + decisionEra(d.decision_date_et),
-    current.withheld
-      ? null
+    !sim && (current.withheld || activeBrief?.blocked)
+      ? "Conditional projection unavailable"
       : d.pending && !sim
         ? "Pending " + d.pending.share + "% Equities · Locked " + d.pending.day + " · " + decisionEra(d.pending.day)
         : (sim ? "Scenario " + s.day : "Month-end projection") +
@@ -664,7 +665,7 @@ function worked(key) {
     score:
       scoreEquation(r).replace(/<\/?b>/g, "") +
       " · Red 0–34, Amber 35–64, Green 67–100. The scale skips 65 and 66.",
-    share:
+    share: !sim && activeBrief?.blocked ? "Projection unavailable until verification completes." :
       "Equity Trend " +
       (r.trend ? "50" : "0") +
       "% + Credit Spread " +

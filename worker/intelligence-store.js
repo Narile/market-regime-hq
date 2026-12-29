@@ -243,6 +243,18 @@ async function intelligenceRead(db, date) {
     : new Map();
   return send({
     ...result,
+    // Display-only observations from the exact dated row already in use.
+    // Missing fields stay null. Never reprice the archive or score them again.
+    display_inputs: {
+      usd: row.context67?.usdDistance ?? null,
+      gold: row.context67?.gold ?? null,
+      btc: row.context67?.coin?.halted ? null : row.context67?.coin?.metrics?.btc_dist_ma200_pct ?? null,
+      ...Object.fromEntries([
+      "trend_diff","credit_spread","iwm_spy","xli_xlu","c06_cnt","rv20","rv20_pct",
+      "vix_ratio","vix_gap","move","move_gap","t65","t10y3m","spy_ief","spy_gld",
+      "ief_gld","ief_worst","real_yield","t11_active",
+    ].map(k => [k, Number.isFinite(row.inputs[k]) || typeof row.inputs[k]==="boolean" ? row.inputs[k] : null])),
+    },
     shadow_log: results.map(({ macro_json, ...r }) => ({
       ...r,
       ...prints.get(r.market_date),

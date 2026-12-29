@@ -316,6 +316,7 @@ function render() {
       $("loading").hidden = true;
       $("hero").hidden = $("dashboard").hidden = true;
       renderEod();
+      paintLiveIntel();
       warningBar({
         warnings: [
           quarantineReason===versionMessage?versionMessage:
@@ -386,6 +387,10 @@ function render() {
   $("btnEP").setAttribute("aria-pressed", String(ep));
   waitingForClose = !sim && governingLine.waiting;
   warningBar(v);
+  if (!sim) {
+    activeBrief = snapshotBrief(v, bundle, eod, instant(bundle.serverTime));
+    v.decision = {...v.decision, pending: activeBrief.pending};
+  }
   renderAllocation(v);
   renderDesk(v);
   if ($("alertWatch")) $("alertWatch").innerHTML = watchMarkup();
@@ -779,6 +784,7 @@ async function refresh(manual = false) {
       sim = null;
       populateLive();
     }
+    recordAvailability(live,comparison,candidate,verified,failed);
     render();
     void refreshIntelligence();
     void refreshCurve();
@@ -859,7 +865,7 @@ $("sheet").addEventListener("click", (e) => {
 $("copy").onclick = async () => {
   if (!current) return;
   const text =
-    !sim && activeBrief?.disputed
+    !sim && (activeBrief?.disputed || activeBrief?.blocked)
       ? committeeText(activeBrief)
       : deskSummary() +
         (sim || !activeBrief ? "" : "\n\n" + committeeText(activeBrief));
@@ -1383,7 +1389,7 @@ function inspection(key) {
           row(modeName(mode), h.withdraw ? "Withdrawn" : allocationText(d)) +
           row(
             sim ? "Scenario projection" : "Projected",
-            r.lights + " of 2 lights · " + r.projected_share_pct + "%",
+            !sim && activeBrief?.blocked ? "Unavailable" : r.lights + " of 2 lights · " + r.projected_share_pct + "%",
           ),
         calculation:
           para("Equity = 50% × passing Core lights. T-Bills = 100% − equity.") +
@@ -1643,7 +1649,7 @@ function inspection(key) {
             "Preview hypothetical readings alongside the last confirmed share.",
           ) +
           row("Inputs", sim ? "Invented scenario" : "Live preview") +
-          row("Projected equity", r.projected_share_pct + "%") +
+          row("Projected equity", !sim && activeBrief?.blocked ? "Unavailable" : r.projected_share_pct + "%") +
           row("Context score", r.score + " / 100"),
         calculation:
           para(
@@ -1726,6 +1732,10 @@ function updateInspection(key) {
 document.querySelectorAll("[data-inspect]").forEach((btn) => {
   btn.onclick = async () => {
     const key = btn.dataset.inspect;
+    if(!bundle && key==="breadth"){
+      dialog(plainNames.breadth,para("Independent sector study · "+(breadth?.day||"No complete session"))+sectorTable(breadth));
+      return;
+    }
     if(clientView()){
       dialog(plainNames[key],plainDetail(activeBrief,key));
       inspected=key;return;

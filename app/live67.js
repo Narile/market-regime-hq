@@ -90,5 +90,5 @@ async function fetchContext67() {
   );
   if (token !== request67) return;
   contextReadings = Object.fromEntries(pairs);
-  if (bundle) paintLiveIntel();
+  if (bundle || quarantineReason) paintLiveIntel();
 }

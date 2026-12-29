@@ -1,6 +1,7 @@
 // Fixed study results come from the supplied research summary. Session readings
 // come directly from the current view and never write back to the model.
 function tearSheetData(key) {
+  if (key === "growth") return growthStudy;
   const { result: r } = current;
   const { share, credit, move } = research;
   const { drawdowns: dd, losses, delays } = share;
@@ -14,7 +15,6 @@ function tearSheetData(key) {
     ? breadth.count + " of 9"
     : "Unavailable";
   switch (key) {
-    case "growth": return growthStudy;
     case "share":
       return {
         kpis: [
@@ -268,7 +268,7 @@ function tearSheet(key) {
     '<dl class="study-kpis">' +
     tiles +
     "</dl>" +
-    (!governing() && ["share", "credit", "trend"].includes(key)
+    (["share", "credit", "trend"].includes(key) && !governing()
       ? '<p class="study-scope">Weights refer to the governing policy. This comparison has 0% live weight.</p>'
       : "") +
     '<table class="study-comparison"><caption>' +

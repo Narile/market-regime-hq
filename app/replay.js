@@ -489,6 +489,7 @@ function show(request) {
     $("asOfDate").value = day;
     if(client())mode="base_me";
     drawHeader(day);
+    const evidence=new URL(location.href).searchParams.get("evidence");
     const url = urlFor(day);
     history.replaceState(null, "", url);
     $("dateNote").hidden = request === day;
@@ -536,6 +537,18 @@ function show(request) {
     const justActivated=view.effective===day && previousSession>=replay.first &&
       replay.snapshot(previousSession,mode).share!==view.share;
     showOverview(activeBrief,view,report,prevReport?intelligenceSnapshot(prevReport,intelEvidence):null,client(),{justActivated});
+    if(evidence && !$("levels").dataset.deepLink && (Object.hasOwn(ovNames,evidence) ||
+        ["macroMatrix","intelEvidence","marketBackdrop","board"].includes(evidence))){
+      $("levels").dataset.deepLink="opened";
+      requestAnimationFrame(()=>{
+        if(evidence==="board" && !client()){
+          paintBoard(true);
+          $("fullBoard").focus();
+        } else if(evidence==="marketBackdrop" && !$("marketBackdrop").hidden) $("marketBackdrop").scrollIntoView();
+        else if($(evidence)?.tagName==="BUTTON" && !$(evidence).disabled && !$(evidence).closest("[hidden]")) $(evidence).click();
+        else explainGap(evidence);
+      });
+    }
     if(client())plainSurface(activeBrief,view.breadth);
     else {tag("nextLabel","Earliest T+1");$("sifNext").previousElementSibling.textContent="Review";}
     tag(

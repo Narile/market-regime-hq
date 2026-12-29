@@ -22,7 +22,7 @@ function presentStatus(v) {
   line.textContent = s.message;
   if ($("settingsStatus")) $("settingsStatus").textContent = s.message;
   if (sim) return;
-  if (s.held) {
+  if (s.held || activeBrief?.blocked) {
     $("sifModeLabel").textContent = plain
       ? "Last verified stock target"
       : governing()
@@ -53,7 +53,7 @@ function presentStatus(v) {
     ? "Next review"
     : "Review";
   $("sifNext").parentElement.dataset.clock = dayTime(s.review);
-  if (s.held || s.waiting || s.unchanged || s.rebalance || !governing()) {
+  if (s.held || activeBrief?.blocked || s.waiting || s.unchanged || s.rebalance || !governing()) {
     $("nextLabel").textContent = "Status";
     $("nextWindow").textContent = !governing()
       ? "Comparison only"

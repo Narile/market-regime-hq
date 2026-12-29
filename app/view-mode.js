@@ -38,7 +38,7 @@ function installViewPicker() {
       rememberHqView(choice);
       apply();
       // Repaint from the validated snapshot without a fetch or policy change.
-      if (bundle) render();
+      if (bundle || quarantineReason) render();
       try {
         localStorage.setItem("hq_view_mode", choice);
       } catch {}

@@ -9,7 +9,7 @@ function meaning(key) {
     case "share":
       if (h.withdraw)
         return "The confirmed allocation is unavailable. Wait for a verified decision.";
-      if (h.stale || bundle.suspended || bundle.hold)
+      if (h.stale || bundle.suspended || bundle.hold || (!sim && activeBrief?.blocked))
         return "New decisions are paused. The confirmed mix remains in effect.";
       if (!governing())
         return (

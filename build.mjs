@@ -99,7 +99,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
-      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") + "\n" + read("app/overview.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") + "\n" + read("app/overview.css") + "\n" + read("app/signals.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -213,6 +213,7 @@ const tests = spec.qa_parity_test_vectors.map((v) => {
   };
 });
 const clientSpec = {
+  baseline_snapshot_date: initial.day,
   releaseVersion: spec.releaseVersion,
   engineVersion,
   uiVersion,
@@ -278,10 +279,10 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
-  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/intelligence-live.js") + "\n" +
+  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/continuity.js")+"\n"+read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
-  read("app/overview.js") + "\n" + read("app/briefing.js") +
+  read("app/overview.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js") +
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
@@ -407,6 +408,7 @@ if (
 )
   throw Error("Replay archive integrity");
 const replaySpec = {
+  baseline_snapshot_date: initial.day,
   version: spec.version,
   engineVersion,
   earlyCloses: sessions.filter((x) => x[2] - x[1] === 12600).map((x) => x[0]),
@@ -459,7 +461,7 @@ const replayScript = [
   read("app/time-machine.js"),
   read("app/panel-parts.js"),
   ...["growth","triangle","curve","slope","replay-observations"].map(k=>read("app/"+k+".js")),
-  read("app/overview.js") + "\n" + read("app/briefing.js"),
+  read("app/overview.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js"),
   read("app/plain.js"),
   read("app/replay.js"),
   "})();",

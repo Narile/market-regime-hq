@@ -50,7 +50,7 @@ async function run() {
   const history = await (await get("/api/decision-history")).json();
   const lab = html.replace(
     "boot();",
-    "window.__test={snapshotBrief,renderLiving,renderPilot,renderEod,scenarioResult,workbench,committeeText,get:()=>activeBrief, refresh, set:(v,b,q)=>{current=v;bundle=b;eod=q;renderEod();renderPilot(v)}};boot();",
+    "window.__test={snapshotBrief,renderLiving,renderPilot,renderEod,scenarioResult,workbench,committeeText,get:()=>activeBrief, refresh, set:(v,b,q)=>{current=v;bundle=b;eod=q;renderEod();activeBrief=snapshotBrief(v,b,q,instant(b.serverTime));renderPilot(v)}};boot();",
   );
   const errors = [];
   const receipts = () =>
@@ -113,7 +113,12 @@ async function run() {
         );
       await sleep(50);
       assert.deepEqual(errors, []);
-      assert($("workspace").hidden);
+      // The research shell must be accessible even before a successful refresh.
+      assert(!$("workspace").hidden);
+      assert($("positionRecord").hidden && $("hero").hidden);
+      assert($("sandboxShortcut").disabled);
+      assert.match(txt("continuity"), /Read-only/);
+      assert.match(txt("overview"), /Allocation unavailable/);
       assert.match(txt("warnings"), /Target unavailable/);
       assert.equal(txt("sifValue"), "");
       done(1, "No target on first failed read");

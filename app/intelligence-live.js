@@ -11,28 +11,34 @@ function intelligenceClose(source) {
   return previous && source?.lastLocked === previous ? previous : null;
 }
 function paintLiveIntel() {
-  paintBackdrop(current?.result, Number.isFinite(current?.inputs?.t65),
-    !!(bundle && !sim && !bundle.offline && !bundle.suspended && !quarantineReason && !current?.health?.stale && intelligenceClose(bundle)));
-  if (
-    !bundle ||
-    sim ||
-    quarantineReason ||
-    bundle.suspended ||
-    bundle.offline ||
-    !intelligenceClose(bundle) ||
-    current?.health?.stale
-  ) {
+  const close = intelligenceClose(bundle);
+  const suspended = !!(quarantineReason || bundle?.suspended || bundle?.offline || current?.health?.stale);
+  const eligible=!!(bundle && !sim && !suspended && close);
+  paintBackdrop(current?.result,Number.isFinite(current?.inputs?.t65),eligible);
+  if(sim){
+    continuityPanel(false,false);
+    $("continuity").hidden=true;
     showLiveLevels(null);
-    $("intelligence").hidden = true;
+    $("intelligence").hidden=true;
     $("intelligence").replaceChildren();
-    paintedIntel = null;
+    paintedIntel=null;
     paintMacro(null);
-    $("smallcap").hidden = true;
+    $("smallcap").hidden=true;
     return;
   }
-  const item =
-    latestIntel?.as_of_et === intelligenceClose(bundle) ? latestIntel : null;
-  paintIntelligence(item, clientView(), { waiting: !item && !intelFailed });
+  if(!bundle && !quarantineReason) return;
+  if(!bundle) coldOverview();
+  else continuityPanel(false,suspended);
+  const date = close || closingSession();
+  const item = latestIntel?.as_of_et===date ? latestIntel : null;
+  paintIntelligence(item,clientView());
+  if(!eligible) {
+    $("marketBackdrop").hidden=false;
+    $("marketBackdrop").dataset.state="Unavailable";
+    $("backdropState").textContent="Unavailable";
+    $("backdropPillars").innerHTML="<div><dt>Combined reading</dt><dd>Needs verified volatility and rates</dd></div>";
+  }
+  if(!bundle) return;
   showLiveLevels(item);
 }
 function showLiveLevels(item) {
@@ -48,7 +54,6 @@ function showLiveLevels(item) {
 }
 async function refreshIntelligence() {
   const id = ++intelRequest;
-  if (!bundle) return;
   try {
     const res = await fetch("/api/intelligence-snapshot", {
       cache: "no-store",
@@ -58,7 +63,7 @@ async function refreshIntelligence() {
     const snapshot = await res.json();
     if (id !== intelRequest) return;
     if (
-      snapshot.as_of_et !== intelligenceClose(bundle) ||
+      snapshot.as_of_et !== (intelligenceClose(bundle) || closingSession()) ||
       !validIntelligence(snapshot)
     )
       throw Error();

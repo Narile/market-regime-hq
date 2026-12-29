@@ -58,7 +58,7 @@ function diffTable(s) {
     ],
     ["Credit", p?.credit, current.credit_bps, (v) => delta(v, " bps")],
     ["Context", p?.score, current.score, (v) => v + "/100"],
-    ["Projection", p?.projection, current.projected_share_pct, (v) => v + "%"],
+    ["Projection", p?.projection, s.projection, (v) => v + "%"],
   ];
   // A chart-only prior has neither a sealed projection nor a rate field.
   // Attribute a rollover only if both lights match and the calendar alone
@@ -100,7 +100,7 @@ function diffTable(s) {
   return (
     "<table><caption>" +
     esc(stamp + " · Engine " + spec.engineVersion) +
-    "</caption><thead><tr><th>Field</th><th>Prior</th><th>Current</th><th>Cause</th></tr></thead><tbody>" +
+    "</caption><thead><tr><th>Field</th><th>Prior</th><th>" + esc(s.blocked ? "Reference · "+s.day : s.replay ? "Historical · "+s.day : s.agree ? "Current" : "Provisional · "+s.day) + "</th><th>Cause</th></tr></thead><tbody>" +
     rows
       .map(
         ([name, a, b, format]) =>
@@ -108,7 +108,7 @@ function diffTable(s) {
           [
             name,
             a == null ? "—" : format(a),
-            b == null ? "—" : format(b),
+            b == null ? "Unavailable" : format(b),
             cause(name, a, b),
           ]
             .map((t) => "<td>" + esc(t) + "</td>")
@@ -285,6 +285,7 @@ const workbench = (() => {
     update(s) {
       if (!installed) install();
       fresh = s;
+      if (s?.blocked && base) select(0);
       if (sim || clientView()) {
         select(0);
         $("workbench").hidden = true;
@@ -318,7 +319,7 @@ function renderPilot(v) {
     workbench.update(null);
     return;
   }
-  const s = snapshotBrief(v, bundle, eod, instant(bundle.serverTime));
+  const s = activeBrief;
   const plain = clientView();
   renderLiving(s, plain);
   $("targetCaveat").textContent = s.execution;

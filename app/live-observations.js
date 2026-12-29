@@ -56,8 +56,9 @@ async function refreshGrowth() {
   if (id !== growthRequest) return;
   growthPending = false;
   growthData = data;
-  if (bundle) {
+  if (bundle || quarantineReason) {
     renderGrowth();
+    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
     if (inspected === "growth" && $("sheet").open) updateInspection("growth");
   }
 }
@@ -130,8 +131,9 @@ async function refreshTriangle() {
   if (id !== triangleRequest) return;
   triangleData = data;
   trianglePending = false;
-  if (bundle) {
+  if (bundle || quarantineReason) {
     renderTriangle();
+    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
     if (inspected === "triangle" && $("sheet").open)
       updateInspection("triangle");
   }
@@ -215,8 +217,9 @@ async function refreshCurve() {
   if (id !== curveRequest) return;
   curvePayload = payload;
   curvePending = false;
-  if (bundle) {
+  if (bundle || quarantineReason) {
     renderCurve();
+    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
     if (inspected === "curve" && $("sheet").open) updateInspection("curve");
   }
 }
@@ -316,8 +319,9 @@ async function refreshSlope() {
       reason: "Data unavailable",
     };
   slopePending = false;
-  if (bundle) {
+  if (bundle || quarantineReason) {
     renderSlope();
+    if (activeBrief && !sim) showLiveLevels(latestIntel?.as_of_et===intelligenceClose(bundle)?latestIntel:null);
     if (inspected === "slope" && $("sheet").open) updateInspection("slope");
   }
 }
@@ -332,17 +336,17 @@ function shownSlope() {
     : g;
 }
 function matchesCurveClose(g) {
-  return g.core_lights !== null && g.as_of_live === bundle.lastLocked &&
+  return !!bundle && g.core_lights !== null && g.as_of_live === bundle.lastLocked &&
     (bundle.day !== g.as_of_live || bundle.daily.results.base_me.lights === g.core_lights);
 }
 function liveCurveConflict(g){
-  const aligned = g && !g.stale && !g.stale_days && !breadthFromCache &&
+  const aligned = bundle && g && !g.stale && !g.stale_days && !breadthFromCache &&
     !sim && !bundle.hold && !bundle.suspended && !bundle.offline &&
     breadth?.day === g.as_of_live && matchesCurveClose(g);
   showObservationConflict(aligned ? breadth.count : null, g?.metrics.vix_ratio, g?.cross_read_key);
 }
 function curveAligned(g){
-  return !g.stale && !g.stale_days && !bundle.suspended &&
+  return !!bundle && !g.stale && !g.stale_days && !bundle.suspended &&
     !bundle.hold && matchesCurveClose(g);
 }
 

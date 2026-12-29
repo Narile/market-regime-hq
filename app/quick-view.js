@@ -208,7 +208,7 @@ function referenceFor(key) {
       caption: "How the score relates to Core",
       headings: ["Measure", "Reading"],
       rows: [
-        ["Core projection", r.projected_share_pct + "% equities"],
+        ["Core projection", !sim && activeBrief?.blocked ? "Unavailable" : r.projected_share_pct + "% equities"],
         ["Tier floor", String(r.floor)],
         ["Context adjustment", "+" + r.bonus],
         ["Context score", r.score + " / 100"],

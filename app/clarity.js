@@ -136,9 +136,9 @@ function renderAllocation(v) {
       : pending
         ? "Confirmed Target"
         : "Next Month-End";
-  const projected = pending ? pending.share : r.projected_share_pct;
-  $("projectedPct").textContent = projected + "%";
-  $("projectedCash").textContent = 100 - projected + "%";
+  const projected = sim ? r.projected_share_pct : pending ? pending.share : activeBrief.projection;
+  $("projectedPct").textContent = projected == null ? "" : projected + "%";
+  $("projectedCash").textContent = projected == null ? "" : 100 - projected + "%";
   $("signalCount").textContent = pending
     ? "Pending close"
     : r.lights + " of 2 signals";
