@@ -200,7 +200,7 @@ function driver(key) {
     line +
     '</span><span class="boundary"><span>' +
     note +
-    "</span><span>50% weight</span></span>";
+    "</span><span>"+(ep()?"50% model · 0% live":"50% weight")+"</span></span>";
 }
 function changesAtClose() {
   const { prior, result: r } = view;
@@ -361,7 +361,7 @@ function explain(key) {
         (ep()
           ? s.epPassCount + " of 126 closes qualified. The threshold is 26."
           : "A close at or above the average passes.") +
-        " · 50% weight.",
+        " · "+(ep()?"50% comparison · 0% live.":"50% weight."),
     ],
     credit: [
       precise(r.credit_bps, 2, true) + " bps · " + (r.credit ? "Pass" : "Fail"),
@@ -369,7 +369,7 @@ function explain(key) {
         precise(s.hyg, 3, true) +
         "% − 0.42 × LQD " +
         precise(s.lqd, 3, true) +
-        "%. Both returns include reinvested distributions over 63 trading sessions. A positive spread passes. · 50% weight.",
+        "%. Both returns include reinvested distributions over 63 trading sessions. A positive spread passes. · "+(ep()?"50% comparison · 0% live.":"50% weight."),
     ],
     score: [
       hasRate ? r.score + " / 100 · " + r.tier : unavailable,

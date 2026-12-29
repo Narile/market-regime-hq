@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HQ | Matched reader trial</title>
+<style>body{margin:5% auto;max-width:740px;background:#0c131b;color:#ebf0ff;font:17px/1.55 system-ui;padding:12px}button,input,select{background:#19273a;color:inherit;border:1px solid #728398;padding:12px;margin:6px;border-radius:10px;font:inherit}button:focus{outline:2px solid #86d7dd}button:hover{background:#054459}small{color:#a6becd}b{color:#7cdadb}#timer{font-variant-numeric:tabular-nums}p{margin:1em 0}</style>
+<h1>Matched reader trial</h1><small>Moderator station · anonymized responses only · isolated builds</small>
+<p>Reader number <input id="number" type="number" min="1" max="48" value="1" style="width:6ch"> <button id="plan">Set assignment</button></p>
+<p id="cue"></p><button id="go">Open trial</button><button id="begin">Start when ready</button><b id="timer"></b>
+<p>What is the main concern, if any? What changed most and where does the evidence disagree? What is in force, pending and conditional? Which evidence has authority and which observations overlap?</p>
+<div id="marks"></div><p>Ask for the applicable evidence, validation or dated fallback. Score after timing ends.</p>
+<div id="scores"></div><p>Fatigue 1–5 <input id="fatigue" type="number" min="1" max="5" style="width:4ch">
+<select id="issue"><option>None</option><option>Navigation</option><option>Terms</option><option>Legibility</option><option>Trust</option><option>Other</option></select></p>
+<button id="save">Save and advance</button><button id="download">Export responses</button>
+<p id="note" role="status"></p>
+<script>
+const $=x=>document.getElementById(x),order=["012","120","201","210","102","021"];
+const days=["2025-09-03","2025-09-17","2025-09-23","2026-03-17","2026-09-09","2020-03-23","2026-02-02","2026-11-30","hold"];
+const parts=["concern","change","allocation","authority","evidence"];
+let n,round,target,start,times={},rows=[],trial;
+for(const key of parts){
+ const b=document.createElement("button");b.textContent="Mark "+key;b.onclick=()=>{if(start&&times[key]==null){times[key]=Math.min(90,(performance.now()-start)/1000);b.disabled=true}};$("marks").append(b);
+ $("scores").insertAdjacentHTML("beforeend",'<label>'+key+'<select id="'+key+'"><option></option><option>Correct</option><option>Error</option><option>Timeout</option></select></label>')}
+function prepare(){
+ start=null;times={};for(const k of parts)$(k).value="";$("marks").querySelectorAll("button").forEach(b=>b.disabled=false);
+ $("fatigue").value="";$("issue").selectedIndex=0;$("timer").textContent="";
+ if(round===9){$("cue").textContent="Complete. Export responses.";trial=null;return}
+ const cell=Math.floor((n-1)/6),permutation=(n-1)%6,block=Math.floor(round/3),j=round%3;
+ const build=+order[permutation][block],task=j===0?block:3+2*block+(permutation>=3?2-j:j-1),day=days[task];
+ const mode=cell%2?"client":"quant";
+ trial={reader:n,round:round+1,cohort:cell>=4?"repeat":"unfamiliar",device:cell%4>=2?"phone":"desktop",mode,build:["671","681","682"][build],day};
+ $("cue").textContent="Trial "+(round+1)+"/9 · "+trial.cohort+" · "+trial.device+" · "+trial.mode+(j===0&&block>0?" · Take a five-minute break":"");
+}
+$("plan").onclick=()=>{n=+$("number").value;if(n<1||n>48||!Number.isInteger(n))return;round=0;prepare()};
+$("go").onclick=()=>{if(trial)target=window.open("http://127.0.0.1:"+({671:4711,681:4712,682:4713}[trial.build])+(trial.day==="hold"?"/?fault=hold&":"/history?fault=none&date="+trial.day+"&")+"mode="+trial.mode+"&theme=original","reader")};
+$("begin").onclick=()=>{if(trial&&target&&!start)start=performance.now()};
+setInterval(()=>{if(start)$("timer").textContent=Math.min(90,(performance.now()-start)/1e3).toFixed(1)+" s"},100);
+$("save").onclick=()=>{
+ if(!start||!trial||!$("fatigue").value||!$("fatigue").checkValidity()||parts.some(k=>!$(k).value||(!times[k]&&$(k).value!=="Timeout"))){$("note").textContent="Mark and score each task and record fatigue.";return}
+ const scores={};for(const k of parts){scores[k]=$(k).value;if(scores[k]==="Timeout"||times[k]>=90){times[k]=90;scores[k]="Timeout"}}
+ rows.push({...trial,times,scores,fatigue:+$("fatigue").value,issue:$("issue").value});round++;prepare();$("note").textContent=rows.length+" trials saved in memory. Export before closing.";
+};
+$("download").onclick=()=>{let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:"application/json"}));a.download="reader-"+n+".json";a.click()};
+$("plan").click();
+</script></html>

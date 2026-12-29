@@ -128,7 +128,7 @@ function renderDriver(key, v) {
     '%" aria-hidden="true"><i></i></span>' +
     '<span class="boundary"><span>' +
     boundary +
-    "</span><span>50% weight</span></span>" +
+    "</span><span>"+(!governing()?"50% model · 0% live":"50% weight")+"</span></span>" +
     '<span class="distance">' +
     esc(warning || direction) +
     arrowIcon +
@@ -161,7 +161,7 @@ function renderDesk(v) {
     sim ? "Simulation · No orders" : modeText(),
     policyName(mode),
     $("marketDay").textContent,
-    eod?.state === "verified"
+    eod?.yahoo_reuse || eod?.yahoo_provenance_unknown ? eodLabel(eod) : eod?.state === "verified"
       ? "SPY, HYG and LQD verified by Yahoo and Tiingo"
       : "Yahoo Finance · " + $("eodStatus").textContent,
     "VIX, MOVE and 10Y single-source",

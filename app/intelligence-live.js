@@ -10,46 +10,110 @@ function intelligenceClose(source) {
   const previous = dates[indexByDay.get(source?.day) - 1];
   return previous && source?.lastLocked === previous ? previous : null;
 }
+// The earlier intelligence capture and the validated current sector grid
+// have different lifetimes. Never let a captured count imply a fresh check.
+function scopedEvidence(report, grid) {
+  if (!report) return null;
+  const n = report.display_inputs?.c06_cnt;
+  if (grid?.day === report.as_of_et && grid.count === n) return report;
+  const group = report.clusters.B_credit_breadth;
+  const gap = "Sector count unavailable for this comparison";
+  const line =
+    Number.isInteger(n) && report.sector_capture_utc
+      ? gap +
+        ". Earlier research only · " +
+        n +
+        "/9 at " +
+        eastern(report.sector_capture_utc) +
+        " · " +
+        report.as_of_et
+      : gap;
+  const replace = (x) =>
+    /breadth|sector|participation/i.test(x) ? gap + "." : x;
+  return {
+    ...report,
+    display_inputs: { ...report.display_inputs, c06_cnt: null },
+    evidence_status: "INCOMPLETE_EVIDENCE",
+    attention_uncertain: true,
+    coverage: { ...report.coverage, breadth: false },
+    missing_inputs: [...new Set([...(report.missing_inputs || []), "breadth"])],
+    active_flags: (report.active_flags || []).filter(
+      (x) => !x.startsWith("breadth_"),
+    ),
+    breadth_washout: null,
+    conflict_banner: null,
+    observed: replace(report.observed),
+    seven_questions: Object.fromEntries(
+      Object.entries(report.seven_questions).map(([k, v]) => [k, replace(v)]),
+    ),
+    clusters: {
+      ...report.clusters,
+      B_credit_breadth: {
+        ...group,
+        stressed: report.credit_ok ? null : true,
+        primary: group.primary.map((x) => (/breadth/i.test(x) ? line : x)),
+      },
+    },
+  };
+}
 function paintLiveIntel() {
   const close = intelligenceClose(bundle);
-  const suspended = !!(quarantineReason || bundle?.suspended || bundle?.offline || current?.health?.stale);
-  const eligible=!!(bundle && !sim && !suspended && close);
-  paintBackdrop(current?.result,Number.isFinite(current?.inputs?.t65),eligible);
-  if(sim){
-    continuityPanel(false,false);
-    $("continuity").hidden=true;
+  const suspended = !!(
+    quarantineReason ||
+    bundle?.suspended ||
+    bundle?.offline ||
+    current?.health?.stale
+  );
+  const eligible = !!(bundle && !sim && !suspended && close);
+  paintBackdrop(
+    current?.result,
+    Number.isFinite(current?.inputs?.t65),
+    eligible,
+  );
+  if (sim) {
+    continuityPanel(false, false);
+    $("continuity").hidden = true;
     showLiveLevels(null);
-    $("intelligence").hidden=true;
+    $("intelligence").hidden = true;
     $("intelligence").replaceChildren();
-    paintedIntel=null;
+    paintedIntel = null;
     paintMacro(null);
-    $("smallcap").hidden=true;
+    $("smallcap").hidden = true;
     return;
   }
-  if(!bundle && !quarantineReason) return;
-  if(!bundle) coldOverview();
-  else continuityPanel(false,suspended);
+  if (!bundle && !quarantineReason) return;
+  if (!bundle) coldOverview();
+  else continuityPanel(false, suspended);
   const date = close || closingSession();
-  const item = latestIntel?.as_of_et===date ? latestIntel : null;
-  paintIntelligence(item,clientView());
-  if(!eligible) {
-    $("marketBackdrop").hidden=false;
-    $("marketBackdrop").dataset.state="Unavailable";
-    $("backdropState").textContent="Unavailable";
-    $("backdropPillars").innerHTML="<div><dt>Combined reading</dt><dd>Needs verified volatility and rates</dd></div>";
+  const item =
+    latestIntel?.as_of_et === date
+      ? scopedEvidence(latestIntel, breadth)
+      : null;
+  paintIntelligence(item, clientView());
+  if (!eligible) {
+    $("marketBackdrop").hidden = false;
+    $("marketBackdrop").dataset.state = "Unavailable";
+    $("backdropState").textContent = "Unavailable";
+    $("backdropPillars").innerHTML =
+      "<div><dt>Combined reading</dt><dd>Needs verified volatility and rates</dd></div>";
   }
-  if(!bundle) return;
+  if (!bundle) return;
   showLiveLevels(item);
 }
 function showLiveLevels(item) {
   if (!activeBrief || !bundle || sim) {
     $("levels").hidden = $("overviewAlert").hidden = true;
-    if(sim) $("positionRecord").open = true;
+    if (sim) $("positionRecord").open = true;
     return;
   }
   showOverview(activeBrief, current, item, previousIntel, clientView(), {
-    prior: priorReading(), status: current.status, checking: !intelFailed && !item,
-    feed: eod?.state, savedClose: !!(eod?.earlier_check && bundle.locked), faults: bundle.quality, halted: !!(quarantineReason || bundle.suspended || bundle.offline)
+    prior: priorReading(),
+    status: current.status,
+    checking: !intelFailed && !item,
+    feed: eod?.state,
+    savedClose: !!(eod?.earlier_check && bundle.locked),
+    faults: bundle.quality,
+    halted: !!(quarantineReason || bundle.suspended || bundle.offline),
   });
 }
 async function refreshIntelligence() {
@@ -80,12 +144,20 @@ async function refreshIntelligence() {
   if (!before || previousIntel?.as_of_et === before) return;
   try {
     const response = await fetch("/api/intelligence-snapshot?date=" + before, {
-      cache: "no-store", signal: hqDeadline(9000)
+      cache: "no-store",
+      signal: hqDeadline(9000),
     });
     if (!response.ok || id !== intelRequest) return;
     const prior = await response.json();
-    if (id !== intelRequest || !validIntelligence(prior) || prior.as_of_et !== before) return;
+    if (
+      id !== intelRequest ||
+      !validIntelligence(prior) ||
+      prior.as_of_et !== before
+    )
+      return;
     previousIntel = prior;
     paintLiveIntel();
-  } catch { /* No dated comparison. The current reading stands. */ }
+  } catch {
+    /* No dated comparison. The current reading stands. */
+  }
 }

@@ -134,7 +134,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.8.1", "Engine v4.6.5"],
+      ["UI v6.8.2", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.

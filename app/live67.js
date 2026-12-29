@@ -15,6 +15,7 @@ function accepted67(key, r) {
   )
     return null;
   if (key === "coin") {
+    if(Date.parse(r.available_at_utc)>Date.now())return null;
     if (
       !iso(r.as_of_btc_utc) ||
       !iso(r.bar_date_utc) ||

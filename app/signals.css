@@ -353,7 +353,7 @@
 @media screen and (min-width: 1180px) {
   #levels:has(#boardToggle):not(:has(.ov-domain[open], .ov-method[open]))
     #overview {
-    align-self: stretch;
+    align-self: start;
   }
 }
 @media screen and (max-width: 767px) {
@@ -376,4 +376,17 @@
   .no-snapshot #dashboard #radar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+.sb-observation {
+  padding: 12px 14px;
+  margin: 4px 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sb-observation p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 5px 0 0;
 }

@@ -9,6 +9,23 @@ try {
 const finiteReading = Number.isFinite;
 const scaledReading = (n, scale) => (finiteReading(n) ? n * scale : null);
 
+// The study maps UTC candles to equity sessions. Eligibility depends on
+// completion, never on equality between those two labels.
+function eligibleCoin(c, cutoff) {
+  return !!(
+    c &&
+    !c.halted &&
+    !c.stale &&
+    c.bar_date_utc &&
+    c.as_of_live &&
+    c.available_at_utc &&
+    Date.parse(c.available_at_utc) <= cutoff &&
+    Date.parse(c.bar_date_utc + "T00:00:00Z") + 86400000 <=
+      Date.parse(c.available_at_utc) &&
+    finiteReading(c.metrics?.btc_dist_ma200_pct)
+  );
+}
+const completedAt = (day) => Date.parse(day + "T00:00:00Z");
 function boardInputs(report, replay) {
   if (!report) return {};
   const d = report.as_of_et;
@@ -25,8 +42,14 @@ function boardInputs(report, replay) {
         : row?.context67?.coin;
     raw.usd = growth?.metrics?.uup_dist_ma126_pct;
     raw.gold = row?.context67?.gold ?? machine.gold[machine.index.get(d)];
-    raw.btc = coin && !coin.halted ? coin.metrics.btc_dist_ma200_pct : null;
+    raw.coin = coin;
+  } else {
+    raw.coin = report.display_coin;
   }
+  raw.btc = eligibleCoin(raw.coin, completedAt(d))
+    ? raw.coin.metrics.btc_dist_ma200_pct
+    : null;
+
   const missing = new Set([
     ...(report.missing_inputs || []),
     ...(report.stale_sources || []).map((q) => q.id),
@@ -44,15 +67,31 @@ function boardInputs(report, replay) {
     hedge_triangle: ["spy_ief", "spy_gld", "ief_gld", "ief_worst"],
   }))
     if (missing.has(key)) for (const k of cols) delete raw[k];
+  // Match the prior display to the identical dated study. A missing input
+  // in the separate attention model cannot supply or invalidate this series.
+  if (replay) {
+    const panel = machine.getObservationalPanelsAtDate(d);
+    raw.vix_ratio = panel.tile8.metrics?.vix_ratio;
+    if (!panel.tile6.available) raw.gold = null;
+  }
   const a = report.macro?.tile10,
     b = report.macro?.tile11;
-  if (a && !a.halted) {
-    raw.real = scaledReading(a.d_dfii126, 100);
-    raw.premium = scaledReading(a.d_tp126, 100);
-  }
-  if (b && !b.halted) {
-    raw.inflationGold = scaledReading(b.gld_126, 100);
-    raw.commodities = scaledReading(b.dbc_126, 100);
+  // A missing qualifier suspends its joint study. The other dated input
+  // remains inspectable on its own only when the source explicitly permits it.
+  for (const [key, id, tile, n] of [
+    ["real", "DFII10", a, a?.d_dfii126],
+    ["premium", "THREEFYTP10", a, a?.d_tp126],
+    ["inflationGold", "GLD", b, b?.gld_126],
+    ["commodities", "DBC", b, b?.dbc_126],
+  ]) {
+    const source = report.macro?.sources?.[id];
+    if (
+      tile &&
+      (source?.usable ?? !tile.halted) &&
+      ![...missing].some((x) => x === id || x.startsWith(id + "."))
+    )
+      raw[key] = scaledReading(n, 100);
+    else delete raw[key];
   }
   return raw;
 }
@@ -65,17 +104,91 @@ function signalRows(s, v, item, prior, ctx) {
     b = boardInputs(prev, s.replay);
   const old = [s.prev, ctx.prior].find((o) => o?.day === prevDay);
   const prevCore = v.prior?.day === prevDay ? v.prior : null;
+  // Keep the previous primary close at the same precision as the current one.
+  if (prevCore) {
+    b.move_gap = prevCore.result.move_gap;
+    b.vix_gap = prevCore.result.vix_gap;
+    b.t65 = prevCore.inputs.t65;
+    b.c06_cnt = prevCore.breadth ?? b.c06_cnt;
+  }
   const { small, metal, coin } = contextReadings;
   const timely = (x) => x && !x.halted && !x.stale && x.as_of_live === s.day;
   const growth = shownGrowth(),
     curve = shownCurve(),
     triangle = shownTriangle();
   const guarded = !!(s.blocked || ctx.halted || ctx.status?.held);
-  const limits = { gate: 80, curve: 1 };
+  const coinOK = eligibleCoin(coin, s.replay ? completedAt(s.day) : Date.now());
+  const limits = {
+    yieldRange: 80,
+    volatilityCurve: 1,
+    bondVol: 15,
+    equityVol: 5,
+    premium: 35,
+    count: 26,
+    sectors: 2,
+    credit: 0,
+    trend: 0,
+    small: 0,
+    cyclicals: 0,
+    slope: 0,
+    btc: 0,
+  };
+  const periods = {
+    trend: "200 sessions",
+    count: "126 sessions",
+    credit: "63 sessions",
+    sectors: "50 sessions",
+    small: "63 sessions",
+    cyclicals: "63 sessions",
+    equityVol: "756 sessions",
+    bondVol: "756 sessions",
+    rv: "20 sessions",
+    yieldRange: "63 sessions",
+    real: "126 sessions",
+    premium: "126 sessions",
+    physical: "126 sessions",
+    commodities: "126 sessions",
+    dollar: "126 sessions",
+    gold: "126 sessions",
+    btc: "200 sessions",
+    spy_ief: "64 returns",
+    spy_gld: "64 returns",
+    ief_gld: "64 returns",
+    weak: "64 returns",
+  };
+  const inputs = {
+    trend: "SPY",
+    count: "SPY",
+    score: "Primary signals and context",
+    cycle: "US election calendar",
+    credit: "HYG / LQD",
+    sectors: "9 sector ETFs",
+    small: "IWM / SPY",
+    cyclicals: "XLI / XLU",
+    equityVol: "VIX",
+    bondVol: "MOVE",
+    volatilityCurve: "VIX / VIX3M",
+    rv: "SPY",
+    percentile: "SPY",
+    yieldRange: "10Y",
+    slope: "10Y / 3M",
+    real: "DFII10",
+    premium: "THREEFYTP10",
+    physical: "GLD",
+    commodities: "DBC",
+    dollar: "UUP",
+    gold: "GLD",
+    btc: "BTC-USD",
+    spy_ief: "SPY / IEF",
+    spy_gld: "SPY / GLD",
+    ief_gld: "IEF / GLD",
+    weak: "SPY / IEF",
+  };
   const values = [];
   // Scope, window and units are kept with each value. Missing comparisons
   // never become zero or carry past the preceding exchange session.
   function add(
+    key,
     domain,
     id,
     name,
@@ -93,45 +206,53 @@ function signalRows(s, v, item, prior, ctx) {
     const comparable = current != null && then != null;
     const risk = current != null && rule ? rule(current) : null;
     const was = then != null && rule ? rule(then) : null;
-    const flip = comparable && risk != null && risk !== was;
+    const level = (x) =>
+      x == null || !rule
+        ? null
+        : (key === "sectors" && x <= 1) ||
+            (key === "percentile" && x >= 90) ||
+            (key === "real" && x > 25)
+          ? 2
+          : Number(rule(x));
+    const severity = level(current),
+      previousSeverity = level(then);
+    const flip = comparable && risk != null && severity !== previousSeverity;
+    const worse = flip && severity > previousSeverity;
     const delta = comparable ? current - then : null;
+    const direction = !comparable
+      ? "Unknown"
+      : delta > 0
+        ? "Up"
+        : delta < 0
+          ? "Down"
+          : "Flat";
     const change =
       current == null
         ? "Unavailable"
         : !comparable
           ? "No prior"
           : flip
-            ? risk
+            ? worse
               ? "Deterioration"
               : "Recovery"
             : risk
               ? "Persistent"
-              : delta === 0
+              : !delta
                 ? "Unchanged"
                 : risk === false
                   ? "Still clear"
                   : "Moved";
     let distance = "";
     const boundary =
-      id === "macro10"
-        ? name.startsWith("Term")
-          ? 35
-          : current > 10
-            ? 25
-            : 10
-        : id === "move"
-          ? name.startsWith("Bond")
-            ? 15
-            : 5
-          : id === "intelEvidence" && name.includes("percentile")
-            ? current >= 80
-              ? 90
-              : 80
-            : id === "trend" && s.shadow
-              ? 26
-              : id === "breadth"
-                ? 2
-                : limits[id];
+      key === "real"
+        ? current > 10
+          ? 25
+          : 10
+        : key === "percentile"
+          ? current >= 80
+            ? 90
+            : 80
+          : limits[key];
     if (current != null && boundary != null) {
       const gap = current - boundary;
       distance =
@@ -143,7 +264,71 @@ function signalRows(s, v, item, prior, ctx) {
             (gap < 0 ? "below " : "above ") +
             boundary;
     }
+    const candle = key === "btc",
+      available = current != null;
+    const state = !available
+      ? "Unavailable"
+      : s.replay
+        ? "Historical"
+        : guarded
+          ? "Reference only"
+          : auth
+            ? s.verification
+            : "Dated study";
+    const condition = !available
+      ? "Unavailable"
+      : key === "sectors" && severity === 2
+        ? "Washout"
+        : risk == null
+          ? "Observation"
+          : auth
+            ? risk
+              ? "Fail"
+              : "Pass"
+            : risk
+              ? "Pressure"
+              : "Clear";
+    const source = inputs[key];
+    const macroSource = close?.macro?.sources?.[source];
+    const sourceDate = macroSource?.date || s.day;
+    const stamp =
+      candle && coin?.available_at_utc
+        ? " · usable " +
+          coin.available_at_utc.replace("T", " ").replace(/:00Z$/, " UTC")
+        : "";
     values.push({
+      key,
+      period: periods[key] || reference,
+      source,
+      sharedInputs: source.split(" / "),
+      asOf: s.day,
+      observationDate: candle ? (coin?.bar_date_utc ?? null) : sourceDate,
+      availableAt: candle
+        ? (coin?.available_at_utc ?? null)
+        : auth
+          ? s.asOf
+          : null,
+      sourceSession: candle ? (coin?.as_of_live ?? null) : sourceDate,
+      previousDate: candle ? (b.coin?.bar_date_utc ?? null) : prevDay,
+      previousAvailableAt: candle ? (b.coin?.available_at_utc ?? null) : null,
+      model: v.mode,
+      authority: auth && !s.shadow ? 50 : 0,
+      condition,
+      state,
+      direction,
+      severity,
+      worse,
+      reason: !available
+        ? candle
+          ? coin?.halted
+            ? "Bitcoin feed halted"
+            : "No eligible completed Bitcoin average"
+          : key === "premium"
+            ? "Term premium unavailable"
+            : key === "sectors"
+              ? "Needs nine validated closes"
+              : "No verified reading"
+        : "",
       domain,
       id,
       name,
@@ -152,7 +337,7 @@ function signalRows(s, v, item, prior, ctx) {
       unit,
       precision,
       reference,
-      detail,
+      detail: detail + stamp,
       auth,
       risk,
       was,
@@ -167,6 +352,7 @@ function signalRows(s, v, item, prior, ctx) {
     i = s.i;
   if (s.shadow)
     add(
+      "count",
       "trend",
       "trend",
       "Qualifying closes",
@@ -183,6 +369,7 @@ function signalRows(s, v, item, prior, ctx) {
     add(
       "trend",
       "trend",
+      "trend",
       "Equity trend",
       guarded ? null : t.trend_diff,
       prevCore?.result.trend_diff ?? old?.trend ?? b.trend_diff,
@@ -194,6 +381,7 @@ function signalRows(s, v, item, prior, ctx) {
       true,
     );
   add(
+    "score",
     "trend",
     "audit",
     "Context score",
@@ -206,6 +394,7 @@ function signalRows(s, v, item, prior, ctx) {
     guarded ? "" : t.tier,
   );
   add(
+    "cycle",
     "trend",
     "calendar",
     "Election cycle",
@@ -218,6 +407,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Context points",
   );
   add(
+    "credit",
     "credit",
     "credit",
     "Credit health",
@@ -238,6 +428,7 @@ function signalRows(s, v, item, prior, ctx) {
       ? breadth.count
       : null;
   add(
+    "sectors",
     "breadth",
     "breadth",
     "Sector participation",
@@ -250,6 +441,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Above 50-day avg",
   );
   add(
+    "small",
     "breadth",
     "smallcap",
     "Small-cap breadth",
@@ -262,6 +454,7 @@ function signalRows(s, v, item, prior, ctx) {
     "IWM / SPY · 63 sessions",
   );
   add(
+    "cyclicals",
     "breadth",
     "growth",
     "Cyclical leadership",
@@ -274,6 +467,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Industrials vs. utilities",
   );
   add(
+    "equityVol",
     "vol",
     "move",
     "Volatility stress",
@@ -290,7 +484,8 @@ function signalRows(s, v, item, prior, ctx) {
         : "VIX vs. 756-day avg",
   );
   add(
-    "vol",
+    "bondVol",
+    "rates",
     "move",
     "Bond volatility",
     guarded ? null : t.move_gap,
@@ -302,6 +497,7 @@ function signalRows(s, v, item, prior, ctx) {
     "MOVE vs. 756-day avg",
   );
   add(
+    "volatilityCurve",
     "vol",
     "curve",
     "Volatility curve",
@@ -314,6 +510,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Spot vs. 3 months",
   );
   add(
+    "rv",
     "vol",
     "intelEvidence",
     "Realized volatility",
@@ -326,6 +523,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Annualized",
   );
   add(
+    "percentile",
     "vol",
     "intelEvidence",
     "Volatility percentile",
@@ -338,6 +536,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Historical rank",
   );
   add(
+    "yieldRange",
     "rates",
     "gate",
     "10-year yield range",
@@ -350,6 +549,7 @@ function signalRows(s, v, item, prior, ctx) {
     "63-session range",
   );
   add(
+    "slope",
     "rates",
     "slope",
     "Yield curve",
@@ -362,6 +562,7 @@ function signalRows(s, v, item, prior, ctx) {
     "10 years vs. 3 months",
   );
   add(
+    "real",
     "rates",
     "macro10",
     "Real yield change",
@@ -374,6 +575,7 @@ function signalRows(s, v, item, prior, ctx) {
     (close?.macro?.tile10?.state || "Unconfirmed") + " · 126 sessions",
   );
   add(
+    "premium",
     "rates",
     "macro10",
     "Term premium change",
@@ -386,6 +588,7 @@ function signalRows(s, v, item, prior, ctx) {
     "126 sessions",
   );
   add(
+    "physical",
     "rates",
     "macro11",
     "Physical inflation · gold",
@@ -398,6 +601,7 @@ function signalRows(s, v, item, prior, ctx) {
     "126-session return",
   );
   add(
+    "commodities",
     "rates",
     "macro11",
     "Broad commodities",
@@ -410,6 +614,7 @@ function signalRows(s, v, item, prior, ctx) {
     "126-session return",
   );
   add(
+    "dollar",
     "liquidity",
     "macro12",
     "Dollar trend",
@@ -422,6 +627,7 @@ function signalRows(s, v, item, prior, ctx) {
     "Dollar vs. 126-day avg",
   );
   add(
+    "gold",
     "liquidity",
     "macro12",
     "Gold trend",
@@ -434,10 +640,11 @@ function signalRows(s, v, item, prior, ctx) {
     "Gold vs. 126-day avg",
   );
   add(
+    "btc",
     "liquidity",
     "macro13",
     "Global liquidity",
-    timely(coin) ? coin.metrics.btc_dist_ma200_pct : null,
+    coinOK ? coin.metrics.btc_dist_ma200_pct : null,
     b.btc,
     "%",
     2,
@@ -453,6 +660,7 @@ function signalRows(s, v, item, prior, ctx) {
     ["ief_gld", "Bonds / gold"],
   ])
     add(
+      k,
       "hedge",
       "triangle",
       name,
@@ -465,6 +673,7 @@ function signalRows(s, v, item, prior, ctx) {
       "64 returns",
     );
   add(
+    "weak",
     "hedge",
     "triangle",
     "Bond return on weak days",
@@ -517,16 +726,7 @@ function boardMarkup(s, f, rows) {
                   ? "Historical · 50%"
                   : "Governing · 50%"
               : "Context · 0%";
-            const state =
-              r.current == null
-                ? "Unavailable"
-                : s.replay
-                  ? "Historical"
-                  : s.blocked
-                    ? "Reference only"
-                    : r.auth
-                      ? s.verification
-                      : "Dated study";
+            const state = r.state;
             return ovInspect(
               r.id,
               r.name +
@@ -547,7 +747,7 @@ function boardMarkup(s, f, rows) {
               '<span class="sb-name"><b>' +
                 esc(r.name) +
                 "</b><small>" +
-                esc(r.current == null ? "See availability" : r.detail) +
+                esc(r.reason || r.detail) +
                 "</small></span>" +
                 '<span data-col="Reading">' +
                 esc(boardValue(r, r.current)) +
@@ -564,12 +764,13 @@ function boardMarkup(s, f, rows) {
                 '<span class="sb-state" data-tone="' +
                 (r.risk === true ? "watch" : r.flip ? "good" : "quiet") +
                 '">' +
-                esc(r.change) +
+                esc(r.condition + " · " + r.change) +
                 "<small>" +
                 esc(auth + " · " + state) +
                 "</small></span>" +
                 ovIcon("right", 14),
               "sb-row",
+              r.key,
             );
           })
           .join("");
@@ -652,4 +853,54 @@ function explainGap(id) {
     "</a></p>";
   if (s?.replay) openResearchSheet(title + " unavailable", html, day, true);
   else dialog(title + " unavailable", html);
+}
+
+// Prepend the actual selected observation to shared studies, including when a
+// different series is missing. Never carry this block across dialog opens.
+function showObservation(key, dialog) {
+  const r = lastBoard?.rows.find((x) => x.key === key);
+  if (!r || !dialog?.open) return;
+  const body = $("dialogBody");
+  const heading = document.createElement("section");
+  heading.className = "sb-observation";
+  const provenance =
+    r.key === "btc"
+      ? " · Equity session " +
+        (r.sourceSession || "—") +
+        " · UTC bar " +
+        (r.observationDate || "—") +
+        " · Available " +
+        (r.availableAt || "—")
+      : " · Observation " +
+        (r.observationDate || "—") +
+        " · Available " +
+        (r.availableAt || "time unrecorded");
+  heading.innerHTML =
+    "<strong>" +
+    esc(r.name + " · " + boardValue(r, r.current)) +
+    "</strong><p>" +
+    esc(
+      [r.asOf, r.state, r.source, r.period, r.authority + "% live weight"].join(
+        " · ",
+      ) + provenance,
+    ) +
+    "</p><p>" +
+    esc(
+      r.reason ||
+        [
+          r.reference,
+          r.condition,
+          r.change,
+          "Prior " +
+            boardValue(r, r.then) +
+            (r.key === "btc" && r.then != null
+              ? " (" + r.previousDate + " UTC)"
+              : ""),
+          "Change " + boardValue(r, r.delta, true),
+        ].join(" · "),
+    ) +
+    "</p>";
+  body.prepend(heading);
+  body.scrollTop = 0;
+  dialog.addEventListener("close", () => heading.remove(), { once: true });
 }

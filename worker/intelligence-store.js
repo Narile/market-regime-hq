@@ -155,6 +155,7 @@ async function captureIntelligence(
     lqd_tr63: s.lqd,
     vix3m: curve?.metrics.vix3m_close ?? null,
   };
+  if(Number.isInteger(breadth))record.sectorCapturedAt=stamp(now);
   record.asOf = {
     spy: priceDates.SPY,
     hyg: priceDates.HYG,
@@ -245,6 +246,8 @@ async function intelligenceRead(db, date) {
     ...result,
     // Display-only observations from the exact dated row already in use.
     // Missing fields stay null. Never reprice the archive or score them again.
+    sector_capture_utc: row.sectorCapturedAt ?? null,
+    display_coin: row.context67?.coin ?? null,
     display_inputs: {
       usd: row.context67?.usdDistance ?? null,
       gold: row.context67?.gold ?? null,

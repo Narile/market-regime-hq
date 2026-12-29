@@ -180,7 +180,7 @@ function attachPanel67(button, key, plain, historical, fallback) {
     openResearchSheet(
       readingNames67[key][+plain],
       researchDetail67(key, r, plain),
-      r?.as_of_live ?? fallback,
+      historical ? fallback : (r?.as_of_live ?? fallback),
       historical,
     );
 }

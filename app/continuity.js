@@ -4,6 +4,36 @@ let lastMatch = null,
   availability = [];
 function recordAvailability(live, comparison, candidate, verified, failed) {
   const messages = [];
+  // Attribution is descriptive only. A rejected comparison never supplies
+  // prices or permission to trade, even if its failure can be localized.
+  const raw = comparison.status === "fulfilled" ? comparison.value : null;
+  if (!verified && Array.isArray(raw?.checks) && raw.day === closingSession()) {
+    for (const [label, key] of [
+      ["Yahoo", "yahooDate"],
+      ["Tiingo", "tiingoDate"],
+    ]) {
+      const names = twelve.filter((k) =>
+        raw.checks.some((x) => x?.symbol === k && x[key] !== raw.day),
+      );
+      if (names.length)
+        messages.push(
+          label + " prices missing or misdated for " + names.join(", ") + ".",
+        );
+    }
+  }
+  if (verified?.yahoo_reuse)
+    messages.push(
+      "Yahoo prices from " +
+        eastern(verified.yahoo_reuse.observed_at) +
+        " compared at " +
+        eastern(verified.checked_at) +
+        " · " +
+        verified.yahoo_reuse.symbols.join(", ") +
+        ".",
+    );
+  if (verified?.yahoo_provenance_unknown)
+    messages.push("Original Yahoo observation time unavailable.");
+
   if (live.status === "rejected")
     messages.push(
       "Market snapshot service unavailable. Yahoo prices could not be checked.",
@@ -18,7 +48,9 @@ function recordAvailability(live, comparison, candidate, verified, failed) {
     messages.push("Cross-check response incomplete or invalid.");
   else if (verified.earlier_check)
     messages.push(
-      "Yahoo correction incomplete. Tiingo matched the earlier Core close.",
+      "Yahoo correction incomplete at " +
+        eastern(verified.checked_at) +
+        ". Tiingo matched the earlier Core close.",
     );
   else if (verified.state !== "verified") {
     const rows = Array.isArray(verified.checks) ? verified.checks : [];
@@ -51,7 +83,9 @@ function recordAvailability(live, comparison, candidate, verified, failed) {
   availability = messages;
   const checked =
     verified?.earlier_check?.checked_at ??
-    (verified?.state === "verified" ? verified.checked_at : null);
+    (verified?.state === "verified" && !verified.yahoo_provenance_unknown
+      ? verified.checked_at
+      : null);
   if (
     checked &&
     Number.isFinite(Date.parse(checked)) &&

@@ -202,6 +202,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     if (!(await signedJob(request, env, name, now)))
       return send({ error: "Job authentication required" }, 403);
     const result=await runScheduled(env, now, ctx, clock, name);
+    if(result.duplicate)return send(result);
     // Isolated side cache. No additional jobs, receipt changes or core writes.
     // Verified EOD replay publishes these same four readings once.
     const replaying=name.endsWith("_verification") && result.receipt.status==="verified" &&

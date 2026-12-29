@@ -104,7 +104,7 @@ function plainSurface(s,count){
   if(!replay){
     $("briefEvidence").textContent=plainShare(s)+" · "+briefDate(s.day)+" · Next review "+briefDate(s.review)+" Eastern time · Model only";
     const e=$("eodStatus");
-    const phrase=conflict?"Sources disagree":s.agree?"Prices checked":eod?.earlier_check && bundle.locked?"Saved close":"Check incomplete";
+    const phrase=conflict?"Sources disagree":eod?.yahoo_reuse?"Earlier prices":eod?.yahoo_provenance_unknown?"Timing unknown":s.agree?"Prices checked":eod?.earlier_check && bundle.locked?"Saved close":"Check incomplete";
     e.title=phrase+" · Yahoo Finance and Tiingo · View data sources";
     e.setAttribute("aria-label",e.title);
     if(e.firstElementChild)e.firstElementChild.textContent=phrase;

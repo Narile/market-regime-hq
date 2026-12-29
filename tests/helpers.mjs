@@ -96,6 +96,7 @@ export function setup() {
   db.exec(read("drizzle/0020_liquidity.sql"));
   db.exec(read("drizzle/0021_hedge_research.sql"));
   db.exec(read("drizzle/0022_yahoo_eod.sql"));
+  db.exec(read("drizzle/0023_correction_delivery.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

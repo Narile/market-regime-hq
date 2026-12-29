@@ -330,7 +330,7 @@ function renderPilot(v) {
       "Corrected close · v" +
       s.serial +
       " · Select a briefing figure to compare revisions.";
-  if (s.agree && s.market && !s.calendarOnly && !plain) {
+  if (s.agree && s.market && !s.calendarOnly && !plain && !eod?.yahoo_reuse && !eod?.yahoo_provenance_unknown) {
     const pill = $("eodStatus");
     pill.firstElementChild.textContent = "Feeds Healthy";
     pill.setAttribute(

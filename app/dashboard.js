@@ -57,6 +57,8 @@ function note(text) {
 // Use the same display precision as the settlement archive. Keep vendor inputs intact.
 const feedBps = (value) => fmt(value, 5) + " bps";
 function eodLabel(data) {
+  if(data?.state==="verified" && (data.yahoo_reuse||data.yahoo_provenance_unknown))
+    return (data.yahoo_reuse?"Matched · Earlier Yahoo observations":"Matched · Yahoo observation time unknown")+" · max "+feedBps(data.max_core_bps);
   switch (data?.state) {
     case "verified":
       return (
@@ -73,8 +75,8 @@ function eodLabel(data) {
       return "Yahoo + Tiingo · Check required";
     case "single":
       return data.earlier_check
-        ? "1-Feed (Yahoo only) · Earlier Yahoo + Tiingo check passed · Recheck incomplete"
-        : "1-Feed (Yahoo only)";
+        ? "Earlier Yahoo + Tiingo check passed · Yahoo recheck incomplete"
+        : "ETF comparison incomplete";
     default:
       return "EOD check unavailable";
   }
@@ -86,7 +88,7 @@ function renderEod() {
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? "Feeds Healthy"
+    ? eod.yahoo_reuse ? "Earlier prices" : eod.yahoo_provenance_unknown ? "Timing unknown" : "Feeds Healthy"
     : eod?.earlier_check && bundle?.locked
       ? "Saved close"
     : eod?.state === "checking"
@@ -117,11 +119,11 @@ function renderEod() {
   }
   el.className =
     "pill " +
-    (verified ? "green" : eod?.state === "checking" ? "sky" : "amber");
+    (verified && !eod.yahoo_provenance_unknown && !eod.yahoo_reuse ? "green" : eod?.state === "checking" ? "sky" : "amber");
 }
 $("eodStatus").onclick = showVerification;
 function feedScope() {
-  const scope =
+  const scope = eod?.yahoo_provenance_unknown ? "Yahoo observation time unknown" : eod?.yahoo_reuse ? "Includes saved Yahoo prices" :
     eod?.state === "verified"
       ? "Latest closes dual-verified: SPY, HYG, LQD"
       : "Dual verification unavailable";
@@ -141,6 +143,7 @@ function closeNote() {
   if (eod?.earlier_check) return para(
     "All 12 funds matched at " + prettyTime(eod.earlier_check.checked_at) +
     " on " + eod.day + ". Yahoo returned missing prices on the later check. Tiingo’s three Core prices still match the saved Yahoo close. The full recheck remains incomplete.");
+  if (eod?.yahoo_provenance_unknown) return para("Comparison time "+prettyTime(eod.checked_at)+". Original Yahoo observation time unavailable.");
   if (eod?.yahoo_reuse) return para(
     "Compared Tiingo with same-session Yahoo prices saved at " +
     prettyTime(eod.yahoo_reuse.observed_at) + " for " + eod.yahoo_reuse.symbols.join(", ") + ".");
@@ -584,6 +587,7 @@ let lastValid = null,
   quarantineReason = "",
   liveMode = "base_me";
 function quarantine(reason) {
+  if(sim)reset();
   $("reviewChange").hidden=true;
   quarantineReason = reason;
   bundle = lastValid ? { ...displayBundle(lastValid), suspended: true } : null;
@@ -650,7 +654,8 @@ async function refresh(manual = false) {
       );
       if (q.earlier_check) return validateEarlierClose(q, day, now(), candidate);
       if (q.yahoo_reuse) {
-        const {observed_at, symbols} = q.yahoo_reuse;
+        const {observed_at, symbols,provider,compared_at} = q.yahoo_reuse;
+        check(provider==="Yahoo Finance" && compared_at===q.checked_at,"Yahoo provenance");
         check(q.slot === 2 && instant(observed_at) < instant(q.checked_at) &&
           instant(observed_at) >= sessions[indexByDay.get(day)][2] + 900 &&
           Array.isArray(symbols) && symbols.length > 0 && symbols.every(k => twelve.includes(k)),
@@ -723,7 +728,7 @@ async function refresh(manual = false) {
       if (candidate) {
         if (
           sim &&
-          (candidate.day !== baseline?.day ||
+          (candidate.hold || candidate.suspended || candidate.day !== baseline?.day ||
             candidate.lockedAt !== baseline?.lockedAt ||
             candidate.governingPolicy !== lastValid.governingPolicy)
         )
@@ -745,6 +750,7 @@ async function refresh(manual = false) {
           quarantine("Live snapshot unavailable");
           return;
         }
+        if(sim) reset();
         bundle = { ...displayBundle(lastValid), offline: true, suspended: true };
       }
       if (computed) cache(breadthKey, JSON.stringify(computed));
@@ -1163,10 +1169,10 @@ async function verifyHeader() {
       bundle.issues.length || bundle.staleSeries.length || bundle.quality?.faults.length))
     return false;
   const pill = preview ? eodLabel(evidence) : $("eodStatus").dataset.sourceLabel;
-  const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)");
+  const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)") || pill.startsWith("Matched · ");
   const warning = pill.startsWith("Yahoo + Tiingo · Check required");
   const single =
-    pill.startsWith("1-Feed (Yahoo only)") ||
+    evidence?.state==="single" || pill.startsWith("1-Feed (Yahoo only)") ||
     pill.startsWith("Tiingo key not configured");
   // Compare the validated live engine and the sealed CSV, independent of UI releases.
   return (

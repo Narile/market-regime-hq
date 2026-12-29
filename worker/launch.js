@@ -37,7 +37,8 @@ function nearTieEvidence(snap, q) {
     yahoo: snap.diagnostics.yahoo_prints,
     tiingo: q.tiingoPrints,
     comparison_status: comparisonEvidenceStatus(snap.inputs, {
-      yahoo: snap.diagnostics.yahoo_prints, tiingo: q.tiingoPrints,
+      yahoo: snap.diagnostics.yahoo_prints,
+      tiingo: q.tiingoPrints,
     }),
   };
 }
@@ -216,7 +217,62 @@ async function signedJob(request, env, name, now) {
     enc.encode(name + "|" + et(now).day),
   );
 }
+// One effective delivery for a correction session, even across isolates.
+// Earlier authenticated triggers only record the miss and a retry time.
+// The external dispatcher must send the separately authenticated follow-up.
 async function runScheduled(env, now, ctx, clock, name) {
+  if (name !== "correction_verification")
+    return performScheduled(env, now, ctx, clock, name);
+  const day = et(now).day,
+    at = eodClock.format(new Date(now * 1000));
+  const db = env.DB,
+    start = scheduledJobs[name];
+  if (!indexByDay.has(day) || at < start || at >= "21:30") {
+    const outcome = await performScheduled(env, now, ctx, clock, name);
+    if (outcome.receipt.status === "outside_window" && at < start)
+      outcome.retry_at_et = day + " 20:20";
+    return outcome;
+  }
+  const claim = await db
+    .prepare(
+      "INSERT OR IGNORE INTO correction_delivery(market_date,claimed_at) VALUES(?,?)",
+    )
+    .bind(day, stamp(now))
+    .run();
+  if (!claim.meta.changes) {
+    const stored = await db
+      .prepare("SELECT completed FROM correction_delivery WHERE market_date=?")
+      .bind(day)
+      .first();
+    const prior = stored?.completed ? JSON.parse(stored.completed) : null;
+    return {
+      duplicate: true,
+      ...(prior ?? {
+        receipt: {
+          job_name: name,
+          market_date: day,
+          status: "in_progress",
+          symbols_verified: 0,
+        },
+      }),
+    };
+  }
+  const result = await performScheduled(env, now, ctx, clock, name);
+  const data = {
+    receipt: result.receipt,
+    checked_at: result.checked_at ?? null,
+    resolution:
+      result.receipt.status === "verified" ? "verified" : "unresolved",
+  };
+  await db
+    .prepare(
+      "UPDATE correction_delivery SET completed=? WHERE market_date=? AND completed IS NULL",
+    )
+    .bind(JSON.stringify(data), day)
+    .run();
+  return { ...result, ...data };
+}
+async function performScheduled(env, now, ctx, clock, name) {
   const local = et(now).day,
     session = sessions[indexByDay.get(local)];
   const receipt = {
@@ -256,6 +312,7 @@ async function runScheduled(env, now, ctx, clock, name) {
       let ok = locked && report.verified && !result.fault && !result.stale;
       if (verification) {
         const q = await cachedCheck(env.DB, local, ledgerSlot(local, now));
+        result.checked_at = q?.checked_at ?? null;
         receipt.symbols_verified = twelve.filter((k) =>
           q?.checks?.some(
             (x) =>
@@ -307,14 +364,21 @@ async function runScheduled(env, now, ctx, clock, name) {
   // Share the existing refresh with research so it cannot race the BTC cache lease.
   // This worker only appends research records. It cannot affect the job response.
   if (ctx?.waitUntil) {
-    const bitcoin = ["verified","pending","review"].includes(receipt.status)
-      ? liquidityReading(env.DB,now).catch(()=>null) : null;
+    const bitcoin = ["verified", "pending", "review"].includes(receipt.status)
+      ? liquidityReading(env.DB, now).catch(() => null)
+      : null;
     if (bitcoin) ctx.waitUntil(bitcoin);
-    if (verification && local>=hedgeStart && !["outside_window","skipped"].includes(receipt.status)) {
+    if (
+      verification &&
+      local >= hedgeStart &&
+      !["outside_window", "skipped"].includes(receipt.status)
+    ) {
       const inputs = (...args) => hedgeInputs(...args, publish, bitcoin);
-      ctx.waitUntil(runHedgeResearch(env,now,clock,name,inputs).catch(() => {
-        console.error("Research log write failed", local);
-      }));
+      ctx.waitUntil(
+        runHedgeResearch(env, now, clock, name, inputs).catch(() => {
+          console.error("Research log write failed", local);
+        }),
+      );
     }
   }
   return { ...result, receipt };
@@ -332,18 +396,46 @@ async function receipts(db) {
       )
       .all()
   ).results;
-  return { latest_verified, recent };
+  const corrections = (
+    await db
+      .prepare(
+        "SELECT market_date, count(*) attempts, max(CASE WHEN status='verified' THEN 1 ELSE 0 END) ok FROM receipts465 WHERE job_name='correction_verification' AND status!='skipped' GROUP BY market_date ORDER BY market_date DESC LIMIT 30",
+      )
+      .all()
+  ).results.map(({ market_date, attempts, ok }) => ({
+    market_date,
+    attempts,
+    resolution: ok ? "verified" : "unresolved",
+  }));
+  return { latest_verified, recent, corrections };
 }
-function receiptLabel(x){
-  if(x.status==="skipped"){
-    const d=new Date(x.market_date+"T12:00:00Z").getUTCDay();
-    return d===0||d===6?"Weekend · scheduled skip":!indexByDay.has(x.market_date)?"Exchange holiday · scheduled skip":"Different close schedule · skipped";
+function receiptLabel(x) {
+  if (x.status === "skipped") {
+    const d = new Date(x.market_date + "T12:00:00Z").getUTCDay();
+    return d === 0 || d === 6
+      ? "Weekend · scheduled skip"
+      : !indexByDay.has(x.market_date)
+        ? "Exchange holiday · scheduled skip"
+        : "Different close schedule · skipped";
   }
-  return x.status==="failed"?"Run failed · review feeds and job logs":x.status;
+  return x.status === "failed"
+    ? "Run failed · review feeds and job logs"
+    : x.status;
 }
 function receiptPanel(log) {
   const last = log.latest_verified;
   return (
+    (log.corrections
+      ?.filter((x) => x.resolution === "unresolved")
+      .map(
+        (x) =>
+          '<p class="sub">Unresolved correction · ' +
+          escapeText(x.market_date) +
+          " · Attempts " +
+          x.attempts +
+          "</p>",
+      )
+      .join("") || "") +
     '<h2>Latest verified cron run</h2><p class="sub">' +
     (last
       ? escapeText(
