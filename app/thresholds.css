@@ -80,3 +80,12 @@
  .tr-line .tr-read {padding-right:0}
 }
 @container(max-width:320px){.tr-axis span:nth-child(2){display:none}.tr-axis span:last-child{display:none}}
+/* Keep the board's secondary ink when it is embedded in the navigation shell. */
+#reader .tr-board .tr-line small,
+#reader .tr-board .tr-axis,
+#reader .tr-board .tr-axis span,
+#reader .tr-board p,
+#reader .tr-watch.context-crossing small {color:var(--tr-quiet)}
+#reader .tr-board .tr-line .tr-name,
+#reader .tr-board .tr-line .tr-read,
+#reader .tr-watch.context-crossing p {color:var(--tr-ink)}
