@@ -41,7 +41,8 @@
   .hm-read b { font-weight: 600; margin-inline-end: .35em; }
   #homeChart { display: block; width: 100%; height: 250px; touch-action: pan-y; cursor: crosshair; }
   #homeChart text { font-size: 13px; font-weight: 600; fill: var(--text-muted); }
-  #homeChart .hm-limit-name { fill: var(--text-primary); paint-order: stroke fill; stroke: var(--bg-page); stroke-width: 6; stroke-linejoin: round; }
+  #homeChart .hm-limit-name { fill: var(--text-primary); }
+  #homeChart .hm-limit-back { fill: var(--bg-page); }
   .hm-limit { stroke: var(--text-primary); stroke-width: 1.5; }
   .hm-line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
   .hm-line.over { stroke: var(--accent-green); } .hm-line.under { stroke: var(--accent-red); }

@@ -451,7 +451,7 @@ const homeView = (() => {
     const area = line + "L" + X(last).toFixed(1) + " " + zero + "L" + X(0) + " " + zero + "Z";
     const at = state.at == null || state.at > last ? last : state.at, ok = passes[k](values[at]);
     // Use the emptier side of zero at the left edge. Draw the caption last
-    // with an opaque halo so a crossing can never run through the lettering.
+    // on its own background so a crossing can never run through the lettering.
     const first = values.filter((_, i) => X(i) < 82);
     const above = Math.min(zero, ...first.map(Y)) - 12;
     const below = Math.max(zero, ...first.map(Y)) + 21;
@@ -464,6 +464,7 @@ const homeView = (() => {
       '<path class="hm-line over" d="' + line + '" clip-path="url(#homeOver)"/><path class="hm-line under" d="' + line + '" clip-path="url(#homeUnder)"/>' + dots +
       (at === last ? "" : '<line class="hm-hair" x1="' + X(at) + '" x2="' + X(at) + '" y1="4" y2="' + (H - 28) + '"/>') +
       '<circle class="hm-dot ' + (ok ? "over" : "under") + '" cx="' + X(at) + '" cy="' + Y(values[at]) + '" r="7"/>' +
+      '<rect class="hm-limit-back" x="1" y="' + (captionY - 14) + '" width="71" height="20" rx="5"/>' +
       '<text class="hm-limit-name" x="6" y="' + captionY + '">Pass line</text>' +
       '<text x="4" y="' + (H - 6) + '">' + label(points[0].day, { month: "short", day: "numeric", ...(state.span === "1Y" ? { year: "numeric" } : {}) }) + '</text><text x="' + (W - 4) + '" y="' + (H - 6) + '" text-anchor="end">' +
       (path.length ? label(now.s.review, { weekday: "short", month: "short", day: "numeric" }) + ", if prices hold flat" : label(now.s.day, { month: "short", day: "numeric" })) + "</text>";
