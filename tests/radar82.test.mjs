@@ -105,3 +105,22 @@ test('Append-only slow store survives replay, forbids revisions in place and rej
   assert.deepEqual(JSON.parse(db.prepare('SELECT body FROM '+table).get().body),row);
   db.close();
 });
+
+test('Guide expansion uses only the public flat spread. Date, vintage and signed input mismatches fail closed',async()=>{
+  const spec=JSON.parse(read('seed/spec.json')),initial=JSON.parse(read('seed/close.json'));
+  const a=JSON.parse(read('seed/history_daily_v465.json')),s=JSON.parse(read('seed/sessions.json'));
+  const f={day:initial.day,spy:a.spy.slice(-200),hyg:a.hyg_adj.slice(-64),lqd:a.lqd_adj.slice(-64)};
+  for(const key of ['hyg','lqd']){
+    const anchor=initial.diagnostics.credit[key.toUpperCase()];
+    f[key][0]=anchor.start_adj;f[key][63]=anchor.end_adj;
+  }
+  const {gzipSync}=await import('node:zlib');
+  const i=initial.inputs,day=i.day;
+  const row={reading_date_et:day,spy_close:i.spy,sma200:i.sma,hyg_63d_tr:i.hyg,lqd_63d_tr:i.lqd,credit_spread:i.hyg-.42*i.lqd};
+  const run=Function('sessions','spec','initial','forwardSeed','archivedFile',read('worker/model.js')+'\n'+read('app/forward.js')+'\n'+read('worker/flat-radar.js')+'\nreturn flatRadarSpread;')(s,spec,initial,f,async version=>({through:day,archive:gzipSync(JSON.stringify({version,captured:[{day,inputs:i}]}))}));
+  assert.equal((await run(spec.engineVersion,day,row)).toFixed(2),'-4.89');
+  assert.equal(await run('old',day,row),null);
+  assert.equal(await run(spec.engineVersion,day,{...row,sma200:i.sma+.1}),null);
+  assert.equal(await run(spec.engineVersion,day,{...row,reading_date_et:'2026-12-23'}),null);
+  assert.match(read('app/thresholds.js'),/!clientView\(\)&&flatResult/);
+});

@@ -62,7 +62,7 @@ const thresholdRadar=(()=>{
       if(key==='trend')values=[s.r.trend_diff];
       if(key==='credit')values=[s.r.credit_bps];
       if(comparison)values=[s.i.epPassCount];
-      if(flat)values=[s.replay?x?.flat:flatResult?.id===s.id?flatResult.value:null];
+      if(flat)values=[s.replay||plain?x?.flat:flatResult?.id===s.id?flatResult.value:null];
       if(key==='percentile')values=[x?.rv_rank];
       if(key==='joint'){
         values=[x?.joint?.vix_rank,x?.joint?.move_rank];
@@ -200,7 +200,7 @@ const thresholdRadar=(()=>{
     };
     animate(root,b);
     const s=b.s;
-    if(!s.replay&&valid(s)&&inWindow(s)&&(!clientView()||expanded)&&flatResult?.id!==s.id){
+    if(!s.replay&&valid(s)&&inWindow(s)&&!clientView()&&flatResult?.id!==s.id){
       const id=s.id;
       (async()=>{
         let value=null;

@@ -9,3 +9,7 @@ The signed closing workflow checks public FRED release metadata and only retriev
 The historical display uses a reconstruction through December 24, 2026. Reproduce with node scripts/radar-tape.mjs <reviewed Yahoo archive directory> <reviewed FRED CSV directory>. Input SHA-256 values are stored with the derived series. Revisions and warm-up history limit these readings. Later dates consult only the date-addressed, read-only evidence record. Missing dates, missing publication vintages and unverified comparisons remain empty. No new release dates are backfilled into a previous close.
 
 Run node tests/radar82.test.mjs for thresholds, lifecycle, cadence, release and immutable-store cases. Run npm run release:prepare and use the standard rendered browser review with npm run release:check. Rollback uses the prior Sites version and retains every database row including the additive store.
+
+### Release 83 · v6.10.4
+
+Expanding the shorter Guide board previously attempted a Quant-only history read. The verified market context now includes only a scalar flat spread for the last five sessions. The server uses the same pure projection functions as Sandbox and requires the archived close to match the signed journal. Missing, incomplete or mismatched captures leave the row hollow. Neither the private research log nor the full projection history is sent to Guide. The same scalar fills eligible dated comparisons after the initial archive. No changes to schedules, schema, portfolio math or authorization.
