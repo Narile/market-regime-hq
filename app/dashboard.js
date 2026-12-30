@@ -92,14 +92,16 @@ function eodLabel(data) {
       return "EOD check unavailable";
   }
 }
-function renderEod() {
+function renderEod(brief) {
   const el = $("eodStatus");
   el.hidden = false;
-  const verified = eod?.state === "verified" && !current?.withheld && !bundle?.hold;
+  // Reuse is provenance. Validation and decision holds have already been
+  // applied to the same close consumed by Today, History and the Workbench.
+  const verified = brief?.agree === true;
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? eod.yahoo_reuse ? "Earlier prices" : eod.yahoo_provenance_unknown ? "Timing unknown" : "Feeds Healthy"
+    ? eod.yahoo_reuse || eod.yahoo_provenance_unknown ? "Verified close" : "Feeds Healthy"
     : eod?.earlier_check && bundle?.locked
       ? "Saved close"
     : eod?.state === "checking"
@@ -130,7 +132,7 @@ function renderEod() {
   }
   el.className =
     "pill " +
-    (verified && !eod.yahoo_provenance_unknown && !eod.yahoo_reuse ? "green" : eod?.state === "checking" ? "sky" : "amber");
+    (verified ? "green" : eod?.state === "checking" ? "sky" : "amber");
 }
 $("eodStatus").onclick = showVerification;
 function feedScope() {
@@ -374,7 +376,6 @@ function render() {
       (!sim && current.health.stale))
   )
     eod = { state: "single" };
-  renderEod();
   if (eod?.divergent?.length)
     current.warnings.push(
       "DATA DIVERGENCE — VERIFY BEFORE T+1 · " + eod.divergent.join(", "),
@@ -405,6 +406,7 @@ function render() {
     activeBrief = snapshotBrief(v, bundle, eod, instant(bundle.serverTime), liveCorrectionNotice);
     v.decision = {...v.decision, pending: activeBrief.pending};
   }
+  renderEod(activeBrief);
   renderAllocation(v);
   renderDesk(v);
   if ($("alertWatch")) $("alertWatch").innerHTML = watchMarkup();

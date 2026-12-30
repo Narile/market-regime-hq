@@ -75,7 +75,7 @@ function boardInputs(report, replay) {
   if (replay) {
     const panel = machine.getObservationalPanelsAtDate(d);
     raw.vix_ratio = panel.tile8.metrics?.vix_ratio;
-    if (!panel.tile6.available) raw.gold = null;
+    // The dollar quadrant can be unavailable even with a dated gold average.
   }
   const a = report.macro?.tile10,
     b = report.macro?.tile11;
@@ -121,6 +121,15 @@ function signalRows(s, v, item, prior, ctx) {
   const growth = shownGrowth(),
     curve = shownCurve(),
     triangle = shownTriangle();
+  // The joint study waits for a matched pair. Individual tiles can use a
+  // validated same-session distance without changing the quadrant or signals.
+  const dollar = timely(metal) ? metal.metrics.uup_dist_ma126_pct :
+    a.usd ?? (timely(growth) ? growth.metrics.uup_dist_ma126_pct : null);
+  const gold = timely(metal) ? metal.metrics.gld_dist_ma126_pct : a.gold;
+  // Never turn a 64-return correlation or a 126-session *return* into
+  // a price-to-average distance. Keep the prior distance explicitly dated.
+  if (!finiteReading(b.gold) && metal?.as_of_live === prevDay && !metal.halted && !metal.stale)
+    b.gold = metal.metrics?.gld_dist_ma126_pct;
   const guarded = !!(s.blocked || ctx.halted || ctx.status?.held);
   const coinOK = eligibleCoin(coin, s.replay ? completedAt(s.day) : Date.now());
   const limits = {
@@ -328,6 +337,8 @@ function signalRows(s, v, item, prior, ctx) {
           ? coin?.halted
             ? "Bitcoin feed halted"
             : "No eligible completed Bitcoin average"
+          : key === "gold"
+            ? "No complete 126-session gold average for " + s.day + ". Correlations use a separate 64-return window."
           : key === "premium"
             ? "Term premium unavailable"
             : key === "sectors"
@@ -623,7 +634,7 @@ function signalRows(s, v, item, prior, ctx) {
     "liquidity",
     "macro12",
     "Dollar trend",
-    timely(metal) ? metal.metrics.uup_dist_ma126_pct : null,
+    dollar,
     b.usd,
     "%",
     2,
@@ -636,7 +647,7 @@ function signalRows(s, v, item, prior, ctx) {
     "liquidity",
     "macro12",
     "Gold trend",
-    timely(metal) ? metal.metrics.gld_dist_ma126_pct : null,
+    gold,
     b.gold,
     "%",
     2,

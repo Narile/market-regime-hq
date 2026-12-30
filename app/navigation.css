@@ -1232,7 +1232,15 @@
 }
 
 @media screen {
-  #reader .price-note.pass.gaps {
+  /* Reserve the same two-line slot on a cold return. Never hydrate a
+     verification badge from cache. Keep real hold/error notices intact. */
+  [data-more-landing] #loading, .hq-shell[data-tab="more"] #loading { display: none !important; }
+  .hq-shell[data-tab="more"] #reader .price-note { min-height: 4.5rem; box-sizing: border-box; }
+  #reader .more-pending { display: flex; align-items: center; color: var(--text-muted); }
+  @media (max-width: 599px) {
+    .hq-shell[data-tab="more"] #reader .price-note { min-height: 5.5rem; }
+  }
+  #reader .price-note.pass.gaps small {
     color: var(--accent-amber);
   }
   .hq-shell[data-detail="developments"] .ov-developments > header :is(h3, svg),

@@ -115,8 +115,11 @@ function continuityPanel(cold, held) {
     return;
   }
   const plain = clientView();
+  // The label and every archive link must identify the same dated close.
+  const evidenceDay = !cold && !held && bundle?.locked && activeBrief?.agree
+    ? activeBrief.day : spec.baseline_snapshot_date;
   const link = (key, name) =>
-    '<a href="' + datedEvidence(key, plain) + '">' + name + " ↗</a>";
+    '<a href="' + datedEvidence(key, plain, evidenceDay) + '">' + name + " ↗</a>";
   const lines = [...availability];
   if (!breadth && !breadthBusy)
     lines.push(
@@ -143,8 +146,8 @@ function continuityPanel(cold, held) {
     "<p>Last verified cross-check · " +
     esc(stamp) +
     ". Separate studies show their own observation dates and carry no allocation weight.</p></div>" +
-    '<nav class="archive-paths" aria-label="Dated historical evidence"><b>Read-only · ' +
-    esc(spec.baseline_snapshot_date) +
+    '<nav class="archive-paths" aria-label="Dated historical evidence"><b>Read-only archive · ' +
+    esc(evidenceDay) +
     "</b>" +
     link("marketBackdrop", "Market Backdrop") +
     link("breadth", "Breadth") +

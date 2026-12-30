@@ -102,6 +102,12 @@ async function samples() {
     }
     await p.click('.hm-more a[href="#research/sandbox"]');
     await p.locator("#rolloff table").waitFor();
+    const sandboxInputs = async () => Promise.all(["spyMove","creditMove"].map(k => p.inputValue("#" + k)));
+    assert.deepEqual(await sandboxInputs(), ["3.5", "-40"]);
+    assert.equal(await p.textContent(".roll-title strong"), direct["3.5/-40"][0] + " equity");
+    await p.click("#resetCase");
+    assert.deepEqual(await sandboxInputs(), ["0", "0"]);
+    assert.equal(await p.textContent(".roll-title strong"), direct["0/0"][0] + " equity");
     for (const [key, [share, t, c]] of Object.entries(direct)) {
       const [spy, shift] = key.split("/");
       for (const [id, v] of [["spyMove", spy], ["creditMove", shift]])

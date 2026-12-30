@@ -11,6 +11,8 @@ function hqDeadline(ms) {
 (() => {
   const params = new URLSearchParams(location.search);
   const requested = params.get("mode");
+  if (/^#more(?:$|\/)/.test(location.hash))
+    document.documentElement.dataset.moreLanding = "";
   let saved;
   try {
     saved = localStorage.getItem("hq_view_mode");

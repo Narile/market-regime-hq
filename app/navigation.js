@@ -263,47 +263,20 @@
     const sideText = side.length
       ? side.map((x) => x.short).join(", ") + " missing"
       : "";
-    const missingKeys = s && lastBoard.item?.missing_inputs;
-    const missing =
-      issues.length > 0 &&
-      missingKeys?.length === issues.length &&
-      !lastBoard.item.stale_sources?.length;
-    const named =
-      missing && issues.length <= 2
-        ? issues.length +
-          " missing · " +
-          missingKeys
-            .map((k) =>
-              k === "breadth"
-                ? "sector breadth"
-                : researchLabel(k).toLowerCase(),
-            )
-            .join(" & ")
-        : "";
-    const problem =
-      issues.length +
-      (sideText
-        ? issues.length === 1
-          ? " gap"
-          : " gaps"
-        : issues.length === 1
-          ? " input"
-          : " inputs") +
-      (sideText ? "" : missing ? " missing" : " unavailable");
+    const named = b && homeView.coverage(b);
+    // Attention can also have model-specific gaps outside the factor list.
+    // Report those separately without adding or double-counting factors.
+    const problem = named || (issues.length ? "Attention inputs incomplete" : "");
     const held = f?.held || !s;
     const provisional =
-      f?.provisional || !$("eodStatus").classList.contains("green");
+      f?.provisional || !s?.agree;
     const tone = held ? "stop" : provisional || side.length ? "warn" : "pass";
     const title = held
       ? "Decision on hold"
       : preview
         ? now()-instant(bundle.as_of)>120 ? "Late preview"
           : sideText && clientView() ? "Intraday" : "Intraday preview"
-        : provisional || side.length
-          ? "Provisional close"
-          : issues.length
-            ? "Prices verified"
-            : "Verified close";
+        : provisional ? "Provisional close" : "Verified close";
     const cause =
       eod?.earlier_check && s && eod.day === reportDay(b)
         ? preview
@@ -315,9 +288,9 @@
     return (
       '<button type="button" data-tool="eodStatus" class="price-note ' +
       tone +
-      (issues.length ? " gaps" : "") +
+      (problem ? " gaps" : "") +
       '">' +
-      ovIcon(tone === "pass" && !issues.length ? "check" : "info", 19) +
+      ovIcon(tone === "pass" && !problem ? "check" : "info", 19) +
       "<span><b>" +
       title +
       (sideText
@@ -327,9 +300,8 @@
           : "") +
       "</b><small>" +
       esc(
-        (!sideText && named) ||
-          [cause, issues.length ? problem : ""].filter(Boolean).join(" · ") ||
-          price(),
+        [sideText || !named ? cause : "", problem].filter(Boolean).join(" · ") ||
+          (s?.agree ? dateLabel(s.day, true) : price()),
       ) +
       "</small></span>" +
       chevron +
@@ -356,7 +328,7 @@
         ? "Held"
         : f?.provisional
           ? "Provisional"
-          : esc(price())) +
+          : s?.agree ? "Verified close" : esc(price())) +
     "</span>";
   const marketName = (s) =>
     s.shadow ? "Low-Turnover · Comparison only" : "Month-End model";
@@ -1169,7 +1141,8 @@
   function more(s, f) {
     return (
       heading("More") +
-      strip(s, f) +
+      (archive ? "" : strip(s, f) ||
+        '<div role="status" class="price-note more-pending">Checking the latest close…</div>') +
       '<div class="nav-columns"><div>' +
       (!archive && typeof homeChosen === "function" && homeChosen()
         ? label("Study") +
@@ -1587,7 +1560,7 @@
         $("workbench") &&
         !$("workbench").hidden
       ) {
-        if (!locked && piece === "sandbox") $("caseTab").click();
+        if (!locked && piece === "sandbox") workbench.openScenario(home ? homeView.scenario(s) : null);
         else if (piece === "workbench") $("deltaTab").click();
       }
       return (
@@ -1741,6 +1714,7 @@
     else delete root.dataset.page;
     root.dataset.detail = "";
     root.classList.add("hq-shell");
+    delete root.dataset.moreLanding;
     document
       .querySelectorAll(".nav-visible")
       .forEach((el) => el.classList.remove("nav-visible"));

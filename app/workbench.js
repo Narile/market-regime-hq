@@ -282,6 +282,14 @@ const workbench = (() => {
     };
   }
   return {
+    openScenario(shock) {
+      if (shock && allowed(fresh) && shock.id === fresh.id && !sim && !clientView()) {
+        base = fresh;
+        edits = { spy: shock.spy, credit: shock.credit };
+        undo = [];
+      }
+      select(2);
+    },
     update(s) {
       if (!installed) install();
       fresh = s;

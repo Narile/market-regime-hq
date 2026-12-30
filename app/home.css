@@ -1,7 +1,10 @@
 /* Opt-in Home. Uses the active theme's tokens, so all four themes apply.
    Green is above a pass line, red is below it. Neither color means buy or sell. */
 @media screen {
-  .hq-nav[data-layout="home"][data-view-mode="quant"] .view-picker { display: none !important; }
+  #reader .hm-coverage, #reader .hm-row small.hm-coverage {
+    grid-column: 1 / -1; margin-top: 5px; text-align: left; color: var(--accent-amber);
+  }
+  .hm-prior { color: var(--text-muted); font-size: .875rem; font-weight: 500; }
   #reader .hm, .hm-sheet { --hm-tile: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); }
   #reader .hm { color: var(--text-primary); font-size: 1rem; line-height: 1.45; padding-top: 14px; font-variant-numeric: tabular-nums; }
   #reader .hm > h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; margin: 6px 0; outline: 0; }
@@ -38,7 +41,7 @@
   .hm-read b { font-weight: 600; margin-inline-end: .35em; }
   #homeChart { display: block; width: 100%; height: 250px; touch-action: pan-y; cursor: crosshair; }
   #homeChart text { font-size: 13px; font-weight: 600; fill: var(--text-muted); }
-  #homeChart .hm-limit-name { fill: var(--text-primary); }
+  #homeChart .hm-limit-name { fill: var(--text-primary); paint-order: stroke fill; stroke: var(--bg-page); stroke-width: 6; stroke-linejoin: round; }
   .hm-limit { stroke: var(--text-primary); stroke-width: 1.5; }
   .hm-line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
   .hm-line.over { stroke: var(--accent-green); } .hm-line.under { stroke: var(--accent-red); }
@@ -75,7 +78,7 @@
   #reader .hm [data-hm="month"] { flex: none; min-width: 44px; min-height: 44px; }
   .hm-try > *, .hm-days > * { min-width: 0; } .hm-try { display: grid; grid-template-columns: minmax(0, 1fr); }
   .hm-ring { position: relative; background: var(--hm-tile); border-radius: 24px; padding: 24px 18px; text-align: center; } .hm-ring svg { display: block; width: 200px; margin: auto; }
-  .hm-ring circle { stroke-width: 22; } .hm-ring circle.on { transition: stroke-dasharray .22s ease-out; }
+  .hm-ring circle { stroke-width: 22; } .hm-ring circle.on { stroke-linecap: butt; }
   .hm-ring strong { position: absolute; inset: 24px 0 auto; height: 200px; display: grid; place-items: center; font-size: min(3rem, 56px); letter-spacing: -.03em; } .hm-ring p { font-weight: 600; font-size: 1.1rem; margin-top: 12px; }
   .hm-presets { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
   #reader .hm-presets button { flex: none; background: var(--hm-tile); border-radius: 999px; min-height: 44px; padding: 0 17px; font-weight: 600; }
@@ -96,8 +99,8 @@
   .hm-choice { border: 0; border-bottom: 1px solid var(--border-subtle); margin: 0; padding: 14px 0 16px; display: flex; flex-wrap: wrap; gap: 8px; } .hm-choice legend { float: left; width: 100%; padding: 0; font-weight: 600; font-size: 1.06rem; margin-bottom: 4px; } .hm-choice legend small { display: block; font-weight: 400; font-size: .9rem; color: var(--text-muted); }
   .hm-sheet .hm-choice button { background: var(--hm-tile); color: var(--text-primary); border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px; font: inherit; font-weight: 600; } .hm-sheet .hm-choice button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-page); }
   .hm-choice:disabled button { opacity: .6; }
-  .hm-sets { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: 2px -3px 4px; }
-  #reader .hm-sets button { flex: none; min-height: 44px; min-width: 48px; padding: 0 17px; border-radius: 999px; font-weight: 600; background: var(--hm-tile); color: var(--text-primary); }
+  .hm-sets { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px; margin: 2px -3px 4px; }
+  #reader .hm-sets button { flex: none; max-width: 100%; overflow-wrap: anywhere; min-height: 44px; min-width: 48px; padding: 0 13px; border-radius: 999px; font-weight: 600; background: var(--hm-tile); color: var(--text-primary); }
   #reader .hm-sets button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-page); }
   .hm-setbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 6px; }
   .hm-sheet h3 { font-size: 1.06rem; font-weight: 700; margin: 24px 0 2px; } .hm-sheet ul { list-style: none; margin: 0; padding: 0; }
@@ -114,4 +117,3 @@
   .hm-groups { columns: 2; column-gap: 52px; } .hm-group { margin: 0; padding-top: 26px; }
   .hm-try, .hm-days { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 52px; align-items: center; } .hm-days { align-items: start; } .hm-presets { flex-wrap: wrap; }
 }
-@media (prefers-reduced-motion: reduce) { .hm-ring circle.on { transition: none; } }

@@ -111,6 +111,12 @@ const homeView = (() => {
   const ready = (t) => !!t && !t.blocked && t.phase === "verified";
   const sessionsLeft = (s) => indexByDay.get(s.review) - indexByDay.get(s.day);
 
+  // A watchlist is a subset. Coverage always refers to all visible Factors.
+  const factorRows = (b) => (b?.rows || []).filter((r) => Object.hasOwn(factors, r.key));
+  function coverage(b) {
+    const missing = factorRows(b).filter((r) => !Number.isFinite(r.current)).map((r) => factors[r.key][1]);
+    return missing.length ? missing.length + " missing · " + missing.join(", ") : "";
+  }
   function reading(r, n = r.current) {
     if (!Number.isFinite(n)) return "No data";
     if (r.unit.startsWith(" / ")) return Math.round(n) + " of " + r.unit.slice(3);
@@ -124,10 +130,12 @@ const homeView = (() => {
   // One row pattern for the whole layout: name, value, basis, prior reading.
   function factorRow(r) {
     const [, name, basis] = factors[r.key];
-    const prior = !Number.isFinite(r.current) ? (r.reason || "Unavailable today")
+    const datedGold = r.key === "gold" && !Number.isFinite(r.current) && Number.isFinite(r.then) && r.previousDate;
+    const prior = datedGold ? "Missing today"
+      : !Number.isFinite(r.current) ? (r.reason || "Unavailable today")
       : !Number.isFinite(r.then) ? "" : reading(r) === reading(r, r.then) ? "Unchanged" : "was " + reading(r, r.then);
     return '<button type="button" class="hm-row" data-hm="factor" data-key="' + r.key + '"><b>' + esc(name) +
-      "</b><span>" + esc(reading(r)) + "</span><small>" + esc(basis) + "</small><small>" + esc(prior) + "</small></button>";
+      "</b><span>" + (datedGold ? '<span class="hm-prior">' + esc(reading(r, r.then) + " · " + label(r.previousDate, {month:"short", day:"numeric"})) + "</span>" : esc(reading(r))) + "</span><small>" + esc(basis) + "</small><small>" + esc(prior) + "</small></button>";
   }
   const segment = (name, items, chosen, aria) =>
     '<div class="hm-seg" role="group" aria-label="' + aria + '">' + items.map(([id, text, spoken]) =>
@@ -168,8 +176,10 @@ const homeView = (() => {
     const second = [0, 50, 100].includes(other)
       ? '<section><h3>Second opinion</h3><button type="button" class="hm-row" data-hm="second"><b>Low-Turnover model</b><span>' + other +
         "%</span><small>For comparison only</small><small>" + (known && other !== share ? "Differs from yours" : "Agrees") + "</small></button></section>" : "";
-    const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
-      "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
+    const missing = coverage(b);
+    const attention = x.attention || missing ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention || 'Attention unavailable') +
+      "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small>" +
+      (missing ? '<small class="hm-coverage">' + esc(missing) + "</small>" : "") + "</a></section>" : "";
     return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + chart + '<div class="hm-watch">' + watch(b) + "</div></div><div>" +
       '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + "</div></div></div>";
   }
@@ -280,12 +290,14 @@ const homeView = (() => {
   }
 
   function factorsPage(b) {
-    const list = b.rows.filter((r) => Object.hasOwn(factors, r.key)), mine = favorites(), t = facts(b);
+    const list = factorRows(b), mine = favorites(), t = facts(b), missing = coverage(b);
     const core = t && !t.blocked ? '<section class="hm-group"><h3>Sets the target</h3>' + ["trend", "credit"].map((k) => {
       const r = t.crossing[k], id = k[0];
       return '<a class="hm-row" href="#signals/reading/' + k + '"><b>' + names[id] + "</b><span>" + show[id](r.now) + "</span><small>Half the target</small><small data-pass=\"" + r.pass + '">' + (r.pass ? "Passing" : "Not passing") + "</small></a>";
     }).join("") + "</section>" : "";
-    return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2><p class="hm-soft">Star a factor to add it to Favorites on Home.</p><div class="hm-groups">' + core +
+    return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
+      (missing ? '<p class="hm-coverage">' + esc(missing) + "</p>" : "") +
+      '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p><div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rows = list.filter((r) => factors[r.key][0] === group);
         return rows.length ? '<section class="hm-group"><h3>' + group + "</h3>" + rows.map((r) => '<div class="hm-star">' + factorRow(r) + '<button type="button" data-hm="star" data-key="' + r.key +
@@ -299,11 +311,18 @@ const homeView = (() => {
     const lead = '<div class="hm" data-view="what-if"><h2 tabindex="-1">What if?</h2>';
     if (!ready(facts(b))) return lead + '<p class="hm-soft">This opens when the latest close is verified.</p><button type="button" class="hm-main" data-tool="eodStatus">See the price check</button></div>';
     return lead + '<p class="hm-soft">Move prices from the next close through ' + day + ' and see where the model would land.</p><p class="hm-tag">Practice only. Your records don’t change.</p>' +
-      '<div class="hm-try"><div class="hm-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle class="on" id="homeArc" cx="100" cy="100" r="82" stroke-dasharray="0 516"/></svg><strong id="homeShare">…</strong><p id="homeResult" role="status">Loading the model</p></div>' +
+      '<div class="hm-try"><div class="hm-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle class="on" id="homeArc" cx="100" cy="100" r="82" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><strong id="homeShare">…</strong><p id="homeResult" role="status">Loading the model</p></div>' +
       '<div><div class="hm-presets" role="group" aria-label="Quick scenarios">' + presets.map(([name], i) => '<button type="button" data-hm="preset" data-key="' + i + '">' + name + "</button>").join("") + "</div>" +
       '<div class="hm-slide"><label for="homeSpy">S&amp;P 500 <output id="homeSpyOut" for="homeSpy"></output></label><input id="homeSpy" type="range" min="-8" max="8" step="0.05" disabled><p><span>Trend test</span><b id="homeTrend"></b></p></div>' +
       '<div class="hm-slide"><label for="homeCredit">Extra move in credit <output id="homeCreditOut" for="homeCredit"></output></label><input id="homeCredit" type="range" min="-100" max="100" step="1" disabled><p><span>Credit test</span><b id="homeCreditTest"></b></p></div></div></div>' +
       '<nav class="hm-more"><a class="hm-link" href="#research/sandbox">Day-by-day table</a></nav></div>';
+  }
+  // Consumed synchronously while leaving What if. Never seed a different
+  // snapshot, a bookmarked sandbox, a held session or another model.
+  function scenario(s) {
+    if (!shell?.querySelector("#homeArc") || !ready(facts(now)) ||
+        store?.id !== s?.id || now.s.id !== s.id || !store?.window) return null;
+    return { id: s.id, spy: state.spy, credit: state.credit };
   }
   function simulate() {
     if (!shell?.querySelector("#homeArc")) return;
@@ -315,7 +334,7 @@ const homeView = (() => {
     $("homeSpy").value = state.spy; $("homeCredit").value = state.credit;
     $("homeSpyOut").textContent = state.spy ? number(state.spy) + "%" : "Flat";
     $("homeCreditOut").textContent = state.credit ? number(state.credit, 0) + " bps" : "None";
-    $("homeArc").setAttribute("stroke-dasharray", (end.target / 100) * 515.2 + " 516");
+    $("homeArc").setAttribute("stroke-dashoffset", 100 - end.target);
     $("homeShare").textContent = end.target + "%";
     const pass = { t: passes.t(end.trend), c: passes.c(end.spread) };
     $("homeResult").textContent = rows.length === 1 ? "The month-end close is in. Nothing is left to move." :
@@ -428,13 +447,18 @@ const homeView = (() => {
     const line = values.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
     const area = line + "L" + X(last).toFixed(1) + " " + zero + "L" + X(0) + " " + zero + "Z";
     const at = state.at == null || state.at > last ? last : state.at, ok = passes[k](values[at]);
+    // Use the emptier side of zero at the left edge. Draw the caption last
+    // with an opaque halo so a crossing can never run through the lettering.
+    const first = values.filter((_, i) => X(i) < 82);
+    const captionY = zero < H - 62 && first.filter(v => v > 0).length > first.length / 2 ? zero + 19 : zero - 10;
     const dots = path.length ? '<path class="hm-path" d="M' + X(last) + " " + Y(values[last]) + path.map((v, i) => "L" + X(last + 1 + i) + " " + Y(v)).join("") + '"/><circle class="hm-end" cx="' + X(n) + '" cy="' + Y(all[n]) + '" r="5"/>' : "";
     el.innerHTML = '<defs><clipPath id="homeOver"><rect width="' + W + '" height="' + zero + '"/></clipPath><clipPath id="homeUnder"><rect y="' + zero + '" width="' + W + '" height="' + H + '"/></clipPath></defs>' +
       '<path class="hm-fill over" d="' + area + '" clip-path="url(#homeOver)"/><path class="hm-fill under" d="' + area + '" clip-path="url(#homeUnder)"/>' +
-      '<line class="hm-limit" x2="' + W + '" y1="' + zero + '" y2="' + zero + '"/><text class="hm-limit-name" x="4" y="' + (zero - 8) + '">Pass line</text>' +
+      '<line class="hm-limit" x2="' + W + '" y1="' + zero + '" y2="' + zero + '"/>' +
       '<path class="hm-line over" d="' + line + '" clip-path="url(#homeOver)"/><path class="hm-line under" d="' + line + '" clip-path="url(#homeUnder)"/>' + dots +
       (at === last ? "" : '<line class="hm-hair" x1="' + X(at) + '" x2="' + X(at) + '" y1="4" y2="' + (H - 28) + '"/>') +
       '<circle class="hm-dot ' + (ok ? "over" : "under") + '" cx="' + X(at) + '" cy="' + Y(values[at]) + '" r="7"/>' +
+      '<text class="hm-limit-name" x="6" y="' + captionY + '">Pass line</text>' +
       '<text x="4" y="' + (H - 6) + '">' + label(points[0].day, { month: "short", day: "numeric", ...(state.span === "1Y" ? { year: "numeric" } : {}) }) + '</text><text x="' + (W - 4) + '" y="' + (H - 6) + '" text-anchor="end">' +
       (path.length ? label(now.s.review, { weekday: "short", month: "short", day: "numeric" }) + ", if prices hold flat" : label(now.s.day, { month: "short", day: "numeric" })) + "</text>";
   }
@@ -540,6 +564,6 @@ const homeView = (() => {
     simulate();
   });
   // The router supplies open, so evidence returns to the page it came from.
-  const view = { panel, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
+  const view = { panel, coverage, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
   return view;
 })();
