@@ -912,9 +912,14 @@
         const now = preview || !intraday ? priceColumn(r,right,preview) : completed(r);
         const saved = !preview && !intraday && now.n == null ? completed(r) : now, old = homeView.last(r);
         // The same dated value every other page shows for this close.
-        const same = r.sourceSession === right && Number.isFinite(r.current) ? r.current : old?.date === right ? old.n : null;
-        const stored = !preview && saved.n == null && same != null && !["Late", "Conflict"].includes(saved.state) ? { ...saved, n: same } : saved;
-        return { r, was: previous(r), now: s.blocked && r.auth && (preview || !intraday) ? { ...stored, n: null, state: "Withheld" } : stored };
+        const dated = (cell, day) => {
+          if (cell.n != null || ["Late", "Conflict"].includes(cell.state)) return cell;
+          const same = old?.date === day && r.key !== "btc" ? old.n :
+            r.sourceSession === day && Number.isFinite(r.current) ? r.current : null;
+          return same == null ? cell : { ...cell, n: same, state: "Stored", date: day };
+        };
+        const stored = preview ? saved : dated(saved, right);
+        return { r, was: dated(previous(r), left), now: s.blocked && r.auth && (preview || !intraday) ? { ...stored, n: null, state: "Withheld" } : stored };
       }) });
     return heading(preview?"Intraday preview":"Compare closes")+toggle+
       note(preview?"Provisional readings can change. Daily bars do not establish live quote freshness.":

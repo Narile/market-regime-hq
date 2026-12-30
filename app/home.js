@@ -131,19 +131,26 @@ const homeView = (() => {
     if (!b || ready7.has(b) || b.s.replay || sim) return;
     ready7.add(b);
     const { s, closed, reports = [] } = b, at = indexByDay.get(s.day);
+    const study = dailyContext.latest(s);
     const columns = [1, 2].map((n) => dates[at - n]).filter((day) => day && closed && day <= closed).map((day) => {
       const pair = datedReports(day, ...reports);
-      return [day, savedColumn(day, pair.current, s.shadow, s.prev)];
+      // The independent gold average also serves the verified-close view.
+      // Use it only on its own date, never for a rejected input or a new vote.
+      const gold = study?.day === day && pair.current && !pair.current.missing_inputs?.some((id) => id === "GLD" || (typeof id === "string" && id.startsWith("GLD.")))
+        ? study.gold_pct : null;
+      return [day, savedColumn(day, pair.current, s.shadow, s.prev), gold];
     });
     for (const r of b.rows) {
       if (Number.isFinite(r.current)) continue;
       const refused = [];
-      for (const [day, read] of columns) {
+      for (const [day, read, gold] of columns) {
         const x = Object.hasOwn(closeStudies, r.key) ? read(r) : null;
-        if (["Late", "Conflict"].includes(x?.state)) refused.push(day);
-        if (Number.isFinite(x?.n)) { older.set(r, { n: x.n, date: r.key === "btc" ? x.date : day }); break; }
+        if (["Late", "Conflict"].includes(x?.state)) { refused.push(day); continue; }
+        const n = x?.n ?? (r.key === "gold" ? gold : null);
+        if (Number.isFinite(n)) { older.set(r, { n, date: r.key === "btc" ? x.date : day }); break; }
       }
-      if (!older.has(r) && Number.isFinite(r.then) && r.previousDate && !refused.includes(r.previousDate)) older.set(r, { n: r.then, date: r.previousDate });
+      if (!older.has(r) && Number.isFinite(r.then) && r.previousDate && closed && r.previousDate <= closed &&
+          r.previousDate >= dates[at - 2] && !refused.includes(r.previousDate)) older.set(r, { n: r.then, date: r.previousDate });
     }
   }
   const last = (r) => older.get(r) || null;

@@ -10,7 +10,7 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
 (async () => {
   const { get, db, faults } = await require("./ui-fixture.cjs")();
   const browser = await chromium.launch({ executablePath: process.env.HQ_TEST_CHROMIUM });
-  async function open(hash, { query = "mode=quant&today=home", close = verified, width = 390, trading = false, down = false } = {}) {
+  async function open(hash, { query = "mode=quant&today=home", close = verified, width = 390, trading = false, down = false, goldCase = "" } = {}) {
     const p = await browser.newPage({ viewport: { width, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
     p.on("pageerror", (e) => faults.push(e.message));
     await p.clock.setFixedTime(new Date(trading ? midday.NOW : Date.now()));
@@ -22,6 +22,16 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
       if (down && u.pathname === "/api/regime-snapshot") return route.fulfill({ status: 503, json: { error: "down" } });
       const res = await get(u.pathname + u.search, "quant");
       let body = Buffer.from(await res.arrayBuffer());
+      if (goldCase && u.pathname === "/api/intelligence-snapshot" && res.ok) {
+        const report = JSON.parse(body);
+        if (report.as_of_et === midday.LAST) {
+          report.display_inputs.gold = null;
+          if (goldCase === "late") report.stale_sources = [{ id: "GLD", as_of: "2026-12-18", lag_sessions: 4 }];
+          if (goldCase === "conflict") report.display_evidence = { ...report.display_evidence, session: "2026-12-23" };
+          if (goldCase === "missing") report.missing_inputs = [...(report.missing_inputs || []), "GLD"];
+          return route.fulfill({ json: report });
+        }
+      }
       if (trading && u.pathname === "/api/regime-snapshot") return route.fulfill({ json: midday.preview(JSON.parse(body)) });
       if (trading && u.pathname === "/") body = midday.page(body.toString());
       if (u.pathname === "/") body = body.toString().replace("  const warning = (b) =>", "  window.testBoard = () => now;\n  const warning = (b) =>")
@@ -163,6 +173,20 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     assert.equal(await p.locator("#continuity:visible, #overviewAlert:visible").count(), 0, "routine notices stay quiet");
     await p.close();
     done("the trading day shows the last close, dated and consistent");
+
+    // The close record may lack Gold while its separate daily study is valid.
+    // A late or conflicting close must never be restored by that study.
+    for (const goldCase of ["study", "late", "conflict", "missing"]) {
+      p = await open("signals", { trading: true, goldCase });
+      for (const hash of ["signals", "today", "signals/thresholds", "signals/compare"]) {
+        if (hash !== "signals") await go(p, hash);
+        const gold = (await same("#reader .hm-row")).Gold;
+        if (goldCase === "study") assert.equal(gold, "−12.00%", hash);
+        else assert.notEqual(gold, "−12.00%", goldCase + " on " + hash);
+      }
+      await p.close();
+    }
+    done("same dated gold study on four screens, with late, conflicting and missing inputs excluded");
 
     // 6d. No snapshot at all: one plain page, one action, nothing said twice.
     p = await open("today", { down: true });

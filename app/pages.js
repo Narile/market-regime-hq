@@ -200,7 +200,11 @@ const evidencePages = (() => {
   const plainOf = (n) => ui.words(String(+n.toFixed(1)));
   const lineValue = (z) => (!z.m ? "No data" : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
     : ui.words(z.output).replace(/ \/ (\d+)$/, " of $1"));
-  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: lineValue(z), basis: lineName(z)[1] + (z.stamp && z.m ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") : ""), note: z.m ? lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
+  // Use the watchlist's units and precision for the same dated observation.
+  // The sheet retains the full threshold precision and distance.
+  const gaugeValue = (z) => z.m && z.stamp && z.reading && homeView.factor(z.key) && z.values.length === 1
+    ? shown(z.reading, z.values[0]) : lineValue(z);
+  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && z.m ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.m ? lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
   const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2);
   const sections = ["", "Volatility", "Breadth", "Rates", "Inflation", "Liquidity", "Diversifiers", "Slow economy", "Decline watch"];
   function radar(rows, preview, closest, b) {
@@ -234,8 +238,9 @@ const evidencePages = (() => {
   function compare({ s, f }, { left, right, preview, intraday, rows }) {
     const end = (d, live) => ui.day(d) + (live ? " so far" : "");
     const cell = (x, r) => (x.n == null ? { "": "No data", Missing: "No data", Withheld: "On hold", "Awaiting close": "After the close", Late: "Too old", Conflict: "In dispute" }[x.state] ?? x.state : shown(r, x.n));
-    const line = ({ r, was, now }) => ui.fold({ key: r.key, name: nameOf(r), value: cell(now, r), basis: own[r.key]?.[1] || homeView.factor(r.key)?.[2] || r.source,
-      note: was.n == null ? "" : cell(now, r) === cell(was, r) ? "Unchanged" : "was " + cell(was, r) },
+    const earlier = (was, now) => !preview && was.n != null && now.n == null && now.state === "Missing";
+    const line = ({ r, was, now }) => ui.fold({ key: r.key, name: nameOf(r), value: cell(earlier(was, now) ? was : now, r), basis: own[r.key]?.[1] || homeView.factor(r.key)?.[2] || r.source,
+      note: earlier(was, now) ? end(left) + " close only" : was.n == null ? "" : cell(now, r) === cell(was, r) ? "Unchanged" : "was " + cell(was, r) },
       ui.facts([[end(left), was.n == null ? "No data" : boardValue(r, was.n)], [end(right, preview), now.n == null ? cell(now, r) : boardValue(r, now.n)],
         ...(was.n == null || now.n == null ? [] : [["Change", boardValue(r, now.n - was.n, true)]]), ["Source", r.source + ", " + r.period],
         ...(now.n != null && now.state === "Late" ? [["Age", "Over two minutes old"]] : []), ...(now.n != null && /^\d{4}-\d\d-\d\d$/.test(now.date || "") && now.date !== right ? [["Released with data for", ui.day(now.date)]] : [])]), ui.more(ui.link("Open reading", "signals/reading/" + r.key)));
