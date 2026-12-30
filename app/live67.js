@@ -43,7 +43,7 @@ function accepted67(key, r) {
     if (
       !Number.isInteger(r.lag_sessions) ||
       r.lag_sessions < 0 ||
-      r.halted !== r.lag_sessions > 2 ||
+      r.halted !== (r.lag_sessions >= 2) ||
       (r.as_of_month_end != null &&
         (!iso(r.as_of_month_end) || r.as_of_month_end > r.as_of_live))
     )

@@ -182,7 +182,11 @@ async function captureIntelligence(
     T10Y3M: record.asOf.t10y3m,
   };
   record.delays = Object.entries(sourceDates)
-    .filter(([, d]) => d && t - indexByDay.get(d) > 2)
+    .filter(([id,d])=>d && (id==='T10Y3M' ? (()=>{
+      let due=t-1;
+      while(due>0&&typeof contextRules!=='undefined'&&contextRules.treasuryClosed(dates[due]))due--;
+      return dates.slice(indexByDay.get(d)+1,due+1).filter(day=>typeof contextRules==='undefined'||!contextRules.treasuryClosed(day)).length>=2;
+    })():t-indexByDay.get(d)>=2))
     .map(([id, d]) => ({
       id: id.replace(/^\^/, ""),
       as_of: d,
@@ -192,6 +196,16 @@ async function captureIntelligence(
   if (!prior || prior.day !== dates[t - 1])
     record.prior_lights = record.prior_level = null;
 
+  // Store a separate knowledge receipt only for the authorized capture, never on GET.
+  // A failed receipt isolates the new advisory projection. Settlement has already finished.
+  if(typeof advisory88!=="undefined" && getFeeds===intelligenceFeeds){
+    try{
+      record.proof88=env.HQ_ADVISORY_DISABLED==="1"?"disabled":await advisory88.capture(db,record,snap,revision,observations,macroInput?.provenance,macroInput?.providerProvenance);
+    }catch{
+      record.proof88="unproven";
+      console.warn("Advisory evidence unavailable",day);
+    }
+  }
   const saved = await db
     .prepare(
       "INSERT INTO intelligence_daily(day,revision,spy,rv,record) VALUES(?,?,?,?,?) ON CONFLICT(day) DO UPDATE SET revision=excluded.revision,spy=excluded.spy,rv=excluded.rv,record=excluded.record WHERE excluded.revision>intelligence_daily.revision",
@@ -253,7 +267,7 @@ async function evidenceClocks(db, row, revision) {
       inputs:{count:snap.inputs.epPassCount}};
   } catch { return detail; }
 }
-async function intelligenceRead(db, date) {
+async function intelligenceRead(db, date, now = Date.now()/1000) {
   if (
     date !== null &&
     (!/^\d{4}-\d\d-\d\d$/.test(date) ||
@@ -276,7 +290,36 @@ async function intelligenceRead(db, date) {
     revision = last?.revision;
   }
   if (!row) return send({ error: "No historical reading" }, 404);
+  const evidence=typeof advisory88!=="undefined"?await advisory88.forRow(db,row,revision,now):null;
+  const denied=new Set(evidence?.rejected??[]);
+  const blocked=new Set(evidence?.blocked??[]);
+  if(evidence){
+    // Nothing is written back. Isolate affected legs before deriving any displayed relationships.
+    row=structuredClone(row);
+    for(const key of denied)row.inputs[key]=null;
+    if(blocked.has('small'))row.inputs.iwm_status='unavailable';
+    if(blocked.has('real')&&row.macro)row.macro[6]=null;
+    if(blocked.has('premium')&&row.macro)row.macro[7]=null;
+    if(blocked.has('trend')||blocked.has('credit'))row.inputs.core_lights=null;
+    if(row.macro)for(const [i,key] of ['real','premium','physical','commodities'].entries()){
+      if(blocked.has(key))row.macro[0][i]=null;
+    }
+    if(row.context67)for(const [key,prop] of [['dollar','usdDistance'],['gold','gold'],['btc','coin']])
+      if(blocked.has(key))row.context67[prop]=null;
+  }
   const result = intelligenceSnapshot(row, intelEvidence);
+  if(evidence){
+    result.eligibility=evidence;
+    if(blocked.has('trend')&&result.clusters.A_trend_vol.stressed===false)result.clusters.A_trend_vol.stressed=null;
+    if(blocked.has('credit')&&result.clusters.B_credit_breadth.stressed===false)result.clusters.B_credit_breadth.stressed=null;
+    if(denied.size){
+      result.uncertainty=true;
+      result.evidence_status='INCOMPLETE_EVIDENCE';
+      if(['trend','credit','percentile','volatilityCurve','sectors'].some(k=>blocked.has(k))){
+        result.attention={...result.attention,uncertain:true,reason:'Missing inputs. Earlier attention cannot certify this close.'};
+      }
+    }
+  }
   const { results } = await db
     .prepare(
       "SELECT market_date,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge,macro_json FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date DESC LIMIT 20",
@@ -286,11 +329,13 @@ async function intelligenceRead(db, date) {
   const prints = results.length
     ? await forecastRows(db, results.at(-1).market_date, row.day)
     : new Map();
+  const display=await evidenceClocks(db,row,revision);
+  if(blocked.has('score'))display.scores={};
   return send({
     ...result,
     // Display-only observations from the exact dated row already in use.
     // Missing fields stay null. Never reprice the archive or score them again.
-    display_evidence: await evidenceClocks(db,row,revision),
+    display_evidence: display,
     sector_capture_utc: row.sectorCapturedAt ?? null,
     display_coin: row.context67?.coin ?? null,
     display_inputs: {

@@ -5,7 +5,7 @@ export function scatter7(size=dimensions7.length) {
   return {n:0, skipped:0, mean:Array(size).fill(0), sum:Array.from({length:size},()=>Array(size).fill(0))};
 }
 export function add7(s,x) {
-  if(!x || x.length!==s.mean.length || !x.every(Number.isFinite)){s.skipped++;return;}
+  if(!Array.isArray(x) || x.length!==s.mean.length || !Array.from(x).every(Number.isFinite)){s.skipped++;return;}
   s.n++;
   const delta=x.map((v,i)=>v-s.mean[i]);
   for(let i=0;i<x.length;i++) {
@@ -14,9 +14,12 @@ export function add7(s,x) {
   }
 }
 export function rank7({n,skipped,sum}) {
-  const k=sum.length;
-  if(n<=k||sum.some((r,i)=>!(r[i]>0)))return {n,skipped,effective:null,entropy:null};
+  const k=sum?.length,bad={n,skipped,effective:null,entropy:null};
+  if(!Number.isInteger(n)||!k||n<=k||!Array.isArray(sum)||
+    Array.from(sum).some((r,i)=>!Array.isArray(r)||r.length!==k||!Array.from(r).every(Number.isFinite)||!(r[i]>0)))return bad;
   const a=sum.map((r,i)=>r.map((_,j)=>sum[Math.max(i,j)][Math.min(i,j)]/Math.sqrt(r[i]*sum[j][j])));
+  // Reject invalid covariance input rather than clipping its participation ratio.
+  if(a.some((r,i)=>Math.abs(r[i]-1)>1e-10||r.some(v=>!Number.isFinite(v)||Math.abs(v)>1+1e-10)))return bad;
   const norm=a.flat().reduce((v,x)=>v+x*x,0);
   // Symmetric Jacobi rotations. Trace = k for the correlation matrix.
   for(let sweep=0;sweep<40;sweep++){
@@ -38,6 +41,7 @@ export function rank7({n,skipped,sum}) {
     }
     if(!changed)break;
   }
+  if(a.some((r,i)=>r[i]<-1e-10||r.some((v,j)=>i!==j&&Math.abs(v)>1e-9)))return bad;
   const eigen=a.map((r,i)=>Math.max(0,r[i]/k));
   return {n,skipped,effective:k*k/norm,entropy:Math.exp(-eigen.reduce((v,p)=>p?v+p*Math.log(p):v,0))};
 }
@@ -46,7 +50,9 @@ export function panel7(){
 }
 export function observe7(p,day,spy,inputs,prior){
   if(p.last && day<=p.last)throw Error("Duplicate session");
-  if(p.last && prior!==p.last){p.tail=[];p.tailDates=[];p.gaps++;}
+  // Matched observations can span more than 63 exchange slots. A gap
+  // breaks the daily sequence but never manufactures or duplicates a close.
+  if(p.last && prior!==p.last)p.gaps++;
   const x=dimensions7.map(k=>inputs?.[k]);
   const ok=Number.isFinite(spy)&&spy>0;
   if(ok)p.high=Math.max(p.high,spy);
@@ -63,6 +69,38 @@ export function metrics7(p){
   const window=rank7(recent);
   if(window.n!==63||!p.current)window.effective=window.entropy=null;
   return {through:p.last,full:rank7(p.all),calm:rank7(p.calm),drawdown:rank7(p.stress),window,gaps:p.gaps};
+}
+// Shape and units of the signed benchmark must remain identical. Keep
+// provenance separate from the existing audited metrics object.
+export function overlapWindow7(rows,fields) {
+  const data=scatter7(fields.length);
+  for(const row of rows)add7(data,row);
+  const rank=rank7(data),pairs=[];
+  if(!data.skipped&&rank.effective!==null){
+    for(let i=1;i<fields.length;i++)for(let j=0;j<i;j++){
+      const rho=data.sum[i][j]/Math.sqrt(data.sum[i][i]*data.sum[j][j]);
+      pairs.push({a:fields[j],b:fields[i],rho});
+    }
+    pairs.sort((a,b)=>Math.abs(b.rho)-Math.abs(a.rho));
+  }
+  return {n:data.n,invalid:data.skipped,effective:data.skipped?null:rank.effective,largest:pairs.slice(0,3)};
+}
+// Mask only rejected series. The joint panel always requires all eight.
+export function cleanRead7(row,proof,requireProof){
+  const invalid=row.disputed||row.dateKey!==row.day||!Number.isSafeInteger(row.revision)||
+    !Number.isFinite(row.spy)||row.spy<=0||(row.rv20!=null&&row.rv20<0)||
+    (row.spy_ief!=null&&Math.abs(row.spy_ief)>1);
+  if(invalid)return {inputs:{},reason:"Invalid or disputed observation"};
+  if(!requireProof&&!row.proof88&&!proof)return {inputs:row,historical:true};
+  if(!row.proof88||!proof||proof.day!==row.day||proof.revision!==row.revision||
+    proof.snapshot_id!==row.proof88||proof.disputed||!Array.isArray(proof.rejected))
+    return {inputs:{},reason:"Missing or conflicting source evidence"};
+  const inputs={...row};
+  const links={trend:"trend_diff",credit:"credit_spread",equityVol:"vix_gap",rv:"rv20",bondVol:"move_gap",
+    slope:"t10y3m",cyclicals:"xli_xlu",spy_ief:"spy_ief",small:"iwm_spy",sectors:"c06_cnt",volatilityCurve:"vix_ratio"};
+  for(const k of Object.keys(inputs))if(proof.rejected.includes(k))inputs[k]=null;
+  for(const k of proof.blocked??[])if(Object.hasOwn(links,k))inputs[links[k]]=null;
+  return {inputs,reason:dimensions7.some(k=>!Number.isFinite(inputs[k]))?"Incomplete dated inputs":null};
 }
 // Only the original immutable journal qualifies. No revised intelligence_daily,
 // replay, reconstructed dates, or late historical inserts count toward the gate.

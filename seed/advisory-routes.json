@@ -1,0 +1,421 @@
+[
+  {
+    "id": "core_equity_trend",
+    "key": "trend",
+    "inputs": [
+      "SPY"
+    ],
+    "clock": "CORE",
+    "displayFamily": "trend",
+    "baseWeight": 0.5,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "core_credit_health",
+    "key": "credit",
+    "inputs": [
+      "HYG",
+      "LQD"
+    ],
+    "clock": "CORE",
+    "displayFamily": "credit",
+    "baseWeight": 0.5,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "core_credit_flat_path",
+    "key": "flat",
+    "inputs": [
+      "HYG",
+      "LQD"
+    ],
+    "clock": "CORE",
+    "displayFamily": "credit",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "shadow_low_turnover",
+    "key": "count",
+    "inputs": [
+      "SPY"
+    ],
+    "clock": "CORE",
+    "displayFamily": "trend",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "vol_curve",
+    "key": "volatilityCurve",
+    "inputs": [
+      "VIX",
+      "VIX3M"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "implied",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "rv20_percentile",
+    "key": "percentile",
+    "inputs": [
+      "SPY"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "realized",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "rv20_level",
+    "key": "rv",
+    "inputs": [
+      "SPY"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "realized",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "t11_vix_gap",
+    "key": "equityVol",
+    "inputs": [
+      "VIX",
+      "MOVE"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "implied",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "new_joint_vix_move_756d",
+    "key": "joint",
+    "inputs": [
+      "VIX",
+      "MOVE"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "implied",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "new_9spdr_dispersion",
+    "key": "dispersion",
+    "inputs": [
+      "XLB",
+      "XLE",
+      "XLF",
+      "XLI",
+      "XLK",
+      "XLP",
+      "XLU",
+      "XLV",
+      "XLY"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "sectorFunds",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "sector_participation",
+    "key": "sectors",
+    "inputs": [
+      "XLB",
+      "XLE",
+      "XLF",
+      "XLI",
+      "XLK",
+      "XLP",
+      "XLU",
+      "XLV",
+      "XLY"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "sectorFunds",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "small_cap_breadth",
+    "key": "small",
+    "inputs": [
+      "IWM",
+      "SPY"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "small",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "cyclical_leadership",
+    "key": "cyclicals",
+    "inputs": [
+      "XLI",
+      "XLU"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "cyclicals",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "context_score",
+    "key": "score",
+    "inputs": [
+      "SPY",
+      "HYG",
+      "LQD",
+      "VIX",
+      "MOVE",
+      "TNX",
+      "Calendar"
+    ],
+    "clock": "COMPOSITE",
+    "displayFamily": "summary",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "bond_vol_move",
+    "key": "bondVol",
+    "inputs": [
+      "MOVE"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "implied",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "ten_yr_yield_range",
+    "key": "yieldRange",
+    "inputs": [
+      "TNX"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "yieldRange",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "yield_curve_10y3m",
+    "key": "slope",
+    "inputs": [
+      "T10Y3M"
+    ],
+    "clock": "DAILY_RATE",
+    "displayFamily": "slope",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "real_yield_126d",
+    "key": "real",
+    "inputs": [
+      "DFII10"
+    ],
+    "clock": "DAILY_RATE",
+    "displayFamily": "realYield",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "term_premium_126d",
+    "key": "premium",
+    "inputs": [
+      "THREEFYTP10"
+    ],
+    "clock": "MODEL_RELEASE",
+    "displayFamily": "premium",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "new_real_yield_vs_breakeven",
+    "key": "tightening",
+    "inputs": [
+      "DFII10",
+      "T10YIE"
+    ],
+    "clock": "PAIR63",
+    "displayFamily": "realYield",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "physical_inflation_gold",
+    "key": "physical",
+    "inputs": [
+      "GLD"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "gold",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "broad_commodities",
+    "key": "commodities",
+    "inputs": [
+      "DBC"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "commodities",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "election_cycle",
+    "key": "cycle",
+    "inputs": [
+      "Calendar"
+    ],
+    "clock": "CALENDAR",
+    "displayFamily": "cycle",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "global_liquidity_btc",
+    "key": "btc",
+    "inputs": [
+      "BTC-USD"
+    ],
+    "clock": "UTC_BAR",
+    "displayFamily": "btc",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "dollar_trend",
+    "key": "dollar",
+    "inputs": [
+      "UUP"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "dollar",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "gold_trend",
+    "key": "gold",
+    "inputs": [
+      "GLD"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "gold",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "corr_stocks_bonds",
+    "key": "spy_ief",
+    "inputs": [
+      "SPY",
+      "IEF"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "hedges",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "corr_stocks_gold",
+    "key": "spy_gld",
+    "inputs": [
+      "SPY",
+      "GLD"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "hedges",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "corr_bonds_gold",
+    "key": "ief_gld",
+    "inputs": [
+      "IEF",
+      "GLD"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "hedges",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "bond_return_weak_days",
+    "key": "weak",
+    "inputs": [
+      "SPY",
+      "IEF"
+    ],
+    "clock": "MARKET",
+    "displayFamily": "hedges",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "new_capcycle_totci",
+    "key": "TOTCI",
+    "inputs": [
+      "TOTCI"
+    ],
+    "clock": "WEEKLY",
+    "displayFamily": "lending",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "new_capcycle_sloos",
+    "key": "DRTSCILM",
+    "inputs": [
+      "DRTSCILM"
+    ],
+    "clock": "QUARTERLY",
+    "displayFamily": "lending",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": true
+  },
+  {
+    "id": "new_capcycle_privmoney",
+    "key": "privateMoney",
+    "inputs": [
+      "NCBEILQ027S"
+    ],
+    "clock": "BLOCKED",
+    "displayFamily": "privateCredit",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": false
+  },
+  {
+    "id": "new_rare_event_3b",
+    "key": "decline",
+    "inputs": [
+      "SPY",
+      "XLB",
+      "XLE",
+      "XLF",
+      "XLI",
+      "XLK",
+      "XLP",
+      "XLU",
+      "XLV",
+      "XLY",
+      "DGS10",
+      "DFF"
+    ],
+    "clock": "EPISODE",
+    "displayFamily": "decline",
+    "baseWeight": 0.0,
+    "eligibleForCompactPreview": false
+  }
+]

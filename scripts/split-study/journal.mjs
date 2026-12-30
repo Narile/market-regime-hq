@@ -3,6 +3,8 @@
 // This reader never mutates the journal or infers an absent forecast/outcome.
 import assert from "node:assert/strict";
 import {assess,bit,isoDay,columns,models,probability} from "./metrics.mjs";
+import {createHash} from "node:crypto";
+import {overlapWindow7} from "../../worker/independence.mjs";
 import {dimensions} from "./dimensions.mjs";
 import {pathDetails,sessions} from "./paths.mjs";
 
@@ -52,6 +54,33 @@ function indexEntries(records,asOf){
   return entries;
 }
 
+// Prospective seven-bit results never borrow observations from the replay.
+// The existing archive statistics remain distinct from a current dated result.
+export function datedWarnings88(tape){
+  const fields=columns.slice(0,7),version="warnings-7-v2";
+  function at(end){
+    const slots=tape.slice(Math.max(0,end-756),end),last=slots.at(-1);
+    const valid=r=>r.dimValid===true&&r.reason!=="disputed_record"&&fields.every(k=>bit(r[k]));
+    const good=slots.filter(valid),summary=overlapWindow7(good.map(r=>fields.map(k=>r[k])),fields);
+    const reason=slots.length<756?"incomplete_window":!valid(last)?"missing_current_close":
+      good.length<719?"insufficient_coverage":summary.effective==null?"constant_or_invalid":null;
+    const snapshot_id=createHash("sha256").update(JSON.stringify([version,fields,slots.map(r=>
+      [r.date,r.originToken,valid(r)?fields.map(k=>r[k]):null])])).digest("hex");
+    return {version,snapshot_id,fields,from:slots[0]?.date??null,through:last?.date??null,slots:slots.length,
+      complete:good.length,required:719,gaps:slots.filter(r=>r.noObservation).length,
+      rejected:slots.filter(r=>!r.noObservation&&!valid(r)).length,
+      reason,effective:reason?null:summary.effective,largest:reason?[]:summary.largest};
+  }
+  const current=at(tape.length);
+  let prior=null;
+  if(current.reason)for(let i=tape.length-1;i>=756;i--){
+    if(!tape[i-1].dimValid)continue;
+    const x=at(i);
+    if(!x.reason){prior=x;break;}
+  }
+  return {current,prior};
+}
+
 export function journal(records,schedule,through,asOf){
   const calendar=sessions(schedule),start=calendar.indexOf(first), end=calendar.indexOf(through);
   assert(start>=0&&end>=0&&iso(asOf)&&through<=dayAt(asOf),"invalid reporting window");
@@ -68,7 +97,15 @@ export function journal(records,schedule,through,asOf){
     const b=f?.body,x=b?.row??{},p=b?.forecast??{};
     const row={date,due,i,elapsed,status:'invalid',y:null,reason:b?.reason??'no_frozen_record'};
     for(const k of columns)row[k]=bit(x[k])?x[k]:null;
-    row.dimValid=!conflict&&columns.slice(0,7).every(k=>bit(row[k]));
+    row.noObservation=!f;
+    row.originToken=f?.record_id??null;
+    // GAP may have all seven original bits when one research extra is missing.
+    // Do not count a late or unproved gap row as a contemporaneous observation.
+    const dated=f?.event==="ISSUE"||(f?.event==="GAP"&&dayAt(f.stored_at)===date&&
+      Date.parse(f.stored_at)>=schedule[t][2]*1000&&
+      (f.cutoff==null||iso(f.cutoff)&&f.stored_at<=f.cutoff)&&
+      (b.cutoff==null||iso(b.availableAt)&&iso(b.cutoff)&&b.availableAt<=b.cutoff&&b.cutoff<=f.stored_at));
+    row.dimValid=!!dated&&!conflict&&columns.slice(0,7).every(k=>bit(row[k]));
     row.stress=pathDetails(calendar,t,prints).stress;
     if(conflict){row.reason='disputed_record';tape.push(row);continue;}
     if(f?.event==="ISSUE"){
@@ -107,7 +144,7 @@ export function journal(records,schedule,through,asOf){
     tape.push(row);
   }
   return {...assess(tape,"Prospective first issues and booked outcomes only. Historical replay assumes revised data, due-date availability and one-session rate fills. Live inputs require verified timestamps and documented common nonpublication."),
-    dimensions:dimensions(tape),reviewCutoff:asOf,expectedThrough:through,
+    dimensions:{...dimensions(tape),dated:datedWarnings88(tape)},reviewCutoff:asOf,expectedThrough:through,
     firstEligible:first,firstDue:calendar[start+63],firstIssue:tape.find(r=>r.status==="eligible")?.date??null,
     verifiedCloses:tape.filter(r=>prints.has(r.date)).length,
     note:"Below 756 prospective sessions the rolling dimensions have no complete window. Substitutions require their own complete archived columns."};

@@ -196,29 +196,26 @@ const evidencePages = (() => {
   // A projection from an earlier close is described, never passed or failed.
   const past = (z) => !!z.stamp && (z.core || z.flat);
   const lineTone = (z) => (!z.m || past(z) ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
-  const lineState = (z) => (!z.m ? "No data" : past(z) ? (z.status === "Fail" ? "Below its line" : "Above its line") : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
+  const emptyGauge = z => z.status === "Stale — Halted" ? z.status : "No data";
+  const lineState = (z) => (z.historical ? "Earlier close" : !z.m ? emptyGauge(z) : past(z) ? (z.status === "Fail" ? "Below its line" : "Above its line") : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
   const plainOf = (n) => ui.words(String(+n.toFixed(1)));
-  const lineValue = (z) => (!z.m ? "No data" : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
+  const lineValue = (z) => (z.historical ? ui.words(z.output) : !z.m ? emptyGauge(z) : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
     : ui.words(z.output).replace(/ \/ (\d+)$/, " of $1"));
   // Use the watchlist's units and precision for the same dated observation.
   // The sheet retains the full threshold precision and distance.
-  const gaugeValue = (z) => z.m && z.stamp && z.reading && homeView.factor(z.key) && z.values.length === 1
+  const gaugeValue = (z) => z.historical && z.reading && homeView.factor(z.key) ? shown(z.reading,z.historical.n) : z.m && z.stamp && z.reading && homeView.factor(z.key) && z.values.length === 1
     ? shown(z.reading, z.values[0]) : lineValue(z);
-  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && z.m ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.m ? lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
-  const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2);
+  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && (z.m || z.historical) ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.historical ? "Earlier close" : z.m ? (z.provisional ? "Provisional · " : "") + lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
+  const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const sections = ["", "Volatility", "Breadth", "Rates", "Inflation", "Liquidity", "Diversifiers", "Slow economy", "Decline watch"];
   // Presentation only. Related readings compete for one preview slot. The full
   // board keeps every gauge. These groups make no claim of independence.
-  const previewFamily = {
-    joint: "implied", equityVol: "implied", bondVol: "implied", volatilityCurve: "implied",
-    rv: "realized", percentile: "realized", real: "realYield", tightening: "realYield",
-    dispersion: "sectorFunds", sectors: "sectorFunds", physical: "gold", gold: "gold",
-    spy_ief: "hedges", spy_gld: "hedges", ief_gld: "hedges", weak: "hedges",
-  };
+  // Generated from the same allow-list as the worker. The build checks the standalone adapter too.
+  const previewFamily = {"volatilityCurve":"implied","percentile":"realized","rv":"realized","equityVol":"implied","joint":"implied","dispersion":"sectorFunds","sectors":"sectorFunds","small":"small","cyclicals":"cyclicals","bondVol":"implied","yieldRange":"yieldRange","slope":"slope","real":"realYield","premium":"premium","tightening":"realYield","physical":"gold","commodities":"commodities","btc":"btc","dollar":"dollar","gold":"gold","spy_ief":"hedges","spy_gld":"hedges","ief_gld":"hedges","weak":"hedges","TOTCI":"lending","DRTSCILM":"lending"};
   function previewGauges(context) {
     const picked = [], seen = new Set();
-    for (const z of context.filter((x) => x.m && !x.rare && x.key !== "score").sort(near)) {
-      const family = previewFamily[z.key] || z.key;
+    for (const z of context.filter((x) => x.m && !x.historical && !x.rare && Number.isFinite(x.m.distance) && x.m.distance >= 0 && (x.route ? x.route.eligibleForCompactPreview : Object.hasOwn(previewFamily,x.key))).sort(near)) {
+      const family = z.route?.displayFamily ?? previewFamily[z.key];
       if (seen.has(family)) continue;
       seen.add(family);
       picked.push(z);
@@ -277,5 +274,5 @@ const evidencePages = (() => {
       ui.facts([["Model target", "Not confirmed"], ...(why ? [["What failed", why.replace(/\.$/, "")]] : []), ...(at ? [["Last price check that passed", at]] : [])]),
       ui.main("Check again", { tool: "sync" }), ui.more('<a class="hm-link" href="/history?mode=quant&today=home">Past closes</a>'));
   }
-  return { compare, hold, nameOf, unavailable, decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };
+  return {previewGauges, compare, hold, nameOf, unavailable, decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };
 })();

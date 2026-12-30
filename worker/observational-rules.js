@@ -6,7 +6,9 @@ function panelAge(day, lag) {
     ...contextOnly,
     as_of_live: day,
     lag_sessions: lag,
-    halted: lag > 2,
+    halted: lag >= 2,
+    eligible: lag === 0,
+    state: lag >= 2 ? "STALE_HALTED" : lag ? "HISTORY_ONLY" : "ELIGIBLE",
   };
 }
 function breadthState(p) {

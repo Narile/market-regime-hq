@@ -58,14 +58,21 @@ const releaseLine = [
 import {reference86} from "./scripts/dimension-reference.mjs";
 import {panel7,observe7} from "./worker/independence.mjs";
 const architecture=json("seed/architecture.json");
+const advisoryRoutes=json("seed/advisory-routes.json");
 const radarSource=(()=>{
+  const order=JSON.parse(read("app/thresholds.js").match(/const keys=(\[.*?\]);/s)[1].replaceAll("'",'"'));
+  if(createHash("sha256").update(readFile("seed/advisory-routes.json")).digest("hex")!=="bed9f61f05e099b7373a90e349423696b9262bd29cb31344489d367bf47ed0e1")throw Error("Advisory dependency map changed");
   const config=json("seed/thresholds.json"), rows=architecture.threshold_radar_indicators;
   if(architecture.baseline_verified.engine_version!==engineVersion || architecture.baseline_verified.changes_the_share!==false ||
     rows.some((r,i)=>Object.entries(config.threshold_radar_indicators[i]).some(([k,v])=>k!=="is_new"&&JSON.stringify(v)!==JSON.stringify(r[k]))))throw Error("Radar drift");
   if(rows.length!==34||config.changes_the_share!==false||config.engine_version!==engineVersion||
     rows.some((r,i)=>r.weight!==(i<2 ? .5 : 0)))throw Error("Threshold configuration");
+  if(advisoryRoutes.length!==34||advisoryRoutes.some((r,i)=>order[i]!==r.key||rows[i].weight!==r.baseWeight||rows[i].id!==r.id))
+    throw Error("Unmatched evidence route or weight");
+  const families=Object.fromEntries(advisoryRoutes.filter(r=>r.eligibleForCompactPreview).map(r=>[r.key,r.displayFamily]));
+  if(!read("app/pages.js").includes("const previewFamily = "+JSON.stringify(families)+";"))throw Error("Preview mapping changed");
   const colors=config.threshold_radar_visual_spec.colors;
-  return "const radarConfig="+JSON.stringify({rows,colors})+";\n"+
+  return "const radarConfig="+JSON.stringify({rows,colors,routes:advisoryRoutes})+";\n"+
     read("app/threshold-math.mjs").replace(/^export /gm,"")+"\n"+read("app/thresholds.js")+"\n";
 })();
 const originalCss = read("app/dashboard.css");
@@ -706,6 +713,7 @@ const code =
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
+  "const advisoryRoutes88="+JSON.stringify(advisoryRoutes)+";\n"+read("worker/observations88.js")+"\n"+
   "const independenceSeed="+JSON.stringify(independenceSeed)+";\n"+read("worker/independence.mjs").replace(/^export /gm,"")+"\n"+
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +

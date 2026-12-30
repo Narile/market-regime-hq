@@ -29,10 +29,16 @@ export function rawClose(day,record,q) {
 export function treasuryClosed(d) {
   const y=Number(d.slice(0,4)), date=new Date(d+'T00:00:00Z'),w=date.getUTCDay(),n=date.getUTCDate(),m=date.getUTCMonth()+1;
   if(w===0||w===6)return false;
+  // Observation dates, not the Board's publication holidays. All three
+  // Treasury series printed on Juneteenth observances through 2021 and
+  // on the Friday before Saturday Veterans Day (2006, 2017 and 2023).
+  // Subsequent release timing is a separate eligibility test.
   if(w===1&&(((m===1||m===2)&&n>=15&&n<=21)||(m===5&&n>=25)||(m===9&&n<=7)||(m===10&&n>=8&&n<=14)))return true;
   if(m===11&&w===4&&n>=22&&n<=28)return true;
   return [[1,1],[6,19],[7,4],[11,11],[12,25]].some(([month,num])=>{
+    if(month===6&&y<2022)return false;
     const actual=Date.UTC(y,month-1,num), dow=new Date(actual).getUTCDay();
+    if(month===11&&dow===6)return false;
     return +date===actual+(dow===0?1:dow===6&&month!==1?-1:0)*86400000;
   });
 }
@@ -44,7 +50,9 @@ export function prints81(series,raw,receivedAt,vintage,from,through) {
     const [day,value,...tail]=line.split(',');
     if(day<from||day>through||!/^\d{4}-\d\d-\d\d$/.test(day))continue;
     if(!value||value==='.')continue;
-    const accepted=!out.has(day)&&!tail.length&&/^[+-]?\d+(?:\.\d{1,8})?$/.test(value);
+    const prior=out.get(day);
+    if(prior?.accepted&&prior.value===value&&!tail.length)continue;
+    const accepted=!prior&&!tail.length&&/^[+-]?\d+(?:\.\d{1,8})?$/.test(value);
     out.set(day,{day,series,value,receivedAt,vintage,accepted});
   }
   return [...out.values()];
@@ -59,6 +67,7 @@ export function rateTable(calendar,feeds) {
   }
   for(const [series,values] of Object.entries(feeds))for(const print of values){
     const r=table.get(print.day);
+    if(r?.[series]?.accepted&&print.accepted&&r[series].vintage===print.vintage&&r[series].value===print.value&&r[series].receivedAt===print.receivedAt)continue;
     if(r)r[series]=r[series]?{accepted:false}:print;
   }
   return [...table.values()];

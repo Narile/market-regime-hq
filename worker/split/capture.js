@@ -25,7 +25,9 @@ async function readRates(env,day,clock) {
         at=isoNow(clock);
       }
       const vintage=await sealed([name,text]);
-      return [name,contextRules.prints81(name,text,at,vintage,first,last)];
+      const prints=contextRules.prints81(name,text,at,vintage,first,last);
+      const validatedAt=isoNow(clock);
+      return [name,prints.map(x=>({...x,availableAt:at,validatedAt}))];
     }catch{return [name,[]];}
   }));
   return contextRules.rateTable(dates.slice(0,indexByDay.get(day)+1),Object.fromEntries(result));
@@ -130,7 +132,7 @@ async function observeDay(env,session,q,clock,ready){
   if(data.escalation.result==='unavailable')report(day,'price_path');
   const availableAt=[ready,...rates.flatMap(r=>Object.values(r).map(v=>v?.receivedAt).filter(x=>exact(x)&&x<=cutoff))].sort().at(-1);
   const sources={comparison:q.checked_at,observation:proof.asOf,publication:ready,calendar:registration.provenance.calendar,
-    rate_prints:rates,sector_vintage:q.yahoo_reuse?.observed_at||q.checked_at,seed:registration.provenance.contextSeed,
+    advisory_clock:1,rate_prints:rates,sector_vintage:q.yahoo_reuse?.observed_at||q.checked_at,seed:registration.provenance.contextSeed,
     checkpoint:registration.provenance.checkpoint,signal_dates:record.asOf};
   const hashes={sources:await sealed(sources),comparison:await sealed(q),snapshot:await sealed(record),
     dispersion:await sealed([...history].slice(-274).map(([d,x])=>[d,x.daily])),indices:await sealed(vol)};
@@ -319,7 +321,20 @@ async function eligibleToday(env,day,now,archive,verified) {
      selected.data?.day!==day||!validEnvelope(selected)||selected.cutoff>stamp(now)||
      !exact(selected.cutoff)||selected.cutoff>=deadline(day)||selected.availableAt>selected.cutoff||
      (selected!==original&&selected.parent!==event.record_id))return absent('Unverified or missing context revision');
-  const data=selected.data;
+  const data=structuredClone(selected.data);
+  // Preserve the registered crossing, including its historical inclusive convention.
+  // New advisory views alone require knowledge strictly before the capture cutoff.
+  if(selected.sources?.advisory_clock===1){
+    if(await sealed(selected.sources)!==selected.hashes.sources)return absent('Input receipt mismatch');
+    const cal=dates.slice(0,indexByDay.get(day)+1);
+    const args={sessions:cal,cutoff:selected.cutoff,rows:selected.sources.rate_prints,strict:true};
+    const paired=contextRules.rates(args),preview=contextRules.rates({...args,preview:true});
+    data.tightening=paired.tightening;
+    if(data.escalation.armed){
+      data.escalation.preview_bps=preview.curve.bps??null;
+      data.escalation.preview_dates=preview.curve.days??[];
+    }
+  }
   if(data.allocation_authority_pct!==0||data.changes_the_share!==false||
      ![data.joint,data.tightening,data.dispersion,data.escalation].every(x=>x?.allocation_authority_pct===0))
     return absent('Invalid context record');
@@ -357,17 +372,30 @@ async function read(env,day,now,archive=false){
   const data=await eligibleToday(env,day,now,archive,verified);
   if(!data.as_of)return data;
   const db=env.DB;
+  try{
+    if(typeof sourceAudit88==="function"&&verified.row&&data.as_of){
+      const current=await db.prepare("SELECT revision,json_extract(record,'$.proof88') AS id FROM intelligence_daily WHERE day=?").bind(day).first();
+      if(current?.id){
+        const evidence=await sourceAudit88(db,day,current.revision,now);
+        const disputed=!evidence||evidence.disputed||current.id!==evidence.snapshot_id||current.revision!==verified.row.row_id;
+        if(disputed||evidence.blocked.includes("gold"))data.gold_pct=null;
+        if(disputed||evidence.blocked.includes("equityVol")||evidence.blocked.includes("bondVol"))
+          data.joint=absent610("Paired volatility proof unavailable");
+        if(disputed||evidence.blocked.includes("percentile"))data.rv_withheld=true;
+      }
+    }
+  }catch{data.gold_pct=null;data.joint=absent610("Observation receipt unavailable");data.rv_withheld=true;}
   try{data.flat=await flatRadarSpread(db,day,verified.row);}
   catch{data.flat=null;report(day,'flat_history');}
   try{await attachWatch(db,data);}catch{report(day,'watch_history');}
-  if(allowed('HQ_CAPITAL_DISABLED',env))data.capital=await capital82.read(db,day,now*1000);
+  if(allowed('HQ_CAPITAL_DISABLED',env))data.capital=await capital82.read(db,day,archive?Math.min(now*1000,Date.parse(data.as_of)):now*1000,archive);
   try{
     if(data.vintage&&Number.isFinite(data.joint.vix))
       data.joint={...data.joint,...jointRanks(await chartHistory(db,'T11',day,true),data.joint)};
   }catch{report(day,'joint_history');}
   try{
     const rv=await db.prepare('SELECT rv FROM intelligence_daily WHERE day=?').bind(day).first();
-    if(Number.isFinite(rv?.rv)){
+    if(!data.rv_withheld&&Number.isFinite(rv?.rv)){
       const prior=await db.prepare('SELECT count(rv) n, count(CASE WHEN rv<=? THEN 1 END) lo FROM intelligence_daily WHERE day<?').bind(rv.rv,day).first();
       const sample=intelSeed.vols;
       data.rv_rank=100*(sample.filter(x=>x<=rv.rv).length+prior.lo)/(sample.length+prior.n);

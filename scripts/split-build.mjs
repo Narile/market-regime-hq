@@ -10,7 +10,7 @@ const raw=p=>readFileSync(p,'utf8'), hash=s=>createHash('sha256').update(s).dige
 const load=p=>JSON.parse(raw(p));
 const source=name=>raw('worker/split/'+name+'.mjs').replace(/^export /gm,'');
 const isolate=(names,keys)=>'(()=>{\n'+names.map(source).join('\n')+'\nreturn {'+keys+'};})()';
-export const rulesSource=()=>isolate(['adapter','rates','episode','dispersion'],'rates,spyEpisode,sectorReading,rateTable,prints81,acceptedPrice,rawClose,eligibleClock');
+export const rulesSource=()=>isolate(['adapter','rates','episode','dispersion'],'rates,spyEpisode,sectorReading,rateTable,prints81,treasuryClosed,acceptedPrice,rawClose,eligibleClock');
 // The existing issuance code and SD-2 authority fingerprint are immutable.
 // Bind one detached observer to afterReceipt, just like the ETF provider adapter.
 // The expanded assembly must be reversible byte-for-byte and must see the

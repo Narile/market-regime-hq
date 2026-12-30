@@ -1,6 +1,6 @@
 // Display-only summary. No weights, votes, or state flow back to either model.
 function marketBackdrop(result, feeds, ratesAvailable = true) {
-  const current = x => x && !x.halted ? x : null;
+  const current = x => x && !x.halted && x.eligible!==false ? x : null;
   const small = current(feeds.small), metal = current(feeds.metal), coin = current(feeds.coin);
   const danger = result?.move_status === "DANGER" || result?.t65_gate === true;
   const volatility = danger ? "Headwind" :

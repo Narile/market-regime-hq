@@ -218,7 +218,9 @@ function signalRows(s, v, item, prior, ctx) {
     detail = "",
     auth = false,
   ) {
-    const current = finiteReading(now) ? now : null;
+    const evidence=close?.eligibility?.rows?.[key];
+    const eligible=auth||s.replay||!evidence||evidence.eligible===true;
+    const current = eligible&&finiteReading(now) ? now : null;
     const then = finiteReading(before) ? before : null;
     const comparable = current != null && then != null;
     const risk = current != null && rule ? rule(current) : null;
@@ -331,12 +333,13 @@ function signalRows(s, v, item, prior, ctx) {
       model: v.mode,
       authority: auth && !s.shadow ? 50 : 0,
       condition,
+      evidence,
       state,
       direction,
       severity,
       worse,
       reason: !available
-        ? candle
+        ? evidence?.reason ? (evidence.state==="STALE_HALTED"?"Stale — Halted · ":"")+evidence.reason : candle
           ? coin?.halted
             ? "Bitcoin feed halted"
             : "No eligible completed Bitcoin average"

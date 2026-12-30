@@ -1,10 +1,21 @@
 // Slow public data. No interaction with close status, warning votes or studies.
 const DAY82=86400000;
+const slowDate82=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+const slowUTC82=s=>typeof s==='string'&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
+// An announced date without a release time is a conservative stop date,
+// never evidence that the next release was available at midnight.
+export function nextFed82(html){
+  const label=html.match(/Next Release Date:\s*<span[^>]*>\s*([A-Z][a-z]{2} \d{1,2}, \d{4})\s*<\/span>/)?.[1];
+  if(!label)return null;
+  const d=Date.parse(label+' 00:00 UTC');
+  return Number.isFinite(d)?new Date(d).toISOString().slice(0,10):null;
+}
+
 export function parseFed82(series,csv,html,asOf) {
   const latest=html.match(/"dateModified"\s*:\s*"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[-+]\d\d:\d\d)"/)?.[1];
   const period=html.match(/end:(\d{4}-\d\d-\d\d);/i)?.[1];
   const displayed=html.match(/class="series-meta-observation-value">\s*([-+,\d.]+)/)?.[1];
-  if(!['TOTCI','DRTSCILM'].includes(series)||!latest||!period||!displayed||
+  if(!['TOTCI','DRTSCILM'].includes(series)||!latest||!slowDate82(period)||!displayed||
      !Number.isFinite(asOf)||!Number.isFinite(Date.parse(latest))||Date.parse(latest)>asOf||
      period>latest.slice(0,10)||!html.includes('/series/'+series))throw Error('unverified release');
   const [header,...rows]=csv.trim().split(/\r?\n/);
@@ -12,7 +23,7 @@ export function parseFed82(series,csv,html,asOf) {
   const bank=series==='TOTCI';
   const sample=rows.slice(bank?-105:-1).map((line,j,a)=>{
     const [date,n,...extra]=line.split(',');
-    if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||extra.length||
+    if(!slowDate82(date)||extra.length||
        !/^-?\d+(?:\.\d+)?$/.test(n)||!Number.isFinite(+n)||
        (bank?(+n<=0||new Date(date).getUTCDay()!==3||
          Date.parse(period)-Date.parse(date)!==(a.length-1-j)*7*DAY82):
@@ -30,15 +41,38 @@ export function parseFed82(series,csv,html,asOf) {
   const yoy=changes.pop(),peak=Math.max(...changes),value=+(yoy-peak).toFixed(10);
   return {...base,peak,yoy,value,state:yoy<=0?'Contraction':value<=-1.5?'Rollover':'Clear'};
 }
-export function fedStatus82(entry,day,now){
+export function fedStatus82(entry,day,now,clock=null){
   const absent={state:'Unavailable',allocation_authority_pct:0};
   if(!entry||!['TOTCI','DRTSCILM'].includes(entry.series)||entry.allocation_authority_pct!==0||
-     !Number.isFinite(entry.value)||!Number.isFinite(Date.parse(entry.published_at))||
+     !Number.isFinite(entry.value)||!slowUTC82(entry.published_at)||!slowDate82(day)||!slowDate82(entry.period)||!slowDate82(entry.released)||
      !Number.isFinite(now)||Date.parse(entry.published_at)>now||entry.released>day||
      entry.period>entry.released)return absent;
   const age=(Date.parse(day)-Date.parse(entry.period))/DAY82;
   if(!Number.isInteger(age)||age<0)return absent;
-  return {...entry,age,...(age>(entry.series==='TOTCI'?21:105)?{state:'Stale — Halted',value:null}:{})};
+  const bank=entry.series==='TOTCI';
+  const stop=(reason,state='Unavailable')=>({...absent,series:entry.series,state,value:null,
+    period:entry.period,released:entry.released,published_at:entry.published_at,
+    next_due_date:entry.next_due_date??null,eligible:false,age,reason});
+  if(age>(bank?21:105))return stop('Observation age exceeds the permitted window','Stale — Halted');
+  if(clock){
+    if(bank?new Date(entry.period).getUTCDay()!==3:(!/-(01|04|07|10)-01$/.test(entry.period)||Math.abs(entry.value)>100))
+      return stop('Invalid period or survey value');
+    if(entry.disputed)return stop('Conflicting version');
+    if(entry.unit!==(bank?'USD billions':'percent'))return stop('Invalid units');
+    if(entry.source!=='FRED' || !slowUTC82(entry.received_at) || !slowUTC82(entry.validated_at) ||
+       !/^[a-f0-9]{64}$/.test(entry.digest??'') || !/^[a-f0-9]{64}$/.test(entry.metadata_digest??'') ||
+       entry.published_at>entry.received_at||entry.received_at>entry.validated_at||
+       Date.parse(entry.validated_at)>=now || entry.evidence!=='matched_release')
+      return stop('Release and receipt proof unavailable at this cutoff');
+    if(bank&&(!Number.isFinite(entry.yoy)||!Number.isFinite(entry.peak)||entry.yoy<=-100||
+       +(entry.yoy-entry.peak).toFixed(10)!==entry.value))return stop('Weekly history incomplete');
+    if((bank&&!entry.next_due_date)||(entry.next_due_date&&(!slowDate82(entry.next_due_date)||entry.next_due_date<=entry.released)))
+      return stop('Release calendar unavailable');
+    if(entry.next_due_date && day>=entry.next_due_date || clock.expected && entry.period!==clock.expected)
+      return stop('Awaiting the latest due release');
+    return {...entry,age,eligible:true};
+  }
+  return {...entry,age};
 }
 // An expanding rank requires an authorized definition of growth and an
 // eligible prior sample. Equity liabilities cannot stand in for credit.

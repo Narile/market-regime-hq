@@ -1,4 +1,4 @@
-# Market Regime HQ · UI v7.0.2
+# Market Regime HQ · UI v7.0.3
 
 [Dated readings and release history](docs/R86-followup.md)
 

@@ -92,7 +92,8 @@ test("Trading-day and calendar-day halts differ, retaining the last complete obs
       "small",
     );
     assert.equal(b.lag_sessions, age);
-    assert.equal(b.halted, age > 2);
+    assert.equal(b.halted, age >= 2);
+    assert.equal(b.eligible, false);
     assert.equal(b.metrics.iwm_spy_63d_pct.toFixed(2), "-0.85");
   }
   let n = 0;

@@ -6,19 +6,21 @@ export function macroFred(text, symbol) {
   if (!["observation_date," + symbol, "DATE," + symbol].includes(header))
     return series;
   for (const line of lines) {
-    const [day, x] = line.split(",");
-    if (
-      /^\d{4}-\d\d-\d\d$/.test(day) &&
-      /^[-+]?\d+(\.\d+)?$/.test(x) &&
-      Number.isFinite(+x)
-    )
-      series.set(day, +x);
+    const [day,x,...extra] = line.split(",");
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0,10)!==day) continue;
+    if ((x==='.'||x==='')&&!extra.length) continue;
+    const valid=!extra.length && /^[-+]?\d+(\.\d+)?$/.test(x) && Number.isFinite(+x);
+    // Keep a rejected endpoint distinct from a scheduled blank. A later
+    // duplicate may not erase the first conflict or fall back one more day.
+    if(!valid || (series.has(day)&&series.get(day)!==+x))series.set(day,null);
+    else series.set(day,+x);
   }
   return series;
 }
 // Offset the observation before aligning both ends of the 126-session window.
 // Missing lag is distinct from a valid zero. No look-ahead or calendar-day offsets.
-export function macroSample(calendar, t, sources) {
+export function macroSample(calendar, t, sources, clock=null) {
   const values = [],
     ages = [],
     anchors = [],
@@ -34,6 +36,8 @@ export function macroSample(calendar, t, sources) {
       for (let age = 0; age <= 60 && i - age >= 0; age++) {
         const date = calendar[i - age],
           value = series?.get(date);
+        if(series?.has(date)&&(!Number.isFinite(value)||(!fred && value<=0)))
+          return {value:null,age,date,rejection:"invalid_or_disputed"};
         if (Number.isFinite(value) && (fred || value > 0))
           return { value, age, date };
       }
@@ -42,6 +46,24 @@ export function macroSample(calendar, t, sources) {
     const end = t - Number(fred),
       now = at(end),
       base = at(end - 126);
+    // New reads use the expected print after the one-session offset.
+    // A missing market close can never be a valid return anchor. For real
+    // yields only documented nonpublication may move a required endpoint.
+    function issue(point,ix) {
+      if(point.rejection)return point.rejection;
+      if(point.age==null)return "missing";
+      if(k===1){
+        if(point.age>7 || (ix===end && (Date.parse(calendar[t])-Date.parse(point.date))/86400000>10))
+          return "stale";
+        return null;
+      }
+      let missed=0;
+      for(let n=0;n<point.age;n++)
+        if(k!==0 || !clock.closed?.(calendar[ix-n]))missed++;
+      if(missed)return missed>=2?"stale":"overdue";
+      return point.age>2?"stale":null;
+    }
+    const reason=clock?(issue(now,end) || issue(base,end-126)):null;
     if (k === 0) real = now.value;
     if (k === 1) {
       premium = now.value;
@@ -56,11 +78,12 @@ export function macroSample(calendar, t, sources) {
       level: now.value,
       baseline: base.date,
       baseline_level: base.value,
+      ...(clock?{reason,expected:calendar[end],expected_base:calendar[end-126]}:{}),
     });
     ages.push(now.age);
     anchors.push(base.age);
     observed.push(now.date);
-    const ready = now.value != null && base.value != null;
+    const ready = !reason && now.value != null && base.value != null;
     values.push(
       !ready
         ? null
@@ -89,7 +112,6 @@ function macroFresh(input, idx) {
         (age) => Number.isInteger(age) && age >= 0 && age <= (k === 1 ? 7 : 2),
       ) &&
       (k !== 1 ||
-        input.premiumAge == null ||
         (input.premiumAge >= 0 && input.premiumAge <= 10)),
   );
 }
@@ -130,8 +152,8 @@ export function macroStep(day, input, prior = null) {
       : 0;
   const tile10 = {
     ...forecastState(rate, prior?.tile10, 3, rate === "Calm"),
-    d_dfii126,
-    d_tp126,
+    d_dfii126: macroFresh(input,[0])?d_dfii126:null,
+    d_tp126: macroFresh(input,[1])?d_tp126:null,
     premium_streak: premium,
     premium_raw: valid10 ? (d_tp126 >= 0.35 ? "Tantrum" : "Calm") : null,
     termPremBadge: !valid10 ? null : premium === 3 ? "Tantrum" : "Calm",
@@ -139,8 +161,8 @@ export function macroStep(day, input, prior = null) {
   };
   const tile11 = {
     ...forecastState(inflation, prior?.tile11, 5, positives < 2),
-    gld_126,
-    dbc_126,
+    gld_126: macroFresh(input,[2])?gld_126:null,
+    dbc_126: macroFresh(input,[3])?dbc_126:null,
     halted: !valid11,
   };
   const sources = {};

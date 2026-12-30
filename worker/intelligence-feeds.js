@@ -44,24 +44,13 @@ async function intelligenceReal() {
 }
 function realYieldObservation(csv, day) {
   const empty = { real_yield: null, real_date: null, real_lag: null };
-  if (
-    typeof csv !== "string" ||
-    !/^(observation_date|DATE),DFII10\r?\n/.test(csv)
-  )
-    return empty;
   const end = indexByDay.get(day);
   let best = empty;
-  for (const line of csv.trim().split(/\r?\n/).slice(1)) {
-    const [date, raw] = line.split(","),
-      lag = end - indexByDay.get(date);
-    if (
-      !(lag >= 0 && lag <= 5) ||
-      !/^[-+]?\d+(\.\d+)?$/.test(raw) ||
-      !Number.isFinite(+raw)
-    )
-      continue;
-    if (best.real_lag == null || lag < best.real_lag)
-      best = { real_yield: +raw, real_date: date, real_lag: lag };
+  for (const [date,value] of macroFred(csv,"DFII10")) {
+    const lag=end-indexByDay.get(date);
+    // Keep dated diagnostics separately from the strict current change.
+    if(lag>=1&&lag<=5&&(best.real_lag===null||lag<best.real_lag))
+      best={real_yield:value,real_date:date,real_lag:lag};
   }
   return best;
 }
@@ -80,21 +69,28 @@ async function intelligenceFeeds(
     Promise.resolve()
       .then(fn)
       .catch(() => null);
-  let termReceived;
-  const [iwm, spy, ief, secondary, csv, term, GLD, DBC] = await Promise.all([
-    ...["IWM", "SPY", "IEF"].map((k) => optional(() => provider.yahoo(k, day))),
-    optional(() => provider.check(env.TIINGO_API_KEY, day)),
-    optional(async () => {
-      const text=await provider.real(day);
-      if(typeof context81!=="undefined")context81.remember(env,day,text);
+  const stamps={};
+  const source=async (name,fn)=>{
+    const data=await fn();
+    if(data==null)return null;
+    const now=new Date().toISOString();
+    const received=data.received??(data.cached?null:now);
+    const at=received&&Number.isFinite(Date.parse(received))&&new Date(received).toISOString()===received&&received<=now;
+    stamps[name]={received:at?received:null,cached:!!data.cached};
+    if(!at)return null;
+    return data.csv??data;
+  };
+  const [iwm,spy,ief,secondary,csv,term,GLD,DBC]=await Promise.all([
+    ...["IWM","SPY","IEF"].map(k=>optional(()=>source(k==="SPY"?"SPY_ADJ":k,()=>provider.yahoo(k,day)))),
+    optional(()=>source("IWM_TIINGO",()=>provider.check(env.TIINGO_API_KEY,day))),
+    optional(async()=>{
+      const text=await source("DFII10",()=>provider.real(day,env.DB));
+      if(text&&!stamps.DFII10?.cached&&typeof context81!=="undefined")context81.remember(env,day,text);
       return text;
     }),
-    optional(async () => {
-      try { return await provider.term(day); }
-      finally { termReceived = new Date().toISOString(); }
-    }),
-    optional(() => provider.asset("GLD",day)),
-    optional(() => provider.asset("DBC",day)),
+    optional(()=>source("THREEFYTP10",()=>provider.term(day,env.DB))),
+    optional(()=>source("GLD",()=>provider.asset("GLD",day))),
+    optional(()=>source("DBC",()=>provider.asset("DBC",day))),
   ]);
   const t = indexByDay.get(day),
     start = dates[t - 63],
@@ -128,14 +124,53 @@ async function intelligenceFeeds(
     }
   }
   const termSeries = macroFred(term,"THREEFYTP10");
+  const closed=typeof contextRules==="undefined"?undefined:contextRules.treasuryClosed;
+  const macroInput=macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:termSeries,GLD,DBC},{closed});
+  const keys=["DFII10","THREEFYTP10","GLD","DBC"];
+  const digest=async (key,raw)=>{
+    if(!raw)return null;
+    const text=typeof raw==="string"?raw:JSON.stringify([...raw].filter(([d])=>d<=day));
+    const bytes=new TextEncoder().encode(key+"\n"+text);
+    const h=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+    return Array.from(h,v=>v.toString(16).padStart(2,"0")).join("");
+  };
+  const digests=await Promise.all([csv,term,GLD,DBC].map((x,i)=>digest(keys[i],x)));
+  const providers={IWM:iwm,SPY_ADJ:spy,IEF:ief,IWM_TIINGO:secondary};
+  const reports=await Promise.all(Object.entries(providers).map(async([series,prices])=>{
+    const secondary=series==="IWM_TIINGO", paired=series==="IWM"||secondary;
+    const {received=null,cached=false}=stamps[series]??{};
+    const bars=secondary?[[day,prices??null]]:dates.slice(t-63,t+1).map(d=>[d,prices?.get(d)??null]);
+    const level=bars.at(-1)?.[1],history=bars.length===(secondary?1:64)&&bars.every(([,v])=>positive(v));
+    const sourceName=secondary?"Tiingo EOD":"Yahoo Finance";
+    const sha=received?await digest(series,bars):null;
+    const valid=!!sha&&history&&(!paired||iwm_status==="verified");
+    return [series,{series,period:positive(level)?day:null,
+      anchor:secondary?null:start,anchor_value:secondary?null:bars[0]?.[1]??null,
+      value:level??null,unit:"USD",source:sourceName,adjustment:"adjusted_close",
+      zone:"America/New_York",available:received,received,release:day,revision:sha,
+      digest:sha,cached,observations:bars.filter(([,v])=>positive(v)).length,
+      reason:valid?null:!received?"missing_source":!history?"incomplete_history":iwm_status,usable:valid}];
+  }));
+  const validated=new Date().toISOString();
+  macroInput.providerProvenance=Object.fromEntries(reports.map(([k,m])=>[k,{...m,validated:m.received?validated:null}]));
+  macroInput.provenance=Object.fromEntries(keys.map((series,i)=>{
+    const ep=macroInput.endpoints[i], {received=null,cached=false}=stamps[series]??{};
+    return [series,{series,period:ep.as_of,baseline:ep.baseline,baseline_value:ep.baseline_level,
+      value:ep.level,unit:i<2?"percent":"USD",source:i<2?"FRED":"Yahoo Finance",
+      adjustment:i<2?"level":"adjusted_close",zone:"America/New_York",
+      // Knowledge is bounded by the matched dated response, never by a
+      // scheduled hour. A cache hit cannot invent an earlier receipt.
+      available:received,received,validated:received?validated:null,digest:digests[i],cached,
+      release:ep.as_of,revision:digests[i],expected:ep.expected,expected_base:ep.expected_base,
+      reason:ep.reason,usable:!!received&&Number.isFinite(macroInput.values[i])}];
+  }));
   return {
-    termDelivery: {received:termReceived, rows:termSeries.size,
+    termDelivery: {received:stamps.THREEFYTP10?.received??null,rows:termSeries.size,
+      cached:stamps.THREEFYTP10?.cached??false,
       result:term==null?"No response":termSeries.size?"Received":"No valid observations"},
-    iwm_status,
-    iwm_spy,
-    ief_worst_day,
-    ...realYieldObservation(csv, day),
+    iwm_status,iwm_spy,ief_worst_day,
+    ...realYieldObservation(csv,day),
     goldDistance:goldAverage67(GLD,day),
-    macroInput:macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:termSeries,GLD,DBC}),
+    macroInput,
   };
 }

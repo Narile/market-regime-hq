@@ -20,6 +20,6 @@ export function coreDelay7(data,expected,feed,calendar,rejected){
   const x=prior&&(!age||prior.lag>=age.lag)?prior:age;
   if(!x)return null;
   const hard=x.lag>=2;
-  return {hard,text:(hard?"Fail-Closed Halt":"Awaiting the close check")+" · "+x.symbols.join(", ")+" behind by "+x.lag+
+  return {hard,text:(hard?"Stale — Halted · Fail-Closed Halt":"Awaiting the close check")+" · "+x.symbols.join(", ")+" behind by "+x.lag+
     (x.lag===1?" session":" sessions")+". New decisions are on hold until both sources agree."};
 }

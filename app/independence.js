@@ -39,6 +39,7 @@ const independenceView=(()=>{
     if(!s||s.replay||s.blocked||sim||!bundle)return null;
     const day=intelligenceClose(bundle),item=day&&latestIntel?.as_of_et===day?latestIntel:null;
     const x=study(item);
+    if(x?.matchedWindow?.revision!=null&&x.matchedWindow.revision!==item?.display_evidence?.revision)return null;
     if(!x||x.metrics?.through!==day||!x.verified||x.changes_the_share!==false||x.allocation_authority_pct!==0||
       x.alert_authority_pct!==0||x.confidence_change!==0||x.matrix?.states?.length!==8||
       !Array.isArray(x.matrix?.missing)||!Array.isArray(x.matrix?.families)||!x.journal)return null;
@@ -90,9 +91,19 @@ const independenceView=(()=>{
         ui.points([["What it means",why],["What ends it",stop],["Evidence",sample]]));
     }),ui.soft("Incomplete data takes priority. Check for funding pressure while trend holds. Current conditions alone cannot show which changed first. An unavailable input cannot count as agreement."));
   }
+  function overlapPairs(list){
+    const names={trend:"trend",credit:"credit",breadth:"breadth",vol:"volatility",rates:"rates",liquidity:"liquidity",hedge:"hedging",
+      trend_diff:"stock trend",credit_spread:"credit spread",vix_gap:"stock volatility gap",rv20:"realized volatility",
+      move_gap:"bond volatility gap",t10y3m:"yield curve",xli_xlu:"industry leadership",spy_ief:"stock and bond correlation"};
+    return list?.length?list.map(p=>names[p.a]+" and "+names[p.b]+" "+ui.number(p.rho)).join(" · "):"No complete comparison";
+  }
   function comparison(x){
     const a=b.reference,m=x?.metrics,fmt=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
-    const current=m?.window?.effective;
+    const w=x?.matchedWindow, current=w?.status==="verified"?m?.window?.effective:null;
+    const details=w||(forReport&&forReport===latestIntel?last7?.matchedWindow:null);
+    const previous=details?.prior??{through:a.referenceEnd,effective:a.archivedEight};
+    const span=w?fmt(w.from)+" to "+fmt(w.through):"";
+    const reason=details?.reason||"No matching verified close";
     const position=Number.isFinite(current)&&m.through>=a.referenceEnd?
       a.distribution.filter(v=>v<=Math.round(current*1e5)).length/a.distribution.length:null;
     const study=b.table.find(z=>z.name==="scenario6").actual;
@@ -100,14 +111,19 @@ const independenceView=(()=>{
       ui.columns(
         ui.row({name:"Seven warnings",value:pretty(a.rank),basis:"Archive · "+fmt(a.through),
           note:a.matched+" of 756 closes · "+pretty(a.median)+" median"}),
-        ui.row({name:"Eight market readings",value:pretty(current),basis:m?"Through "+fmt(m.through):"No matching verified close",
-          note:Number.isFinite(current)?"63 matched closes"+(x.matchedWindow?.from?" from "+fmt(x.matchedWindow?.from):""):"A complete window is required."})),
+        ui.row({name:"Eight market readings",value:pretty(current),basis:Number.isFinite(current)?span:reason,
+          note:Number.isFinite(current)?"63 closes over "+w.elapsed+" sessions":"Historical · "+pretty(previous.effective)+" on "+fmt(previous.through)})),
       ui.soft("The goal of six applies only to the seven warnings. Neither measure changes the target."),
       ui.fold({key:"same-dates",name:"Compare on the same dates",value:String(a.paired),basis:fmt(a.from)+" to "+fmt(a.through)},
         ui.points([["Same closes","Seven warnings scored "+pretty(a.pairedSeven)+" and eight readings scored "+pretty(a.pairedEight)+" on the "+a.paired+" shared dates. These are historical comparisons."],
           ["Seven warnings","Each date records whether trend, credit, breadth, volatility, rates, liquidity and hedging showed stress. At least 719 complete, undisputed dates are required. Each series must vary."],
           ["Coverage","The final window excludes "+(756-a.matched)+" dates with incomplete records. "+a.atSix+" of "+a.windows+" eligible windows reached six. The stress sample starts 10% below the trailing 252-session high."],
           ["Eight readings","These are measured values. Gaps can stretch 63 matched closes beyond 63 sessions. The stress sample uses the running high since July 2007."] ])),
+      ui.fold({key:"shared-moves",name:"Which readings move together?",value:" ",basis:"Largest correlations in each window"},
+        ui.points([["Seven warnings · "+fmt(a.through),overlapPairs(a.strongest)],
+          ["Eight readings"+(Number.isFinite(current)?" · "+fmt(w.through):""),Number.isFinite(current)?overlapPairs(w.largest):reason],
+          ["Recent coverage",details?details.complete+" of "+details.required+" matched closes. "+details.excluded+" sessions excluded, including "+details.rejected+" rejected records.":"The current window is unavailable."],
+          ["Shared stress","Positive correlations mean readings tend to move together. Negative ones indicate opposite moves. A shared shock can raise correlation while weakening several markets. Treat related warnings as one explanation."] ])),
       ui.fold({key:"convergence-context",name:"How common is convergence?",value:Number.isFinite(position)?pct(position):"Unavailable",basis:"Retrospective percentile · eight readings"},
         ui.points([["Where this falls","Share of archived windows at or below the displayed reading. The "+a.distribution.length.toLocaleString("en-US")+" windows through "+fmt(a.referenceEnd)+" had a median of "+pretty(a.medianEight)+"."],
           ["Historical reference","At or below 3.65 on "+(study.tp+study.fp).toLocaleString("en-US")+" of "+study.total.toLocaleString("en-US")+" benchmark dates, in "+study.episodes+" separated runs. This common pattern describes overlap. It cannot establish an early warning."] ])));
@@ -121,6 +137,7 @@ const independenceView=(()=>{
         ["Series","Stock trend, credit, stock and bond volatility gaps, realized volatility, the yield curve, industrial leadership and stock versus bond correlation."],
         ["Dates","Use only dates with all eight observations. The running stock price peak starts in July 2007. The latest window needs a complete new close. "+(m?m.full.skipped+" incomplete observations excluded. "+m.gaps+" breaks in the session record.":"")],
         ["Method","Square the sum of the correlation eigenvalues and divide by their sum of squares. Entropy rank uses the exponential of the entropy of their normalized shares."],
+        ["Archive check","A cap of five would clip 262 of 1,442 windows for seven warnings. Six of those 262 ended in a drawdown. Only two of 4,711 eight-reading windows were above five. These overlapping samples cannot measure the benefit of removing a signal."],
         ["Separate reference","The supplied study reports 4.03 overall, 5.19 in calm markets and 3.63 in drawdowns. Its exact panel and calm definition were not supplied. This calculation uses the eight series above."],
         ["Noise check","A synthetic column raised historical dimensions from "+pretty(b.noise.original)+" to "+pretty(b.noise.rank)+" without changing the control forecasts. It earns no credit and is absent from the live panel."]])));}
   const accuracy=r=>pct(r.precision)+" precision · "+pct(r.recall)+" recall";

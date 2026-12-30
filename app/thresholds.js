@@ -33,10 +33,12 @@ const thresholdRadar=(()=>{
   };
   function slow(x,key,day){
     const r=x?.capital?.[key];
+    if(key==='privateMoney')return null;
+    if(r?.state?.startsWith('Stale'))return {...r,value:null};
     if(!r||r.allocation_authority_pct!==0||!r.released||r.released>day||!r.period||r.period>r.released)return null;
     const age=(Date.parse(day)-Date.parse(r.period))/86400000;
     if(!Number.isInteger(age)||age<0)return null;
-    return age>(key==='TOTCI'?21:105)?{...r,state:'Stale — Halted',value:null}:r;
+    return age>(key==='TOTCI'?21:105)?{...r,state:'Stale — Halted',value:null}:r.eligible===false||r.history_only?{...r,value:null}:r;
   }
   function detail(row,plain) {
     const {spec:r,key,values,reading,info}=row;
@@ -62,7 +64,9 @@ const thresholdRadar=(()=>{
       const comparison=key==='count',flat=key==='flat',rare=key==='decline';
       if(flat&&!inWindow(s))continue;
       if(rare&&watch.state==='HIDDEN')continue;
-      let values=[reading?.current],info='',stale=false,stamp='',state='';
+      const route=radarConfig.routes?.[j];
+      const proof=b.item?.eligibility?.day===day?b.item.eligibility.rows?.[key]:reading?.evidence;
+      let values=[reading?.current],info='',stale=proof?.state==='STALE_HALTED',stamp='',state='',historical=null;
       if(key==='trend')values=[s.r.trend_diff];
       if(key==='credit')values=[s.r.credit_bps];
       if(comparison)values=[s.i.epPassCount];
@@ -82,9 +86,9 @@ const thresholdRadar=(()=>{
       }
       if(group===7){
         const a=slow(x,key,day);values=[a?.value];state=a?.state||'';
-        stale=state.startsWith('Stale');stamp=a?.released?'As of '+a.released:'';
-        if(a)info='FRED · '+key+' · Observation '+a.period+' · Released '+a.released+
-          (key==='TOTCI'?' · Annual growth '+fmt(a.yoy)+'% · Prior peak '+fmt(a.peak)+'%':'');
+        stale=stale||state.startsWith('Stale');stamp=a?.released?'As of '+a.released:'';
+        if(a)info=[a.reason,a.period&&a.released?'Observation '+a.period+' · Released '+a.released:''].filter(Boolean).join(' · ')+
+          (key==='TOTCI'&&finite(a.yoy)&&finite(a.peak)?' · Annual growth '+fmt(a.yoy)+'% · Prior peak '+fmt(a.peak)+'%':'');
       }
       if(rare){
         const e=watch.lock||x.escalation;
@@ -94,34 +98,51 @@ const thresholdRadar=(()=>{
         const date=reading.observationDate;
         const age=indexByDay.get(day)-indexByDay.get(date);
         if(key==='btc'){
-          const n=dates.slice(Math.max(0,indexByDay.get(day)-3),indexByDay.get(day)+1).filter(d=>d>date).length;
-          stale=n>2||date>day;
-        }else stale=!(age>=0&&age<=2);
+          // A closed UTC candle and its availability are distinct from NYSE sessions.
+          const at=Date.parse(reading.availableAt),closed=Date.parse(date)+86400000;
+          if(!(at>=closed&&at<=Date.parse(day))||!reading.sourceSession||reading.sourceSession>day)values=[null];
+        }else if(!['premium','real','slope','tightening'].includes(key)){
+          if(age>=2)stale=true;
+          values=values.map(()=>null);
+        }
         stamp=date;
       }
       const own=key==='trend'||key==='credit'||comparison;
       if(early){
         const last=reading&&!own&&!finite(reading.current)&&homeView.last(reading);
-        if(last){values=[last.n];stamp=last.date;stale=false;}
+        if(last&&!stale&&finite(last.n)&&last.date<day){historical=last;stamp=last.date;}
         else if(!own&&!finite(reading?.current)&&x&&x.day!==day&&!stamp)stamp=x.day;
         if(flat)values=[x?.flat];
       }else if(!confirmed||stale||reading&&reading.asOf!==day)values=values.map(()=>null);
       if(fill&&!early&&reading&&!own&&!values.some(finite)){
         const last=homeView.last(reading);
-        if(last){values=[last.n];stamp=last.date;stale=false;}
+        if(last&&!stale&&finite(last.n)&&last.date<day){historical=last;stamp=last.date;}
       }
+      // An older quote is available for inspection only. Never cross-fill an active score.
+      if(!s.replay&&!own&&x?.day&&x.day!==day&&(flat||['joint','dispersion','tightening','percentile'].includes(key))){
+        if(values.length===1&&finite(values[0])&&x.day<day&&!stale)historical={n:values[0],date:x.day};
+        stamp=x.day;values=values.map(()=>null);
+      }
+      if(early&&reading&&!own&&reading.asOf!==day)values=values.map(()=>null);
+      if(proof&&proof.eligible!==true&&!own&&!s.replay){
+        values=values.map(()=>null);
+        info=[proof.reason,info].filter(Boolean).join(' · ');
+        if(proof.state==='DISPUTED'||proof.state==='QUARANTINED')historical=null;
+      }
+      if(stale)historical=null;
+      if(historical||stale||key==='privateMoney')values=values.map(()=>null);
       const m=threshold82(spec,values),score=m?.score;
       const n=values[0];
       const fail=key==='trend'?n<0:key==='count'?n<26:n<=0;
       const color=!m?'transparent':core?fail?palette.governing_fail:palette.governing_pass:
         flat?fail?palette.governing_projection_fail:palette.governing_pass:
         score>=1?palette.context_breached:score>=.8?palette.context_approaching:palette.context_calm;
-      const status=!m?stale?'Stale — Halted':'No verified data':
+      const status=historical?'Earlier close':!m?stale?'Stale — Halted':'No verified data':
         core||flat||comparison?fail?'Fail':'Pass':rare?watch.state==='TRIGGERED'?'Triggered':'Near':
         state|| (score===1?'At line':score>1?'Beyond':score>=.8?'Near':'Calm');
-      const output=m?values.map((n,i)=>pretty(n,spec.leg1?[spec.leg1,spec.leg2][i]:spec,plain)).join(' / '):status;
+      const output=historical?pretty(historical.n,spec,plain):m?values.map((n,i)=>pretty(n,spec.leg1?[spec.leg1,spec.leg2][i]:spec,plain)).join(' / '):status;
       const title=spec.label.replace(/ \(Hidden Unless.*$/,'').replace('RV20','20 days');
-      const row={key,spec,group,core,comparison,flat,rare,reading,stamp,info,values,m,status,color,output,title,
+      const row={key,spec,historical,route,proof,provisional:early,group,core,comparison,flat,rare,reading,stamp,info,values,m,status,color,output,title,
         description:''};
       row.description=detail(row,plain);
       list.push(row);
@@ -137,11 +158,11 @@ const thresholdRadar=(()=>{
     const label=preview?({flat:'Flat to month-end',credit:'Credit health',trend:'Equity trend'}[key]||title.split(' (')[0]):title;
     return '<'+node+' '+href+' class="tr-line" data-key="'+key+'" data-score="'+(m?m.score:'')+'" title="'+esc(z.description)+'" aria-label="'+esc([label,output,status,value,stamp,z.description].filter(Boolean).join(' · '))+'">'+
       '<span class="tr-name">'+esc(label)+(stamp||value?'<small>'+esc([value,stamp].filter(Boolean).join(' · '))+'</small>':'')+'</span>'+
-      '<span class="tr-read">'+esc(output)+(m&&!preview?'<small>'+esc(status)+'</small>':'')+'</span>'+
+      '<span class="tr-read">'+esc(output)+((m||z.historical)&&!preview?'<small>'+esc(status)+'</small>':'')+'</span>'+
       '<span class="tr-track'+(!m?' tr-empty':'')+'">'+(m?'<i style="--end:'+percent(m.score)+';--ink:'+color+'"></i>'+
         (m.tick!=null?'<b class="tr-other" style="left:'+percent(m.tick)+'"></b>':''):'')+'</span></'+node+'>';
   }
-  const byDistance=(a,b)=>(a.m?.distance??2)-(b.m?.distance??2);
+  const byDistance=(a,b)=>(a.m?.distance??2)-(b.m?.distance??2)||(a.key<b.key?-1:a.key>b.key?1:0);
   const scale='<div class="tr-axis" aria-hidden="true"><span>Calm</span><span>Halfway</span><span>Threshold</span><span>Beyond</span></div>';
   const link=()=>'<a class="tr-link" href="#signals/thresholds"><span>'+ovIcon("threshold",19)+'Threshold Radar</span><span>View all 31 thresholds →</span></a>';
   // New Home draws the same rows in its own parts. See evidencePages.radar.
@@ -154,8 +175,8 @@ const thresholdRadar=(()=>{
     const context=all.filter(z=>z.group>0&&(showAll||headline.includes(z.key)||z.rare));
     let html='<section class="tr-board'+(preview?' tr-preview':'')+'" data-radar="'+(preview?'preview':'full')+'" aria-label="Threshold Radar">';
     if(preview)return html+'<h3>Threshold Radar</h3><p>Two model tests and nearby context lines</p>'+scale+
-       pinned.filter(z=>!z.comparison).map(z=>renderRow(z,true)).join('')+
-       '<h4>Nearest context · 0% weight</h4>'+context.filter(z=>z.m&&!z.rare).sort(byDistance).slice(0,3).map(z=>renderRow(z,true)).join('')+
+       pinned.filter(z=>z.core).map(z=>renderRow(z,true)).join('')+
+       '<h4>Nearest context · 0% weight</h4>'+evidencePages.previewGauges(context).map(z=>renderRow(z,true)).join('')+
        link()+'</section>';
     html+='<h2 tabindex="-1">Threshold Radar</h2><p>'+esc(b.s.day)+' · '+(b.s.replay?'Historical reconstruction':valid(b.s)?'Verified close':'Awaiting verification')+
       ' · Only trend and credit set the month-end target.</p>'+

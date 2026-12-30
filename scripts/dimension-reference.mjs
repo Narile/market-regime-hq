@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {strict as assert} from "node:assert";
 import {participation} from "./split-study/dimensions.mjs";
 import {columns} from "./split-study/metrics.mjs";
-import {dimensions7,scatter7,add7,rank7} from "../worker/independence.mjs";
+import {dimensions7,scatter7,add7,rank7,overlapWindow7} from "../worker/independence.mjs";
 const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?(s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2:null};
 const fields=columns.slice(0,7);
 export function reference86(tape,prices){
@@ -45,6 +45,8 @@ export function reference86(tape,prices){
   const valid=ranks.filter(Number.isFinite);
   const commonDates=new Set(paired),intersection=good.filter(r=>commonDates.has(r.day));
   return {through:end,from:tail[0].day,matched:good.length,rank:ranks.at(-1),
+    strongest:overlapWindow7(good.map(r=>fields.map(k=>r[k])),fields).largest,
+    archivedEight:history.at(-1),
     median:median(valid),atSix:valid.filter(v=>v>=6).length,windows:valid.length,
     paired:paired.length,pairedSeven:paired.length>=719?participation(intersection,fields):null,
     pairedEight:rank7(common).effective,medianEight:median(history),referenceEnd:all.at(-1),

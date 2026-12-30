@@ -101,6 +101,7 @@ export function setup() {
   db.exec(read("drizzle/0025_orthogonal_research.sql"));
   db.exec(read("drizzle/0029_context.sql"));
   db.exec(read("drizzle/0030_capital.sql"));
+  db.exec(read("drizzle/0031_advisory.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

@@ -33,6 +33,7 @@ function phase67(code, plain) {
 }
 function panelStatus67(r, plain) {
   if (!r) return badge("Unavailable", "inactive");
+  if (r.eligible===false && !r.halted) return badge("Earlier close", "amber");
   if (r.halted) return badge("STALE — HALTED", "amber");
   const code = r.live_quad ?? r.live_state;
   return badge(phase67(code, plain), phases67[code][1]);
@@ -40,7 +41,7 @@ function panelStatus67(r, plain) {
 function stamp67(r) {
   if (!r) return "Waiting for a complete close.";
   return (
-    (r.halted ? "Last reading · " : "") +
+    (r.halted||r.eligible===false ? "Last reading · " : "") +
     briefDate(r.as_of_live, false) +
     (r.halted
       ? " · " +
@@ -182,7 +183,7 @@ function researchDetail67(key, r, plain) {
 }
 function attachPanel67(button, key, plain, historical, fallback) {
   const r = contextReadings[key];
-  button.classList.toggle("held67", !!r?.halted);
+  button.classList.toggle("held67", !!r?.halted||r?.eligible===false);
   button.onclick = () =>
     openResearchSheet(
       readingNames67[key][+plain],
@@ -282,7 +283,7 @@ function contextCard67(key, plain) {
 function matrix67() {
   const { small, metal, coin } = contextReadings;
   const vote = (r, flag) =>
-    !r || r.halted ? "Excluded" : flag ? "Active" : "Clear";
+    !r || r.halted || r.eligible===false ? "Excluded" : flag ? "Active" : "Clear";
   return (
     "<h3>Read-only diagnostics · 0% weight</h3>" +
     row("Small-Cap Breadth (IWM/SPY < 0)", vote(small, !small?.metrics.broad_on)) +
