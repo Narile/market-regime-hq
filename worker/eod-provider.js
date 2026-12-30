@@ -40,6 +40,10 @@ async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat) {
         day: date,
         bar_at: stamp(at),
         observed_at: stamp(now),
+        // Research eligibility only. Never change a verification outcome.
+        ...(symbol==="SPY" ? {split_checked: r.events?.splits===undefined ||
+          (r.events.splits&&!Array.isArray(r.events.splits)&&typeof r.events.splits==="object" && Object.values(r.events.splits).every(event=>
+            Number.isSafeInteger(event?.date)&&event.date>0&&event.date<now&&iso(event.date)<priorDay))} : {}),
         close: Number.isFinite(raw) ? raw : null,
         adj: Number.isFinite(adj) ? adj : null,
         status:

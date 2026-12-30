@@ -114,10 +114,13 @@ async function staged(start = {}) {
 }
 import release from "../dist/server/index.js";
 // In-process, fake keys and a fresh in-memory database. No external network.
-const exercise=async disabled=>{
+const exercise=async (disabled,mode)=>{
  global.fetch=async()=>{throw Error("offline")};
  const {db,env,ctx,req,cache,load,pending}=await staged();
  cache(1);await load(first);Date.now=()=>first*1000;
+ if(mode==="disabled")env.HQ_CONTEXT_DISABLED='true';
+ if(mode==="study-off")env.HQ_SPLIT_DISABLED='true';
+ if(mode==="failure")db.exec("CREATE TRIGGER simulated_outage BEFORE INSERT ON hq_context_log BEGIN SELECT RAISE(ABORT,'outage'); END;");
  const name="eod_verification";env.HQ_SCHEDULE_IDS=JSON.stringify({[name]:"local-only"});
  if(disabled)env.HQ_SIX_DISABLED="true";
  const sig=createHmac("sha256","local-only").update(name+"|"+day).digest("hex");
@@ -133,7 +136,47 @@ const exercise=async disabled=>{
  assert.equal(data.v.flag,null);
  assert.equal(data.v.state,disabled?"DISABLED":"UNAVAILABLE");
  assert.equal((await release.fetch(req("/data/six-1/"+day+".json",{update:true}),env,ctx)).status,405);
+ if(mode){
+   const current=get('hq_context_log');
+   const writes=current.map(x=>x.study+'/'+x.event);
+   if(mode==='disabled'||mode==='failure')assert.equal(current.length,0);
+   else{
+     assert(writes.includes('hq-context-2/FREEZE'));
+     assert.equal(writes.includes('hq-split-1/FIT'),mode!=='study-off');
+     assert(!writes.includes('hq-split-1/ISSUE'));
+   }
+   const reads=[];
+   global.fetch=async url=>{reads.push(url);throw Error("offline")};
+   for(let i=0;i<2;i++){
+     const data=await (await release.fetch(req("/api/market-context"),env,ctx)).json();
+     assert.equal(data.day,day);
+     assert(!/sectorSwitch|hq-split-1|frequency|coefficients|training/.test(JSON.stringify(data)));
+     assert.equal(data.allocation_authority_pct,0);
+     assert.equal(data.escalation.state,'Unavailable');
+     if(mode==='on'||mode==='study-off')assert(data.as_of);
+   }
+   assert.equal(reads.length,0);assert.deepEqual(get('hq_context_log'),current);
+   const tables=['book45','receipts465','staged465','journal465','eod_checks','intelligence_daily','six_capture','six_event','notices43','dispatch43','intelligence_shadow_log'];
+   const out=Object.fromEntries(tables.map(table=>[table,get(table)]));
+   for(const path of ['/api/regime-snapshot','/api/intelligence-snapshot','/api/alerts']){
+     const r=await release.fetch(req(path),env,ctx);
+     assert.equal(r.status,200,path);
+     out[path]=await r.json();
+   }
+   db.close();
+   return out;
+ }
  return {ledger:get("book45"),receipt:get("receipts465"),locks:get("staged465"),verification:get("eod_checks")};
 };
 assert.deepEqual(await exercise(true),await exercise(false));
 console.log("PASS · Same ledger, locks, verification, timestamps and receipts with research disabled and with a total research outage");
+
+// Align the native constructor as well as Date.now (term receipt and delivery times).
+const RealDate=Date;
+global.Date=class FixtureClock extends RealDate { constructor(...args){super(...(args.length?args:[first*1000]));} };
+const reference=await exercise(false,'disabled');
+for(const mode of ['on','study-off','failure']){
+ const result=await exercise(false,mode);
+ for(const key in reference)assert.equal(JSON.stringify(result[key])===JSON.stringify(reference[key]),true,mode+' changed '+key);
+}
+console.log('PASS · signed receipt, two read-only reloads, four switch/fault states, 11 operational and study tables plus three public responses identical');

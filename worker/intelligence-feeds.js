@@ -84,7 +84,11 @@ async function intelligenceFeeds(
   const [iwm, spy, ief, secondary, csv, term, GLD, DBC] = await Promise.all([
     ...["IWM", "SPY", "IEF"].map((k) => optional(() => provider.yahoo(k, day))),
     optional(() => provider.check(env.TIINGO_API_KEY, day)),
-    optional(() => provider.real(day)),
+    optional(async () => {
+      const text=await provider.real(day);
+      if(typeof context81!=="undefined")context81.remember(env,day,text);
+      return text;
+    }),
     optional(async () => {
       try { return await provider.term(day); }
       finally { termReceived = new Date().toISOString(); }

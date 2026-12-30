@@ -1,0 +1,26 @@
+{
+  "through": "2026-12-29",
+  "source": "Sites 80 verified ledger and context, historical reconstruction only",
+  "captured": "2026-12-30T11:45:08.000Z",
+  "head": "545bea0cba3f0f0a8f56bc579a1efa07dbc7ab83eee7bb9e8a1747b9724ad8d1",
+  "prices": [
+    [
+      "2026-12-28",
+      "738.5800170898438"
+    ],
+    [
+      "2026-12-29",
+      "736.27001953125"
+    ]
+  ],
+  "joint": {
+    "vix": 15.510000228881836,
+    "move": 89.14569854736328,
+    "vix_p80": 19.920000076293945,
+    "move_p80": 105.86000061035156,
+    "state": "Clear",
+    "allocation_authority_pct": 0
+  },
+  "daily": 0.005299851822467164,
+  "gold": -13.201705207530596
+}

@@ -99,6 +99,7 @@ export function setup() {
   db.exec(read("drizzle/0023_correction_delivery.sql"));
   db.exec(read("drizzle/0024_correction_trace.sql"));
   db.exec(read("drizzle/0025_orthogonal_research.sql"));
+  db.exec(read("drizzle/0029_context.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

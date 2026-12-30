@@ -4,8 +4,10 @@ const src=file=>fs.readFileSync(file,"utf8");
 const tape=JSON.parse(src("seed/context610.json"));
 const dates=JSON.parse(src("seed/sessions.json")).map(x=>x[0]).filter(x=>x<=tape.day);
 const symbols="XLB XLE XLF XLI XLK XLP XLU XLV XLY".split(" ");
-const api=Function("positive","sectorSymbols",src("worker/context610.js")+src("worker/context610-feed.js")+
-  ";return {joint610,rates610,dispersionDay610,dispersion610,crossing610,verifiedDaily610}")(n=>Number.isFinite(n)&&n>0,symbols);
+import { rulesSource } from "../scripts/split-build.mjs";
+const contextRules=Function("return "+rulesSource())();
+const api=Function("contextRules","positive","sectorSymbols",src("worker/context610.js")+src("worker/context610-feed.js")+
+  ";return {joint610,rates610,dispersionDay610,dispersion610,crossing610,verifiedDaily610}")(contextRules,n=>Number.isFinite(n)&&n>0,symbols);
 const {joint610,rates610,dispersionDay610,dispersion610,crossing610,verifiedDaily610}=api;
 const vs=Array.from({length:756},(_,i)=>[i,90,15]);
 const vol=(m,v)=>joint610([...vs,[756,m,v]],756);
@@ -18,24 +20,30 @@ assert.equal(vol(91,16).state,"Unavailable");
 vs.unshift([-1,90,15]);
 assert.equal(vol(91,16).move_p80,90);
 const fred=Object.fromEntries(Object.entries(tape.fred).map(([k,v])=>[k,new Map(v)]));
-const rates=()=>rates610(dates,fred);
+const cutoff="2026-12-29T23:00:00.000Z";
+const rates=()=>rates610(dates,contextRules.rateTable(dates,Object.fromEntries(Object.entries(fred)
+  .map(([series,map])=>[series,Array.from(map,([day,n])=>({series,day,value:+n.toFixed(8),accepted:true,
+    vintage:"fixture",receivedAt:cutoff}))]))),cutoff);
+assert.equal(rates().curve.asOf,"2026-12-24");
+assert.deepEqual(rates().curve.days,["2026-12-18","2026-12-21","2026-12-22","2026-12-23","2026-12-24"]);
 assert.equal(rates().tightening.real_date,"2026-12-28");
 assert.equal(rates().tightening.real_base,"2026-09-28");
 assert.equal(rates().tightening.real_bps,-3);
 assert.equal(rates().tightening.breakeven_bps,-17);
-assert.equal(rates().curve_bps,89);
+assert.equal(rates().curve_bps,87.8);
 for (const key of ["DFII10","T10YIE","DGS10","DFF"]) fred[key].set(dates.at(-1),-900);
 assert.equal(rates().tightening.real_bps,-3);
-assert.equal(rates().curve_bps,89);
+assert.equal(rates().curve_bps,87.8);
 for(const [real,inf,expected] of [[.15,-.11,"Clear"],[.16,-.10,"Clear"],[.16,-.11,"Tightening"]]){
   for(const [k,x] of [["DFII10",real],["T10YIE",inf]])fred[k].set(dates.at(-2),fred[k].get(dates.at(-65))+x);
   assert.equal(rates().tightening.state,expected);
 }
 fred.DFII10.delete(dates.at(-2));
-assert.equal(rates().tightening.real_date,"2026-12-24");
+assert.equal(rates().tightening.state,"Unavailable");
+assert.equal(rates().tightening.real_date,undefined);
 fred.DFII10.delete(dates.at(-3));
 assert.equal(rates().tightening.state,"Unavailable");
-assert.equal(rates().curve_bps,89);
+assert.equal(rates().curve_bps,87.8);
 assert.equal(dispersionDay610(Array(8).fill([1,1])),null);
 assert.equal(dispersionDay610([...Array(8).fill([1,1]),[1,4]]),1);
 const quiet=dispersion610(Array(273).fill(0));
@@ -58,7 +66,8 @@ q.state="warning";
 assert.equal(verifiedDaily610(q,dates.at(-2)),null);
 const scan=(path,spread=0,disp=active)=>{
   const prices=Array(252).fill(99).concat(100,path);
-  return crossing610(prices.map((x,i)=>[i,0,x]),prices.length-1,disp,spread);
+  const calendar=dates.slice(-prices.length);
+  return crossing610(prices.map((x,i)=>[calendar[i],0,x]),calendar.at(-1),disp,{bps:spread},calendar);
 };
 assert.equal(scan([90]).state,"Active");
 assert.equal(scan([90.01]).state,"Idle");

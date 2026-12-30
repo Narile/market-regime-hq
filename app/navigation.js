@@ -788,7 +788,7 @@
       label("Market context", "0% weight") +
       '<a href="#signals/domains">Shared inputs</a></div>' +
       part(false) +
-      (archive ? "" : dailyContext.radar(s)) +
+      (archive ? "" : dailyContext.radar(s,clientView())) +
       "</div><div>" +
       (!archive && dailyContext.applicable(s) ? note(homeView.coverage(lastBoard) || "Daily studies · 0% weight") +
         dailyContext.tiles(s,"vol")+dailyContext.tiles(s,"rates") : "") +
@@ -1625,7 +1625,7 @@
       );
     }
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
-      try { return dailyContext.radar(s) + (home ? homeView.panel(b) : guide ? guideView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
+      try { return dailyContext.radar(s,clientView()) + (home ? homeView.panel(b) : guide ? guideView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
     }
     return today(s, f, rows);
   }
