@@ -123,12 +123,14 @@ function signalRows(s, v, item, prior, ctx) {
     triangle = shownTriangle();
   // The joint study waits for a matched pair. Individual tiles can use a
   // validated same-session distance without changing the quadrant or signals.
-  const dollar = timely(metal) ? metal.metrics.uup_dist_ma126_pct :
-    a.usd ?? (timely(growth) ? growth.metrics.uup_dist_ma126_pct : null);
-  const gold = timely(metal) ? metal.metrics.gld_dist_ma126_pct : a.gold;
-  // Never turn a 64-return correlation or a 126-session *return* into
-  // a price-to-average distance. Keep the prior distance explicitly dated.
-  if (!finiteReading(b.gold) && metal?.as_of_live === prevDay && !metal.halted && !metal.stale)
+  const paired = timely(metal) ? metal.metrics : null;
+  const dollar = paired?.uup_dist_ma126_pct ??
+    a.usd ?? (timely(growth) ? growth.metrics?.uup_dist_ma126_pct : null);
+  const gold = paired?.gld_dist_ma126_pct ?? a.gold;
+  // The first replay session has neither a predecessor nor a prior pair.
+  // A correlation or a period return cannot supply a price-to-average distance.
+  if (prevDay && metal && !finiteReading(b.gold) && metal.as_of_live === prevDay &&
+      !metal.halted && !metal.stale)
     b.gold = metal.metrics?.gld_dist_ma126_pct;
   const guarded = !!(s.blocked || ctx.halted || ctx.status?.held);
   const coinOK = eligibleCoin(coin, s.replay ? completedAt(s.day) : Date.now());
