@@ -106,7 +106,7 @@ const independenceView=(()=>{
       ui.fold({key:"same-dates",name:"Compare on the same dates",value:String(a.paired),basis:fmt(a.from)+" to "+fmt(a.through)},
         ui.points([["Same closes","Seven warnings scored "+pretty(a.pairedSeven)+" and eight readings scored "+pretty(a.pairedEight)+" on the "+a.paired+" shared dates. These are historical comparisons."],
           ["Seven warnings","Each date records whether trend, credit, breadth, volatility, rates, liquidity and hedging showed stress. At least 719 complete, undisputed dates are required. Each series must vary."],
-          ["Coverage",(756-a.matched)+" missing dates in the final window. "+a.atSix+" of "+a.windows+" eligible windows reached six. The stress sample starts 10% below the trailing 252-session high."],
+          ["Coverage","The final window excludes "+(756-a.matched)+" dates with incomplete records. "+a.atSix+" of "+a.windows+" eligible windows reached six. The stress sample starts 10% below the trailing 252-session high."],
           ["Eight readings","These are measured values. Gaps can stretch 63 matched closes beyond 63 sessions. The stress sample uses the running high since July 2007."] ])),
       ui.fold({key:"convergence-context",name:"How common is convergence?",value:Number.isFinite(position)?pct(position):"Unavailable",basis:"Retrospective percentile · eight readings"},
         ui.points([["Where this falls","Share of archived windows at or below the displayed reading. The "+a.distribution.length.toLocaleString("en-US")+" windows through "+fmt(a.referenceEnd)+" had a median of "+pretty(a.medianEight)+"."],
