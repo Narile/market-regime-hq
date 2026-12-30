@@ -50,7 +50,7 @@ async function run() {
   const history = await (await get("/api/decision-history")).json();
   const lab = html.replace(
     "boot();",
-    "window.__test={snapshotBrief,renderLiving,renderPilot,renderEod,scenarioResult,workbench,committeeText,get:()=>activeBrief, refresh, set:(v,b,q)=>{current=v;bundle=b;eod=q;renderEod();activeBrief=snapshotBrief(v,b,q,instant(b.serverTime));renderPilot(v)}};boot();",
+    "window.__test={snapshotBrief,renderLiving,renderPilot,renderEod,scenarioResult,workbench,committeeText,get:()=>activeBrief, refresh, set:(v,b,q)=>{current=v;bundle=b;eod=q;activeBrief=snapshotBrief(v,b,q,instant(b.serverTime));renderEod(activeBrief);renderPilot(v)}};boot();",
   );
   const errors = [];
   const receipts = () =>
