@@ -139,6 +139,7 @@ function showLiveLevels(item) {
 async function refreshIntelligence() {
   const id = ++intelRequest;
   const close = intelligenceClose(bundle) || closingSession();
+  if (typeof dailyContext !== "undefined") dailyContext.refresh(close,id);
   const before = dates[indexByDay.get(close) - 1];
   // Derive each requested session from the exchange calendar, never from
   // another HTTP result. A slow or missing sibling cannot suppress a column.

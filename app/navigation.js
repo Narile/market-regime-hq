@@ -519,7 +519,8 @@
     };
     const story=hold?"":'<div class="ca-verdicts">'+driver("trend")+driver("credit")+'</div>'+
       '<p class="ca-story">'+esc(crossingStory(t))+'</p>';
-    const coverage=t.partial?"Partial coverage. Missing inputs can understate risk.":x.attention?"No reported coverage gaps.":"Coverage unknown.";
+    const named=lastBoard && dailyContext.applicable(lastBoard.s) && homeView.coverage(lastBoard);
+    const coverage=named || (t.partial?"Partial coverage. Missing inputs can understate risk.":x.attention?"No reported coverage gaps.":"Coverage unknown.");
     const warning=t.critical && risks.find(r=>r.tone==="danger" && r.text);
     const attention='<a id="brief-alert" class="ca-attention" data-critical="'+t.critical+'" aria-describedby="ca-coverage" href="#signals/attention">'+
       '<span><b>Market attention · '+esc(x.attention||"Unavailable")+'</b>'+(warning?'<small>'+esc(warning.text)+'</small>':'')+'<small>'+
@@ -785,7 +786,10 @@
       label("Market context", "0% weight") +
       '<a href="#signals/domains">Shared inputs</a></div>' +
       part(false) +
+      (archive ? "" : dailyContext.radar(s)) +
       "</div><div>" +
+      (!archive && dailyContext.applicable(s) ? note(homeView.coverage(lastBoard) || "Daily studies · 0% weight") +
+        dailyContext.tiles(s,"vol")+dailyContext.tiles(s,"rates") : "") +
       (clientView()
         ? ""
         : link(
@@ -943,6 +947,7 @@
       (awaiting ? note(dateLabel(s.day) + " awaiting close · Prior column " +
         dateLabel(dates[indexByDay.get(s.day)-1]) + " close") : "") +
       table(list, s) +
+      (archive ? "" : dailyContext.tiles(s,id)) +
       (id === "rates" &&
       lastBoard.item?.macro?.tile10?.halted &&
       list.some((r) => r.key === "premium" && r.current == null)
@@ -1613,7 +1618,7 @@
       );
     }
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
-      try { return home ? homeView.panel(b) : todayPanel(b); } catch { /* Preserve the native overview. */ }
+      try { return dailyContext.radar(s) + (home ? homeView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
     }
     return today(s, f, rows);
   }

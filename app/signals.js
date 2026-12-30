@@ -126,7 +126,8 @@ function signalRows(s, v, item, prior, ctx) {
   const paired = timely(metal) ? metal.metrics : null;
   const dollar = paired?.uup_dist_ma126_pct ??
     a.usd ?? (timely(growth) ? growth.metrics?.uup_dist_ma126_pct : null);
-  const gold = paired?.gld_dist_ma126_pct ?? a.gold;
+  const gold = paired?.gld_dist_ma126_pct ?? a.gold ??
+    (!s.replay && typeof dailyContext !== "undefined" ? dailyContext.read(s)?.gold_pct : null);
   // The first replay session has neither a predecessor nor a prior pair.
   // A correlation or a period return cannot supply a price-to-average distance.
   if (prevDay && metal && !finiteReading(b.gold) && metal.as_of_live === prevDay &&
@@ -590,7 +591,9 @@ function signalRows(s, v, item, prior, ctx) {
     1,
     "Watch >10 · alert >25",
     (x) => x > 10,
-    (close?.macro?.tile10?.state || "Unconfirmed") + " · 126 sessions",
+    (close?.macro?.tile10?.halted && finiteReading(a.real) && !finiteReading(a.premium)
+      ? "Real yield current · Term premium unavailable"
+      : close?.macro?.tile10?.state || "Unconfirmed") + " · 126 sessions",
   );
   add(
     "premium",

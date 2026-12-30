@@ -163,6 +163,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     try{return send(await researchSix.read(env,supplement[1],now));}
     catch{return send({error:"Research unavailable",allocation_authority_pct:0},503);}
   }
+  if(p==="/api/market-context"){
+    if(!get)return send({error:"Read only.",allocation_authority_pct:0},405);
+    try{return send(await marketContext610(env,now));}
+    catch{return send({error:"Daily studies unavailable",allocation_authority_pct:0},503);}
+  }
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
     try{return await intelligenceRead(db,url.searchParams.get("date"));}

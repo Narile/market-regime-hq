@@ -117,7 +117,9 @@ const homeView = (() => {
     if (b && !b.s.blocked && (growthPending || curvePending || slopePending ||
         trianglePending || !Object.hasOwn(contextReadings, "metal") || (!b.item && !intelFailed)))
       return "Checking factors…";
+    if (dailyContext.checking(b.s)) return "Checking factors…";
     const missing = factorRows(b).filter((r) => !Number.isFinite(r.current)).map((r) => factors[r.key][1]);
+    missing.push(...dailyContext.missing(b.s));
     return missing.length ? missing.length + " missing · " + missing.join(", ") : "";
   }
   function reading(r, n = r.current) {
@@ -152,6 +154,7 @@ const homeView = (() => {
       '<div class="hm-sets" role="group" aria-label="Factor sets">' + all.list.map((x) =>
         '<button type="button" data-hm="set" data-key="' + esc(x.id) + '" aria-pressed="' + (x === set) + '">' + esc(x.name) + "</button>").join("") + "</div>" +
       (mine.length ? mine.map(factorRow).join("") : '<p class="hm-soft">This set is empty. Edit it to add factors.</p>') +
+      (set.id==="rates" || set.id==="volatility" ? dailyContext.tiles(b.s,set.id==="rates"?"rates":"vol") : "") +
       '<div class="hm-setbar"><button type="button" class="hm-link" id="homeEditSet" data-hm="edit-set">Edit ' + esc(set.name) + '</button><button type="button" class="hm-link" id="homeNewSet" data-hm="new-set">New set</button></div></section>';
   }
 
@@ -300,11 +303,13 @@ const homeView = (() => {
     }).join("") + "</section>" : "";
     return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
       (missing ? '<p class="hm-coverage">' + esc(missing) + "</p>" : "") +
+      dailyContext.radar(b.s) +
       '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p><div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rows = list.filter((r) => factors[r.key][0] === group);
-        return rows.length ? '<section class="hm-group"><h3>' + group + "</h3>" + rows.map((r) => '<div class="hm-star">' + factorRow(r) + '<button type="button" data-hm="star" data-key="' + r.key +
-          '" aria-pressed="' + mine.includes(r.key) + '" aria-label="' + esc(factors[r.key][1]) + ' in Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>').join("") + "</section>" : "";
+        const domain=group==="Volatility"?"vol":group==="Bonds"?"rates":"";
+        return rows.length ? '<section class="hm-group"><h3>' + (group==="Bonds"?"Rates":group) + "</h3>" + rows.map((r) => '<div class="hm-star">' + factorRow(r) + '<button type="button" data-hm="star" data-key="' + r.key +
+          '" aria-pressed="' + mine.includes(r.key) + '" aria-label="' + esc(factors[r.key][1]) + ' in Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>').join("") + dailyContext.tiles(b.s,domain) + "</section>" : "";
       }).join("") + '</div><nav class="hm-more" aria-label="More evidence"><a class="hm-link" href="#signals/board">All 25 readings</a><a class="hm-link" href="#signals/compare">Compare closes</a><a class="hm-link" href="#signals/attention">Market attention</a><a class="hm-link" href="#signals/domains">Shared inputs</a></nav></div>';
   }
 

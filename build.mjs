@@ -169,7 +169,7 @@ const worker = [
   "vintage",
   "decision-reference",
   "intelligence",
-  "observational-rules","context67",
+  "observational-rules","context67","context610","context610-feed",
   "macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
@@ -284,7 +284,7 @@ const pageScript =
   read("app/quick-view.js") +
   "\n" +
   "const historicalPanels=false;\n" + read("app/panel-parts.js") + "\n" + read("app/live-observations.js") + "\n" +
-  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/continuity.js")+"\n"+read("app/today.js") + "\n" + read("app/intelligence-live.js") + "\n" +
+  read("worker/observational-rules.js")+"\n"+read("app/context67.js")+"\n"+read("app/live67.js")+"\n"+read("app/macro.js") + "\n" + read("app/intelligence.js") + "\n" + read("app/continuity.js")+"\n"+read("app/today.js") + "\n" + read("app/context610.js") + "\n" + read("app/intelligence-live.js") + "\n" +
   read("app/personas.js") +
   "\n" +
   read("app/overview.js") + "\n" + read("app/six.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js") +
@@ -669,6 +669,7 @@ const code =
   ",triangleSeed=" + read("seed/triangle.json") +
   ",growthSeed=" + read("seed/growth-dollar.json") +
   ",contextSeed="+JSON.stringify(contextSeed)+
+  ",contextTape="+read("seed/context610.json").trim()+
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +

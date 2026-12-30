@@ -118,3 +118,23 @@
   .hm-groups { columns: 2; column-gap: 52px; } .hm-group { margin: 0; padding-top: 26px; }
   .hm-try, .hm-days { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 52px; align-items: center; } .hm-days { align-items: start; } .hm-presets { flex-wrap: wrap; }
 }
+
+/* Dated, read-only Factor studies shared by both navigation modes. */
+#reader .context-tile {
+  font-variant-numeric: tabular-nums;
+  min-width: 0; margin: 10px 0; border: 1px solid var(--border-subtle);
+  border-radius: 14px; background: var(--bg-card); color: var(--text-primary);
+  line-height: 1.42; overflow-wrap: anywhere; font-size: .91rem;
+}
+#reader .context-tile summary {cursor: pointer; padding: 13px 15px; list-style: none;}
+#reader .context-tile summary::-webkit-details-marker {display:none}
+#reader .context-tile summary:focus-visible {outline: 2px solid currentColor; border-radius: 14px}
+#reader .context-tile summary span {display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 12px; justify-content:space-between; margin-bottom:6px}
+#reader .context-tile strong {font-size: 1rem; font-weight: 650}
+#reader .context-tile b {background:color-mix(in srgb, currentColor 9%,transparent); border-radius:20px; padding:3px 9px; font-size:.85rem}
+#reader .context-tile b[data-active=true] {color:var(--accent-amber)}
+#reader .context-tile small, #reader .context-tile p {display:block; color:var(--text-muted); font-size:.85rem}
+#reader .context-tile small::after {content:"＋"; float:right}
+#reader .context-tile[open] small::after {content:"−"}
+#reader .context-tile p {padding:0 15px 14px; margin:0}
+#reader .context-crossing {border-color:var(--accent-amber)}

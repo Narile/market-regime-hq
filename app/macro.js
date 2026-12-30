@@ -83,6 +83,11 @@ function premiumPrint(m) {
     "</span>"
   );
 }
+function macroStatus(m, i) {
+  if (!i && m.tile10.halted && m.sources.DFII10.usable && !m.sources.THREEFYTP10.usable)
+    return "Real yield current · Premium unavailable";
+  return (i ? m.tile11 : m.tile10).state;
+}
 function macroCard(m, i, plain) {
   const t = i ? m.tile11 : m.tile10;
   const color = t.halted
@@ -123,7 +128,7 @@ function macroCard(m, i, plain) {
     '<span class="macro-top"><strong>' +
     macroTitles[i] +
     "</strong>" +
-    badge(t.state, color) +
+    badge(macroStatus(m,i), color) +
     "</span>" +
     '<span class="macro-values"><span>126d</span>' +
     metrics +
@@ -200,7 +205,7 @@ function macroDetail(m, i, plain) {
     .join("");
   return (
     '<div class="intel-evidence macro-detail"><section><h3>' +
-    esc(t.state) +
+    esc(macroStatus(m,i)) +
     " · 0% allocation weight</h3>" +
     (i ? "" : macroChip(m)) +
     "<p>" +
