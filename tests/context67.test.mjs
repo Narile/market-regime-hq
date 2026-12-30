@@ -72,7 +72,16 @@ test("Zero is broad, flat averages are down, only Q3 activates stress", () => {
     );
     assert.equal(a.live_quad, "Q" + i);
     assert.equal(a.stress_active, i === 3);
-    assert.equal(a.halted, false);
+    // The quadrant belongs to the dated observation. Age controls current use.
+    assert.equal(a.halted, true);
+    assert.equal(a.eligible,false);
+    for(const lag of [0,1,2,3]){
+      const z=api.metalPanel("2026-12-24",a.metrics,g,null,lag);
+      assert.equal(z.live_quad,"Q"+i);
+      assert.equal(z.eligible,lag===0);
+      assert.equal(z.halted,lag>=2);
+      assert.equal(z.state,["ELIGIBLE","HISTORY_ONLY","STALE_HALTED","STALE_HALTED"][lag]);
+    }
     assert.equal(
       api.metalPanel("2026-12-24", a.metrics, g, null, 3).halted,
       true,
