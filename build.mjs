@@ -55,6 +55,7 @@ const releaseLine = [
   "changes_the_share: no",
   "233/233 parity verified",
 ].join(" | ");
+import {reference86} from "./scripts/dimension-reference.mjs";
 import {panel7,observe7} from "./worker/independence.mjs";
 const architecture=json("seed/architecture.json");
 const radarSource=(()=>{
@@ -311,7 +312,7 @@ const pageScript =
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
   radarSource + read("app/parts.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
-  "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
+  "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +

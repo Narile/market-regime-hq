@@ -42,11 +42,11 @@ export function rank7({n,skipped,sum}) {
   return {n,skipped,effective:k*k/norm,entropy:Math.exp(-eigen.reduce((v,p)=>p?v+p*Math.log(p):v,0))};
 }
 export function panel7(){
-  return {all:scatter7(),calm:scatter7(),stress:scatter7(),high:0,last:null,tail:[],gaps:0};
+  return {all:scatter7(),calm:scatter7(),stress:scatter7(),high:0,last:null,tail:[],tailDates:[],gaps:0};
 }
 export function observe7(p,day,spy,inputs,prior){
   if(p.last && day<=p.last)throw Error("Duplicate session");
-  if(p.last && prior!==p.last){p.tail=[];p.gaps++;}
+  if(p.last && prior!==p.last){p.tail=[];p.tailDates=[];p.gaps++;}
   const x=dimensions7.map(k=>inputs?.[k]);
   const ok=Number.isFinite(spy)&&spy>0;
   if(ok)p.high=Math.max(p.high,spy);
@@ -54,8 +54,8 @@ export function observe7(p,day,spy,inputs,prior){
   if(ok)add7(spy<=p.high*.90?p.stress:p.calm,x);
   p.last=day;
   p.current=ok&&x.every(Number.isFinite);
-  if(p.current)p.tail.push(x);
-  if(p.tail.length>63)p.tail.shift();
+  if(p.current){p.tail.push(x);p.tailDates.push(day);}
+  if(p.tail.length>63){p.tail.shift();p.tailDates.shift();}
 }
 export function metrics7(p){
   const recent=scatter7();
@@ -68,7 +68,8 @@ export function metrics7(p){
 // replay, reconstructed dates, or late historical inserts count toward the gate.
 export function prospective7(calendar,rows,now,gate){
   const start=gate.start_year+"-01-01",end=(gate.start_year+gate.min_horizon_years)+"-01-01";
-  const map=new Map(rows.map(x=>[x.day,x]));
+  const map=new Map();
+  for(const r of rows)map.set(r.day,map.has(r.day)?null:r);
   let first=null,last=null,accepted=0,gaps=0,high=0,armed=false,bears=0,completed=false;
   for(let i=0;i<calendar.length-1;i++){
     const [day,,close]=calendar[i], deadline=calendar[i+1][1];

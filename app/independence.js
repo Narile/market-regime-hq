@@ -3,12 +3,12 @@ const independenceView=(()=>{
   const ui=hqParts, b=benchmark7;
   const scenarios=[
     ["One equity shock","At least two of trend, credit, stock volatility and realized volatility show stress. Count the group once.","Fewer than two remain under stress."],
-    ["Breadth fades first","Both tests pass, but small companies lag or at most one sector is above trend.","Small companies catch up and more sectors participate, or either test fails."],
-    ["Credit weakens first","Credit fails or business loan growth rolls over while the stock trend still holds. Check funding first.","Trend breaks, or credit passes and loan growth recovers."],
+    ["Weak participation","Both tests pass, but small companies lag or at most one sector is above trend.","Small companies catch up and more sectors participate, or either test fails."],
+    ["Funding pressure","Credit fails or business loan growth rolls over while the stock trend still holds. Check funding first.","Trend breaks, or credit passes and loan growth recovers."],
     ["Bonds stop cushioning","Volatility is high in both markets and stock and bond correlation reaches +0.15.","Joint stress clears or correlation falls below +0.15."],
     ["Washout without stability","At most one sector is above trend, stocks are below trend and near-term volatility is at least as high as three-month volatility. A bounce can fail.","The curve returns below one, breadth improves or the trend recovers."],
-    ["Breadth recovers first","More sectors clear their averages than yesterday while credit still fails. Credit has yet to confirm the rally.","Breadth stops improving or credit passes."],
-    ["Signals converge","Effective dimensions fall to 3.65 or fewer. Separate markets may reflect one shock.","The reading moves above 3.65 on matched observations."],
+    ["Breadth improves","More sectors clear their averages than yesterday while credit still fails. Credit has yet to confirm the rally.","Breadth stops improving or credit passes."],
+    ["Signals converge","At most 3.65 effective dimensions. Separate markets may reflect one shock.","The reading moves above 3.65 on matched observations."],
     ["Incomplete evidence","A missing input or a failed comparison prevents a complete assessment. Available observations remain dated evidence only.","All required sources pass their checks for the same close."],
   ];
   const pretty=n=>Number.isFinite(n)?n.toFixed(2):"Unavailable";
@@ -88,11 +88,33 @@ const independenceView=(()=>{
       const sample=j===7?"No return estimate for missing evidence.":j===2?"Credit-only replay. A full lending history is unavailable.":n+" separated episodes. "+(n<15?"Too few for a conditional return estimate.":"Event windows can overlap. No independent validation yet.");
       return ui.fold({key:"case-"+j,name,value:two(hit,"Present","Absent"),tone:hit?"watch":"",basis:j===7&&x?.matrix.missing.length?x.matrix.missing.map(k=>ui.words(researchLabel(k))).join(", "):""},
         ui.points([["What it means",why],["What ends it",stop],["Evidence",sample]]));
-    }),ui.soft("Incomplete data takes priority. Credit weakening before trend is the first market pattern to investigate. An unavailable input cannot count as agreement."));
+    }),ui.soft("Incomplete data takes priority. Check for funding pressure while trend holds. Current conditions alone cannot show which changed first. An unavailable input cannot count as agreement."));
+  }
+  function comparison(x){
+    const a=b.reference,m=x?.metrics,fmt=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
+    const current=m?.window?.effective;
+    const position=Number.isFinite(current)&&m.through>=a.referenceEnd?
+      a.distribution.filter(v=>v<=Math.round(current*1e5)).length/a.distribution.length:null;
+    const study=b.table.find(z=>z.name==="scenario6").actual;
+    return ui.section("Two ways to measure overlap",
+      ui.columns(
+        ui.row({name:"Seven warnings",value:pretty(a.rank),basis:"Archive · "+fmt(a.through),
+          note:a.matched+" of 756 closes · "+pretty(a.median)+" median"}),
+        ui.row({name:"Eight market readings",value:pretty(current),basis:m?"Through "+fmt(m.through):"No matching verified close",
+          note:Number.isFinite(current)?"63 matched closes"+(m.windowFrom?" from "+fmt(m.windowFrom):""):"A complete window is required."})),
+      ui.soft("The goal of six applies only to the seven warnings. Neither measure changes the target."),
+      ui.fold({key:"same-dates",name:"Compare on the same dates",value:String(a.paired),basis:fmt(a.from)+" to "+fmt(a.through)},
+        ui.points([["Same closes","Seven warnings scored "+pretty(a.pairedSeven)+" and eight readings scored "+pretty(a.pairedEight)+" on the "+a.paired+" shared dates. These are historical comparisons."],
+          ["Seven warnings","Each date records whether trend, credit, breadth, volatility, rates, liquidity and hedging showed stress. At least 719 complete, undisputed dates are required. Each series must vary."],
+          ["Coverage",(756-a.matched)+" missing dates in the final window. "+a.atSix+" of "+a.windows+" eligible windows reached six. The stress sample starts 10% below the trailing 252-session high."],
+          ["Eight readings","These are measured values. Gaps can stretch 63 matched closes beyond 63 sessions. The stress sample uses the running high since July 2007."] ])),
+      ui.fold({key:"convergence-context",name:"How common is convergence?",value:Number.isFinite(position)?pct(position):"Unavailable",basis:"Retrospective percentile · eight readings"},
+        ui.points([["Where this falls","Share of archived windows at or below the displayed reading. The "+a.distribution.length.toLocaleString("en-US")+" windows through "+fmt(a.referenceEnd)+" had a median of "+pretty(a.medianEight)+"."],
+          ["Historical reference","At or below 3.65 on "+(study.tp+study.fp).toLocaleString("en-US")+" of "+study.total.toLocaleString("en-US")+" benchmark dates, in "+study.episodes+" separated runs. This common pattern describes overlap. It cannot establish an early warning."] ])));
   }
   function ranks(x){
     const m=x?.metrics;
-    return ui.section("How many different signals?",ui.soft("Effective dimensions measure how much readings move together. Six is the research goal. It is never a vote count."),
+    return ui.section("Eight readings in detail",ui.soft("Higher values mean less overlap. Entropy rank is a separate measure of how widely variation is spread."),
       [["window","Latest 63 matched closes"],["full","Full history"],["calm","Less than 10% below peak"],["drawdown","At least 10% below peak"]].map(([key,name])=>
         ui.row({name,value:pretty(m?.[key]?.effective),basis:"Entropy rank · "+pretty(m?.[key]?.entropy),note:m?m[key].n.toLocaleString("en-US")+" closes":""})),
       ui.fold({name:"How to read the numbers",key:"method",value:" "},ui.points([
@@ -121,7 +143,7 @@ const independenceView=(()=>{
   function page(s){
     const x=recent(s),j=x?.journal;
     return ui.page({view:"independence",title:"Independence",intro:"Which warnings describe the same shock, and which add information?"},
-      primary(x),x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
+      primary(x),comparison(x),x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
       ui.section("Stress and recovery",ui.fold({name:"Stress tests",key:"stress-comparisons",basis:"Compare each warning on the same dates",value:" "},benchmark()),
         ui.fold({name:"Recovery checks",key:"recovery",value:" "},ui.soft("From a drawdown of at least 10%, how often was the index higher 21 sessions later? Each check uses only what was known at the close, without a future low."),
           b.recovery.map((r,i)=>ui.row({name:["Sector participation rises","Trend returns","Credit returns"][i],value:r.n<15?"Limited sample":r.higher+" of "+r.n,basis:r.n+" observations"})),

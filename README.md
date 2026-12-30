@@ -1,4 +1,6 @@
-# Market Regime HQ · UI v6.8.4
+# Market Regime HQ · UI v7.0.2
+
+[Dated readings and release history](docs/R86-followup.md)
 
 [Live dashboard](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/) · [Executive mandate and rollback procedure](EXECUTIVE-MANDATE.md) · [v6 engineering notes](SHADOW-PILOT.md)
 

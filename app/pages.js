@@ -89,7 +89,7 @@ const evidencePages = (() => {
         use.map((r) => ui.row({ name: nameOf(r), value: best(r), note: since(r), basis: title(f.domains.find((d) => d.id === r.domain)), to: "signals/reading/" + r.key }))))
         : ui.soft("No source here feeds a second reading.")),
       ui.section(focus ? "How it overlaps" : "How the groups overlap", ui.points((focus ? [focus] : f.domains).filter((d) => d.overlap).map((d) => [title(d), ui.words(d.overlap)]))),
-      ui.more(focus ? ui.link("All shared inputs", "signals/domains") : "", ui.link(focus ? title(focus) : "All readings", focus ? "signals/group/" + id : "signals/board")));
+      ui.more(!s.replay && !sim ? ui.link("Independence", "research/independence") : "", focus ? ui.link("All shared inputs", "signals/domains") : "", ui.link(focus ? title(focus) : "All readings", focus ? "signals/group/" + id : "signals/board")));
   }
 
   const levels = ["Routine", "Monitor", "Elevated", "Critical"];

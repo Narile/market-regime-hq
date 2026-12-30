@@ -17,6 +17,8 @@ async function independence7(env,day,now,summary){
     }
   }
   const metrics=metrics7(p),rules=independenceSeed.rules,missing=[...summary.missing_inputs,...summary.stale_sources.map(x=>x.id)];
+  metrics.windowFrom=p.tailDates[0]??null;
+  metrics.windowTo=p.tailDates.at(-1)??null;
   const context=await context81.read(env,day,now,true).catch(()=>null);
   const verified=context?.day===day&&context.changes_the_share===false&&context.allocation_authority_pct===0&&!!context.as_of;
   const j=verified&&context.joint?.allocation_authority_pct===0?context.joint.state:null;
