@@ -917,7 +917,8 @@ function showObservation(key, dialog) {
         (r.observationDate || "—") +
         " · Available " +
         (r.availableAt || "time unrecorded");
-  heading.innerHTML =
+  const home = typeof homeChosen === "function" && homeChosen();
+  heading.innerHTML = home ? evidencePages.reading(r) :
     "<strong>" +
     esc(r.name + " · " + boardValue(r, r.current)) +
     "</strong><p>" +

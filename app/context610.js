@@ -1,20 +1,27 @@
 // An isolated daily supplement. No archive, simulation, model, score or
 // attention votes. Never carry a previous day's values into a new close.
 const dailyContext = (() => {
+  // key, group, name, active state, basis, fields, short reading, facts, meaning.
+  // One name and one wording for every page that shows a study.
+  const sign = (n, d = 0) => (n < 0 ? "−" : n > 0 ? "+" : "") + Math.abs(n).toFixed(d);
+  const pct = (n) => (100 * n).toFixed(2) + "%";
   const cards = [
-    ["joint", "vol", "Joint Stock & Bond Volatility", "Stress",
+    ["joint", "vol", "Stock and bond volatility", "Stress", "VIX and MOVE both high",
       ["vix","move","vix_p80","move_p80"],
-      x => "VIX " + x.vix.toFixed(2) + " vs " + x.vix_p80.toFixed(2) + " · MOVE " + x.move.toFixed(2) + " vs " + x.move_p80.toFixed(2),
-      () => "This shares the same two inputs as Volatility Stress. It adds no independent confirmation. That check compares moving averages and holds a signal. This daily check requires both indices above their own 80th percentile on the same close. Each comparison uses the previous 756 observations and excludes today."],
-    ["dispersion", "vol", "9-Sector Dispersion", "High Dispersion",
+      x => "VIX " + x.vix.toFixed(1) + ", MOVE " + x.move.toFixed(1),
+      x => [["VIX", x.vix.toFixed(2)], ["VIX counts as high above", x.vix_p80.toFixed(2)], ["MOVE", x.move.toFixed(2)], ["MOVE counts as high above", x.move_p80.toFixed(2)]],
+      "Shows whether fear is high in stocks and bonds on the same day. Each index counts as high above the 80th percentile of its previous 756 closes, about three years. Both must be high. It uses the same two inputs as Stock volatility and Bond volatility, so it is not separate evidence."],
+    ["dispersion", "vol", "Sector dispersion", "High Dispersion", "Gap between sectors",
       ["disp21","disp_p90"],
-      x => "21-day mean " + (100*x.disp21).toFixed(3) + "% · 90th percentile " + (100*x.disp_p90).toFixed(3) + "%",
-      () => "The daily spread is the sample standard deviation of nine sector ETF adjusted returns. High dispersion means its 21-session average exceeds the 90th percentile of the prior 252 averages."],
-    ["tightening", "rates", "Real Yield vs. Breakeven Tightening", "Tightening",
+      x => pct(x.disp21) + ", limit " + pct(x.disp_p90),
+      x => [["21-session average", pct(x.disp21)], ["Counts as high above", pct(x.disp_p90)]],
+      "Shows how far apart the nine sectors are moving each day. It counts as high when the 21-session average is above the 90th percentile of the 252 averages before it."],
+    ["tightening", "rates", "Real yield tightening", "Tightening", "Real yields, then inflation",
       ["real_bps","breakeven_bps"],
-      x => "63 sessions · Real " + signed(x.real_bps,0) + " bps · Breakeven " + signed(x.breakeven_bps,0) + " bps",
-      x => "Both changes must clear their thresholds. Real yields must rise more than 15 bps and breakevens must fall more than 10 bps. FRED prints enter one exchange session later." +
-        (x?.real_date ? " Both series compare " + x.real_base + " with " + x.real_date + "." : "")],
+      x => sign(x.real_bps) + ", " + sign(x.breakeven_bps) + " bps",
+      x => [["Real yields, 63 sessions", sign(x.real_bps) + " bps"], ["Counts above", "+15 bps"], ["Expected inflation, 63 sessions", sign(x.breakeven_bps) + " bps"], ["Counts below", "−10 bps"],
+        ...(x.real_date && x.real_base ? [["Both compare", briefDate(x.real_base) + " and " + briefDate(x.real_date)]] : [])],
+      "Shows whether yields after inflation are rising while expected inflation falls. Both changes must be large enough. The data arrives one session late."],
   ];
   let report = null, pending = null;
   const applicable = s => !!s && !s.replay && !sim && s.day > spec.baseline_snapshot_date;
@@ -29,7 +36,7 @@ const dailyContext = (() => {
       const x=res.ok && await res.json();
       if(x?.day===day && x.allocation_authority_pct===0 && x.changes_the_share===false) {
         next={day,gold_pct:Number.isFinite(x.gold_pct)?x.gold_pct:null};
-        for(const [key,,,active,fields] of cards) {
+        for(const [key,,,active,,fields] of cards) {
           const r=x[key];
           if(r?.allocation_authority_pct!==0)continue;
           if(r.state==="Unavailable" || (["Clear",active].includes(r.state) && fields.every(k=>Number.isFinite(r[k]))))
@@ -68,19 +75,29 @@ const dailyContext = (() => {
   }
   const missing=s=>applicable(s) && pending!==s.day ?
     cards.filter(([k])=>!read(s)?.[k] || read(s)[k].state==="Unavailable").map(c=>c[2]) : [];
+  // The one description of a study. Null means it does not apply to this close.
+  function study(s, key) {
+    const card = cards.find(([k]) => k === key);
+    if (!card || !applicable(s)) return null;
+    const [, group, name, active, basis,, brief, facts, meaning] = card;
+    const r = read(s)?.[key], known = r?.state === "Clear" || r?.state === active, waiting = pending === s.day;
+    return { key, group, name, basis, meaning, known, active: known && r.state === active,
+      state: known ? (r.state === "High Dispersion" ? "High" : r.state) : waiting ? "Checking…" : "No data",
+      brief: known ? brief(r) : waiting ? "" : r?.reason || "Needs a verified close",
+      facts: known ? facts(r) : [] };
+  }
   function tiles(s,group) {
     if(!applicable(s))return "";
-    return cards.filter(([,g])=>g===group).map(([key,,title,active,,values,detail])=>{
-      const r=read(s)?.[key], state=r?.state || (pending===s.day?"Checking…":"Unavailable");
-      const body=state==="Clear" || state===active ? values(r) :
-        r?.reason || (pending===s.day?"Checking dated inputs":"Requires a verified close and complete inputs");
-      return '<details class="context-tile" data-study="'+key+'"><summary><span><strong>'+title+
-        '</strong><b data-active="'+(state===active)+'">'+esc(state)+'</b></span><span>'+esc(body)+
-        '</span><small>0% weight · Context only</small></summary><p>'+esc(detail(r))+'</p></details>';
+    return cards.filter(([,g])=>g===group).map(([key])=>{
+      const x=study(s,key);
+      return '<details class="context-tile" data-study="'+key+'"><summary><strong>'+x.name+'</strong><b data-active="'+x.active+'">'+esc(x.state)+
+        '</b><small>'+x.basis+'</small><small>'+esc(x.brief)+'</small></summary><p>'+x.meaning+'</p>'+
+        (x.facts.length?'<dl>'+x.facts.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl>':"")+
+        '<p>It has no say in the target.</p></details>';
     }).join("");
   }
   function radar(s,plain=clientView()){
     return thresholdRadar.watch(s,plain);
   }
-  return {refresh,read,missing,tiles,radar,applicable,checking:s=>pending===s?.day};
+  return {refresh,read,missing,study,tiles,radar,applicable,checking:s=>pending===s?.day};
 })();

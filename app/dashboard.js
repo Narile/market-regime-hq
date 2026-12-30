@@ -257,6 +257,7 @@ function context() {
     esc(v.decision.next_decision_date_et);
   prependContext(v);
   if(v.status?.held)$("dialogContext").textContent=v.status.message;
+  if (typeof homeChosen === "function" && homeChosen()) hqParts.tidy($("sheet"));
 }
 // Cards format the current view only. A tap opens the same values and their provenance.
 function t11Card(s, r) {

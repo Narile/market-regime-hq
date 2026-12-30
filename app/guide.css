@@ -11,8 +11,6 @@
   .gd button, .gd-sheet button, .gd-pad button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; min-height: 0; border-radius: 0; box-shadow: none; text-align: start; cursor: pointer; letter-spacing: inherit; }
   .gd a { color: inherit; text-decoration: none; }
   .gd :focus-visible, .gd-sheet :focus-visible, .gd-pad :focus-visible { outline: 3px solid var(--gd-link); outline-offset: 2px; }
-  /* The status line above opens the same check. Show the feed detail only when something is off. */
-  :root[data-layout="guide"]:has(.gd-status[data-ok="true"]) #continuity { display: none !important; }
   .gd-ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
   .gd i[data-kind] { width: 11px; height: 11px; border-radius: 3px; display: inline-block; background: var(--gd-bill); } .gd i[data-kind="stocks"] { background: var(--gd-blue); }
   #reader .gd-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; color: var(--text-muted); font-size: .95rem; } .gd-status b { font-weight: 600; color: var(--gd-wait); } .gd-status[data-ok="true"] b { color: var(--gd-yes); }

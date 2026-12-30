@@ -130,7 +130,11 @@ const thresholdRadar=(()=>{
   const byDistance=(a,b)=>(a.m?.distance??2)-(b.m?.distance??2);
   const scale='<div class="tr-axis" aria-hidden="true"><span>Calm</span><span>Halfway</span><span>Threshold</span><span>Beyond</span></div>';
   const link=()=>'<a class="tr-link" href="#signals/thresholds"><span>'+ovIcon("threshold",19)+'Threshold Radar</span><span>View all 31 thresholds →</span></a>';
+  // New Home draws the same rows in its own parts. See evidencePages.radar.
+  const home=()=>typeof homeChosen==='function'&&homeChosen();
+  const state=s=>watch82(now(s),indexByDay);
   function board(b,preview=false){
+    if(home())return evidencePages.radar(rows(b,now(b.s),false),preview,closest,b);
     const plain=clientView(),showAll=!plain||expanded||preview;
     const x=now(b.s),all=rows(b,x,plain),pinned=all.filter(z=>z.core||z.flat||z.comparison);
     const context=all.filter(z=>z.group>0&&(showAll||headline.includes(z.key)||z.rare));
@@ -158,6 +162,7 @@ const thresholdRadar=(()=>{
   function matrix(b){
     if(!b)return '';
     const x=now(b.s);
+    if(home())return evidencePages.radarSheet(rows(b,x,false).filter(z=>z.group===7||z.key==='tightening'));
     return '<section class="tr-board tr-macro"><h4>Real yields & capital cycle · 0% weight</h4>'+
       rows(b,x,false).filter(z=>z.group===7||z.key==='tightening').map(z=>renderRow(z)).join('')+'</section>';
   }
@@ -231,9 +236,10 @@ const thresholdRadar=(()=>{
     }
     const r=rows(lastBoard,now(lastBoard.s),clientView()).find(row=>row.key===target.dataset.radarInfo);
     if(!r)return;
+    if(home()){evidencePages.radarRow(r,lastBoard.s.day);return;}
     const html=para(lastBoard.s.day+' · '+r.output+' · '+r.status)+para(r.description)+para(r.core?'Month-end signal · 50% weight':'Observational only · No change to the model target.');
     if(historicalPanels)openResearchSheet(r.title,html,lastBoard.s.day,true);
     else dialog(r.title,html);
   });
-  return {board,matrix,watch,link,draw,historyNote};
+  return {board,matrix,watch,state,link,draw,historyNote};
 })();

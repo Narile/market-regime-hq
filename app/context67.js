@@ -21,6 +21,8 @@ const phases67 = {
 };
 function phase67(code, plain) {
   const phase = phases67[code];
+  // New Home names a state in words. Its code stays in the record.
+  if (!plain && typeof homeChosen === "function" && homeChosen()) plain = true;
   return !phase
     ? "Unavailable"
     : plain

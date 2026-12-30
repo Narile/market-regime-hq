@@ -17,6 +17,8 @@ const guideView = (() => {
     50: ["Split it half and half", "Half in stocks, half in Treasury bills.", "Split it half and half"],
     100: ["Be fully in stocks", "None of this money waits in Treasury bills.", "Move fully into stocks"],
   };
+  // The decline watch, as one calm fact.
+  const drop = { TRIGGERED: "Stocks fell 10% from their high.", PRE_ALERT: "Stocks are getting close to a 10% drop from their high.", APPROACHING: "Stocks are getting close to a 10% drop from their high." };
   let now = null, shell = null, typed = "", fresh = false, month = null, ledger = null, job = null;
   let amount = 10000;
   try { const n = Number(localStorage.getItem(AMOUNT)); if (Number.isInteger(n) && n > 0 && n < 1e8) amount = n; } catch {}
@@ -97,6 +99,7 @@ const guideView = (() => {
     return '<div class="gd" data-view="today">' + status(b, v) + '<div class="gd-cols"><section><h2 tabindex="-1">' + (v.change ? turn : head) + "</h2><p class=\"gd-lead\">" +
       (v.change ? "The new answer starts " + day(sessions[indexByDay.get(v.change.day) + 1][0]) + ". Until then it stays at " + v.held + "% stocks." : v.t.blocked && known ? "This is the last confirmed answer." : sub) + "</p>" + money(v.share) + '</section><section class="gd-side">' +
       '<div class="gd-step"' + (v.t.blocked ? ' role="alert" data-hold="true"' : "") + "><b>" + title + "</b><span>" + text + "</span>" + (v.t.blocked ? '<button type="button" data-tool="eodStatus">See what happened</button>' : "") + "</div>" +
+      (known && drop[thresholdRadar.state(b.s).state] ? '<p class="gd-fine">' + drop[thresholdRadar.state(b.s).state] + " That doesn’t change the answer.</p>" : "") +
       (list.length ? "<div><h3>Why</h3>" + list.map((c) => '<a class="gd-row" href="#today/why" data-gd="check" data-key="' + c.id + '"><b>' + c.name + "</b><small>" + c.short + "</small>" + tag(c.pass) + icon("M9 5l7 7-7 7") + "</a>").join("") +
         (!v.change && count !== v.held ? '<p class="gd-fine">These move every day. The answer only changes at the end of the month, so the two can differ.</p>' : "") + "</div>" : "") +
       '<p class="gd-fine">A fixed rule gives this answer. It doesn’t know you or your finances. <a href="#more">Settings and print view</a></p></section></div></div>';

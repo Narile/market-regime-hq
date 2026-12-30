@@ -36,6 +36,10 @@ const homeView = (() => {
     equityVol: ["Volatility", "Stock volatility", "VIX against its long average", "The VIX minus its 756-session average. Below zero means calmer than usual."],
     rv: ["Volatility", "Realized volatility", "S&P 500, 20 sessions", "How much the S&P 500 has actually moved, stated as an annual rate."],
     percentile: ["Volatility", "Volatility percentile", "Against history since 2007", "Realized volatility ranked against its own history. 100 is the most volatile."],
+    // Dated studies. Name, basis and meaning come from dailyContext.
+    joint: ["Volatility", "Stock and bond volatility"],
+    dispersion: ["Volatility", "Sector dispersion"],
+    tightening: ["Bonds", "Real yield tightening"],
     spy_ief: ["Diversifiers", "Stocks and bonds", "Correlation", "Below zero means bonds have tended to rise when stocks fall."],
     spy_gld: ["Diversifiers", "Stocks and gold", "Correlation", "Above zero means gold has tended to move with stocks."],
     ief_gld: ["Diversifiers", "Bonds and gold", "Correlation", "Near zero means the two have moved independently."],
@@ -50,10 +54,10 @@ const homeView = (() => {
   const starter = [
     ["favorites", "Favorites", ["small", "yieldRange", "spy_ief", "gold"]],
     ["risk", "Risk appetite", ["small", "cyclicals", "sectors", "volatilityCurve", "btc"]],
-    ["rates", "Rates", ["yieldRange", "slope", "real", "premium", "bondVol"]],
+    ["rates", "Rates", ["yieldRange", "slope", "real", "premium", "bondVol", "tightening"]],
     ["hedges", "Hedges", ["spy_ief", "spy_gld", "ief_gld", "weak"]],
     ["inflation", "Inflation", ["commodities", "gold", "dollar", "real"]],
-    ["volatility", "Volatility", ["volatilityCurve", "equityVol", "bondVol", "rv"]],
+    ["volatility", "Volatility", ["volatilityCurve", "equityVol", "bondVol", "rv", "joint", "dispersion"]],
   ];
   // Rank correlation of month-end readings, July 2007 to December 2026. Pairs at
   // 0.55 or more either way. tests/home-overlap.test.mjs recomputes this table.
@@ -76,8 +80,12 @@ const homeView = (() => {
     const list = (Array.isArray(saved?.list) ? saved.list : starter.map(([id, name, keys]) => ({ id, name, keys })))
       .filter((x) => x && typeof x.id === "string" && typeof x.name === "string" && Array.isArray(x.keys) && !seen.has(x.id) && seen.add(x.id))
       .map((x) => ({ id: x.id, name: x.name.slice(0, 24), keys: [...new Set(x.keys)].filter((k) => Object.hasOwn(factors, k)) }));
+    // Sets saved before the studies existed gain them once, where they belong.
+    if (saved?.list && saved.v !== 2)
+      for (const [id, more] of [["rates", ["tightening"]], ["volatility", ["joint", "dispersion"]]])
+        list.find((x) => x.id === id)?.keys.push(...more.filter((k) => !list.find((x) => x.id === id).keys.includes(k)));
     if (!seen.has("favorites")) list.unshift({ id: "favorites", name: "Favorites", keys: starter[0][2] });
-    return { list, active: seen.has(saved?.active) ? saved.active : "favorites" };
+    return { v: 2, list, active: seen.has(saved?.active) ? saved.active : "favorites" };
   }
   const chosen = (all) => all.list.find((x) => x.id === all.active);
   const favorites = () => sets().list.find((x) => x.id === "favorites").keys;
@@ -110,6 +118,11 @@ const homeView = (() => {
   const sessionsLeft = (s) => indexByDay.get(s.review) - indexByDay.get(s.day);
 
   // A watchlist is a subset. Coverage always refers to all visible Factors.
+  const studyRow = (b, key) => {
+    const study = dailyContext.study(b.s, key);
+    return study && { key, study };
+  };
+  const rowFor = (b, key) => b.rows.find((r) => r.key === key) || studyRow(b, key);
   const factorRows = (b) => (b?.rows || []).filter((r) => Object.hasOwn(factors, r.key));
   function coverage(b) {
     // A request still in flight isn't an outage. Wait for the independent
@@ -134,6 +147,9 @@ const homeView = (() => {
 
   // One row pattern for the whole layout: name, value, basis, prior reading.
   function factorRow(r) {
+    const { study } = r;
+    if (study) return '<button type="button" class="hm-row" data-hm="factor" data-key="' + r.key + '"><b>' + study.name + '</b><span data-active="' + study.active + '">' + study.state +
+      "</span><small>" + study.basis + "</small><small>" + esc(study.brief) + "</small></button>";
     const [, name, basis] = factors[r.key];
     const datedGold = r.key === "gold" && !Number.isFinite(r.current) && Number.isFinite(r.then) && r.previousDate;
     const prior = datedGold ? "Missing today"
@@ -149,15 +165,15 @@ const homeView = (() => {
 
   function watch(b) {
     const all = sets(), set = chosen(all);
-    const mine = set.keys.map((k) => b.rows.find((r) => r.key === k)).filter(Boolean);
+    const mine = set.keys.map((k) => rowFor(b, k)).filter(Boolean);
     return '<section><div class="hm-head"><h3>Your risk factors</h3><a class="hm-link" href="#signals">See all</a></div>' +
       '<div class="hm-sets" role="group" aria-label="Factor sets">' + all.list.map((x) =>
         '<button type="button" data-hm="set" data-key="' + esc(x.id) + '" aria-pressed="' + (x === set) + '">' + esc(x.name) + "</button>").join("") + "</div>" +
       (mine.length ? mine.map(factorRow).join("") : '<p class="hm-soft">This set is empty. Edit it to add factors.</p>') +
-      (set.id==="rates" || set.id==="volatility" ? dailyContext.tiles(b.s,set.id==="rates"?"rates":"vol") : "") +
       '<div class="hm-setbar"><button type="button" class="hm-link" id="homeEditSet" data-hm="edit-set">Edit ' + esc(set.name) + '</button><button type="button" class="hm-link" id="homeNewSet" data-hm="new-set">New set</button></div></section>';
   }
 
+  const warning = (b) => evidencePages.decline(b.s);
   function panel(b) {
     const { s } = b, t = facts(b), x = t.crossing, known = Number.isFinite(x.equity);
     const next = label(s.review, { weekday: "long", month: "short", day: "numeric" });
@@ -187,7 +203,7 @@ const homeView = (() => {
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small>" +
       (missing ? '<small class="hm-coverage">' + esc(missing) + "</small>" : "") + "</a></section>" : "";
     return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + chart + '<div class="hm-watch">' + watch(b) + "</div></div><div>" +
-      '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + thresholdRadar.board(b,true) + "</div></div></div>";
+      warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + thresholdRadar.board(b,true) + "</div></div></div>";
   }
 
   // The strongest dated fact earns the card. Quiet days show none.
@@ -259,7 +275,7 @@ const homeView = (() => {
         ". Since 2007 they have tended to move together or in mirror image, so they are not fully separate evidence.</p></div>" : "") +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rest = Object.keys(factors).filter((k) => factors[k][0] === group && !has.includes(k));
-        return rest.length ? "<h3>" + group + "</h3><ul>" + rest.map((k) => "<li><span>" + esc(factors[k][1]) + "</span>" + tool("add", k, "add", "Add " + factors[k][1]) + "</li>").join("") + "</ul>" : "";
+        return rest.length ? "<h3>" + (group === "Bonds" ? "Rates" : group) + "</h3><ul>" + rest.map((k) => "<li><span>" + esc(factors[k][1]) + "</span>" + tool("add", k, "add", "Add " + factors[k][1]) + "</li>").join("") + "</ul>" : "";
       }).join("") + '<p class="hm-soft">Changes save as you go, in this browser only. Sets never affect the target.</p>' +
       (own ? '<button type="button" class="hm-main" data-hm="delete-set">Delete set</button>' : "") + "</div>";
   }
@@ -274,8 +290,14 @@ const homeView = (() => {
   const openSet = () => dialog("Edit " + chosen(sets()).name, setSheet());
 
   function factorSheet(key) {
+    const study = dailyContext.study(now.s, key);
+    if (study) {
+      dialog(study.name, '<div class="hm-sheet"><p>' + study.meaning + "</p>" + facet([[label(now.s.day), study.state], ...study.facts, ["Sets the target?", "No"]].map(([k, v]) => [k, esc(v)])) +
+        (study.known ? "" : '<p class="hm-soft">' + esc(study.brief) + "</p>") + evidence("signals/group/" + study.group, "Source and evidence") + "</div>");
+      return;
+    }
     const r = now.rows.find((r) => r.key === key), [, name, basis, meaning] = factors[key];
-    dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([[label(r.asOf || now.s.day), esc(reading(r))], ["Prior close", esc(reading(r, r.then))], ["Measured", esc(basis)], ["Sets the target?", "No"]]) +
+    dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([[label(r.asOf || now.s.day), esc(reading(r))], ["Prior close", esc(reading(r, r.then))], ["Measured", esc(basis)], ...(r.risk == null || !r.reference ? [] : [["Limit", esc(r.reference)]]), ["Sets the target?", "No"]]) +
       (r.reason ? '<p class="hm-soft">' + esc(r.reason) + "</p>" : "") + twins(key) + evidence("signals/reading/" + key, "Source and evidence") + "</div>");
   }
   function howSheet(test) {
@@ -303,14 +325,13 @@ const homeView = (() => {
     }).join("") + "</section>" : "";
     return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
       (missing ? '<p class="hm-coverage">' + esc(missing) + "</p>" : "") +
-      dailyContext.radar(b.s) + thresholdRadar.link() +
+      warning(b) +
       '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p><div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
-        const rows = list.filter((r) => factors[r.key][0] === group);
-        const domain=group==="Volatility"?"vol":group==="Bonds"?"rates":"";
+        const rows = [...list, ...Object.keys(factors).map((k) => studyRow(b, k)).filter(Boolean)].filter((r) => factors[r.key][0] === group);
         return rows.length ? '<section class="hm-group"><h3>' + (group==="Bonds"?"Rates":group) + "</h3>" + rows.map((r) => '<div class="hm-star">' + factorRow(r) + '<button type="button" data-hm="star" data-key="' + r.key +
-          '" aria-pressed="' + mine.includes(r.key) + '" aria-label="' + esc(factors[r.key][1]) + ' in Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>').join("") + dailyContext.tiles(b.s,domain) + "</section>" : "";
-      }).join("") + '</div><nav class="hm-more" aria-label="More evidence"><a class="hm-link" href="#signals/board">All 25 readings</a><a class="hm-link" href="#signals/compare">Compare closes</a><a class="hm-link" href="#signals/attention">Market attention</a><a class="hm-link" href="#signals/domains">Shared inputs</a></nav></div>';
+          '" aria-pressed="' + mine.includes(r.key) + '" aria-label="' + esc(factors[r.key][1]) + ' in Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>').join("") + "</section>" : "";
+      }).join("") + '</div><nav class="hm-more" aria-label="More evidence"><a class="hm-link" href="#signals/thresholds">Threshold Radar</a><a class="hm-link" href="#signals/board">All 25 readings</a><a class="hm-link" href="#signals/compare">Compare closes</a><a class="hm-link" href="#signals/attention">Market attention</a><a class="hm-link" href="#signals/domains">Shared inputs</a></nav></div>';
   }
 
   const presets = [["Flat", 0, 0], ["Stocks up 1%", 1, 0], ["Stocks down 2%", -2, 0], ["Credit up 10 bps", 0, 10], ["Both improve", 1, 10]];
@@ -576,6 +597,6 @@ const homeView = (() => {
     simulate();
   });
   // The router supplies open, so evidence returns to the page it came from.
-  const view = { panel, coverage, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
+  const view = { panel, coverage, factorRow, reading, factor: (key) => Object.hasOwn(factors, key) ? factors[key] : null, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
   return view;
 })();

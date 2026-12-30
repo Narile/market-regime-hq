@@ -1,0 +1,210 @@
+// The evidence pages behind New Home's Factors, built from hqParts.
+// Presentation only. Readings, conditions and wording come from the same board,
+// group and attention records as before. A page returns null when its record is
+// missing, and the router then shows the native page with its own hold.
+const evidencePages = (() => {
+  const ui = hqParts;
+  const own = {
+    trend: ["Trend", "S&P 500 against its 200-session average"], credit: ["Credit", "High-yield against investment-grade bonds"],
+    score: ["Context score", "A summary of the other readings"], cycle: ["Election cycle", "Where this year falls in the four-year cycle"],
+    physical: ["Physical inflation", "Gold over 126 sessions"], count: ["Trend", "Closes above the 200-session average"],
+  };
+  const series = {
+    SPY: "S&P 500", HYG: "High-yield bonds", LQD: "Investment-grade bonds", IWM: "Small caps", XLI: "Industrials", XLU: "Utilities", GLD: "Gold", IEF: "7 to 10-year Treasuries",
+    DBC: "Commodities", UUP: "Dollar", VIX: "Stock volatility", VIX3M: "3-month stock volatility", MOVE: "Bond volatility", "^TNX": "10-year yield", TNX: "10-year yield",
+    DFII10: "10-year real yield", THREEFYTP10: "Term premium", "BTC-USD": "Bitcoin", T10Y3M: "10-year minus 3-month", "10Y": "10-year yield", "3M": "3-month yield",
+  };
+  const said = { Pass: "Passing", Fail: "Not passing", Pressure: "Under stress", Clear: "Clear", Missing: "No data" };
+  const nameOf = (r) => own[r.key]?.[0] || homeView.factor(r.key)?.[1] || r.name;
+  const shown = (r, n = r.current) => (n == null ? "No data" : ["trend", "credit"].includes(r.key) ? (n > 0 ? "+" : "") + boardValue(r, n) : homeView.reading(r, n));
+  const toneOf = (r) => (r.current == null || (r.auth && lastBoard?.s.blocked) ? "watch" : r.auth ? (r.risk ? "bad" : "good") : r.risk ? "watch" : "");
+  // A held close keeps its values but never a verdict.
+  const held = () => !!lastBoard?.s.blocked;
+  const verdict = (r) => (held() && r.auth ? "On hold" : said[r.condition] || r.condition);
+  const title = (d) => (d.id === "hedge" ? "Diversifiers" : d.title);
+
+  // Factors keep their own sheet everywhere. The rest open their reading.
+  const plainRow = (r) => (homeView.factor(r.key) ? homeView.factorRow(r) : ui.row({
+    name: nameOf(r), value: shown(r), basis: own[r.key]?.[1] || r.source, to: "signals/reading/" + r.key,
+    note: r.auth ? verdict(r) : r.then == null ? "" : shown(r) === shown(r, r.then) ? "Unchanged" : "was " + shown(r, r.then), noteTone: r.auth ? toneOf(r) : "",
+  }));
+  const limitRow = (r) => ui.row({
+    name: nameOf(r), value: shown(r), basis: r.reference || "No limit", to: "signals/reading/" + r.key,
+    note: r.reason || (r.auth && held() ? "On hold" : r.flip ? "Reversed since the last close" : [said[r.condition], r.distance].filter(Boolean)[r.risk == null ? 1 : 0]) || "Observed only", noteTone: toneOf(r),
+  });
+
+  // The comparison model stays selected until the reader returns. Say so.
+  const lens = (s) => (s.shadow ? ui.tip("You’re looking at the Low-Turnover model.", "It is for comparison only and never sets the target.", "today", "Return to Month-End") : "") +
+    (s.blocked ? ui.tip("New decisions are on hold.", "The latest close did not pass its price check. These values are shown for reference.", "today", "See the hold") : "");
+
+  const filters = {
+    all: ["All", () => true], changed: ["Reversed", (r) => r.flip], risk: ["Under stress", (r) => r.risk], missing: ["Missing", (r) => r.current == null],
+  };
+  function board({ s, f, rows }, key, filter) {
+    const limits = key === "detail", group = f.domains.find((d) => d.id === filter), at = filters[filter] ? filter : "all";
+    const path = (detail, pick) => "signals/board/" + (detail ? "detail" : "1") + (pick === "all" ? "" : "/" + pick);
+    const test = group ? (r) => r.domain === group.id : filters[at][1], left = rows.filter(test);
+    return ui.page({ view: "board", title: "All readings", intro: s.shadow ? "" : "Trend and credit set the target. Everything else is context." }, lens(s),
+      ui.choices("Filter readings", Object.entries(filters).map(([id, [text, is]]) => [text + " " + rows.filter(is).length, path(limits, id), !group && id === at])),
+      ui.choices("What to show", [["Latest and previous", path(false, group?.id || at), !limits], ["Limits", path(true, group?.id || at), limits]]),
+      left.length ? ui.columns(f.domains.map((d) => {
+        const set = left.filter((r) => r.domain === d.id);
+        return set.length && ui.linked({ title: title(d), text: d.core && s.blocked ? "On hold" : d.condition, to: "signals/group/" + d.id }, set.map(limits ? limitRow : plainRow));
+      })) : ui.soft("No readings match at this close."),
+      ui.more(ui.link("Threshold Radar", "signals/thresholds"), ui.link("Compare closes", "signals/compare"), ui.link("Shared inputs", "signals/domains")));
+  }
+
+  function group({ s, f, rows }, id) {
+    const d = f.domains.find((d) => d.id === id);
+    if (!d) return null;
+    const stop = d.core && s.blocked, tone = stop ? "watch" : { good: "good", watch: d.core ? "bad" : "watch" }[d.tone];
+    const late = id === "rates" && lastBoard.item?.macro?.tile10?.halted && rows.some((r) => r.key === "premium" && r.current == null);
+    return ui.page({ view: "group", title: title(d) }, lens(s),
+      ui.big({ value: stop ? "On hold" : d.condition, tone, text: stop ? "" : ui.words([...new Set([d.meaning, d.link])].filter(Boolean).join(" ")) }),
+      ui.soft(d.core ? "Half of " + (s.shadow ? "this" : "the") + " model’s target." : "No say in the target."),
+      d.notices.length ? ui.tip("Some of this is incomplete.", d.notices.join(". ") + ".") : "",
+      !s.settled && !s.replay && id === "hedge" ? ui.soft("These update after the close.") : "",
+      late ? ui.soft("Term premium is unavailable, so the real yield forecast is excluded. The readings below are observations only.") : "",
+      id === "vol" ? decline(s, true) : "",
+      ui.section("Readings", rows.filter((r) => r.domain === id).map(plainRow), dailyContext.tiles(s, id), sixRow(id, s)),
+      ui.section("How to read it", ui.points([["Where the line is", ui.words(d.clears)], ["What it shares", ui.words(d.overlap)]].filter(([, v]) => v))),
+      ui.more(ui.link("Shared inputs", "signals/domains/" + id), ui.link("All readings", "signals/board")));
+  }
+
+  function inputs({ s, f, rows }, id) {
+    const uses = new Map();
+    for (const r of rows) for (const x of r.sharedInputs || []) uses.set(x, [...(uses.get(x) || []), r]);
+    const focus = f.domains.find((d) => d.id === id);
+    const twice = [...uses].filter(([, use]) => use.length > 1 && (!focus || use.some((r) => r.domain === id))).sort((a, b) => b[1].length - a[1].length);
+    return ui.page({ view: "inputs", title: focus ? "What " + title(focus).toLowerCase() + " shares" : "Shared inputs", intro: "Readings that use the same prices are not separate evidence. Count each source once." }, lens(s),
+      ui.section("Used more than once", twice.length ? twice.map(([x, use]) => ui.fold({ key: x, name: series[x] || x, value: use.length + " readings", basis: x === series[x] ? "" : x },
+        use.map((r) => ui.row({ name: nameOf(r), value: shown(r), basis: title(f.domains.find((d) => d.id === r.domain)), to: "signals/reading/" + r.key }))))
+        : ui.soft("No source here feeds a second reading.")),
+      ui.section(focus ? "How it overlaps" : "How the groups overlap", ui.points((focus ? [focus] : f.domains).filter((d) => d.overlap).map((d) => [title(d), ui.words(d.overlap)]))),
+      ui.more(focus ? ui.link("All shared inputs", "signals/domains") : "", ui.link(focus ? title(focus) : "All readings", focus ? "signals/group/" + id : "signals/board")));
+  }
+
+  const levels = ["Routine", "Monitor", "Elevated", "Critical"];
+  const risks = { A_trend_vol: ["Trend and volatility", ["trend", "vol"]], B_credit_breadth: ["Credit and breadth", ["credit", "breadth"]], C_rates_bondvol: ["Rates and bond volatility", ["rates"]], D_hedge_efficacy: ["Diversification", ["hedge"]] };
+  function attention({ s, f, item }) {
+    if (!validIntelligence(item)) return null;
+    const a = item.attention, says = (k) => ui.words(item.seven_questions[k]);
+    const missing = item.missing_inputs || [], late = item.stale_sources || [];
+    const next = a.up_streak ? "One more higher close would raise it." : a.dn_streak ? (3 - a.dn_streak) + " more lower " + (a.dn_streak === 2 ? "close" : "closes") + " would ease it."
+      : a.level_id ? "Three lower closes in a row would ease it." : "Two higher closes in a row would raise it.";
+    return ui.page({ view: "attention", title: "Market attention" }, lens(s),
+      ui.big({ value: a.level, tone: a.level_id > 1 ? "watch" : "", text: "Day " + a.days_in_state + " at this level. " + next }),
+      '<ol class="hm-levels" aria-label="Attention scale">' + levels.map((x, i) => "<li" + (i === a.level_id ? ' aria-current="true"' : "") + (i <= a.level_id ? ' data-on="true"' : "") + ">" + x + "</li>").join("") + "</ol>",
+      ui.soft("A reason to look closer. It has no say in the target."),
+      item.evidence_status === "COMPLETE" ? "" : ui.tip("Some inputs are missing.", (item.attention_uncertain ? "The level could be too low. " : "") +
+        [...missing.map((k) => researchLabel(k) + " is missing"), ...late.map((x) => researchLabel(x.id) + " is from " + ui.day(x.as_of) + " and is excluded")].join(". ") + "."),
+      item.conflict_banner ? ui.tip("Two signals disagree.", "Few sectors are in an uptrend while the volatility curve is inverted.", "signals/group/breadth", "See breadth") : "",
+      ui.section("What it says", ui.points([["Where we are", says("where")], ["What to watch", says("focus")]]),
+        ui.fold({ key: "rest", name: "More about this level", value: " " }, ui.points([["What changed", says("changing")], ["Agreement", says("confirm_vs_contradict")], ["What would change it", says("strengthen_vs_invalidate")], ["What followed in the past", says("historical_next")], ["Easy to misread", says("misread_risk")]]))),
+      ui.section("The four risk groups", Object.entries(risks).map(([k, [name, ids]]) => {
+        const g = item.clusters[k];
+        const checked = k !== "B_credit_breadth" || ["verified", "historical"].includes(g.iwm_status) ? "" : g.iwm_status === "divergent" ? "Small-company prices disagree" : "Small-company check unavailable";
+        return ui.fold({ key: k, name, value: g.stressed === null ? "No data" : g.stressed ? "Stressed" : "Clear", tone: g.stressed === false ? "" : "watch", basis: checked },
+          ui.list([...g.primary, ...(g.context_badge ? [g.context_badge] : []), ...g.nested].map(ui.words)),
+          ui.more(ids.map((id) => ui.link(title(f.domains.find((d) => d.id === id)) + " readings", "signals/group/" + id))));
+      }), ui.soft("The groups can share inputs, so their count is not a count of independent evidence.")),
+      ui.main("History and method", { tool: "intelEvidence" }),
+      ui.soft("From the Month-End model’s inputs at the " + ui.day(item.as_of_et) + " close. The scale itself is provisional research."));
+  }
+
+  const tests = (rows) => rows.filter((r) => ["trend", "credit"].includes(r.domain) && r.auth).map(plainRow);
+  function position({ s, rows, today: t }) {
+    const x = t?.crossing;
+    if (!t || t.blocked || !Number.isFinite(x?.equity)) return null;
+    const cash = 100 - x.equity, words = (id) => $(id)?.textContent.trim();
+    return ui.page({ view: "position", title: "Position record" },
+      ui.big({ label: "Model equity target", value: x.equity + "%", text: cash ? cash + "% in T-bills." : "Fully invested." }),
+      ui.columns(
+        ui.section("The dates", ui.facts([
+          ["Decided", t.decided], ["Next decision", ui.day(s.review, { weekday: "short", month: "short", day: "numeric", year: "numeric" })],
+          ["Change pending", x.pending || t.pending], ...(words("nextWindow") ? [["Earliest trading window", words("nextWindow")]] : []), ["Kind of record", decisionEra(s.decided)]])),
+        ui.section("If today’s readings hold", ui.facts([["Target after the next decision", t.projection], ["Trend today", t.trend.replace("Trend ", ""), x.trend.pass ? "good" : "bad"], ["Credit today", t.credit.replace("Credit ", ""), x.credit.pass ? "good" : "bad"]]),
+          ui.link("See the two tests", "signals"))),
+      ui.soft("This is the model’s target. It does not confirm what a portfolio holds or any trade."));
+  }
+
+  function comparison({ s, rows }) {
+    if (!s.shadow || s.blocked || !Number.isFinite(s.share)) return null;
+    const main = bundle?.allocations?.base_me?.activeEquityPct;
+    return ui.page({ view: "comparison", title: "Low-Turnover model", intro: "A slower version of the same idea that trades less. For comparison only." },
+      ui.big({ label: "Its equity target", value: s.share + "%", text: Number.isFinite(main) ? (main === s.share ? "The same as the Month-End model, which sets the target." : "The Month-End model, which sets the target, holds " + main + "%.") : "" }),
+      ui.columns(ui.section("Its two tests", tests(rows)),
+        ui.section("Its dates", ui.facts([["Decided", ui.day(s.decided, { month: "short", day: "numeric", year: "numeric" })], ["Next decision", ui.day(s.review, { month: "short", day: "numeric", year: "numeric" })],
+          ...(Number.isFinite(s.projection) ? [["If its tests hold", s.projection + "% equity"]] : [])]))),
+      ui.more(ui.link("Compare model evidence", "signals"), ui.link("Return to Month-End", "today")));
+  }
+  // The top of the record behind one reading.
+  function reading(r) {
+    const seen = (iso) => ui.day(iso, { month: "short", day: "numeric", year: "numeric" });
+    const at = Number.isFinite(Date.parse(r.availableAt)) ? new Date(r.availableAt).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "Time not recorded";
+    return '<div class="hm-sheet">' + ui.big({ label: nameOf(r), value: r.current == null ? "No data" : boardValue(r, r.current), tone: toneOf(r), text: r.reason || "" }) + ui.facts([
+      ["Previous close", boardValue(r, r.then) + (r.key === "btc" && r.then != null ? ", " + seen(r.previousDate) + " UTC" : "")],
+      ["Change", boardValue(r, r.delta, true)], ...(r.reference ? [["Limit", r.reference]] : []),
+      ...(r.reason || !r.condition ? [] : [["Status", verdict(r)], ["Since the last close", r.change === "Persistent" ? "Same status" : r.change]]),
+      ["Source", r.source + ", " + r.period], ["Record", r.state], ["Observed", r.observationDate ? seen(r.observationDate) + (r.key === "btc" ? " UTC" : "") : "Not recorded"],
+      ...(r.key === "btc" ? [["Stock session", seen(r.sourceSession)]] : []), ["Available", at], ["Say in the target", r.authority ? r.authority + "%" : "None"]]) + "</div>";
+  }
+  // The decline watch. Its states, 21-session life and pulse belong to
+  // thresholdRadar. Only the words and the card are New Home's.
+  function decline(s, full = false) {
+    const w = thresholdRadar.state(s), lock = w.lock, bps = lock?.curve_bps;
+    const none = "It has no say in the target.";
+    if (w.state === "HIDDEN") return w.incomplete ? ui.tip("Stocks fell 10% from their high.", "The comparison with sectors and yields was incomplete, so there is no further reading. " + none) : "";
+    if (w.state === "TRIGGERED") {
+      const d = lock.prior_dispersion;
+      const gap = Math.abs(bps) < 0.5 ? "level with" : Math.abs(bps).toFixed(0) + " bps below";
+      return ui.tip("Stocks fell 10% from their high, with both warning signs present.", "It happened on " + ui.day(lock.asOf) + ". Sectors were moving far apart, and the 10-year yield averaged " + gap + " the Fed funds rate. " + none, full ? "" : "signals/group/vol", "See the evidence", w.state) +
+        (full ? ui.facts([["High before the decline", ui.day(lock.anchorDay, { month: "short", day: "numeric", year: "numeric" })], ["Sector dispersion, " + ui.day(d.day), (100 * d.disp21).toFixed(2) + "%"], ["Counts as high above", (100 * d.disp_p90).toFixed(2) + "%"],
+          ["10-year yield minus Fed funds", ui.number(bps) + " bps"], ["Averaged over", lock.curve_dates.length + " sessions to " + ui.day(lock.curve_as_of)], ["Watch ends in", w.remaining + (w.remaining === 1 ? " session" : " sessions")]]) : "");
+    }
+    const sign = (v) => (v == null ? "no data" : v ? "present" : "not present");
+    return ui.tip("Stocks are close to a 10% drop from their high.", w.gap.toFixed(2) + " points to go. Sectors far apart: " + sign(w.high) + ". 10-year yield at or below Fed funds: " + sign(w.flat) + ". " + none, full ? "" : "signals/thresholds", "See the radar", w.state);
+  }
+
+  // Threshold Radar. Distances and states come from thresholdRadar's rows.
+  const lines = {
+    trend: ["Trend", "Half the target"], credit: ["Credit", "Half the target"], flat: ["Credit if prices hold flat", "Projection to month-end"], count: ["Low-Turnover trend", "Comparison only"],
+    joint: ["Stock and bond volatility", "Percentiles of VIX, then MOVE"], dispersion: ["Sector dispersion", "Percentile of the past year"], tightening: ["Real yield tightening", "Real yields, then expected inflation"],
+    TOTCI: ["Business loan growth", "Points below its 1-year peak"], DRTSCILM: ["Banks tightening loans", "Net share of banks"], privateMoney: ["Private credit", "No verified source"], decline: ["Drop from the high", "S&P 500"],
+  };
+  const lineName = (z) => (lines[z.key] || homeView.factor(z.key)?.slice(1) || own[z.key] || [z.title, ""]);
+  const lineTone = (z) => (!z.m ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
+  const lineState = (z) => (!z.m ? "No data" : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
+  const plainOf = (n) => ui.words(String(+n.toFixed(1)));
+  const lineValue = (z) => (!z.m ? "No data" : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
+    : ui.words(z.output).replace(/ \/ (\d+)$/, " of $1"));
+  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: lineValue(z), basis: z.stamp ? "As of " + ui.words(z.stamp.replace(/^As of /, "")) : lineName(z)[1], note: z.m ? lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
+  const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2);
+  const sections = ["", "Volatility", "Breadth", "Rates", "Inflation", "Liquidity", "Diversifiers", "Slow economy", "Decline watch"];
+  function radar(rows, preview, closest, b) {
+    const core = rows.filter((z) => z.core || z.flat), context = rows.filter((z) => z.group > 0);
+    const box = (html) => '<section data-radar="' + (preview ? "preview" : "full") + '" aria-label="Threshold Radar">' + html + "</section>";
+    if (preview) return box("<h3>Closest to their lines</h3>" + ui.soft("Context only. The marker is the line.") +
+      context.filter((z) => z.m && !z.rare).sort(near).slice(0, 3).map(gauge).join("") + ui.link("See all thresholds", "signals/thresholds"));
+    return box('<div class="hm-sets" role="group" aria-label="Order">' + [["group", "By group", !closest], ["near", "Closest first", closest]].map(([key, text, on]) =>
+      '<button type="button" data-sort82="' + key + '" aria-pressed="' + on + '">' + text + "</button>").join("") + "</div>" +
+      (closest ? ui.section("Closest first", [...rows].sort(near).map(gauge)) : ui.columns(ui.section("Sets the target", core.map(gauge)), ...sections.slice(1).map((name, i) => {
+        const set = context.filter((z) => z.group === i + 1);
+        return set.length && ui.section(name, set.map(gauge));
+      }), ui.section("Comparison", rows.filter((z) => z.comparison).map(gauge)))) +
+      ui.soft("Each bar is scaled to its own line. A longer bar is not a higher probability, and shared inputs count once."));
+  }
+  function thresholds(b) {
+    const e = b.s.replay ? null : dailyContext.read(b.s)?.escalation;
+    const checked = e?.crossing && ["skipped_20", "not_flagged"].includes(e.result) ? ui.soft("The 10% drop check on " + ui.day(e.asOf) + (e.skipped || e.result === "skipped_20" ? " was skipped, because the first drop was already 20%." : " found no warning.")) : "";
+    return ui.page({ view: "thresholds", title: "Threshold Radar", intro: "How close each reading is to its line. Trend and credit set the target. Everything else is context." }, lens(b.s), decline(b.s), checked, thresholdRadar.board(b));
+  }
+  function radarRow(z, day) {
+    const [name, basis] = lineName(z);
+    dialog(name, '<div class="hm-sheet">' + ui.big({ value: lineValue(z), tone: lineTone(z) === "near" ? "" : lineTone(z), text: basis }) +
+      ui.facts([["Status", lineState(z)], [z.stamp ? "As of" : "Close", ui.words(z.stamp ? z.stamp.replace(/^As of /, "") : day)], ["Say in the target", z.core ? "Half" : "None"]]) +
+      ui.list(z.description.split(" · Line ").join(". The line is ").split(" · ").map((x) => ui.words(x).replace(/\d+\.\d{3,}/g, (n) => (+n < 0.01 ? n : (+n).toFixed(2))))) + (z.reading && z.key !== "count" ? '<a class="hm-main" data-hm="evidence" href="#signals/reading/' + z.key + '">Source and evidence</a>' : "") + "</div>");
+  }
+  const radarSheet = (rows) => '<div class="hm-sheet">' + ui.section("Real yields and the slow economy", rows.map(gauge)) + "</div>";
+  return { decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };
+})();

@@ -122,7 +122,7 @@ const file = (name) => {
   return page
     .replace("</body>", () => "<script>" + read("app/destinations.js") + "</script></body>")
     .replace("<style>", versionMeta + "<style>")
-    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/guide.css") : ""))
+    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/guide.css") : ""))
     .replace("</style>", () =>
       "</style><script>" + read("app/themes.js") + "</script>" +
       (["index", "replay", "stress","report"].includes(name)
@@ -300,7 +300,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  radarSource + read("app/home.js") + "\n" +
+  radarSource + read("app/parts.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +

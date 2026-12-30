@@ -140,6 +140,10 @@ function continuityPanel(cold, held) {
     );
   const stamp = lastMatch ? eastern(lastMatch) : "unavailable";
   host.hidden = false;
+  // Routine: the close is verified and nothing failed. The lines only say when
+  // prices were collected, which the status dialog also shows.
+  host.dataset.routine = String(!cold && !held && !intelFailed && !!(breadth || breadthBusy) &&
+    eod?.state === "verified" && !!activeBrief?.agree);
   host.innerHTML =
     '<div class="gap-notice"><strong>Data availability</strong> · ' +
     esc(lines.join(" ")) +

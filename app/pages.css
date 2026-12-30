@@ -1,0 +1,102 @@
+/* Shared parts beyond New Home, then the older panels in the same language.
+   New screens should need only the first block. See docs/DESIGN.md. */
+@media screen {
+  #reader .hm [data-tone="good"], .hm-sheet [data-tone="good"] { color: var(--accent-green); }
+  #reader .hm [data-tone="bad"], .hm-sheet [data-tone="bad"] { color: var(--accent-red); }
+  #reader .hm [data-tone="watch"], .hm-sheet [data-tone="watch"] { color: var(--accent-amber); }
+  #reader .hm-row small[data-tone] { font-weight: 600; }
+  .hm-big { margin: 14px 0 10px; } .hm-big > span { display: block; font-size: 1.1rem; font-weight: 600; }
+  .hm-big strong { display: block; font-size: clamp(2.4rem, 11vw, 3.4rem); line-height: 1.08; letter-spacing: -.035em; font-weight: 700; overflow-wrap: anywhere; }
+  .hm-big p { margin-top: 8px !important; font-size: 1.06rem; max-width: 62ch; } #reader .hm > .hm-soft { max-width: 80ch; } #reader .hm > .hm-groups + .hm-soft { margin-top: 18px; }
+  #reader .hm > .hm-tip { margin-top: 18px; } #reader .hm > .hm-main { margin-top: 30px; max-width: 420px; } #reader .hm > .hm-main ~ .hm-soft { margin-top: 18px; font-size: .9rem; }
+  #reader .hm > .hm-group { max-width: 760px; } .hm-group > .hm-soft { padding-top: 12px; }
+  .hm-head > .hm-link { text-align: end; }
+
+  .hm-fold > summary { list-style: none; cursor: pointer; } .hm-fold > summary::-webkit-details-marker { display: none; }
+  #reader .hm-fold > summary { grid-template-columns: minmax(0, 1fr) auto 18px; }
+  #reader .hm-fold > summary::after { content: ""; grid-column: 3; grid-row: 1; width: 8px; height: 8px; border: solid var(--text-muted); border-width: 0 2px 2px 0; transform: translate(3px, -2px) rotate(45deg); }
+  #reader .hm-fold[open] > summary::after { transform: translate(3px, 2px) rotate(225deg); }
+  .hm-fold > div { padding: 4px 0 14px; border-bottom: 1px solid var(--border-subtle); } #reader .hm-fold[open] > summary { border-bottom: 0; }
+  .hm-fold .hm-more { margin-top: 4px; }
+  .hm-gauge { row-gap: 3px; } .hm-gauge small + small { text-align: end; } #reader .hm-track, .hm-sheet .hm-track { grid-column: 1 / -1; position: relative; display: block; height: 6px; margin: 9px 0 5px; border-radius: 9px; background: var(--hm-tile); color: var(--text-muted); }
+  .hm-track i { display: block; height: 100%; max-width: 100%; border-radius: 9px; background: currentColor; } #reader .hm [data-tone="near"], .hm-sheet [data-tone="near"] { color: var(--aqua, var(--sky)); }
+  .hm-track::after { content: ""; position: absolute; left: 66.667%; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 3px; background: var(--text-primary); }
+  .hm-track u { position: absolute; left: var(--at); top: -2px; bottom: -2px; width: 3px; border-radius: 3px; background: var(--text-muted); } .hm-track[data-empty] { background: none; border: 1px dashed var(--text-muted); height: 4px; }
+  [data-radar="full"] > .hm-sets { margin-top: 14px; }
+  [data-radar="full"] > .hm-soft { margin-top: 26px !important; max-width: 65ch; }
+  .hm-tip[data-pulse="TRIGGERED"] { background: color-mix(in srgb, var(--accent-red) 13%, var(--bg-page)); --cycle: 1.2s; } .hm-tip[data-pulse="PRE_ALERT"] { --cycle: 1.6s; }
+  .hm-tip[data-pulse="TRIGGERED"] > b::before, .hm-tip[data-pulse="PRE_ALERT"] > b::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-inline-end: 9px; border-radius: 50%; background: var(--accent-red); } .hm-tip[data-pulse="PRE_ALERT"] > b::before { background: var(--accent-amber); }
+  .hm-list { margin: 6px 0; padding: 0; list-style: none; color: var(--text-muted); max-width: 65ch; } .hm-list li { padding: 5px 0; overflow-wrap: anywhere; }
+  .hm-points { margin: 6px 0 0; } .hm-points div { padding: 12px 0; } .hm-points dt { font-weight: 600; } .hm-points dd { margin: 2px 0 0; color: var(--text-muted); max-width: 65ch; overflow-wrap: anywhere; }
+  #reader .hm-sets a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 15px; border-radius: 999px; font-weight: 600; background: var(--hm-tile); color: var(--text-primary); }
+  #reader .hm-sets a[aria-current] { background: var(--text-primary); color: var(--bg-page); }
+  #reader .hm > .hm-sets { margin-top: 12px; }
+  .hm-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 18px 0; max-width: 560px; }
+  .hm-levels li { border-top: 8px solid var(--hm-tile); padding-top: 8px; font-size: .875rem; color: var(--text-muted); overflow-wrap: anywhere; } .hm-levels li[data-on] { border-color: var(--accent-amber); } .hm-levels li[aria-current] { color: var(--text-primary); font-weight: 700; }
+}
+
+@keyframes hm-pulse { 50% { opacity: .25; } }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hm-tip:is([data-pulse="TRIGGERED"], [data-pulse="PRE_ALERT"]) > b::before { animation: hm-pulse var(--cycle) ease-in-out infinite; }
+}
+
+/* The older panels, shown inside New Home. Content and controls are untouched. */
+@media screen {
+  .hq-shell[data-layout="home"] #reader .nav-heading h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  .hq-shell[data-layout="home"] #reader .nav-label, .hq-shell[data-layout="home"] #reader .group-heading .nav-label { font-size: 1.28rem; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--text-primary); }
+  .hq-shell[data-layout="home"] #reader .close-table .nav-label { font-size: .9rem; font-weight: 600; letter-spacing: 0; color: var(--text-muted); }
+  .hq-shell[data-layout="home"] #reader .nav-label i { text-transform: none; letter-spacing: 0; }
+  .hq-shell[data-layout="home"] #reader .nav-note { font-size: 1rem; color: var(--text-muted); max-width: 65ch; }
+  .hq-shell[data-layout="home"] #reader :is(.nav-metric, .nav-item) { font-size: 1rem; }
+  .hq-shell[data-layout="home"] #reader .nav-cta { justify-content: center; min-height: 48px; border-radius: 999px; background: var(--text-primary); color: var(--bg-page); }
+  .hq-shell[data-layout="home"] #reader .close-choice { background: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); border: 0; border-radius: 999px; padding: 4px; }
+  .hq-shell[data-layout="home"] #reader .close-choice a { border: 0; border-radius: 999px; min-height: 44px; } .hq-shell[data-layout="home"] #reader .close-choice a[aria-current] { background: var(--bg-card); }
+
+  /* The page title already says this. */
+  .hq-shell[data-layout="home"] :is(#contextZone > .group-heading, #macroForecasts .macro-heading h2, #dashboard .group-heading, #changesTitle, #sim > .line > :first-child) { display: none !important; }
+  /* Boxes become rows. */
+  .hq-shell[data-layout="home"] :is(#contextZone, #macroForecasts, #dashboard, #workbench, #sim, #marketBackdrop, #overview, #positionRecord) :is(.tile, .macro-card, .bench-panel, .ov-card, .signal-grid, .projection, .living),
+  .hq-shell[data-layout="home"] :is(#sim, #marketBackdrop, #contextZone, #workbench, #positionRecord) { background: none !important; border-width: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  .hq-shell[data-layout="home"] :is(#contextZone .tile, #macroForecasts .macro-card, #dashboard .core-lights .tile, #overview .ov-card) { padding: 18px 0 !important; border-bottom: 1px solid var(--border-subtle) !important; color: var(--text-primary); }
+  .hq-shell[data-layout="home"] :is(#workbench .bench-panel, #sim, #marketBackdrop) { padding-inline: 0 !important; }
+  .hq-shell[data-layout="home"] :is(#contextZone .signal-title, #macroForecasts .macro-top strong, #dashboard .driver-header strong, #dashboard .driver-header > :first-child) { font-size: 1.06rem; font-weight: 600; letter-spacing: 0; color: var(--text-primary); }
+  .hq-shell[data-layout="home"] :is(#contextZone .signal-data, #macroForecasts :is(.macro-summary, .macro-values, .premium-print, .sample67), #marketBackdrop dt, #dashboard .tile .market-label, #dashboard .boundary) { font-size: .9375rem; line-height: 1.5; color: var(--text-muted); }
+  .hq-shell[data-layout="home"] #macroForecasts :is(.macro-values, .macro-leg, .pulse-distance) strong { color: var(--text-primary); }
+  .hq-shell[data-layout="home"] :is(#macroForecasts .macro-leg, .sample67, .slope-chip, .pulse-pair > *, .weather-cell) { border: 0 !important; background: none !important; padding-inline: 0 !important; text-transform: none; }
+  .hq-shell[data-layout="home"] #macroForecasts .weather-cell { border-radius: 14px !important; padding: 10px 14px !important; background: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)) !important; color: var(--text-muted); font-size: .9rem; }
+  .hq-shell[data-layout="home"] #macroForecasts .weather-cell[aria-current] { background: var(--text-primary) !important; color: var(--bg-page) !important; } .hq-shell[data-layout="home"] #macroForecasts .weather-cell[aria-current] b { color: inherit; }
+  .hq-shell[data-layout="home"] :is(#contextZone .signal-grid, #macroForecasts .macro-grid, #dashboard .core-lights) { column-gap: 44px; }
+  /* A status is a colored word, not a badge. */
+  .hq-shell[data-layout="home"] :is(#contextZone, #macroForecasts, #dashboard, #positionRecord, #sheet) .pill { display: inline-block; background: none !important; border: 0 !important; padding: 0 !important; border-radius: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0; text-transform: lowercase; text-align: end; white-space: normal; overflow-wrap: anywhere; }
+  .hq-shell[data-layout="home"] :is(#contextZone, #macroForecasts, #dashboard, #positionRecord, #sheet) .pill::first-letter { text-transform: uppercase; }
+  .hq-shell[data-layout="home"] #positionRecord :is(.eyebrow, .policy-flag) { text-transform: none; letter-spacing: 0; font-size: 1rem; }
+  .hq-shell[data-layout="home"] #overview .ov-risk > :first-child { background: none !important; border: 0; padding-inline: 0; font-size: .9rem; font-weight: 600; }
+  .hq-shell[data-layout="home"] #overview :is(.ov-risk, .ov-rule) { min-height: 56px; font-size: 1rem; }
+
+  /* Large text on a small phone wraps instead of scrolling sideways. */
+  .hq-shell[data-layout="home"] :is(#marketBackdrop, #workbench) :is(h2, dt, dd, p, strong, button, label, th, td, span) { min-width: 0; overflow-wrap: anywhere; }
+  .hq-shell[data-layout="home"] #workbench .bench-tabs button { white-space: normal; max-width: 100%; }
+
+  /* Workbench tabs, sliders and the practice notice. */
+  .hq-shell[data-layout="home"] #workbench .bench-tabs { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; background: none; }
+  .hq-shell[data-layout="home"] #workbench .bench-tabs button { flex: none; width: auto; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; font-size: 1rem; font-weight: 600; background: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); color: var(--text-primary); }
+  .hq-shell[data-layout="home"] #workbench .bench-tabs button[aria-selected="true"] { background: var(--text-primary); color: var(--bg-page); }
+  .hq-shell[data-layout="home"] #workbench :is(table, p, label) { font-size: .95rem; } .hq-shell[data-layout="home"] #workbench th { text-transform: none; letter-spacing: 0; background: none; color: var(--text-muted); }
+  .hq-shell[data-layout="home"] #workbench tr { background: none; }
+  .hq-shell[data-layout="home"] #workbench .scenario-pair > div { border: 0; border-radius: 18px; padding: 14px 16px; background: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); } .hq-shell[data-layout="home"] #workbench .scenario-pair strong { font-size: 1.28rem; }
+  .hq-shell[data-layout="home"] #workbench input[type="range"] { height: 44px; accent-color: var(--accent-green); }
+  .hq-shell[data-layout="home"] #sim button:not(#simHelp) { min-height: 44px; border: 0; border-radius: 999px; font-weight: 600; background: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); color: var(--text-primary); }
+  .hq-shell[data-layout="home"] #sim button.primary { background: var(--text-primary); color: var(--bg-page); }
+  .hq-shell[data-layout="home"] .six-research { border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: none; margin: 0; padding: 0; }
+  .hq-shell[data-layout="home"] .six-research summary::before { left: auto; right: 4px; border-color: var(--text-muted); border-width: 0 2px 2px 0; transform: rotate(45deg); } .hq-shell[data-layout="home"] .six-research[open] summary::before { transform: rotate(225deg); }
+  .hq-shell[data-layout="home"] .six-research div[role] { padding-inline: 0; }
+  .hq-shell[data-layout="home"] body:not(.briefing) #positionRecord > summary { display: flex !important; align-items: center; min-height: 56px; font-size: 1.06rem; font-weight: 600; border-block: 1px solid var(--border-subtle); padding: 0; background: none; color: var(--text-primary); cursor: pointer; }
+  .hq-shell[data-layout="home"] #sandboxBanner strong { text-transform: lowercase; display: inline-block; font-size: 1rem; letter-spacing: 0; } .hq-shell[data-layout="home"] #sandboxBanner strong::first-letter { text-transform: uppercase; }
+  .hq-shell[data-layout="home"] .six-research summary { display: flex; justify-content: space-between; align-items: center; gap: 2px 14px; min-height: 56px; padding: 10px 30px 10px 0; } .hq-shell[data-layout="home"] .six-research summary strong { font-size: 1.06rem; font-weight: 600; } .hq-shell[data-layout="home"] .six-research summary span { font-size: .875rem; color: var(--text-muted); text-align: end; }
+
+  /* The record behind one reading. */
+  .hq-shell[data-layout="home"] #dialogBody :is(h3, h4) { font-size: 1.15rem; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--text-primary); }
+  .hq-shell[data-layout="home"] #dialogBody .sb-observation { border: 0; border-radius: 0; background: none; padding: 0 0 16px; border-bottom: 1px solid var(--border-subtle); }
+  .hq-shell[data-layout="home"] #dialogBody .sb-observation p { font-size: .95rem; line-height: 1.5; color: var(--text-muted); }
+  .hq-shell[data-layout="home"] #dialogBody .metric { padding: 12px 0; border: 0; border-bottom: 1px solid var(--border-subtle); background: none; border-radius: 0; font-size: 1rem; }
+}

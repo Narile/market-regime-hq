@@ -1,0 +1,70 @@
+# HQ design guide
+
+New Home (`?mode=quant&today=home`) is the reference. Every Quant page behind it uses the same parts. Guide has its own look in `app/guide.css` and `app/guide.js`: plain answers, no projections, no jargon, no question marks. Do not mix the two.
+
+## How to add a feature
+
+1. Say in one sentence what the reader learns from it.
+2. Find its home. A new reading joins `factors` in `app/home.js` and then appears in Factors, in the star sets and on All readings. A new study goes through `dailyContext.study`. Only a new question earns a new page.
+3. Build it from `hqParts`. Give plain text. The parts escape it, size it and handle all four themes.
+4. Link it from a New Home page, so `npm run test:design` finds and checks it.
+
+```js
+// A complete page. No CSS needed.
+const ui = hqParts;
+const page = ({ s }) => ui.page({ view: "funding", title: "Funding stress", intro: "How easily banks borrow from each other." },
+  ui.big({ value: "Calm", text: "Below its usual range for the third week." }),
+  ui.section("Readings",
+    ui.row({ name: "Overnight spread", value: "4 bps", basis: "Against its 1-year average", note: "was 5 bps", to: "signals/reading/funding" }),
+    ui.fold({ key: "detail", name: "How it is measured", value: "3 sources" }, ui.list(["First source", "Second source", "Third source"]))),
+  ui.soft("No say in the target."));
+```
+
+Put pages in `app/pages.js` and route them beside the others in `renderPage`, in `app/navigation.js`.
+
+## The parts
+
+| Part | Use it for |
+| --- | --- |
+| `page` | The whole screen: one title and at most one sentence |
+| `big` | The one answer the screen exists to give |
+| `section`, `linked` | A heading and its rows. `linked` adds one way onward |
+| `row` | Name and value, then what it measures and what to compare. The default for any reading |
+| `gauge` | A row with a bar showing how near a reading is to its line |
+| `fold` | The same row, opening in place. Give it a `key` that never changes |
+| `facts` | Label and value pairs |
+| `points` | Short questions answered in a sentence |
+| `list` | Plain lines of supporting detail |
+| `tip` | Something needs attention. Rare. Only the decline watch may pulse |
+| `soft` | One quiet sentence |
+| `choices` | Filters and views |
+| `columns` | Sections side by side on a wide screen |
+| `main` | The single main action. One per screen |
+| `link`, `more` | A text link, and the links at the end of a page |
+| `number`, `day`, `words` | Numbers with a true minus, short dates, and codes turned into words |
+| `tidy` | Gives an older panel the same dates and minus signs |
+| `keepOpen` | Used by the router. Keeps opened rows open when data refreshes |
+
+A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` with the same parts inside.
+
+## The rules
+
+**Reveal in steps.** The answer first, the reasons next, the evidence behind a tap. If a screen needs a paragraph to explain itself, it shows too much.
+
+**The target comes first.** Trend and credit set it. Everything else says it has no say in the target. Never let context look like an instruction.
+
+**Rows, not cards.** A line under each row. No boxes, badges, pills around statuses, icons as decoration or shadows. A status is a colored word.
+
+**Color means one thing.** `tone: "good"` passes, `"bad"` fails, `"watch"` needs a look. None of them means buy or sell. Leave tone out when a reading is only observed.
+
+**Words a person would say.** Sentence case everywhere. "Small caps", not "IWM/SPY 63d". "Dec 24", not "2026-12-24". "Under stress", not `NARROW_STRESS`. A true minus sign. Tickers and methods belong in the evidence.
+
+**Say what is missing.** "No data" and the reason. Never a zero, a dash or an old value without its date.
+
+**Readable for everyone.** Text contrast of 4.5 to 1 or better, tap targets of 44 px, no sideways scrolling from 320 px up, and all four themes. Use tokens such as `var(--text-primary)`, never fixed colors.
+
+## The checks
+
+`npm run design:check` compares the code with `evidence/design-parts.json`. It fails on new class names and on more uppercase, shadows, fixed colors or inline styles than are already on record. The record only shrinks. A new part needs the owner's approval, an entry in the table above, and then `node scripts/design-check.mjs --accept`.
+
+`npm run test:design` follows every link from New Home and opens each page in four themes. It checks sideways scrolling, titles, uppercase, contrast, tap targets, machine dates, codes and minus signs.

@@ -119,22 +119,21 @@
   .hm-try, .hm-days { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 52px; align-items: center; } .hm-days { align-items: start; } .hm-presets { flex-wrap: wrap; }
 }
 
-/* Dated, read-only Factor studies shared by both navigation modes. */
-#reader .context-tile {
-  font-variant-numeric: tabular-nums;
-  min-width: 0; margin: 10px 0; border: 1px solid var(--border-subtle);
-  border-radius: 14px; background: var(--bg-card); color: var(--text-primary);
-  line-height: 1.42; overflow-wrap: anywhere; font-size: .91rem;
+/* Dated studies on the evidence pages. The same row as a factor on Home. */
+#reader .context-tile { border: 0; border-bottom: 1px solid var(--border-subtle); color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.42; min-width: 0; overflow-wrap: anywhere; }
+#reader .context-tile summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 2px 14px; align-items: baseline; min-height: 44px; padding: 14px 0; cursor: pointer; list-style: none; }
+#reader .context-tile summary::-webkit-details-marker { display: none; }
+#reader .context-tile summary:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+#reader .context-tile summary > :nth-child(even) { text-align: end; }
+#reader .context-tile :is(strong, b) { font-size: 1rem; font-weight: 600; } #reader .context-tile b[data-active="true"], #reader .hm-row > span[data-active="true"] { color: var(--accent-amber); }
+#reader .context-tile :is(small, p, dt) { display: block; margin: 0; font-size: .9rem; color: var(--text-muted); } #reader .context-tile p { padding-bottom: 12px; max-width: 65ch; }
+#reader .context-tile dl { margin: 0 0 12px; } #reader .context-tile dl div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; } #reader .context-tile dd { margin: 0; font-weight: 600; font-size: .95rem; text-align: end; }
+#reader .context-crossing { background: color-mix(in srgb, var(--accent-amber) 15%, var(--bg-page)); color: var(--text-primary); border-radius: 18px; padding: 18px 20px; margin: 12px 0; } #reader .context-crossing p { margin: 4px 0 0; }
+@media screen {
+  /* A routine price note repeats the status line above it. Real gaps still show. */
+  :root:is([data-layout="home"], [data-layout="guide"]) #continuity[data-routine="true"] { display: none !important; }
+  /* More, in the same type and rows as the other New Home pages. */
+  .hq-shell[data-layout="home"][data-tab="more"] #reader .nav-label { font-size: 1.28rem; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--text-primary); }
+  .hq-shell[data-layout="home"][data-tab="more"] #reader .nav-heading h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  .hq-shell[data-layout="home"][data-tab="more"] #reader .price-note:not(.stop) { min-height: 72px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding-inline: 0; }
 }
-#reader .context-tile summary {cursor: pointer; padding: 13px 15px; list-style: none;}
-#reader .context-tile summary::-webkit-details-marker {display:none}
-#reader .context-tile summary:focus-visible {outline: 2px solid currentColor; border-radius: 14px}
-#reader .context-tile summary span {display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 12px; justify-content:space-between; margin-bottom:6px}
-#reader .context-tile strong {font-size: 1rem; font-weight: 650}
-#reader .context-tile b {background:color-mix(in srgb, currentColor 9%,transparent); border-radius:20px; padding:3px 9px; font-size:.85rem}
-#reader .context-tile b[data-active=true] {color:var(--accent-amber)}
-#reader .context-tile small, #reader .context-tile p {display:block; color:var(--text-muted); font-size:.85rem}
-#reader .context-tile small::after {content:"＋"; float:right}
-#reader .context-tile[open] small::after {content:"−"}
-#reader .context-tile p {padding:0 15px 14px; margin:0}
-#reader .context-crossing {border-color:var(--accent-amber)}

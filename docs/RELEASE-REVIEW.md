@@ -16,6 +16,8 @@ For v6.3, `evidence/safety-v63.json` records the three reviewed changes to prote
 
 ## 1. Prepare the candidate
 
+New and changed screens follow the [design guide](DESIGN.md). `release:prepare` runs its code check. Run `npm run test:design` as well when Chromium is available.
+
 Run `npm run release:prepare` at the repository root. It builds the Worker and checks the destination, protected files, all historical allocation pairs, six score fixtures, mandate scenarios, UI behavior and theme contrast. It also opens 40 combinations of routes, views, sizes and themes in JSDOM using an isolated SQLite database. JSDOM verifies markup, behavior and errors. Only a rendered browser can establish layout and visual quality.
 
 The command removes a previous automated pass before it starts. On success it writes `.tmp/release/automated.json` and prints the path to `browser-<artifact>.json`. The artifact fingerprint covers the Worker, hosting manifest and SQL migrations. Rebuilding the same artifact retains its review worksheet. New bytes require a new review. A failed run cannot grant approval.

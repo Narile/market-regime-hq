@@ -1226,6 +1226,11 @@
   function focusKey(el) {
     if (!el || el === document.body || el.closest("#destinations")) return "";
     if (el.id) return "#" + el.id;
+    // Home and Guide controls. A background refresh redraws the page under them.
+    for (const kind of ["hm", "gd"])
+      if (el.dataset[kind])
+        return '#reader [data-' + kind + '="' + el.dataset[kind] + '"]' +
+          (el.dataset.key ? '[data-key="' + el.dataset.key.replace(/["\\]/g, "\\$&") + '"]' : "");
     if (el.dataset.metric)
       return '.sb-row[data-metric="' + el.dataset.metric + '"]';
     if (el.dataset.tool) return '[data-tool="' + el.dataset.tool + '"]';
@@ -1415,9 +1420,9 @@
     const up = viaGroup
       ? back(via, "Back to " + sectionNames[key])
       : daily
-        ? back(origin, archive ? "Back to History" : "Back to Today")
+        ? back(origin, archive ? "Back to History" : home ? "Home" : "Back to Today")
         : page === "signals" && piece
-          ? back("signals", "Signals overview")
+          ? back("signals", home ? "Factors" : "Signals overview")
           : back(
               archive ? "history" : page,
               archive
@@ -1425,14 +1430,26 @@
                 : page === "signals"
                   ? "Signals"
                   : page === "today"
-                    ? "Today"
+                    ? home ? "Home" : "Today"
                     : "Research",
             );
     const top =
       '<div class="nav-line">' +
       up +
-      (daily ? back("signals", "Signals overview") : dateTag(s, f)) +
+      (daily ? back("signals", home ? "Factors" : "Signals overview") : dateTag(s, f)) +
       "</div>";
+    if (home && !sim) {
+      const own = page === "research" && piece === "comparison" ? evidencePages.comparison(b)
+        : page === "today" && piece === "position" && !s.shadow ? evidencePages.position(b)
+        : page !== "signals" ? null
+        : piece === "board" || (!piece && s.shadow) ? evidencePages.board(b, key, filter)
+        : piece === "group" ? evidencePages.group(b, key)
+        : piece === "domains" ? evidencePages.inputs(b, key)
+        : piece === "thresholds" ? evidencePages.thresholds(b)
+        : piece === "attention" ? evidencePages.attention(b) : null;
+      if (own && page === "today") scene("positionRecord");
+      if (own) return top + own;
+    }
     if (page === "signals") {
       if (!piece) return (archive ? up : "") + groups(s, f, rows);
       if (piece === "thresholds") return top+thresholdRadar.watch(s,clientView())+thresholdRadar.historyNote(s)+thresholdRadar.board(b);
@@ -1626,7 +1643,7 @@
       );
     }
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
-      try { return dailyContext.radar(s,clientView()) + (home ? homeView.panel(b) : guide ? guideView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
+      try { return home ? homeView.panel(b) : guide ? guideView.panel(b) : dailyContext.radar(s,clientView()) + todayPanel(b); } catch { /* Preserve the native overview. */ }
     }
     return (archive?thresholdRadar.watch(s,clientView())+thresholdRadar.historyNote(s):"")+today(s, f, rows);
   }
@@ -1764,6 +1781,7 @@
             ? sectionNames[bm.path.split("/")[2]]
             : {
                 board: "Signal Board",
+                thresholds: "Threshold Radar",
                 domains: "Shared inputs",
                 comparison: "Low-Turnover",
                 developments: "Developments",
@@ -1798,10 +1816,11 @@
     if (shell._prior !== html) {
       const old = focusKey(document.activeElement);
       rememberBrief();
-      const restoreSix = sixPreserve(shell);
+      const restoreSix = sixPreserve(shell), restoreFolds = typeof hqParts === "undefined" ? () => {} : hqParts.keepOpen(shell);
       shell.innerHTML = html;
       shell._prior = html;
       restoreSix();
+      restoreFolds();
       restoreBrief(b);
       if (
         old &&
@@ -1810,7 +1829,10 @@
         find(old)?.focus({ preventScroll: true });
     }
     thresholdRadar.draw(shell,b);
-    if (!archive && typeof homeChosen === "function" && homeChosen()) homeView.mount(shell, b);
+    if (!archive && typeof homeChosen === "function" && homeChosen()) {
+      homeView.mount(shell, b);
+      for (const el of [shell, ...document.querySelectorAll(".nav-visible")]) if (!el.querySelector(".hm")) hqParts.tidy(el);
+    }
     if (!archive && typeof guideView !== "undefined") guideView.mount(shell, b);
     if (b) {
       entered = currentPath;

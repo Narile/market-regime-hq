@@ -26,6 +26,7 @@ if (task === "prepare") {
 try {
   run("build.mjs");
   run("scripts/check-deploy.mjs");
+  run("scripts/design-check.mjs");
   const build = buildIdentity();
   const review = directory + "/browser-" + build.artifact + ".json";
   if (task === "prepare") {
