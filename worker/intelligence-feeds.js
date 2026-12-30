@@ -24,23 +24,11 @@ async function intelligenceIwm(key, day) {
   }
 }
 async function intelligenceYahoo(symbol, day) {
-  if (symbol !== "IWM") return observationYahoo(symbol, day);
-  const res = await fetchVendor(
-    "https://query1.finance.yahoo.com/v8/finance/chart/IWM?range=6mo&interval=1d&includeAdjustedClose=true",
-  );
-  const rows = decodePrices(await res.json(), "IWM");
-  return new Map(
-    Array.from(rows, ([d, p]) => [d, p.adj]).filter(
-      ([d, v]) => d <= day && positive(v),
-    ),
-  );
+  ensure(["IWM","SPY","IEF"].includes(symbol));
+  return observationYahoo(symbol, day);
 }
-async function intelligenceReal() {
-  return (
-    await fetchVendor(
-      "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10",
-    )
-  ).text();
+async function intelligenceReal(day,db) {
+  return publications701.load("DFII10",db,{accept:text=>macroFred(text,"DFII10").size>=127});
 }
 function realYieldObservation(csv, day) {
   const empty = { real_yield: null, real_date: null, real_lag: null };
@@ -80,18 +68,23 @@ async function intelligenceFeeds(
     Promise.resolve()
       .then(fn)
       .catch(() => null);
-  let termReceived;
+  let termReceived,termCached=false;
   const [iwm, spy, ief, secondary, csv, term, GLD, DBC] = await Promise.all([
     ...["IWM", "SPY", "IEF"].map((k) => optional(() => provider.yahoo(k, day))),
     optional(() => provider.check(env.TIINGO_API_KEY, day)),
     optional(async () => {
-      const text=await provider.real(day);
-      if(typeof context81!=="undefined")context81.remember(env,day,text);
+      const raw=await provider.real(day,env.DB);
+      const text=raw?.csv??raw;
+      if(!raw?.cached&&typeof context81!=="undefined")context81.remember(env,day,text);
       return text;
     }),
     optional(async () => {
-      try { return await provider.term(day); }
-      finally { termReceived = new Date().toISOString(); }
+      try {
+        const vintage=await provider.term(day,env.DB);
+        termReceived=vintage?.received;
+        termCached=!!vintage?.cached;
+        return vintage?.csv??vintage;
+      } finally { termReceived??=new Date().toISOString(); }
     }),
     optional(() => provider.asset("GLD",day)),
     optional(() => provider.asset("DBC",day)),
@@ -113,27 +106,28 @@ async function intelligenceFeeds(
     } else iwm_status = "divergent";
   }
   let worst = Infinity,
-    ief_worst_day = null;
-  for (let i = t - 63; i <= t; i++) {
+    ief_worst_date = null, ief_worst_day = null;
+  for (let i = t - 62; i <= t; i++) {
     const a = dates[i - 1],
       b = dates[i];
     if (![spy?.get(a), spy?.get(b), ief?.get(a), ief?.get(b)].every(positive)) {
-      ief_worst_day = null;
+      ief_worst_date=ief_worst_day = null;
       break;
     }
     const drop = spy.get(b) / spy.get(a) - 1;
     if (drop < worst) {
       worst = drop;
+      ief_worst_date = b;
       ief_worst_day = 100 * (ief.get(b) / ief.get(a) - 1);
     }
   }
   const termSeries = macroFred(term,"THREEFYTP10");
   return {
-    termDelivery: {received:termReceived, rows:termSeries.size,
+    termDelivery: {received:termReceived, rows:termSeries.size,cached:termCached,
       result:term==null?"No response":termSeries.size?"Received":"No valid observations"},
     iwm_status,
     iwm_spy,
-    ief_worst_day,
+    ief_worst_day,ief_worst_date,
     ...realYieldObservation(csv, day),
     goldDistance:goldAverage67(GLD,day),
     macroInput:macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:termSeries,GLD,DBC}),

@@ -18,10 +18,19 @@ const capital82=(()=>{
       try{result[name]=fedStatus82(await best(db,name,day,cutoff),day,cutoff);}
       catch{result[name]=absent;}
     }));
-    result.privateMoney={...absent,reason:'Private credit series and growth definition pending verification'};
+    const series="NCBEILQ027S";
+    const cached=await publications701.stored(db,series);
+    const time=new Date(cutoff).toISOString();
+    const seed=typeof repairSeed701==="undefined"?null:repairSeed701;
+    const rows=cached&&cached.received<=time&&cached.received.slice(0,10)<=et(cutoff/1000).day&&day>=sectorDay(cutoff/1000)
+      ? macroFred(cached.csv,series) : new Map(seed&&seed.day<=day&&seed.received<=time?seed.equity:[]);
+    result.privateMoney=equityGrowth701(rows,day,cutoff);
     return result;
   }
   async function collect(db,day,clock){
+    const collectEquity=publications701.load("NCBEILQ027S",db,{accept:csv=>
+      !!equityGrowth701(macroFred(csv,"NCBEILQ027S"),day,clock()*1000).period
+    }).catch(()=>console.warn("Quarterly equity data unavailable",day));
     const get=async path=>{
       const res=await fetch('https://fred.stlouisfed.org/'+path,{signal:AbortSignal.timeout(4200),redirect:'error'});
       if(!res.ok)throw Error('release unavailable');
@@ -32,13 +41,14 @@ const capital82=(()=>{
         const saved=await best(db,name,day,clock()*1000);
         const meta=await get('series/'+name);
         if(meta.includes('"dateModified"')&&Date.parse(meta.match(/"dateModified"\s*:\s*"([^"]+)"/)?.[1])<=Date.parse(saved.published_at))return;
-        const csv=await get('graph/fredgraph.csv?id='+name);
+        const {csv}=await publications701.load(name,db,{accept:text=>!!parseFed82(name,text,meta,clock()*1000)});
         const candidate=parseFed82(name,csv,meta,clock()*1000);
         if(candidate.period<saved.period||candidate.released>day||candidate.published_at<=saved.published_at)return;
         await db.prepare('INSERT INTO hq_capital_vintages(series,published_at,observed_day,body) VALUES(?,?,?,?)')
           .bind(name,candidate.published_at,day,JSON.stringify(candidate)).run();
       }catch{console.warn('Capital publication check unavailable',day,name);}
     }));
+    await collectEquity;
   }
   return {read,collect};
 })();

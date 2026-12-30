@@ -18,10 +18,10 @@ async function readRates(env,day,clock) {
         if(real?.day!==day||instant(real.at)<sessions[indexByDay.get(day)][2])throw Error('missing_shared_input');
         ({text,at}=real);
       }else{
-        const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+name,
-          {signal:AbortSignal.timeout(4500),redirect:'error'});
-        if(!r.ok)throw Error('missing_rate_series');
-        text=await r.text();
+        const source=await publications701.load(name,env.DB);
+        // Archived releases never become a synthetic first observation.
+        if(source.cached)throw Error("missing_rate_series");
+        text=source.csv;
         at=isoNow(clock);
       }
       const vintage=await sealed([name,text]);
@@ -356,6 +356,7 @@ async function read(env,day,now,archive=false){
   const verified={};
   const data=await eligibleToday(env,day,now,archive,verified);
   if(!data.as_of)return data;
+  priorDispersion701(data,now);
   const db=env.DB;
   try{data.flat=await flatRadarSpread(db,day,verified.row);}
   catch{data.flat=null;report(day,'flat_history');}

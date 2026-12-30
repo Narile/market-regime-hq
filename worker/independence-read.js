@@ -1,5 +1,5 @@
 // Dated, read-only extension of the latest research response. No feed calls.
-async function independence7(env,day,now,summary){
+async function independence7(env,day,now,summary,observed){
   const db=env.DB, p=structuredClone(independenceSeed.panel);
   if(day<p.last)return null;
   let prior=null,current=intelSeed.latest.inputs;
@@ -26,7 +26,7 @@ async function independence7(env,day,now,summary){
   const loans=l?.allocation_authority_pct===0&&l.released<=day&&l.period<=l.released&&
     Date.parse(day)-Date.parse(l.period)<=21*86400000?l.value:null;
   if(!verified)missing.push("Close verification");
-  const matrix=conflicts7(current,prior,{loans,joint:j==="Stress"?true:j==="Clear"?false:null},
+  const matrix=conflicts7(observed??current,prior,{loans,joint:j==="Stress"?true:j==="Clear"?false:null},
     metrics.window.effective,rules.limit,missing);
   const {results}=await db.prepare("SELECT market_date day,logged_at_utc AS at,json_extract(raw_features,'$.spy') spy,json_extract(frozen_forecasts,'$.as_of_et') origin,app_version AS versions,allocation_authority_pct weight FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date").bind(day).all();
   const journal=prospective7(sessions,results.map(x=>({...x,engine:x.versions?.split('/')[1]})),now,rules.gate);

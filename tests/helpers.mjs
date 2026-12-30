@@ -47,7 +47,7 @@ const api = Function(
     "ledger",
     "launch",
     "vintage", "decision-reference",
-    "observational-rules","context67","macro","intelligence","macro-feeds","intelligence-feeds","forecast-audit","hedge-rules","hedge-sources","hedge-log","intelligence-store",
+    "observational-rules","context67","macro","intelligence","publications","feed-repair","macro-feeds","intelligence-feeds","forecast-audit","hedge-rules","hedge-sources","hedge-log","intelligence-store",
     "observation-pack",
   "replay",
     "stress",
@@ -101,6 +101,7 @@ export function setup() {
   db.exec(read("drizzle/0025_orthogonal_research.sql"));
   db.exec(read("drizzle/0029_context.sql"));
   db.exec(read("drizzle/0030_capital.sql"));
+  db.exec(read("drizzle/0031_observation_cache.sql"));
   const DB = adapter(db);
   const pending = [],
     ctx = {

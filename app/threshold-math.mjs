@@ -2,6 +2,8 @@
 export function meter82(spec,value){
   if(!Number.isFinite(value))return null;
   const {calm,trigger,severe}=spec;
+  if(spec.scale_only&&spec.fred_series==="NCBEILQ027S"&&trigger===8.5&&spec.weight===0)
+    return Math.max(0,Math.min(1.5,value/trigger));
   if(![calm,trigger,severe].every(Number.isFinite)||
      (trigger-calm)*(severe-trigger)<=0)return null;
   const ratio=(value-calm)/(trigger-calm);

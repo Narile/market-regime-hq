@@ -118,6 +118,13 @@ async function captureIntelligence(
     t11_active: !!r.t11Start,
     ...feeds,
   };
+  const downside=triangle?.downside?.IEF;
+  if(Number.isFinite(downside?.ief_single_worst_day)){
+    input.ief_worst_day=downside.ief_single_worst_day;
+    input.ief_worst_date=downside.ief_worst_date;
+  }else if(observations[1]?.verification?.source==="Tiingo"){
+    input.ief_worst_day=input.ief_worst_date=null;
+  }
   // A skipped session cannot count toward a consecutive streak. Corrections
   // recompute from the previous day, never from the first pass of this day.
   if (prior.day !== dates[t - 1])
@@ -170,7 +177,7 @@ async function captureIntelligence(
   if (termDelivery) record.termDelivery = termDelivery;
   record.endpoints = macroInput?.endpoints ?? null;
   record.context67 = {
-    gold:goldDistance??null,usd:growth?.metrics.usd_up??null,
+    gold:goldDistance??triangle?.gold_pct??null,usd:growth?.metrics.usd_up??null,
     usdDistance:growth?.metrics.uup_dist_ma126_pct??null,
     verification:growth?observations[0].verification:null,
     // Archive only crypto candles available at this NYSE close, including on early closes.
@@ -253,7 +260,7 @@ async function evidenceClocks(db, row, revision) {
       inputs:{count:snap.inputs.epPassCount}};
   } catch { return detail; }
 }
-async function intelligenceRead(db, date) {
+async function intelligenceRead(env, date, now) {
   if (
     date !== null &&
     (!/^\d{4}-\d\d-\d\d$/.test(date) ||
@@ -261,6 +268,7 @@ async function intelligenceRead(db, date) {
       new Date(date).toISOString().slice(0, 10) !== date)
   )
     return send({ error: "Invalid close date" }, 400);
+  const db=env.DB;
   let row, revision;
   if (date && date < initial.day) {
     const rows = await archivedIntelligence();
@@ -276,7 +284,14 @@ async function intelligenceRead(db, date) {
     revision = last?.revision;
   }
   if (!row) return send({ error: "No historical reading" }, 404);
+  row=reviewed701(row,revision,now);
   const result = intelligenceSnapshot(row, intelEvidence);
+  let gold=row.context67?.gold;
+  if(!Number.isFinite(gold)&&row.day>=initial.day&&typeof context81!=="undefined"&&Number.isFinite(now)){
+    const context=await context81.read(env,row.day,now,true).catch(()=>null);
+    if(context?.day===row.day&&context.as_of&&context.allocation_authority_pct===0)
+      gold=context.gold_pct;
+  }
   const { results } = await db
     .prepare(
       "SELECT market_date,attention_level,cluster_a,cluster_b,cluster_c,cluster_d,joint_state,dfii10_badge,macro_json FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date DESC LIMIT 20",
@@ -290,12 +305,14 @@ async function intelligenceRead(db, date) {
     ...result,
     // Display-only observations from the exact dated row already in use.
     // Missing fields stay null. Never reprice the archive or score them again.
-    display_evidence: await evidenceClocks(db,row,revision),
+    display_evidence: {...await evidenceClocks(db,row,revision),reconstructed_at:row.reviewed_at??null},
     sector_capture_utc: row.sectorCapturedAt ?? null,
     display_coin: row.context67?.coin ?? null,
     display_inputs: {
       usd: row.context67?.usdDistance ?? null,
-      gold: row.context67?.gold ?? null,
+      gold: Number.isFinite(gold)?gold:null,
+      ief_single_worst_day:row.inputs.ief_worst_day??null,
+      ief_worst_date:row.inputs.ief_worst_date??null,
       btc: row.context67?.coin?.halted ? null : row.context67?.coin?.metrics?.btc_dist_ma200_pct ?? null,
       ...Object.fromEntries([
       "trend_diff","credit_spread","iwm_spy","xli_xlu","c06_cnt","rv20","rv20_pct",

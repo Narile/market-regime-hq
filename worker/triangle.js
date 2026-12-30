@@ -65,7 +65,11 @@ function triangleWindows(series, book = stressSeed) {
         const variance = down.reduce((s, i) => s + (spy[i] - x0) ** 2, 0);
         if (Number.isFinite(cov / variance)) beta = cov / variance;
       }
+      // Leave the registered 64-return beta and seven-day mean unchanged.
+      // The single-day diagnostic uses the final 63 paired returns only.
+      const single = order.find(i=>i>=spy.length-63);
       return {beta, worst_mean_pct: 100 * mean(y, worst),
+        ...(k===1?{ief_single_worst_day:100*y[single],ief_worst_date:dates[end-spy.length+1+single]}:{}),
         cash_wins: losses.filter((m) => m.returns[k] > m.cash).length};
     }
     return {down_sessions: down.length, worst_sessions: worst.length,
@@ -162,6 +166,7 @@ function triangleResult(series, day, prior = null, book = stressSeed) {
         delta_spy_gld_vs_63d_ago: delta("corr_spy_gld"),
       },
       downside: now.downside ?? null,
+      gold_pct: goldAverage67(series.GLD,dates[t]),
       live_state: now.state ?? null,
       month_end_state: history.at(-1)?.state ?? null,
       last_12_month_ends: history,

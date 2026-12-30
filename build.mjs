@@ -23,7 +23,9 @@ if (!manifest.project_id || manifest.d1 !== "DB")
 const spec = json("seed/spec.json"),
   initial = json("seed/close.json"),
   sessions = json("seed/sessions.json");
-const { engineVersion, uiVersion, releaseVersion } = spec;
+const { engineVersion, uiVersion } = spec;
+const releaseVersion=uiVersion;
+if(spec.releaseVersion!==releaseVersion)throw Error("Release and UI stamps differ");
 if (
   engineVersion !== "v" + spec.version ||
   !/^v\d+\.\d+\.\d+(?:-[a-z0-9-]+)?$/.test(uiVersion)
@@ -32,7 +34,7 @@ if (
 const release = json("evidence/release500.json");
 const parity = json("evidence/parity482.json");
 if (
-  release.releaseVersion !== releaseVersion ||
+  release.releaseVersion !== "v5.0.0" || // the immutable historical parity artifact
   release.engineVersion !== engineVersion ||
   release.changes_the_share !== false ||
   parity.changes_the_share !== false ||
@@ -49,7 +51,7 @@ if (
 )
   throw Error("Release and paired replay evidence do not match");
 const releaseLine = [
-  releaseVersion,
+  release.releaseVersion,
   release.verifiedUtc,
   "engineVersion: " + engineVersion,
   "changes_the_share: no",
@@ -64,6 +66,12 @@ const radarSource=(()=>{
     rows.some((r,i)=>Object.entries(config.threshold_radar_indicators[i]).some(([k,v])=>k!=="is_new"&&JSON.stringify(v)!==JSON.stringify(r[k]))))throw Error("Radar drift");
   if(rows.length!==34||config.changes_the_share!==false||config.engine_version!==engineVersion||
     rows.some((r,i)=>r.weight!==(i<2 ? .5 : 0)))throw Error("Threshold configuration");
+  // The archived benchmark defines a never-enabled issuance percentile.
+  // Map that slot to the new, unit-correct observational display only.
+  const quarterly=rows.find(r=>r.id==="new_capcycle_privmoney");
+  if(quarterly?.fred_series!=="NCBEILQ027S"||quarterly.weight!==0)throw Error("Invalid equity source");
+  Object.assign(quarterly,{label:"Corporate equity liabilities (annual growth)",family:"valuation",
+    unit:"%",calm:0,trigger:8.5,severe:null,scale_only:true});
   const colors=config.threshold_radar_visual_spec.colors;
   return "const radarConfig="+JSON.stringify({rows,colors})+";\n"+
     read("app/threshold-math.mjs").replace(/^export /gm,"")+"\n"+read("app/thresholds.js")+"\n";
@@ -190,7 +198,7 @@ const worker = [
   "decision-reference",
   "intelligence",
   "observational-rules","context67","context610","context610-feed",
-  "macro-feeds",
+  "publications","feed-repair","macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
   "hedge-rules", "hedge-sources", "hedge-log",
@@ -709,6 +717,7 @@ const code =
   "const independenceSeed="+JSON.stringify(independenceSeed)+";\n"+read("worker/independence.mjs").replace(/^export /gm,"")+"\n"+
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
+  "const repairSeed701="+read("seed/repair701.json").trim()+";\n"+
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+
   read("worker/capital.mjs").replace(/^export /gm,"")+"\n"+read("worker/capital-feed.js")+"\n"+
   compileSix(sessions) +

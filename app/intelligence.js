@@ -194,7 +194,7 @@ function intelCluster(s, k) {
   const g = s.clusters[k],
     warn =
       k === "B_credit_breadth" &&
-      !["verified", "historical"].includes(g.iwm_status)
+      !["ok", "verified", "historical"].includes(g.iwm_status)
         ? g.iwm_status === "divergent"
           ? "Small-company prices disagree"
           : "Small-company check unavailable"

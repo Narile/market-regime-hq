@@ -26,10 +26,8 @@ function slopeFredRows(csv, key, day) {
 }
 async function slopeFred(key, day) {
   ensure(slopeKeys.includes(key));
-  const r = await fetchVendor(
-    "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + key,
-  );
-  return slopeFredRows(await r.text(), key, day);
+  const source=await publications701.load(key);
+  return slopeFredRows(source.csv, key, day);
 }
 async function slopeRates(db, day) {
   // The existing daily Yahoo series already includes the sealed ^TNX observation.

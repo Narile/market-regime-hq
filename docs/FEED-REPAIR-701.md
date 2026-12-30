@@ -1,0 +1,11 @@
+# Close and research adapter changes for v7.0.1
+
+The normal display reads the last closed book row. Pending targets, holds and execution clocks use the current operational decision record. The separate ?view=intraday read remains a preview. Neither read creates a new model signal. The ledger integrity alias uses the same handler.
+
+The Dec 29 display reconstruction is dated Dec 30. The original first prints, forecasts, benchmark input files and dispersion crossing rules remain immutable. The supplemental input file is generated outside the live application. Run `node scripts/repair701.mjs DIRECTORY 2026-12-29 15` against the reviewed input directory to reproduce it. Keep the original file times. The directory contains the FRED CSVs for THREEFYTP10 and NCBEILQ027S, Yahoo two-year daily chart responses named by symbol (SPY, IWM, GLD and nine sector ETFs) and private Tiingo daily files named tiingo-SYMBOL.json for SPY, IEF and IWM. The worker ships derived observations and public economic prints only. The associated hashes identify that vintage. New downloads may differ. The repair requires the same session, journal revision and SPY close. It never admits future observations to earlier research. Subsequent scheduled captures use their own evidence.
+
+NCBEILQ027S measures corporate equity liabilities. The 8.5% annual growth comparison has no credit or portfolio authority. Its 75-day hold begins at quarter end. The first FRED quarterly observation date is a quarter start. The observed 2026 Q3 release on December 10 preceded eligibility on December 14. The short cash, credit and rate rules are unchanged.
+
+The cache migration adds a disposable public economic data table only. Unavailable, older or truncated downloads leave valid rows intact. All timestamps continue to age. Do not replace a stale cutoff with a new fetch time. The short-lived signed study is allowed to abstain when input delivery runs beyond its deadline.
+
+Run `node tests/feeds701.test.mjs` for the new tests and the normal release suite for the frozen engine. A genuine UUP adjusted-history disagreement remains a release blocker. A Tiingo adjustment applied to both feeds is not independent verification. Preserve the raw alert and repeat the aligned vendor check after the correction. Only promote when the live gap is under 50 bps and all other acceptance checks pass.
