@@ -87,9 +87,7 @@ const homeView = (() => {
     remember(keys.sets, all);
     const box = shell?.querySelector(".hm-watch");
     if (box && now) {
-      const at = box.querySelector(".hm-sets")?.scrollLeft;
       box.innerHTML = watch(now);
-      box.querySelector(".hm-sets").scrollLeft = at || 0;
     }
   }
   const plans = () => {
@@ -114,6 +112,11 @@ const homeView = (() => {
   // A watchlist is a subset. Coverage always refers to all visible Factors.
   const factorRows = (b) => (b?.rows || []).filter((r) => Object.hasOwn(factors, r.key));
   function coverage(b) {
+    // A request still in flight isn't an outage. Wait for the independent
+    // studies before counting the unavailable rows on the first render.
+    if (b && !b.s.blocked && (growthPending || curvePending || slopePending ||
+        trianglePending || !Object.hasOwn(contextReadings, "metal") || (!b.item && !intelFailed)))
+      return "Checking factors…";
     const missing = factorRows(b).filter((r) => !Number.isFinite(r.current)).map((r) => factors[r.key][1]);
     return missing.length ? missing.length + " missing · " + missing.join(", ") : "";
   }
@@ -450,7 +453,10 @@ const homeView = (() => {
     // Use the emptier side of zero at the left edge. Draw the caption last
     // with an opaque halo so a crossing can never run through the lettering.
     const first = values.filter((_, i) => X(i) < 82);
-    const captionY = zero < H - 62 && first.filter(v => v > 0).length > first.length / 2 ? zero + 19 : zero - 10;
+    const above = Math.min(zero, ...first.map(Y)) - 12;
+    const below = Math.max(zero, ...first.map(Y)) + 21;
+    const captionY = above >= 16 && (zero - above <= below - zero || below > H - 29)
+      ? above : below <= H - 29 ? below : zero - 10;
     const dots = path.length ? '<path class="hm-path" d="M' + X(last) + " " + Y(values[last]) + path.map((v, i) => "L" + X(last + 1 + i) + " " + Y(v)).join("") + '"/><circle class="hm-end" cx="' + X(n) + '" cy="' + Y(all[n]) + '" r="5"/>' : "";
     el.innerHTML = '<defs><clipPath id="homeOver"><rect width="' + W + '" height="' + zero + '"/></clipPath><clipPath id="homeUnder"><rect y="' + zero + '" width="' + W + '" height="' + H + '"/></clipPath></defs>' +
       '<path class="hm-fill over" d="' + area + '" clip-path="url(#homeOver)"/><path class="hm-fill under" d="' + area + '" clip-path="url(#homeUnder)"/>' +

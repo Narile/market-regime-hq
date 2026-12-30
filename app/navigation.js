@@ -2084,6 +2084,13 @@
         characterData: true,
       });
   }
+  // showOverview republishes the board even when a late individual input
+  // doesn't change any domain summary. Observe that write, too. Mutations
+  // in the same render are delivered together before the next paint.
+  if ($("levels")) observe.observe($("levels"), {
+    attributes: true,
+    attributeFilter: ["data-close-key"],
+  });
   observe.observe(root, {
     attributes: true,
     attributeFilter: ["data-view-mode", "data-theme"],

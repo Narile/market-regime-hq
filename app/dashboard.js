@@ -97,7 +97,7 @@ function renderEod(brief) {
   el.hidden = false;
   // Reuse is provenance. Validation and decision holds have already been
   // applied to the same close consumed by Today, History and the Workbench.
-  const verified = brief?.agree === true;
+  const verified = brief?.agree === true && eod?.state === "verified" && brief.day === eod.day;
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
