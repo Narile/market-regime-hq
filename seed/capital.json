@@ -1,0 +1,22 @@
+{
+  "TOTCI": {
+    "series": "TOTCI",
+    "period": "2026-12-16",
+    "released": "2026-12-28",
+    "published_at": "2026-12-28T21:25:00.000Z",
+    "allocation_authority_pct": 0,
+    "peak": 12.483642246711746,
+    "yoy": 12.554061644245195,
+    "value": 0.0704193975,
+    "state": "Clear"
+  },
+  "DRTSCILM": {
+    "series": "DRTSCILM",
+    "period": "2026-10-01",
+    "released": "2026-11-02",
+    "published_at": "2026-11-02T19:02:00.000Z",
+    "allocation_authority_pct": 0,
+    "value": 1.7,
+    "state": "Clear"
+  }
+}

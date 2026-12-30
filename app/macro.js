@@ -23,6 +23,7 @@ function macroMatrix(m) {
     macroChip(m) +
     row(macroTitles[1], vote(m.matrix.inflationVote)) +
     matrix67()+
+    (typeof thresholdRadar!=="undefined" && lastBoard?.s.day===m.day?thresholdRadar.matrix(lastBoard):"")+
     "<p>Research Preview through 2027. Each forecast casts at most one diagnostic vote. Term premium only qualifies the real yield reading. These observations leave the attention level and model signal unchanged.</p></section>"
   );
 }

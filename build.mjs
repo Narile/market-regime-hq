@@ -55,6 +55,14 @@ const releaseLine = [
   "changes_the_share: no",
   "233/233 parity verified",
 ].join(" | ");
+const radarSource=(()=>{
+  const config=json("seed/thresholds.json"), rows=config.threshold_radar_indicators;
+  if(rows.length!==34||config.changes_the_share!==false||config.engine_version!==engineVersion||
+    rows.some((r,i)=>r.weight!==(i<2 ? .5 : 0)))throw Error("Threshold configuration");
+  const colors=config.threshold_radar_visual_spec.colors;
+  return "const radarConfig="+JSON.stringify({rows,colors})+";\n"+
+    read("app/threshold-math.mjs").replace(/^export /gm,"")+"\n"+read("app/thresholds.js")+"\n";
+})();
 const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
 // Choose the presentation before the first paint, also on the reference pages.
@@ -104,7 +112,7 @@ const file = (name) => {
       "\n" +
       read("app/desk.css") + "\n" + read("app/experience.css") +
       (name === "replay" ? "\n" + read("app/replay.css") : "") +
-      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") + "\n" + read("app/overview.css") + "\n" + read("app/signals.css") : "") +
+      (name !== "stress" ? "\n" + read("app/intelligence.css") + "\n" + read("app/macro.css")+"\n"+read("app/context67.css")+"\n"+read("app/backdrop.css") + "\n" + read("app/overview.css") + "\n" + read("app/signals.css") + "\n" + read("app/thresholds.css") : "") +
       (name === "stress"
         ? "\n" + read("app/stress.css") + "\n" + read("app/protection.css")
         : "\n" + read("app/briefing.css") + (name === "index" ? "\n" + read("app/forward.css") : ""))
@@ -292,7 +300,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  read("app/home.js") + "\n" +
+  radarSource + read("app/home.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
@@ -461,7 +469,7 @@ const replayScript = [
   "const positive = n => Number.isFinite(n) && n > 0;",
   read("worker/curve-rules.js"),
   "const historicalPanels=true;",
-  "const historicalBytes='" + gzipSync(JSON.stringify({...replayTape,intelligence:intelRows}),{level:9}).toString("base64") + "';",
+  "const historicalBytes='" + gzipSync(JSON.stringify({...replayTape,intelligence:intelRows,thresholds:{...json("seed/threshold-history.json"),slow:json("seed/capital.json")}}),{level:9}).toString("base64") + "';",
   read("worker/slope-rules.js"),
   intelRules, "const intelEvidence="+JSON.stringify(intelEvidence)+";",
   read("worker/observational-rules.js"),read("app/context67.js"),read("app/replay67.js"),
@@ -472,7 +480,7 @@ const replayScript = [
   ...["growth","triangle","curve","slope","replay-observations"].map(k=>read("app/"+k+".js")),
   read("app/overview.js") + "\n" + read("app/six.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js"),
   read("app/plain.js"),
-  read("app/replay.js"),
+  radarSource,read("app/radar-history.js"),read("app/replay.js"),
   read("app/navigation.js"),
   "})();",
 ].join("\n");
@@ -682,6 +690,8 @@ const code =
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
+  "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+
+  read("worker/capital.mjs").replace(/^export /gm,"")+"\n"+read("worker/capital-feed.js")+"\n"+
   compileSix(sessions) +
   compileK3() +
   compileSevere() +

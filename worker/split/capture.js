@@ -46,6 +46,19 @@ function assemble(day,archive,rows,rates,utc,joint,gold) {
   const dispersion=sectorWindow610(cal,samples,0),prior=sectorWindow610(cal,samples,1);
   const pair=rates610(cal,rates,utc);
   const escalation=crossing610(rows,day,prior,pair.curve,cal.slice(registration.checkpoint.start));
+  // The approach preview uses today's dispersion and rates through t-1.
+  // It is only a preview for the NEXT close. The signed first crossing
+  // keeps its original t-1 dispersion and t-2 five-pair verification.
+  if(escalation.armed && t+1<dates.length){
+    const next=rates610(dates.slice(0,t+2),rates,utc).curve;
+    escalation.preview_bps=next.bps??null;
+    escalation.preview_dates=next.days??[];
+  }
+  if(Number.isFinite(dispersion.disp21)){
+    const window=samples.slice(-273);
+    const means=Array.from({length:252},(_,j)=>window.slice(j,j+21).reduce((sum,x)=>sum+x.value,0)/21);
+    dispersion.rank=priorRank82(dispersion.disp21,means);
+  }
   const cadence={source:'FRED',curve_limit:cal.at(-3),prior_session:cal.at(-2)};
   return {day,...boundary,joint,tightening:pair.tightening,dispersion,escalation,
     gold_pct:Number.isFinite(gold)?gold:null,gold_source:'Yahoo Finance adjusted GLD close',
@@ -113,6 +126,7 @@ async function observeDay(env,session,q,clock,ready){
     record.prints.vix===vol.at(-1)?.[2]&&record.prints.move===vol.at(-1)?.[1] ?
     joint610(vol,day):absent610('No verified same-day index pair');
   const data=assemble(day,history,priceTape(history,day),rates,cutoff,joint,record.context67?.gold);
+  if(Number.isFinite(joint.move))Object.assign(data.joint,jointRanks(vol,joint));
   if(data.escalation.result==='unavailable')report(day,'price_path');
   const availableAt=[ready,...rates.flatMap(r=>Object.values(r).map(v=>v?.receivedAt).filter(x=>exact(x)&&x<=cutoff))].sort().at(-1);
   const sources={comparison:q.checked_at,observation:proof.asOf,publication:ready,calendar:registration.provenance.calendar,
@@ -186,6 +200,7 @@ async function capture(env,session,receipt,clock){
   if(e.crossing)await append(db,CONTEXT,day,'CROSSING',{...e,freeze:original.record_id,cutoff:observation.cutoff},{limit});
   if(research)await issue(db,session,observation,original.record_id,clock);
   else if(studyOn(env))await gap(db,day,'price_persistence');
+  return original.inserted;
 }
 // Independent of provider collection. Only existing authenticated closing
 // jobs reconcile missed dates. No GET can cause a write or a backdated issue.
@@ -250,7 +265,16 @@ function schedule(env,ctx,clock,receipt,publish){
       try{
         const value=await publish;
         if(!value)throw Error('publish_failed');
-        else await capture(env,value,receipt,clock);
+        else {
+          const firstCapture=await capture(env,value,receipt,clock);
+          // A failure of a slow series never creates a price or study gap.
+          try {
+            if(firstCapture && receipt.status==='verified' && receipt.symbols_verified===12 &&
+               contextRules.eligibleClock(day,clock(),sessions,receipt.job_name)&&
+               allowed('HQ_CAPITAL_DISABLED',env))
+              ctx.waitUntil(capital82.collect(env.DB,day,realClock).catch(()=>report(day,'capital')));
+          } catch { report(day,'capital'); }
+        }
       }catch{
         report(day,'capture_failure');
         if(studyOn(env)&&day>=registration.first)
@@ -267,13 +291,18 @@ function schedule(env,ctx,clock,receipt,publish){
     ctx.waitUntil(Promise.race([work(),expiry]).catch(()=>report(day,'reconcile_failure')).finally(()=>clearTimeout(timer)));
   }catch{report(day,'unavailable_context');}
 }
-async function read(env,day,now) {
+async function eligibleToday(env,day,now,archive=false) {
   const absent=why=>unavailable610(day,why);
   if(!contextOn(env)||!allowed('HQ_CONTEXT_DISPLAY_DISABLED',env))return absent('Context paused');
   const db=env.DB;
-  const q=await publishedCheck(env,now);
+  if(archive&&(!indexByDay.has(day)||day<registration.through.through||day>sectorDay(now)))return absent('Outside dated journal');
+  const q=archive?await cachedCheck(db,day,2):await publishedCheck(env,now);
+  if(archive&&q){
+    validateComparison(q,day,now);
+    if(q.slot===2&&!q.yahoo_lineage&&!q.yahoo_reuse)return absent('No dated comparison lineage');
+  }
   if(q?.state!=='verified'||q.day!==day||q.yahoo_provenance_unknown||q.quarantine)return absent('Awaiting dual-feed verification');
-  const tip=await auditTip(db);
+  const tip=archive?await db.prepare("SELECT * FROM journal465 WHERE json_extract(payload,'$.reading_date_et')=? ORDER BY audit_id DESC LIMIT 1").bind(day).first():await auditTip(db);
   if(!tip)return absent('Missing close evidence');
   const row=recordOf(tip);
   if(row.reading_date_et!==day||row.checkedAt!==q.checked_at||row.crossCheckStatus!=='verified'||
@@ -301,5 +330,44 @@ async function read(env,day,now) {
     // The first crossing is never repriced by a later correction.
     return {...data,escalation:original.data.escalation};
   }
+  return data;
+}
+
+function jointRanks(rows,joint){
+  const series=k=>rows.slice(0,-1).map(row=>row[k]).filter(positive).slice(-756);
+  if(rows.at(-1)?.[1]!==joint.move||rows.at(-1)?.[2]!==joint.vix||
+     series(1).length!==756||series(2).length!==756)return {};
+  return {move_rank:priorRank82(joint.move,series(1)),vix_rank:priorRank82(joint.vix,series(2))};
+}
+// Serve a previous alert only from its original, intact first print.
+// Do not promote a reconstruction, correction, or an expired episode.
+async function attachWatch(db,data){
+  const e=data.escalation,origin=e?.spentOn;
+  const age=indexByDay.get(data.day)-indexByDay.get(origin);
+  if(e?.result!=='already_seen'||!(age>=1&&age<21))return;
+  const [event,original,conflict]=await Promise.all(['CROSSING','FREEZE','CONFLICT'].map(key=>find(db,CONTEXT,origin,key)));
+  const lock=original?.body.data?.escalation;
+  if(!conflict&&event&&lock?.result==='flagged'&&event.body.freeze===original.record_id&&
+    event.body.result===lock.result&&lock.asOf===origin&&lock.spentOn===origin&&
+    lock.anchorDay===e.anchorDay&&lock.anchorClose===e.anchorClose)data.locked_watch=lock;
+}
+async function read(env,day,now,archive=false){
+  const data=await eligibleToday(env,day,now,archive);
+  if(!data.as_of)return data;
+  const db=env.DB;
+  try{await attachWatch(db,data);}catch{report(day,'watch_history');}
+  if(allowed('HQ_CAPITAL_DISABLED',env))data.capital=await capital82.read(db,day,now*1000);
+  try{
+    if(data.vintage&&Number.isFinite(data.joint.vix))
+      data.joint={...data.joint,...jointRanks(await chartHistory(db,'T11',day,true),data.joint)};
+  }catch{report(day,'joint_history');}
+  try{
+    const rv=await db.prepare('SELECT rv FROM intelligence_daily WHERE day=?').bind(day).first();
+    if(Number.isFinite(rv?.rv)){
+      const prior=await db.prepare('SELECT count(rv) n, count(CASE WHEN rv<=? THEN 1 END) lo FROM intelligence_daily WHERE day<?').bind(rv.rv,day).first();
+      const sample=intelSeed.vols;
+      data.rv_rank=100*(sample.filter(x=>x<=rv.rv).length+prior.lo)/(sample.length+prior.n);
+    }
+  }catch{report(day,'rank_history');}
   return data;
 }

@@ -163,6 +163,12 @@ async function route(request, env, ctx, now, clock = () => now) {
     try{return send(await researchSix.read(env,supplement[1],now));}
     catch{return send({error:"Research unavailable",allocation_authority_pct:0},503);}
   }
+  const datedRadar=/^\/data\/radar\/(\d{4}-\d\d-\d\d)\.json$/.exec(p);
+  if(datedRadar){
+    if(!get)return send({error:"Read only.",allocation_authority_pct:0},405);
+    try{return send(await context81.read(env,datedRadar[1],now,true));}
+    catch{return send({error:"Dated evidence unavailable",allocation_authority_pct:0},503);}
+  }
   if(p==="/api/market-context"){
     if(!get)return send({error:"Read only.",allocation_authority_pct:0},405);
     try{return send(await marketContext610(env,now));}

@@ -187,7 +187,7 @@ const homeView = (() => {
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small>" +
       (missing ? '<small class="hm-coverage">' + esc(missing) + "</small>" : "") + "</a></section>" : "";
     return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + chart + '<div class="hm-watch">' + watch(b) + "</div></div><div>" +
-      '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + "</div></div></div>";
+      '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + thresholdRadar.board(b,true) + "</div></div></div>";
   }
 
   // The strongest dated fact earns the card. Quiet days show none.
@@ -303,7 +303,7 @@ const homeView = (() => {
     }).join("") + "</section>" : "";
     return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
       (missing ? '<p class="hm-coverage">' + esc(missing) + "</p>" : "") +
-      dailyContext.radar(b.s) +
+      dailyContext.radar(b.s) + thresholdRadar.link() +
       '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p><div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rows = list.filter((r) => factors[r.key][0] === group);

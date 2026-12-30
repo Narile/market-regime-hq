@@ -589,6 +589,7 @@ async function bootReplay() {
   const columns=new Response(compressed).body.pipeThrough(new DecompressionStream("gzip"));
   const historyColumns=await new Response(columns).json();
   machine=createObservationalArchive(historyColumns,data.captured,replay);
+  machine.thresholds=radarArchive82(data,historyColumns.thresholds);
   machine.macroWarmup=historyColumns.macroWarmup;
   machine.gold=historyColumns.gold;
   machine.coins=historyColumns.coins;

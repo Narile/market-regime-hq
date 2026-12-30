@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "target_ui_version": "v6.10.0",
+  "bugfix_prereq_version": "v6.9.9",
+  "engine_version": "v4.6.5",
+  "changes_the_share": false,
+  "prepared_date": "2026-12-30",
+  "freshness_gates_by_cadence": {
+    "daily_market": { "max_lag_trading_days": 2, "affects_daily_close_badge": true },
+    "daily_fred": { "publication_lag_trading_days": 1, "max_lag_trading_days": 2, "affects_daily_close_badge": false },
+    "weekly_fred": { "typical_lag_calendar_days": 14, "max_lag_calendar_days": 21, "affects_daily_close_badge": false },
+    "quarterly_fred": { "typical_lag_calendar_days": 75, "max_lag_calendar_days": 105, "affects_daily_close_badge": false }
+  },
+  "threshold_radar_visual_spec": {
+    "score_range": [0.0, 1.5],
+    "trigger_line_score": 1.0,
+    "approaching_zone": [0.80, 1.0],
+    "axis_ticks": [
+      { "score": 0.0, "label": "Calm" },
+      { "score": 0.5, "label": "Halfway" },
+      { "score": 1.0, "label": "Threshold" },
+      { "score": 1.5, "label": "Breached" }
+    ],
+    "colors": {
+      "governing_fail": "#991B1B",
+      "governing_projection_fail": "#DC2626",
+      "governing_pass": "#166534",
+      "context_approaching": "#1D4ED8",
+      "context_calm": "#64748B",
+      "context_breached": "#D97706",
+      "unavailable_track": "dashed_hollow_gray"
+    },
+    "routes": {
+      "full_panel": "#signals/thresholds",
+      "home_preview_bars": 6,
+      "time_machine_enabled": true
+    }
+  },
+  "indicator_3b_state_machine": {
+    "id": "rare_event_10pct_escalation",
+    "allocation_weight": 0.0,
+    "spy_lookback_sessions": 252,
+    "reset_on_new_252d_high": true,
+    "approach_drawdown_pct": -7.0,
+    "trigger_drawdown_pct": -10.0,
+    "skip_if_first_crossing_le_pct": -20.0,
+    "post_trigger_display_sessions": 21,
+    "condition_1": {
+      "name": "9_sector_daily_dispersion_gt_p90",
+      "tickers": ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"],
+      "avg_window_sessions": 21,
+      "causal_pctile_window_sessions": 252,
+      "causal_shift_sessions": 1,
+      "percentile_threshold": 0.90
+    },
+    "condition_2": {
+      "name": "10y_minus_effr_5d_avg_le_zero",
+      "fred_series": ["DGS10", "DFF"],
+      "publication_lag_trading_days": 1,
+      "avg_window_sessions": 5,
+      "threshold": 0.0
+    },
+    "states": {
+      "HIDDEN": { "visible": false, "flash": false },
+      "APPROACHING": { "visible": true, "flash": false, "color": "#D97706" },
+      "PRE_ALERT": { "visible": true, "flash": true, "pulse_seconds": 1.6, "color": "#D97706" },
+      "TRIGGERED": { "visible": true, "flash": true, "pulse_seconds": 1.2, "color": "#991B1B" }
+    },
+    "respect_prefers_reduced_motion": true,
+    "disclosures": {
+      "quant": "Rare-Event Escalation Radar · Low-N (3 triggers since 2000: 2000, 2020, 2025) · 0% allocation weight",
+      "client": "Severe-Decline Watch · Rare historical warning (context only — does not change your model target)"
+    }
+  },
+  "threshold_radar_indicators": [
+    { "section": "0_governing_core", "id": "core_equity_trend", "label": "Equity Trend (SPY vs. 200d)", "weight": 0.50, "cadence": "daily_market", "direction": "lower_worse", "calm": 6.0, "trigger": 0.0, "severe": -5.0, "unit": "%" },
+    { "section": "0_governing_core", "id": "core_credit_health", "label": "Credit Health (HYG vs. LQD 63d)", "weight": 0.50, "cadence": "daily_market", "direction": "lower_worse", "calm": 150.0, "trigger": 0.0, "severe": -150.0, "unit": "bps" },
+    { "section": "0_governing_core", "id": "core_credit_flat_path", "label": "Credit Health (Month-End Flat Path)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 150.0, "trigger": 0.0, "severe": -150.0, "unit": "bps", "show_last_n_sessions_of_month": 5 },
+    { "section": "0_governing_core", "id": "shadow_low_turnover", "label": "Low-Turnover Shadow (Days > 200d)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 100, "trigger": 26, "severe": 0, "unit": "days/126" },
+
+    { "section": "1_volatility_plumbing", "id": "vol_curve", "label": "Volatility Curve (VIX / 3M VIX)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": 0.75, "trigger": 1.00, "severe": 1.15, "unit": "x" },
+    { "section": "1_volatility_plumbing", "id": "rv20_percentile", "label": "Realized Volatility Percentile (RV20)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": 20.0, "trigger": 80.0, "severe": 95.0, "unit": "pctile" },
+    { "section": "1_volatility_plumbing", "id": "rv20_level", "label": "Realized Volatility (20d Annualized)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": 10.0, "trigger": 22.0, "severe": 35.0, "unit": "%" },
+    { "section": "1_volatility_plumbing", "id": "t11_vix_gap", "label": "Volatility Stress (VIX vs. 756d Avg)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -5.0, "trigger": 5.0, "severe": 15.0, "unit": "pts" },
+    { "section": "1_volatility_plumbing", "id": "new_joint_vix_move_756d", "label": "Joint Stock & Bond Volatility (756d)", "weight": 0.0, "cadence": "daily_market", "direction": "dual_and_higher_worse", "calm": 40.0, "trigger": 80.0, "severe": 95.0, "unit": "pctile", "is_new": true, "sources": ["^VIX", "^MOVE"], "window_sessions": 756 },
+    { "section": "1_volatility_plumbing", "id": "new_9spdr_dispersion", "label": "9-Sector Daily Dispersion (21d vs. 252d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": 50.0, "trigger": 90.0, "severe": 99.0, "unit": "pctile", "is_new": true },
+
+    { "section": "2_breadth_participation", "id": "sector_participation", "label": "Sector Participation (SPDRs > 50d)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 8, "trigger": 2, "severe": 0, "unit": "/9" },
+    { "section": "2_breadth_participation", "id": "small_cap_breadth", "label": "Small-Cap Breadth (IWM / SPY)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 6.0, "trigger": 0.0, "severe": -8.0, "unit": "%" },
+    { "section": "2_breadth_participation", "id": "cyclical_leadership", "label": "Cyclical Leadership (XLI / XLU)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 8.0, "trigger": 0.0, "severe": -12.0, "unit": "%" },
+    { "section": "2_breadth_participation", "id": "context_score", "label": "Context Score (Composite 0–100)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 80.0, "trigger": 40.0, "severe": 15.0, "unit": "/100" },
+
+    { "section": "3_rates_valuation", "id": "bond_vol_move", "label": "Bond Volatility (MOVE vs. 756d Avg)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -15.0, "trigger": 15.0, "severe": 40.0, "unit": "pts" },
+    { "section": "3_rates_valuation", "id": "ten_yr_yield_range", "label": "10-Year Yield 63-Day Range", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": 20.0, "trigger": 80.0, "severe": 100.0, "unit": "%" },
+    { "section": "3_rates_valuation", "id": "yield_curve_10y3m", "label": "Yield Curve (10Y minus 3M)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 150.0, "trigger": 0.0, "severe": -100.0, "unit": "bps" },
+    { "section": "3_rates_valuation", "id": "real_yield_126d", "label": "Real Yield Change (126d DFII10)", "weight": 0.0, "cadence": "daily_fred", "direction": "higher_worse", "calm": -15.0, "trigger": 25.0, "severe": 75.0, "unit": "bps", "fred_series": "DFII10" },
+    { "section": "3_rates_valuation", "id": "term_premium_126d", "label": "Term Premium Change (126d)", "weight": 0.0, "cadence": "daily_fred", "direction": "higher_worse", "calm": -10.0, "trigger": 35.0, "severe": 75.0, "unit": "bps" },
+    { "section": "3_rates_valuation", "id": "new_real_yield_vs_breakeven", "label": "Real Yield vs. Breakeven Tightening (63d)", "weight": 0.0, "cadence": "daily_fred", "direction": "dual_and_divergent", "leg1": { "fred_series": "DFII10", "direction": "higher_worse", "calm": 0.0, "trigger": 15.0, "severe": 45.0, "unit": "bps" }, "leg2": { "fred_series": "T10YIE", "direction": "lower_worse", "calm": 0.0, "trigger": -10.0, "severe": -30.0, "unit": "bps" }, "is_new": true },
+
+    { "section": "4_inflation_commodities", "id": "physical_inflation_gold", "label": "Physical Inflation · Gold (126d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -10.0, "trigger": 10.0, "severe": 25.0, "unit": "%" },
+    { "section": "4_inflation_commodities", "id": "broad_commodities", "label": "Broad Commodities (126d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -10.0, "trigger": 10.0, "severe": 25.0, "unit": "%" },
+    { "section": "4_inflation_commodities", "id": "election_cycle", "label": "Election Cycle (Calendar Context)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 15.0, "trigger": 5.0, "severe": 0.0, "unit": "/15" },
+
+    { "section": "5_global_liquidity", "id": "global_liquidity_btc", "label": "Global Liquidity (Bitcoin vs. 200d)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 25.0, "trigger": 0.0, "severe": -35.0, "unit": "%" },
+    { "section": "5_global_liquidity", "id": "dollar_trend", "label": "Dollar Trend (126d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -4.0, "trigger": 0.0, "severe": 8.0, "unit": "%" },
+    { "section": "5_global_liquidity", "id": "gold_trend", "label": "Gold Trend (126d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -5.0, "trigger": 0.0, "severe": 15.0, "unit": "%" },
+
+    { "section": "6_diversification_hedges", "id": "corr_stocks_bonds", "label": "Stocks / Bonds Correlation (64d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -0.45, "trigger": 0.15, "severe": 0.55, "unit": "r" },
+    { "section": "6_diversification_hedges", "id": "corr_stocks_gold", "label": "Stocks / Gold Correlation (64d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": -0.20, "trigger": 0.15, "severe": 0.55, "unit": "r" },
+    { "section": "6_diversification_hedges", "id": "corr_bonds_gold", "label": "Bonds / Gold Correlation (64d)", "weight": 0.0, "cadence": "daily_market", "direction": "higher_worse", "calm": 0.00, "trigger": 0.40, "severe": 0.70, "unit": "r" },
+    { "section": "6_diversification_hedges", "id": "bond_return_weak_days", "label": "Bond Return on Weak Stock Days", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse", "calm": 0.60, "trigger": 0.00, "severe": -0.60, "unit": "%" },
+
+    { "section": "7_capital_cycle_slow_macro", "id": "new_capcycle_totci", "label": "Weekly Bank Business Loans (YoY Rollover)", "weight": 0.0, "cadence": "weekly_fred", "fred_series": "TOTCI", "direction": "rollover_from_52w_yoy_peak", "calm": 0.0, "trigger": -1.5, "severe": -4.0, "unit": "pp off 52w peak", "is_new": true },
+    { "section": "7_capital_cycle_slow_macro", "id": "new_capcycle_sloos", "label": "Quarterly Bank Lending Standards (Net Tightening)", "weight": 0.0, "cadence": "quarterly_fred", "fred_series": "DRTSCILM", "direction": "higher_worse", "calm": -10.0, "trigger": 10.0, "severe": 40.0, "unit": "%", "is_new": true },
+    { "section": "7_capital_cycle_slow_macro", "id": "new_capcycle_privmoney", "label": "Quarterly Private Money Issuance (Causal Rank)", "weight": 0.0, "cadence": "quarterly_fred", "fred_series": "NCBEILQ027S", "direction": "higher_worse", "calm": 35.0, "trigger": 75.0, "severe": 95.0, "unit": "pctile", "is_new": true },
+
+    { "section": "8_rare_event_escalation", "id": "new_rare_event_3b", "label": "-10% Decline Escalation (Hidden Unless DD <= -7%)", "weight": 0.0, "cadence": "daily_market", "direction": "lower_worse_with_dual_gate", "calm": -5.0, "trigger": -10.0, "severe": -15.0, "unit": "% DD", "hidden_when_dd_gt": -7.0, "is_new": true }
+  ]
+}

@@ -738,7 +738,7 @@
         ? act("eodStatus", "Verification history", "", "nav-text")
         : "") +
       (archive
-        ? link("signals", "Historical signals", "", "nav-cta") +
+        ? thresholdRadar.link()+link("signals", "Historical signals", "", "nav-cta") +
           (clientView() ? "" : act("committee", "Committee briefing")) +
           link(external("/"), "Return to Today", "", "nav-text")
         : "") +
@@ -788,7 +788,7 @@
       label("Market context", "0% weight") +
       '<a href="#signals/domains">Shared inputs</a></div>' +
       part(false) +
-      (archive ? "" : dailyContext.radar(s,clientView())) +
+      thresholdRadar.watch(s,clientView()) + thresholdRadar.link() +
       "</div><div>" +
       (!archive && dailyContext.applicable(s) ? note(homeView.coverage(lastBoard) || "Daily studies · 0% weight") +
         dailyContext.tiles(s,"vol")+dailyContext.tiles(s,"rates") : "") +
@@ -1435,6 +1435,7 @@
       "</div>";
     if (page === "signals") {
       if (!piece) return (archive ? up : "") + groups(s, f, rows);
+      if (piece === "thresholds") return top+thresholdRadar.watch(s,clientView())+thresholdRadar.historyNote(s)+thresholdRadar.board(b);
       if (piece === "group") return top + group(s, f, rows, key);
       if (piece === "board" && !clientView()) {
         const detail = key === "detail";
@@ -1627,7 +1628,7 @@
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
       try { return dailyContext.radar(s,clientView()) + (home ? homeView.panel(b) : guide ? guideView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
     }
-    return today(s, f, rows);
+    return (archive?thresholdRadar.watch(s,clientView())+thresholdRadar.historyNote(s):"")+today(s, f, rows);
   }
   // A copied signal URL must identify the comparison if one was selected.
   // This controls the view only. The saved governing policy is never written.
@@ -1808,6 +1809,7 @@
       )
         find(old)?.focus({ preventScroll: true });
     }
+    thresholdRadar.draw(shell,b);
     if (!archive && typeof homeChosen === "function" && homeChosen()) homeView.mount(shell, b);
     if (!archive && typeof guideView !== "undefined") guideView.mount(shell, b);
     if (b) {
