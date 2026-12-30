@@ -1240,6 +1240,14 @@
   @media (max-width: 599px) {
     .hq-shell[data-tab="more"] #reader .price-note { min-height: 5.5rem; }
   }
+  /* Keep the count and verification status steady while long lists load.
+     The full list also opens in the price check. Holds always reflow. */
+  .hq-shell[data-tab="more"] #reader .price-note.gaps:not(.stop) span { min-width: 0; }
+  .hq-shell[data-tab="more"] #reader .price-note.gaps:not(.stop) small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #reader .price-note.pass.gaps small {
     color: var(--accent-amber);
   }

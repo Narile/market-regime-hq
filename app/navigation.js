@@ -182,6 +182,7 @@
   function paintIssues(b) {
     const block = $("closeIssues");
     if (!block || archive) return;
+    const coverage = b && homeView.coverage(b);
     const issues = gaps(b);
     const side = sideGaps(b);
     const close = reportDay(b);
@@ -223,6 +224,7 @@
       (preview && matching ? " · " + esc(dateLabel(close)) : "") +
       "</h3>" +
       para(detail) +
+      (coverage ? para(coverage) : "") +
       (matching && eod.earlier_check
         ? para(
             "All 12 funds matched at " +
