@@ -99,7 +99,11 @@ const { JSDOM, VirtualConsole } = require("jsdom"),
         assert.match(txt("overview"),/Missing data may understate risk/);
         assert.equal($("overviewAlert").hidden,true);
         assert.match(d.querySelector('.ov-domain[data-key="vol"]').textContent,/Reading incomplete/);
-        assert.match(txt("macro10"),/STALE — HALTED/);
+        // Only the qualifier aged out. The combined forecast must still be
+        // excluded, but do not label a current real-yield print as stale.
+        assert.match(txt("macro10"),/Real yield current · Premium unavailable/);
+        assert.match(txt("macro10"),/INCOMPLETE EVIDENCE · Forecast excluded/);
+        assert.doesNotMatch(txt("macro10"),/STALE — HALTED/);
         assert.match(txt("macro10"),/Term Prem.*0.88%.*Dec 11/);
         assert.match(txt("macro11"),/Watch/);
         continue;
