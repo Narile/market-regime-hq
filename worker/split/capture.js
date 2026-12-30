@@ -50,7 +50,7 @@ function assemble(day,archive,rows,rates,utc,joint,gold) {
   // It is only a preview for the NEXT close. The signed first crossing
   // keeps its original t-1 dispersion and t-2 five-pair verification.
   if(escalation.armed && t+1<dates.length){
-    const next=rates610(dates.slice(0,t+2),rates,utc).curve;
+    const next=contextRules.rates({sessions:cal,rows:rates,cutoff:utc,preview:true}).curve;
     escalation.preview_bps=next.bps??null;
     escalation.preview_dates=next.days??[];
   }

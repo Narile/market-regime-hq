@@ -29,7 +29,7 @@ function value(row, series, cutoff) {
   return Number.isSafeInteger(n) ? BigInt(n) : null
 }
 
-export function rates({sessions,cutoff,rows}) {
+export function rates({sessions,cutoff,rows,preview=false}) {
   const finish = (tightening,curve) => ({tightening,curve,curve_bps:curve.bps ?? null})
   if (!Array.isArray(sessions) || !sessions.length || !timeOK(cutoff) ||
       !sessions.every((d,i)=>dayOK(d) && (!i || sessions[i-1]<d)) ||
@@ -66,7 +66,10 @@ export function rates({sessions,cutoff,rows}) {
     })
   }
   function curve() {
-    const limit=sessions.at(-3)
+    // Keep the clock on the actual observation date t. The approach display
+    // for a possible next-session crossing may use matched data through t-1.
+    // The sealed crossing continues to require t-2 or earlier observations.
+    const limit=sessions.at(preview===true ? -2 : -3)
     if (!limit) return absent('calendar_too_short')
     const days=[]
     let sum=0n
