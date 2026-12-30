@@ -621,12 +621,20 @@ files["/manifest.webmanifest"] = [
   read("client/manifest.webmanifest"),
   false,
 ];
+// A saved New Home shortcut must work even with a fresh, isolated iOS store.
+// Never copy a historical date, simulation, comparison or arbitrary query.
+const homeStart = "/?mode=quant&today=home";
+files["/new-home.webmanifest"] = [
+  "application/manifest+json",
+  JSON.stringify({ ...json("client/manifest.webmanifest"), id: homeStart, start_url: homeStart }),
+  false,
+];
 const ver = createHash("sha256").update(html).digest("hex").slice(0, 14);
 files["/beta-sw.js"] = [
   "text/javascript; charset=utf-8",
   'const version="regime-web-' +
     ver +
-    '",paths=["/","/assets/inter-v6.woff2","/hq-180.png","/hq-192.png","/hq-512.png","/manifest.webmanifest"];' +
+    '",paths=["/","/assets/inter-v6.woff2","/hq-180.png","/hq-192.png","/hq-512.png","/manifest.webmanifest","/new-home.webmanifest"];' +
     'self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(version);await c.addAll(paths);await self.skipWaiting()})()));' +
     'self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("regime-web-")&&n!==version)await caches.delete(n);await self.clients.claim()})()));' +
     'self.addEventListener("fetch",e=>{const url=new URL(e.request.url);if(e.request.method==="GET"&&url.origin===location.origin&&paths.includes(url.pathname))e.respondWith(fetch(e.request).catch(()=>caches.match(url.pathname)))})',

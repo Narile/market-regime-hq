@@ -9,7 +9,8 @@ function hqDeadline(ms) {
 // Resolve the incoming link before rendering the dock. A shared link does
 // not overwrite the recipient's preference unless they choose a view.
 (() => {
-  const requested = new URLSearchParams(location.search).get("mode");
+  const params = new URLSearchParams(location.search);
+  const requested = params.get("mode");
   let saved;
   try {
     saved = localStorage.getItem("hq_view_mode");
@@ -18,6 +19,23 @@ function hqDeadline(ms) {
   }
   document.documentElement.dataset.viewMode =
     [requested,location.hash==="#sim"?"quant":null,saved].find((v) => v === "client" || v === "quant") || "quant";
+  // Existing Home Screen icons can keep launching "/" indefinitely. Remember
+  // an installed app's choice without changing the default in browser tabs.
+  if (location.pathname === "/" && document.documentElement.dataset.viewMode === "quant" &&
+      (window.navigator?.standalone || window.matchMedia?.("(display-mode: standalone)")?.matches)) {
+    try {
+      const key = "hq_standalone_today";
+      const choice = params.get("today");
+      if (choice === "home") localStorage.setItem(key, "home");
+      else if (choice === "a") localStorage.removeItem(key);
+      else if (choice === null && !requested && localStorage.getItem(key) === "home") {
+        params.set("today", "home");
+        history.replaceState(history.state, "", "/?" + params + location.hash);
+      }
+    } catch {
+      // The explicit install URL also works with browser storage disabled.
+    }
+  }
   // Client keeps Option A. The Home layout reads Quant-only projections.
   if (new URLSearchParams(location.search).get("today") === "home")
     document.documentElement.dataset.layout = "home";
@@ -78,6 +96,14 @@ function keepTodayView(params) {
 function syncHqLinks() {
   setHomeLinks();
   const { viewMode, theme } = document.documentElement.dataset;
+  // In-page audience switches and the service worker's offline shell also
+  // need to advertise the manifest for the actual view.
+  const manifest = document.querySelector('link[rel="manifest"]');
+  if (manifest) {
+    const href = viewMode === "quant" && document.documentElement.dataset.layout === "home"
+      ? "/new-home.webmanifest" : "/manifest.webmanifest";
+    if (manifest.getAttribute("href") !== href) manifest.setAttribute("href", href);
+  }
   for (const link of document.querySelectorAll('a[href^="/files/methodology/"],a[href^="/files/month-end-check.html"]:not([download])')) {
     link.hash = "home-" + viewMode + "-" + theme;
   }

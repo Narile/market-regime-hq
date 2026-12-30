@@ -275,12 +275,17 @@ async function route(request, env, ctx, now, clock = () => now) {
   }
   if (get && Object.hasOwn(publicFiles, p)) {
     const [type, data, binary] = publicFiles[p];
+    // Safari may read the install link from the original HTML before JS runs.
+    const installHome = p === "/" && url.searchParams.get("mode") === "quant" &&
+      url.searchParams.get("today") === "home";
     return new Response(
       request.method === "HEAD"
         ? null
         : binary
           ? Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-          : data,
+          : installHome
+            ? data.replace('href="/manifest.webmanifest"', 'href="/new-home.webmanifest"')
+            : data,
       {
         headers: {
           ...safeHeaders,
