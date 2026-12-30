@@ -21,7 +21,7 @@
 }
 #reader .tr-link span {display:inline-flex;align-items:center;gap:9px}
 #reader .tr-link span+span {font-size:.85rem;color:var(--tr-quiet);font-weight:520}
-.tr-board {--tr-label:35%;--tr-value:18%;padding:clamp(12px,2vw,24px);margin:14px 0;border:1px solid var(--tr-line);border-radius:18px;background:var(--tr-sheet);container-type:inline-size;line-height:1.4}
+.tr-board {--tr-label:35%;--tr-value:18%;padding:clamp(12px,2vw,24px);margin:14px 0;border:1px solid var(--tr-line);border-radius:18px;background:var(--tr-sheet);line-height:1.4}
 #reader .tr-board :is(h2,h3),.tr-board h4 {color:var(--tr-ink);margin:0;letter-spacing:-.016em}
 #reader .tr-board h2 {font-size:clamp(1.5rem,3vw,2rem);outline:none}
 #reader .tr-board p,.tr-board p {color:var(--tr-quiet);margin:7px 0;font-size:.9rem}
@@ -73,13 +73,19 @@
 }
 @media(prefers-reduced-motion:reduce){.tr-watch.context-crossing {outline:2px solid var(--tr-ink);outline-offset:2px}}
 @media(max-height:550px){.tr-watch.context-crossing{position:relative}}
-@container(max-width:630px){
+/* Nested previews and forecast sheets remain narrow even on large displays. */
+#reader .tr-preview .tr-line,.tr-board.tr-macro .tr-line {grid-template-columns:minmax(0,1fr) minmax(6.6em,37%);padding:11px 0 14px;row-gap:11px}
+:is(.tr-preview,.tr-macro) .tr-track {grid-column:1/-1;margin:0 3px}
+:is(.tr-preview,.tr-macro) .tr-axis {margin-left:3px;font-size:.72rem}
+:is(.tr-preview,.tr-macro) .tr-line .tr-read {padding-right:0}
+.tr-preview .tr-axis span:nth-child(2),.tr-preview .tr-axis span:last-child {display:none}
+@media(max-width:920px){
  #reader .tr-board .tr-line,.tr-board .tr-line {grid-template-columns:minmax(0,1fr) minmax(6.6em,37%);padding:11px 0 14px;row-gap:11px}
  .tr-track {grid-column:1/-1;margin:0 3px}
  .tr-axis {margin-left:3px;font-size:.72rem}
  .tr-line .tr-read {padding-right:0}
 }
-@container(max-width:320px){.tr-axis span:nth-child(2){display:none}.tr-axis span:last-child{display:none}}
+@media(max-width:385px){.tr-axis span:nth-child(2){display:none}.tr-axis span:last-child{display:none}}
 /* Keep the board's secondary ink when it is embedded in the navigation shell. */
 #reader .tr-board .tr-line small,
 #reader .tr-board .tr-axis,
