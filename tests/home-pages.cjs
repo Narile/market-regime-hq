@@ -163,6 +163,11 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     await go(p, "signals/thresholds");
     assert.match(await text(p), /Small caps −0\.85% Against the S&P 500, 63 sessions, Dec 24/);
     assert.match(await text(p), /Credit if prices hold flat −5\.9 bps Projection to month-end, Dec 24 Below its line/);
+    const flat = p.locator('#reader .hm-gauge[data-key="flat"]');
+    assert.match(await flat.innerText(), /Below its line · Earlier close/);
+    assert.equal(await flat.getAttribute("data-score"), "");
+    assert.equal(await flat.locator('.hm-track[data-empty="true"]').count(), 1);
+    assert.equal(await p.locator('#reader [data-radar="preview"] [data-key="flat"]').count(), 0);
     await go(p, "today/what-if");
     assert.match(await text(p), /This works from a verified close.*If today’s readings hold Target after the next decision 50% equity/);
     await go(p, "today/calendar");

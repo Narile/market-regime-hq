@@ -40,7 +40,7 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     });
     await p.goto("https://hq.test/?theme=" + theme + "&" + query + hash);
     await p.waitForLoadState("networkidle");
-    await p.waitForTimeout(300);
+    await require("./reader-ready.cjs")(p);
     return p;
   }
   const row = (p, key) => p.$eval('.hm-row[data-key="' + key + '"]', (e) => e.innerText.replace(/\s+/g, " "));

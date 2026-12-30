@@ -34,6 +34,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    });
    await p.goto('https://hq.test/?mode='+mode+'&today=home#signals/board');
    await p.waitForLoadState('networkidle'); await p.waitForFunction(()=>window.ready88?.(),null,{timeout:7000});
+   await require("./reader-ready.cjs")(p);
    for(const settled of [false,true]){
      const info=await p.evaluate(x=>probe88(x),settled);
      assert.equal(info.old,'2026-12-28');assert.equal(info.core,2);

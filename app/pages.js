@@ -197,7 +197,10 @@ const evidencePages = (() => {
   const past = (z) => !!z.stamp && (z.core || z.flat);
   const lineTone = (z) => (!z.m || past(z) ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
   const emptyGauge = z => z.status === "Stale — Halted" ? z.status : "No data";
-  const lineState = (z) => (z.historical ? "Earlier close" : !z.m ? emptyGauge(z) : past(z) ? (z.status === "Fail" ? "Below its line" : "Above its line") : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
+  // Preserve the earlier projection's relation to zero without restoring a live gauge.
+  const priorNote = z => !z.flat ? "Earlier close" :
+    (z.historical.n < 0 ? "Below its line" : z.historical.n > 0 ? "Above its line" : "At its line") + " · Earlier close";
+  const lineState = (z) => (z.historical ? priorNote(z) : !z.m ? emptyGauge(z) : past(z) ? (z.status === "Fail" ? "Below its line" : "Above its line") : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
   const plainOf = (n) => ui.words(String(+n.toFixed(1)));
   const lineValue = (z) => (z.historical ? ui.words(z.output) : !z.m ? emptyGauge(z) : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
     : ui.words(z.output).replace(/ \/ (\d+)$/, " of $1"));
@@ -205,7 +208,7 @@ const evidencePages = (() => {
   // The sheet retains the full threshold precision and distance.
   const gaugeValue = (z) => z.historical && z.reading && homeView.factor(z.key) ? shown(z.reading,z.historical.n) : z.m && z.stamp && z.reading && homeView.factor(z.key) && z.values.length === 1
     ? shown(z.reading, z.values[0]) : lineValue(z);
-  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && (z.m || z.historical) ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.historical ? "Earlier close" : z.m ? (z.provisional ? "Provisional · " : "") + lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
+  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && (z.m || z.historical) ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.historical ? priorNote(z) : z.m ? (z.provisional ? "Provisional · " : "") + lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
   const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const sections = ["", "Volatility", "Breadth", "Rates", "Inflation", "Liquidity", "Diversifiers", "Slow economy", "Decline watch"];
   // Presentation only. Related readings compete for one preview slot. The full
