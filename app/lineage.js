@@ -41,7 +41,7 @@ const lineage7=(()=>{
   };
   const keys=Object.keys(definitions), ui=hqParts;
   if(keys.join()!==thresholdRadar.keys.join())throw Error("Reading dictionary mismatch");
-  const label=k=>radarConfig.rows[keys.indexOf(k)].label.split(" (")[0].replace(/^-10/,"−10").replace("RV20","Realized volatility");
+  const label=k=>k==="flat"?"Month-end flat credit path":radarConfig.rows[keys.indexOf(k)].label.split(" (")[0].replace(/^-10/,"−10").replace("RV20","Realized volatility");
   const lag=k=>({TOTCI:"Typically 14 days, stops after 21 days",DRTSCILM:"Typically 45 days, stops after 105 days",privateMoney:"Indicative 75 days, blocked pending verification",decline:"Rate preview lags one session. The crossing uses the previous close’s preview",cycle:"Calendar, no publication lag",btc:"Only candles available at the equity close",premium:"Published estimates subject to the term premium date check",slope:"Latest published observation within two sessions"})[k]||
     (["real","tightening"].includes(k)?"One session late, stops beyond two sessions":"Close of the session, subject to source checks");
   function lifecycle(k){

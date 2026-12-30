@@ -98,7 +98,7 @@ export function conflicts7(i,prior,context,rank,limit,missing=[]) {
   const credit=test(i.credit_spread,"Credit",n=>n<=0);
   const vol=test(i.vix_gap,"Stock volatility",n=>n>5);
   const rv=test(i.rv20,"Realized volatility",n=>n>=22);
-  const narrow=test(i.iwm_spy,"Small caps",n=>n<0);
+  const narrow=test(i.iwm_spy,"IWM/SPY",n=>n<0);
   const thin=test(i.c06_cnt,"Sector breadth",n=>n<=1);
   const bounce=test(prior?.c06_cnt,"Prior sector breadth",n=>good(i.c06_cnt)?i.c06_cnt>n:null);
   const hedge=test(i.spy_ief,"Stock and bond correlation",n=>n>=.15);

@@ -36,8 +36,9 @@ const independenceView=(()=>{
     if(!x)return gap();
     const {matrix:m}=x;
     return ui.row({name:m.primary==null?"No pattern matched":scenarios[m.primary][0],value:ui.day(x.metrics.through),
-      basis:m.missing.length?"Missing or disputed · "+m.missing.map(k=>ui.words(researchLabel(k))).join(", "):"Completed close only",
-      note:m.stress+" equity stress readings · "+(m.stress?"one group":"none active"),tone:m.primary==null?"":"watch"});
+      basis:"Equity stress readings · "+m.stress,
+      note:m.stress?"One group":"None active",tone:m.primary==null?"":"watch"})+
+      (m.missing.length?ui.soft("Missing or disputed · "+m.missing.map(k=>ui.words(researchLabel(k))).join(", ")):"");
   }
   function glance(s){
     if(clientView()||s?.replay||sim)return "";
@@ -46,7 +47,7 @@ const independenceView=(()=>{
   }
   const two=(flag,yes,no)=>flag===null?"Unavailable":flag?yes:no;
   function evidence(x){
-    if(!x)return gap();
+    if(!x)return ui.soft("The comparison is held. The historical tests below remain available.");
     const m=x.matrix, names=["equity stress","participation","lending","joint volatility","hedge pressure"];
     const active=names.filter((_,j)=>m.families[j]);
     return ui.points([
