@@ -184,5 +184,5 @@ const forward = (() => {
           "Forward projection unavailable. The archive and verified close must match.";
     }
   }
-  return { render, clear };
+  return { render, clear, captures };
 })();

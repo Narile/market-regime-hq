@@ -25,6 +25,8 @@
     hedge: "Correlations",
   };
   const legacy = {
+    "what-if": "today/what-if",
+    calendar: "today/calendar",
     overview: "today",
     levelNav: "today",
     domains: "signals",
@@ -64,6 +66,13 @@
       mode: root.dataset.viewMode,
       theme: root.dataset.theme || "original",
     }));
+  const layoutLink = (choice) =>
+    "/?" +
+    new URLSearchParams({
+      mode: root.dataset.viewMode,
+      theme: root.dataset.theme || "original",
+      today: choice,
+    });
   const act = (key, name, sub = "", tone = "") =>
     '<button class="nav-item ' +
     tone +
@@ -1162,6 +1171,10 @@
       heading("More") +
       strip(s, f) +
       '<div class="nav-columns"><div>' +
+      (!archive && typeof homeChosen === "function" && homeChosen()
+        ? label("Study") +
+          link("research", "Research", "Stress test, forecasts and scenarios")
+        : "") +
       (!clientView()
         ? label("Records") +
           link(
@@ -1335,6 +1348,7 @@
   }
   function renderPage(page, piece, key, filter, b) {
     const { s, f, rows } = b || {};
+    const home = !archive && typeof homeChosen === "function" && homeChosen();
     if (page === "more") {
       if (piece === "appearance")
         return (
@@ -1359,7 +1373,12 @@
                 btn.textContent,
                 btn.dataset.choice === root.dataset.theme ? "Selected" : "",
               ),
-          ).join("")
+          ).join("") +
+          (clientView()
+            ? ""
+            : label("Layout") +
+              link(layoutLink("home"), "New Home", home ? "Selected" : "Drag the chart, star your factors") +
+              link(layoutLink("a"), "Today", home ? "" : "Selected"))
         );
       return more(s, f);
     }
@@ -1396,8 +1415,13 @@
       );
     }
     const via = history.state?.from;
-    const home = archive ? "history" : "today";
-    const daily = page === "signals" && piece && via === home;
+    if (home && !sim && !s.shadow) {
+      if (page === "signals" && !piece) return homeView.factors(b);
+      if (page === "today" && piece === "what-if") return homeView.whatIf(b);
+      if (page === "today" && piece === "calendar") return homeView.calendar(b);
+    }
+    const origin = archive ? "history" : "today";
+    const daily = page === "signals" && piece && via === origin;
     const viaGroup =
       piece === "domains" &&
       key &&
@@ -1406,7 +1430,7 @@
     const up = viaGroup
       ? back(via, "Back to " + sectionNames[key])
       : daily
-        ? back(home, archive ? "Back to History" : "Back to Today")
+        ? back(origin, archive ? "Back to History" : "Back to Today")
         : page === "signals" && piece
           ? back("signals", "Signals overview")
           : back(
@@ -1616,7 +1640,7 @@
       );
     }
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
-      try { return todayPanel(b); } catch { /* Preserve the native overview. */ }
+      try { return home ? homeView.panel(b) : todayPanel(b); } catch { /* Preserve the native overview. */ }
     }
     return today(s, f, rows);
   }
@@ -1713,6 +1737,8 @@
     currentPath = path;
     tab = archive ? "history" : page;
     root.dataset.tab = tab;
+    if (page === "today" && ["what-if", "calendar"].includes(piece)) root.dataset.page = piece;
+    else delete root.dataset.page;
     root.dataset.detail = "";
     root.classList.add("hq-shell");
     document
@@ -1796,6 +1822,7 @@
       )
         find(old)?.focus({ preventScroll: true });
     }
+    if (!archive && typeof homeChosen === "function" && homeChosen()) homeView.mount(shell, b);
     if (b) {
       entered = currentPath;
       if (archive) {
@@ -1893,6 +1920,7 @@
     resume = history.state?.place || { y: 0, focus: "#reader h2" };
     draw();
   };
+  if (!archive && typeof homeView !== "undefined") homeView.open = (path) => go(path);
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);

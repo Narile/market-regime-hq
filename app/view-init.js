@@ -18,6 +18,9 @@ function hqDeadline(ms) {
   }
   document.documentElement.dataset.viewMode =
     [requested,location.hash==="#sim"?"quant":null,saved].find((v) => v === "client" || v === "quant") || "quant";
+  // Client keeps Option A. The Home layout reads Quant-only projections.
+  if (new URLSearchParams(location.search).get("today") === "home")
+    document.documentElement.dataset.layout = "home";
 })();
 
 // Mirror the current view for the read-only research routes. It is a display
@@ -67,7 +70,7 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
 // HQ pages. No cookies, API parameters, or retained prices.
 function keepTodayView(params) {
   const choice = new URLSearchParams(location.search).get("today");
-  if (choice !== null) params.set("today", ["brief", "a"].includes(choice) ? choice : "classic");
+  if (choice !== null) params.set("today", ["brief", "a", "home"].includes(choice) ? choice : "classic");
   return params;
 }
 

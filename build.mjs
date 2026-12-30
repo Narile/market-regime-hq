@@ -113,7 +113,7 @@ const file = (name) => {
   return page
     .replace("</body>", () => "<script>" + read("app/destinations.js") + "</script></body>")
     .replace("<style>", versionMeta + "<style>")
-    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css"))
+    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") : ""))
     .replace("</style>", () =>
       "</style><script>" + read("app/themes.js") + "</script>" +
       (["index", "replay", "stress","report"].includes(name)
@@ -291,6 +291,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
+  read("app/home.js") + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +

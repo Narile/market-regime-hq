@@ -1,13 +1,13 @@
-// The governing Today page supports Option A and Brief. Unknown choices use Classic.
+// The governing Today page supports Option A, Brief and Home. Unknown choices use Classic.
 function todayFlag() {
   const choice = new URLSearchParams(location.search).get("today");
-  return choice === null || choice === "brief" || choice === "a";
+  return choice === null || ["brief", "a", "home"].includes(choice);
 }
 
 // Presentation only. Preserve explicit Brief and Classic bookmarks.
 function todayCrossings() {
   const choice = new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("today");
-  return choice === null || choice === "a";
+  return choice === null || choice === "a" || choice === "home";
 }
 
 function todayFacts(s, f, item, ctx) {

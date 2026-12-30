@@ -11,6 +11,14 @@
     ],
     more: ["More", "M4 12h.1M12 12h.1M20 12h.1"],
   };
+  // The opt-in Home layout uses the same routes. Research stays under More.
+  const homeLinks = {
+    today: ["Home", "M3 17l6-7 4 4 8-9M15 5h6v6"],
+    signals: ["Factors", links.signals[1]],
+    "what-if": ["What if", "M4 7h9M19 7h1M4 17h2M12 17h8M13.500 7a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0M6.500 17a2.500 2.500 0 1 0 5 0 2.500 2.500 0 1 0-5 0"],
+    calendar: ["History", links.history[1]],
+    more: links.more,
+  };
   const nav = document.createElement("nav");
   nav.id = "destinations";
   nav.setAttribute("aria-label", "Market Regime HQ destinations");
@@ -20,13 +28,15 @@
     if (!nav.isConnected || typeof location === "undefined") return;
     const role = stamp.dataset.viewMode;
     const path = location.pathname;
-    const current = path.startsWith("/history")
+    const home = stamp.dataset.layout === "home" && role === "quant";
+    const tab = path.startsWith("/history")
       ? "history"
       : path.startsWith("/stress-test")
         ? "research"
         : path.startsWith("/files")
           ? "more"
-          : stamp.dataset.tab || "today";
+          : (home && stamp.dataset.page) || stamp.dataset.tab || "today";
+    const current = home ? { history: "calendar", research: "more" }[tab] || tab : tab;
     const q = new URLSearchParams({
       mode: role,
       theme: stamp.dataset.theme || "original",
@@ -40,7 +50,7 @@
     } catch {}
     if (/^\d{4}-\d{2}-\d{2}$/.test(date?.day)) q.set("date", date.day);
     if (date?.comparison && role === "quant") q.set("model", "low-turnover");
-    const html = Object.entries(links)
+    const html = Object.entries(home ? homeLinks : links)
       .filter(([id]) => id !== "research" || role === "quant")
       .map(([id, [name, d]]) => {
         const href = id === "history" ? "/history?" + q : hqHome() + "#" + id;
@@ -68,7 +78,7 @@
   }
   new MutationObserver(mount).observe(stamp, {
     attributes: true,
-    attributeFilter: ["data-tab", "data-theme", "data-view-mode"],
+    attributeFilter: ["data-tab", "data-page", "data-theme", "data-view-mode"],
   });
   mount();
   window.addEventListener("pageshow", mount);
