@@ -673,8 +673,6 @@ const flatHelpers = read("app/forward.js").split("const forward = (() => {");
 if(flatHelpers.length!==2||!flatHelpers[0].includes("function forwardRows("))
   throw Error("Projection helpers changed");
 const code =
-  "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
-  flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
   "const publicFiles=" +
   JSON.stringify(files) +
   ",spec=" +
@@ -696,6 +694,8 @@ const code =
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
+  "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
+  flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+
   read("worker/capital.mjs").replace(/^export /gm,"")+"\n"+read("worker/capital-feed.js")+"\n"+
   compileSix(sessions) +
