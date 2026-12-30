@@ -207,20 +207,41 @@ const evidencePages = (() => {
   const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && z.m ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.m ? lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
   const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2);
   const sections = ["", "Volatility", "Breadth", "Rates", "Inflation", "Liquidity", "Diversifiers", "Slow economy", "Decline watch"];
+  // Presentation only. Related readings compete for one preview slot. The full
+  // board keeps every gauge. These groups make no claim of independence.
+  const previewFamily = {
+    joint: "implied", equityVol: "implied", bondVol: "implied", volatilityCurve: "implied",
+    rv: "realized", percentile: "realized", real: "realYield", tightening: "realYield",
+    dispersion: "sectorFunds", sectors: "sectorFunds", physical: "gold", gold: "gold",
+    spy_ief: "hedges", spy_gld: "hedges", ief_gld: "hedges", weak: "hedges",
+  };
+  function previewGauges(context) {
+    const picked = [], seen = new Set();
+    for (const z of context.filter((x) => x.m && !x.rare && x.key !== "score").sort(near)) {
+      const family = previewFamily[z.key] || z.key;
+      if (seen.has(family)) continue;
+      seen.add(family);
+      picked.push(z);
+      if (picked.length === 3) break;
+    }
+    return picked;
+  }
   function radar(rows, preview, closest, b) {
-    const core = rows.filter((z) => z.core || z.flat), context = rows.filter((z) => z.group > 0);
+    const core = rows.filter((z) => z.core), context = rows.filter((z) => z.group > 0);
+    const outlook = rows.filter((z) => z.flat || z.comparison);
     const box = (html) => '<section data-radar="' + (preview ? "preview" : "full") + '" aria-label="Threshold Radar">' + html + "</section>";
     // Nothing to rank. Leave the space to the rest of Home.
-    if (preview && !context.some((z) => z.m && !z.rare)) return "";
-    if (preview) return box("<h3>Closest to their lines</h3>" + ui.soft("Context only. The marker is the line.") +
-      context.filter((z) => z.m && !z.rare).sort(near).slice(0, 3).map(gauge).join("") + ui.link("See all thresholds", "signals/thresholds"));
+    const nearest = preview ? previewGauges(context) : [];
+    if (preview && !nearest.length) return "";
+    if (preview) return box("<h3>Closest to their lines</h3>" + ui.soft("Context only. Related readings share one spot. The marker is the line.") +
+      nearest.map(gauge).join("") + ui.link("See all thresholds", "signals/thresholds"));
     return box('<div class="hm-sets" role="group" aria-label="Order">' + [["group", "By group", !closest], ["near", "Closest first", closest]].map(([key, text, on]) =>
       '<button type="button" data-sort82="' + key + '" aria-pressed="' + on + '">' + text + "</button>").join("") + "</div>" +
       (closest ? ui.section("Closest first", [...rows].sort(near).map(gauge)) : ui.columns(ui.section("Sets the target", core.map(gauge)), ...sections.slice(1).map((name, i) => {
         const set = context.filter((z) => z.group === i + 1);
         return set.length && ui.section(name, set.map(gauge));
-      }), ui.section("Comparison", rows.filter((z) => z.comparison).map(gauge)))) +
-      ui.soft("Each bar is scaled to its own line. A longer bar is not a higher probability, and shared inputs count once."));
+      }), ui.section(outlook.some((z) => z.flat) ? "Projection and comparison" : "Comparison", outlook.map(gauge)))) +
+      ui.soft("Each bar is scaled to its own line. Length does not measure probability. Related readings can reflect the same risk."));
   }
   function thresholds(b) {
     const e = b.s.replay ? null : dailyContext.read(b.s)?.escalation;
