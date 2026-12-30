@@ -94,7 +94,7 @@ fs.mkdirSync(out, { recursive: true });
             const rec = { tag };
             log.push(rec);
             console.log("Checking", tag);
-            await visit("/?mode=" + role);
+            await visit("/?mode=" + role + (role === "client" ? "&today=a" : ""));
             await loc("#brief-position").waitFor();
             await shot("home");
             rec.height = await p.evaluate(

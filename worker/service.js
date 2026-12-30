@@ -281,15 +281,16 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && Object.hasOwn(publicFiles, p)) {
     const [type, data, binary] = publicFiles[p];
     // Safari may read the install link from the original HTML before JS runs.
-    const installHome = p === "/" && url.searchParams.get("mode") === "quant" &&
-      url.searchParams.get("today") === "home";
+    const mode = url.searchParams.get("mode"), today = url.searchParams.get("today");
+    const install = p !== "/" ? null : mode === "quant" && today === "home" ? "/new-home.webmanifest"
+      : ["client", "guide"].includes(mode) && [null, "home"].includes(today) ? "/guide.webmanifest" : null;
     return new Response(
       request.method === "HEAD"
         ? null
         : binary
           ? Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-          : installHome
-            ? data.replace('href="/manifest.webmanifest"', 'href="/new-home.webmanifest"')
+          : install
+            ? data.replace('href="/manifest.webmanifest"', 'href="' + install + '"')
             : data,
       {
         headers: {

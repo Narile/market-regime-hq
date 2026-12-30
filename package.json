@@ -1,6 +1,6 @@
 {
   "name": "market-regime-hq",
-  "version": "6.10.0",
+  "version": "6.10.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "test:ui": "node tests/interface.cjs && node tests/file-audit.cjs && node tests/replay-ui.cjs && node tests/stress-ui.cjs && node tests/intelligence-ui.cjs",
     "dev": "node build.mjs && node serve.mjs",
     "start": "node serve.mjs",
+    "test:guide": "node build.mjs && node tests/guide.cjs",
     "test:home": "node build.mjs && node --test tests/home-overlap.test.mjs && node tests/home-install.cjs && node tests/home.cjs",
     "test:layout": "node --test tests/dock-layout.cjs",
     "test:charter": "node tests/charter.test.mjs && node tests/charter-ui.cjs",

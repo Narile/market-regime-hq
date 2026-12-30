@@ -2,6 +2,7 @@
 // out of the Client DOM while retaining their own event bindings.
 const deskControls = document.createDocumentFragment();
 const clientView = () => document.documentElement.dataset.viewMode === "client";
+let cameFromQuant = false;
 function installViewPicker() {
   const showDesk = createHqDeskToggle(deskControls);
   const options = document.querySelectorAll(".view-picker [data-view]");
@@ -34,18 +35,33 @@ function installViewPicker() {
       $("dialogBody").replaceChildren();
       $("dialogTitle").textContent = "";
       $("dialogContext").textContent = "";
+      // Set the address first. The pages below choose their layout from it.
+      const url = new URL(location.href), layout = document.documentElement.dataset.layout;
+      url.searchParams.set("mode", choice);
+      // Return to the Quant page that was left. A visit that began in Guide
+      // has none, so it opens New Home.
+      if (!url.searchParams.has("today")) {
+        let left = cameFromQuant;
+        try {
+          if (choice === "client") sessionStorage.setItem("hq_quant_default", "yes");
+          else left ||= sessionStorage.getItem("hq_quant_default") === "yes";
+        } catch {}
+        if (choice === "client") cameFromQuant = true;
+        else if (layout === "guide" && !left) url.searchParams.set("today", "home");
+      }
+      // These tabs belong to one layout. Open the other on its first page.
+      if (layout && /^#(signals|(today\/)?(what-if|calendar|why|past))$/.test(url.hash)) url.hash = "today";
+      try {
+        history.replaceState(history.state, "", url);
+      } catch {}
       document.documentElement.dataset.viewMode = choice;
+      syncHqLayout();
       rememberHqView(choice);
       apply();
       // Repaint from the validated snapshot without a fetch or policy change.
       if (bundle || quarantineReason) render();
       try {
         localStorage.setItem("hq_view_mode", choice);
-      } catch {}
-      const url = new URL(location.href);
-      url.searchParams.set("mode", choice);
-      try {
-        history.replaceState(history.state, "", url);
       } catch {}
     };
   apply();

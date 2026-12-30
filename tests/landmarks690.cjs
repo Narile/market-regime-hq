@@ -25,7 +25,7 @@ const host = "https://landmarks.example.org";
       const pages = ["Today", "Signals", "History", ...(role === "quant" ? ["Research"] : []), "More"];
       for (const width of [390, 1440]) {
         await p.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        await p.goto(host + "/?mode=" + role + "#today");
+        await p.goto(host + "/?mode=" + role + (role === "client" ? "&today=a" : "") + "#today");
         const nav = p.getByRole("navigation", { name:"Market Regime HQ destinations" });
         for (const name of [...pages.slice(1), "Today"]) {
           const link = nav.getByRole("link", { name, exact:true });

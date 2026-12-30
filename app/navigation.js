@@ -26,6 +26,8 @@
   };
   const legacy = {
     "what-if": "today/what-if",
+    why: "today/why",
+    past: "today/past",
     calendar: "today/calendar",
     overview: "today",
     levelNav: "today",
@@ -1184,7 +1186,7 @@
       link(
         "more/appearance",
         "View and appearance",
-        "Client or Quant　 ·　 Four themes",
+        "Guide or Quant　 ·　 Four themes",
       ) +
       (clientView()
         ? ""
@@ -1327,6 +1329,7 @@
   function renderPage(page, piece, key, filter, b) {
     const { s, f, rows } = b || {};
     const home = !archive && typeof homeChosen === "function" && homeChosen();
+    const guide = !archive && root.dataset.layout === "guide" && typeof guideView !== "undefined";
     if (page === "more") {
       if (piece === "appearance")
         return (
@@ -1337,7 +1340,7 @@
             .map((t) =>
               act(
                 "view" + t,
-                t,
+                t === "Client" ? "Guide" : t,
                 root.dataset.viewMode === t.toLowerCase() ? "Selected" : "",
               ),
             )
@@ -1353,7 +1356,9 @@
               ),
           ).join("") +
           (clientView()
-            ? ""
+            ? typeof homeView === "undefined" ? "" : label("Layout") +
+              link(layoutLink("home"), "Guide", guide ? "Selected" : "One plain answer, in your dollars") +
+              link(layoutLink("a"), "Earlier plain view", guide ? "" : "Selected")
             : label("Layout") +
               link(layoutLink("home"), "New Home", home ? "Selected" : "Drag the chart, star your factors") +
               link(layoutLink("a"), "Today", home ? "" : "Selected"))
@@ -1398,6 +1403,8 @@
       if (page === "today" && piece === "what-if") return homeView.whatIf(b);
       if (page === "today" && piece === "calendar") return homeView.calendar(b);
     }
+    if (guide && page === "today" && ["why", "past"].includes(piece) && b.today?.crossing && b.today.plain)
+      return piece === "why" ? guideView.why(b) : guideView.past(b);
     const origin = archive ? "history" : "today";
     const daily = page === "signals" && piece && via === origin;
     const viaGroup =
@@ -1618,7 +1625,7 @@
       );
     }
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
-      try { return dailyContext.radar(s) + (home ? homeView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
+      try { return dailyContext.radar(s) + (home ? homeView.panel(b) : guide ? guideView.panel(b) : todayPanel(b)); } catch { /* Preserve the native overview. */ }
     }
     return today(s, f, rows);
   }
@@ -1715,7 +1722,7 @@
     currentPath = path;
     tab = archive ? "history" : page;
     root.dataset.tab = tab;
-    if (page === "today" && ["what-if", "calendar"].includes(piece)) root.dataset.page = piece;
+    if (page === "today" && ["what-if", "calendar", "why", "past"].includes(piece)) root.dataset.page = piece;
     else delete root.dataset.page;
     root.dataset.detail = "";
     root.classList.add("hq-shell");
@@ -1802,6 +1809,7 @@
         find(old)?.focus({ preventScroll: true });
     }
     if (!archive && typeof homeChosen === "function" && homeChosen()) homeView.mount(shell, b);
+    if (!archive && typeof guideView !== "undefined") guideView.mount(shell, b);
     if (b) {
       entered = currentPath;
       if (archive) {
@@ -1899,7 +1907,7 @@
     resume = history.state?.place || { y: 0, focus: "#reader h2" };
     draw();
   };
-  if (!archive && typeof homeView !== "undefined") homeView.open = (path) => go(path);
+  if (!archive && typeof homeView !== "undefined") homeView.open = guideView.open = (path) => go(path);
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);

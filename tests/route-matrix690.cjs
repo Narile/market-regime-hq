@@ -51,7 +51,7 @@ const host = "https://hq.example.org";
         await loc('[aria-current][data-page="' + v + '"]').waitFor();
         await loc("#reader h2").waitFor();
       };
-      await p.goto(host + "/?mode=" + mode);
+      await p.goto(host + "/?mode=" + mode + (mode === "client" ? "&today=a" : ""));
       await loc("#reader .brief-today").waitFor();
       for (const a of main)
         for (const z of main)
@@ -104,7 +104,7 @@ const host = "https://hq.example.org";
         "ft-paper",
         "obsidian-gold",
       ]) {
-        await p.goto(host + "/?mode=" + mode + "&theme=" + theme);
+        await p.goto(host + "/?mode=" + mode + (mode === "client" ? "&today=a" : "") + "&theme=" + theme);
         await p.waitForLoadState("networkidle");
         for (const width of [375, 390, 430, 820, 1440]) {
           await p.setViewportSize({ width, height: width < 768 ? 844 : 960 });
@@ -202,7 +202,7 @@ const host = "https://hq.example.org";
           localStorage.clear();
           sessionStorage.clear();
         });
-        await p.goto(host + "/?mode=" + mode);
+        await p.goto(host + "/?mode=" + mode + (mode === "client" ? "&today=a" : ""));
         await p.waitForLoadState("networkidle");
         if (cond === "cold") {
           assert(await loc("#continuity").isVisible());

@@ -113,7 +113,7 @@ const file = (name) => {
   return page
     .replace("</body>", () => "<script>" + read("app/destinations.js") + "</script></body>")
     .replace("<style>", versionMeta + "<style>")
-    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") : ""))
+    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/guide.css") : ""))
     .replace("</style>", () =>
       "</style><script>" + read("app/themes.js") + "</script>" +
       (["index", "replay", "stress","report"].includes(name)
@@ -292,6 +292,8 @@ const pageScript =
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
   read("app/home.js") + "\n" +
+  read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
+    json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +
@@ -629,12 +631,18 @@ files["/new-home.webmanifest"] = [
   JSON.stringify({ ...json("client/manifest.webmanifest"), id: homeStart, start_url: homeStart }),
   false,
 ];
+const guideStart = "/?mode=client";
+files["/guide.webmanifest"] = [
+  "application/manifest+json",
+  JSON.stringify({ ...json("client/manifest.webmanifest"), id: guideStart, start_url: guideStart }),
+  false,
+];
 const ver = createHash("sha256").update(html).digest("hex").slice(0, 14);
 files["/beta-sw.js"] = [
   "text/javascript; charset=utf-8",
   'const version="regime-web-' +
     ver +
-    '",paths=["/","/assets/inter-v6.woff2","/hq-180.png","/hq-192.png","/hq-512.png","/manifest.webmanifest","/new-home.webmanifest"];' +
+    '",paths=["/","/assets/inter-v6.woff2","/hq-180.png","/hq-192.png","/hq-512.png","/manifest.webmanifest","/new-home.webmanifest","/guide.webmanifest"];' +
     'self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(version);await c.addAll(paths);await self.skipWaiting()})()));' +
     'self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const n of await caches.keys())if(n.startsWith("regime-web-")&&n!==version)await caches.delete(n);await self.clients.claim()})()));' +
     'self.addEventListener("fetch",e=>{const url=new URL(e.request.url);if(e.request.method==="GET"&&url.origin===location.origin&&paths.includes(url.pathname))e.respondWith(fetch(e.request).catch(()=>caches.match(url.pathname)))})',

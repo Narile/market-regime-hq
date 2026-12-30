@@ -70,7 +70,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         verified = false;
         const label = [width, theme, path.slice(1) || "home", view].join("-");
         const dest = output + "/" + label;
-        await page.goto(origin + path + "?mode=" + mode + "&theme=" + theme);
+        await page.goto(origin + path + "?mode=" + mode + (mode === "client" ? "&today=a" : "") + "&theme=" + theme);
         await page
           .locator(path === "/stress-test" ? "#results" : "#reader h2")
           .waitFor();
@@ -149,7 +149,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         );
         assert.equal(await dock.locator("a").count(),view==="quant"?5:4);
         assert.equal(await dock.locator("[aria-current]").count(),1);
-        assert.match(await page.locator(".release").textContent(), /UI v6\.10\.0\s*Engine v4\.6\.5/);
+        assert.match(await page.locator(".release").textContent(), /UI v6\.10\.1\s*Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -606,7 +606,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.10\.0$/);
+          assert.match(await page.title(), /Market Regime HQ · v6\.10\.1$/);
           await page.locator("#returnLive").click();
           await page.locator("#reader h2").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

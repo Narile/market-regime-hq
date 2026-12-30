@@ -10,6 +10,12 @@ function hqDeadline(ms) {
 // not overwrite the recipient's preference unless they choose a view.
 (() => {
   const params = new URLSearchParams(location.search);
+  // Guide is the public name of the plain-language view. Its stored key and
+  // every existing link stay "client".
+  if (params.get("mode") === "guide") {
+    params.set("mode", "client");
+    try { history.replaceState(history.state, "", location.pathname + "?" + params + location.hash); } catch {}
+  }
   const requested = params.get("mode");
   if (/^#more(?:$|\/)/.test(location.hash))
     document.documentElement.dataset.moreLanding = "";
@@ -38,10 +44,18 @@ function hqDeadline(ms) {
       // The explicit install URL also works with browser storage disabled.
     }
   }
-  // Client keeps Option A. The Home layout reads Quant-only projections.
-  if (new URLSearchParams(location.search).get("today") === "home")
-    document.documentElement.dataset.layout = "home";
+  syncHqLayout();
 })();
+
+// Guide and New Home are a pair, one per view. Every other Today choice keeps
+// the earlier layouts, so saved links open what they always did.
+function syncHqLayout() {
+  const { dataset } = document.documentElement;
+  const choice = new URLSearchParams(location.search).get("today");
+  if (dataset.viewMode === "client" ? choice === null || choice === "home" : choice === "home")
+    dataset.layout = dataset.viewMode === "client" ? "guide" : "home";
+  else delete dataset.layout;
+}
 
 // Mirror the current view for the read-only research routes. It is a display
 // preference, never an identity credential or an owner permission.
@@ -102,8 +116,7 @@ function syncHqLinks() {
   // need to advertise the manifest for the actual view.
   const manifest = document.querySelector('link[rel="manifest"]');
   if (manifest) {
-    const href = viewMode === "quant" && document.documentElement.dataset.layout === "home"
-      ? "/new-home.webmanifest" : "/manifest.webmanifest";
+    const href = { home: "/new-home.webmanifest", guide: "/guide.webmanifest" }[document.documentElement.dataset.layout] || "/manifest.webmanifest";
     if (manifest.getAttribute("href") !== href) manifest.setAttribute("href", href);
   }
   for (const link of document.querySelectorAll('a[href^="/files/methodology/"],a[href^="/files/month-end-check.html"]:not([download])')) {

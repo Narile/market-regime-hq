@@ -57,7 +57,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockGrowth,
       mockSector;
     const dom = new JSDOM(html, {
-      url: "https://hq.example.org/",
+      url: "https://hq.example.org/?today=a", // Guide has its own suite: tests/guide.cjs
       runScripts: "dangerously",
       pretendToBeVisual: true,
       virtualConsole: log,
@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v6.10.0Engine v4.6.5",
+      "UI v6.10.1Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v6.10.0Engine v4.6.5",
+      "UI v6.10.1Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v6.10.0"), true);
+    assert.equal(d.title.endsWith("v6.10.1"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",

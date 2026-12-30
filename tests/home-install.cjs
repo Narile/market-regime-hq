@@ -43,8 +43,13 @@ function launch(path, { ios = false, standalone = false, saved, mode, blocked } 
     };
     const original = await manifest("/", standard);
     assert.equal(original.start_url, "/");
-    for (const p of ["/?mode=quant", "/?mode=client&today=home", "/?mode=quant&today=a"])
+    for (const p of ["/?mode=quant", "/?mode=client&today=a", "/?mode=quant&today=a"])
       assert.deepEqual(await manifest(p, standard), original);
+    const plain = "/?mode=client", guide = "/guide.webmanifest";
+    for (const p of [plain, "/?mode=guide", "/?mode=client&today=home"])
+      assert.deepEqual(await manifest(p, guide), { ...original, start_url: plain, id: plain });
+    assert.equal(launch(plain, { ios:true }).manifest, guide);
+    assert.equal(launch("/?mode=guide#today/why").href, "/?mode=client#today/why");
     const selected = await manifest(home + "&theme=daylight&model=low-turnover&date=2026-11-30", installed);
     assert.deepEqual(selected, { ...original, start_url: home, id: home });
     assert.deepEqual(await manifest(selected.start_url, installed), selected);
@@ -55,13 +60,13 @@ function launch(path, { ios = false, standalone = false, saved, mode, blocked } 
       const saved = launch(home, env).saved;
       assert.equal(saved, "home");
       assert.deepEqual(launch("/#signals", { ...env, saved }), { href:"/?today=home#signals", saved, manifest:installed });
-      assert.equal(launch("/", { ...env, saved, mode:"client" }).manifest, standard);
-      assert.equal(launch("/?mode=client&today=home", { ...env, saved }).manifest, standard);
+      assert.equal(launch("/", { ...env, saved, mode:"client" }).manifest, guide);
+      assert.equal(launch("/?mode=client&today=home", { ...env, saved }).manifest, guide);
       assert.equal(launch("/?today=a", { ...env, saved }).saved, null);
       assert.equal(launch("/history", { ...env, saved }).href, "/history");
     }
     assert.equal(launch("/", { saved:"home" }).manifest, standard);
     assert.equal(launch(home).saved, null);
-    console.log("PASS install URLs, isolated storage, old icons, explicit opt-out, Client and browser defaults");
+    console.log("PASS install URLs, isolated storage, old icons, explicit opt-out, Guide and browser defaults");
   } finally { db.close(); }
 })().catch(err=>{ console.error(err); process.exitCode=1; });

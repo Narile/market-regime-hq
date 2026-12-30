@@ -189,7 +189,7 @@ harness(async (load) => {
   for (const mode of ["quant", "client"]) {
     const { p, close, log } = await load({
       mode,
-      path: "",
+      path: mode === "client" ? "&today=a" : "",
       width: 375,
     });
     const client = mode === "client";

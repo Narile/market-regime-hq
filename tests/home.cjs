@@ -62,13 +62,13 @@ async function samples() {
     await p.close();
     done("default page and destinations unchanged");
 
-    // 2. Client keeps its own page, even on a Home link.
+    // 2. The plain view opens Guide on a Home link, never the Quant layout.
     p = await open("&today=home", { mode: "client" });
-    assert(await p.locator(".crossing-today").count());
+    assert(await p.locator('.gd[data-view="today"]').count());
     assert.equal(await p.locator(".hm").count(), 0);
-    assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Today", "Signals", "History", "More"]);
+    assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Today", "Why", "Past"]);
     await p.close();
-    done("Client view ignores the Home layout");
+    done("a Home link in the plain view opens Guide");
 
     // 3. Home agrees with the engine and archive.
     p = await open("&today=home");
