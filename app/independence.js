@@ -13,10 +13,32 @@ const independenceView=(()=>{
   ];
   const pretty=n=>Number.isFinite(n)?n.toFixed(2):"Unavailable";
   const pct=n=>Number.isFinite(n)?(100*n).toFixed(1)+"%":"Unavailable";
+  // Load only on request. Discard responses for superseded closes.
+  let forReport=null,last7=null,loading7=false;
+  function study(item){
+    if(!item)return null;
+    if(forReport!==item){
+      forReport=item;
+      last7=null;
+      loading7=true;
+      void (async()=>{
+        let v=null;
+        try{
+          const response=await fetch("/api/independence",{cache:"no-store",signal:hqDeadline(12000)});
+          if(response.ok)v=await response.json();
+        }catch{}
+        if(forReport!==item)return;
+        last7=v;
+        loading7=false;
+        window.dispatchEvent(new Event("hq:dimensions"));
+      })();
+    }
+    return last7;
+  }
   function recent(s){
     if(!s||s.replay||s.blocked||sim||!bundle)return null;
     const day=intelligenceClose(bundle),item=day&&latestIntel?.as_of_et===day?latestIntel:null;
-    const x=item?.independence;
+    const x=study(item);
     if(!x||x.metrics?.through!==day||!x.verified||x.changes_the_share!==false||x.allocation_authority_pct!==0||
       x.alert_authority_pct!==0||x.confidence_change!==0||x.matrix?.states?.length!==8||
       !Array.isArray(x.matrix?.missing)||!Array.isArray(x.matrix?.families)||!x.journal)return null;
@@ -29,7 +51,8 @@ const independenceView=(()=>{
     return x;
   }
   const gap=()=>{
-    const a=typeof latestIntel!=="undefined"&&latestIntel?.independence?.matrix?.missing;
+    if(loading7&&forReport===latestIntel)return ui.soft("Checking the dated evidence…");
+    const a=forReport===latestIntel?last7?.matrix?.missing:null;
     return ui.soft("No matching verified close for this comparison. "+(Array.isArray(a)&&a.length?"Missing or disputed · "+a.map(k=>ui.words(researchLabel(k))).join(", ")+". ":"Check the price, breadth and daily evidence records. ")+"No calm reading is inferred.");
   };
   function primary(x){

@@ -1940,6 +1940,9 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
+  if(!archive) window.addEventListener("hq:dimensions",()=>{
+    if(currentPath==="research/independence"||currentPath==="signals/attention")draw();
+  });
   // A completed dated supplement changes evidence, never the current route.
   if (archive) window.addEventListener("hq:dated-radar", e => {
     if (lastBoard?.s.day === e.detail && location.hash.startsWith("#signals/thresholds"))

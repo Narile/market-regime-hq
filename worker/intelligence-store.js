@@ -253,7 +253,7 @@ async function evidenceClocks(db, row, revision) {
       inputs:{count:snap.inputs.epPassCount}};
   } catch { return detail; }
 }
-async function intelligenceRead(db, date, env, now) {
+async function intelligenceRead(db, date) {
   if (
     date !== null &&
     (!/^\d{4}-\d\d-\d\d$/.test(date) ||
@@ -288,7 +288,6 @@ async function intelligenceRead(db, date, env, now) {
     : new Map();
   return send({
     ...result,
-    ...(!date&&env&&typeof independence7==="function" ? {independence:await independence7(env,row.day,now,result).catch(()=>null)} : {}),
     // Display-only observations from the exact dated row already in use.
     // Missing fields stay null. Never reprice the archive or score them again.
     display_evidence: await evidenceClocks(db,row,revision),

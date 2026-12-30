@@ -174,9 +174,19 @@ async function route(request, env, ctx, now, clock = () => now) {
     try{return send(await marketContext610(env,now));}
     catch{return send({error:"Daily studies unavailable",allocation_authority_pct:0},503);}
   }
+  if(p==="/api/independence"){
+    const absent={error:"Research unavailable",allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
+    if(!get)return send(absent,405);
+    try{
+      const last=await db.prepare("SELECT record FROM intelligence_daily ORDER BY day DESC LIMIT 1").first();
+      const row=last?JSON.parse(last.record):intelSeed.latest;
+      const study=await independence7(env,row.day,now,intelligenceSnapshot(row,intelEvidence));
+      return study?send(study):send(absent,503);
+    }catch{return send(absent,503)}
+  }
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
-    try{return await intelligenceRead(db,url.searchParams.get("date"),env,now);}
+    try{return await intelligenceRead(db,url.searchParams.get("date"));}
     catch{return send({error:"Context unavailable"},503);}
   }
   const lab = p.replace(/\/+$/, "");

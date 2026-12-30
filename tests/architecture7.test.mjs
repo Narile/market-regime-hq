@@ -62,8 +62,8 @@ test("No substitutions in the deployed intelligence read, no writes and no resea
  const k=await (await import("./ui-fixture.cjs")).default();
  try{
   const before=k.db.prepare("SELECT total_changes() n").get().n;
-  const res=await k.get("/api/intelligence-snapshot","quant");
-  const {independence:x}=await res.json();
+  const res=await k.get("/api/independence","quant");
+  const x=await res.json();
   assert.equal(x.changes_the_share,false);
   assert.deepEqual([x.alert_authority_pct,x.confidence_change,x.allocation_authority_pct],[0,0,0]);
   assert.equal(x.journal.accepted,0);
