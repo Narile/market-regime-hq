@@ -136,7 +136,7 @@ async function etfPanel67(env, now, key) {
       ?await sourceBatch88(env.DB,contextSeed.latest.day,through,now):new Map();
     for (const { record } of rows.results) {
       const r = JSON.parse(record),proof=proofs.get(r.day);
-      if(r.proof88&&(!proof||proof.disputed||proof.snapshot_id!==r.proof88||
+      if(r.proof88&&(!proof||proof.disputed||!advisory88.matches(proof,r.proof88)||
         (key==="small"?["small"]:["gold","dollar"]).some(k=>proof.blocked.includes(k))))continue;
       items.push({ day: r.day, small: r.inputs.iwm_spy, ...r.context67 });
     }

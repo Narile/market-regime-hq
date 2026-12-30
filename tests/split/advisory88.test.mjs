@@ -82,3 +82,18 @@ test('a complete close receipt can lose one secondary vendor without losing unre
  assert.equal(receipt.freeze.snapshot_id,proof88)
  assert.equal(receipt.allocation_authority_pct,0)
 })
+test('conflicting cross-vendor small-cap values cannot mask a valid trend or select a winner',async()=>{
+ const {client}=t(), obs={...spy,adjustment:'adjusted_close',usable:true,anchor_value:90,digest:'e'.repeat(64)}
+ const snap={as_of:at,diagnostics:{}}
+ const record={day,asOf:{spy:day},prints:{spy:740,sma:720},inputs:{trend_diff:2.7,iwm_spy:0,iwm_status:'verified'}}
+ const ids=[]
+ for(const value of [740,741])ids.push(await a.capture(client,record,snap,34,[],{},{
+   IWM:{...obs,value},IWM_TIINGO:{...obs,value},SPY_ADJ:obs}))
+ const cutoff=Date.now()/1000+5
+ for(const proof88 of ids){
+   const x=await a.forRow(client,{day,proof88},34,cutoff)
+   assert.equal(x.rows.trend.value,2.7)
+   assert.equal(x.rows.small.value,null)
+   assert.equal(x.rows.small.state,'DISPUTED')
+ }
+})

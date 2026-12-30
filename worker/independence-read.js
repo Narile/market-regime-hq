@@ -72,7 +72,7 @@ async function independence7(env,day,now,summary){
     prior:previous};
   const j=verified&&!blocked.has("joint")&&context.joint?.allocation_authority_pct===0?context.joint.state:null;
   const l=verified&&!blocked.has("TOTCI")&&context.capital?.TOTCI;
-  const loans=l?.allocation_authority_pct===0&&l.released<=day&&l.period<=l.released&&
+  const loans=l?.eligible===true&&l.allocation_authority_pct===0&&l.released<=day&&l.period<=l.released&&
     Date.parse(day)-Date.parse(l.period)<=21*86400000?l.value:null;
   if(!verified)missing.push("Close verification");
   const matrix=conflicts7(verified?current:{},verified?prior:null,{loans,joint:j==="Stress"?true:j==="Clear"?false:null},

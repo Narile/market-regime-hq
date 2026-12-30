@@ -56,10 +56,11 @@ const advisory88=(()=>{
   // Identity and value are independent. A second payload for one version never wins by arrival time.
   async function retain(db,kind,meta,payload,content){
     const identity=await sha([kind,...key(meta)]),digest=await sha(content);
-    const previous=await db.prepare("SELECT digest FROM hq_observations88 WHERE kind=? AND series=? AND period=? AND revision<>? ORDER BY stored_at DESC LIMIT 2")
+    const previous=await db.prepare("SELECT digest,revision FROM hq_observations88 WHERE kind=? AND series=? AND period=? AND revision<>? ORDER BY stored_at DESC,digest LIMIT 2")
       .bind(kind,meta.series,meta.period,String(meta.revision)).all();
     const parent=previous.results[0]?.digest??null;
-    const body={...authority,observer,calendar,zone,identity,digest,parent,...payload};
+    const parents=previous.results.filter(x=>x.revision===previous.results[0]?.revision).map(x=>x.digest).sort();
+    const body={...authority,observer,calendar,zone,identity,digest,parent,parents,...payload};
     await db.prepare("INSERT INTO hq_observations88(kind,series,period,revision,identity,digest,parent,body,receipt) VALUES(?,?,?,?,?,?,?,?,?)")
       .bind(kind,meta.series,meta.period,String(meta.revision),identity,digest,parent,JSON.stringify(body),await sha(body)).run();
     const found=(await db.prepare("SELECT * FROM hq_observations88 WHERE identity=? LIMIT 2").bind(identity).all()).results;
@@ -234,25 +235,57 @@ const advisory88=(()=>{
     for(let left=from;left<through;){
     const hi=dates[Math.min(indexByDay.get(through),indexByDay.get(left)+24)];
     if(!hi||hi<=left)throw Error('Invalid close range');
-    const {results}=await db.prepare("SELECT a.*,d.revision current_revision FROM hq_observations88 a JOIN intelligence_daily d ON a.period=d.day AND a.revision=CAST(d.revision AS TEXT) WHERE kind='close' AND period>? AND period<=? AND stored_at<? ORDER BY period").bind(left,hi,cutoff).all();
+    const {results}=await db.prepare("SELECT a.*,d.revision current_revision FROM hq_observations88 a JOIN intelligence_daily d ON a.period=d.day AND a.revision=CAST(d.revision AS TEXT) WHERE kind='close' AND period>? AND period<=? AND stored_at<? ORDER BY period,digest").bind(left,hi,cutoff).all();
+    const grouped=new Map();
     for(const r of results){
-      const day=r.period;
+      if(!grouped.has(r.period))grouped.set(r.period,[]);
+      grouped.get(r.period).push(r);
+    }
+    for(const [day,entries] of grouped){
+      const revision=entries[0].current_revision;
       try{
-        const b=JSON.parse(r.body);
-        if(m.has(day)||b.digest!==r.digest||b.day!==day||b.identity!==r.identity||b.revision!==r.current_revision||await sha(b)!==r.receipt)
-          throw Error('ambiguous');
-        m.set(day,decide({...b,snapshot_id:r.digest},cutoff));
-      }catch{m.set(day,missing(day,r.current_revision,'Conflicting or invalid evidence'))}
+        const docs=await Promise.all(entries.map(async r=>{
+          const b=JSON.parse(r.body);
+          if(b.digest!==r.digest||b.day!==day||b.identity!==r.identity||b.revision!==revision||await sha(b)!==r.receipt)
+            throw Error('Invalid revision');
+          return b;
+        }));
+        const base=docs[0],variants=docs.map(b=>b.digest);
+        // Intersect evidence from all versions. No variant wins by order.
+        // Unrelated consumers survive a conflict only when all their inputs agree.
+        if(docs.length>1){
+          if(!base.proof||docs.some(b=>b.proof!==base.proof||b.identity!==base.identity))throw Error('Conflicting close');
+          const names=Object.keys(base.readings);
+          if(!names.length||docs.some(b=>Object.keys(b.readings).length!==names.length))throw Error('Conflicting routes');
+          for(const [id,x] of Object.entries(base.source)){
+            for(const b of docs.slice(1)){
+              const other=b.source[id];
+              if(!other||other.observation_id!==x.observation_id||other.digest!==x.digest||
+                other.value!==x.value||other.quality!==x.quality||validate(other,day,cutoff)!==validate(x,day,cutoff))
+                x.disputed=true;
+            }
+          }
+          for(const name of names){
+            const x=base.readings[name];
+            if(docs.some(b=>b.readings[name]?.value!==x.value||b.readings[name]?.quality!==x.quality||
+              JSON.stringify(b.readings[name]?.inputs)!==JSON.stringify(x.inputs)))x.disputed=true;
+          }
+        }
+        const merged=decide({...base,snapshot_id:variants.length===1?variants[0]:await sha(variants)},cutoff);
+        if(variants.length>1)merged.versions=variants;
+        m.set(day,merged);
+      }catch{m.set(day,missing(day,revision,'Conflicting or invalid evidence'))}
     }
     left=hi;
     }
     return m;
   }
+  const matches=(proof,id)=>proof?.snapshot_id===id||proof?.versions?.includes(id);
   async function forRow(db,record,revision,now){
     if(!record?.proof88)return null;
     try{
       const v=await audit(db,record.day,revision,now);
-      if(v&&v.snapshot_id===record.proof88&&v.revision===revision&&!v.disputed){
+      if(v&&matches(v,record.proof88)&&v.revision===revision&&!v.disputed){
         // Look up the previous dated proof, never the previous quote as a substitute.
         if(v.blocked.length){
           const prev=dates[indexByDay.get(record.day)-1],from=dates[Math.max(0,indexByDay.get(record.day)-12)];
@@ -275,6 +308,6 @@ const advisory88=(()=>{
   async function audit(db,day,revision,now){
     return (await batch(db,dates[indexByDay.get(day)-1],day,now)).get(day)??null;
   }
-  return {capture,forRow,validate,batch,audit,missing,decide,archiveCapital,disputedCapital,knownMisses,retain,sha};
+  return {matches,capture,forRow,validate,batch,audit,missing,decide,archiveCapital,disputedCapital,knownMisses,retain,sha};
 })();
 const sourceBatch88=advisory88.batch,sourceAudit88=advisory88.audit,archiveCapital88=advisory88.archiveCapital,disputedCapital88=advisory88.disputedCapital;

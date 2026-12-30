@@ -93,7 +93,7 @@ export function cleanRead7(row,proof,requireProof){
   if(invalid)return {inputs:{},reason:"Invalid or disputed observation"};
   if(!requireProof&&!row.proof88&&!proof)return {inputs:row,historical:true};
   if(!row.proof88||!proof||proof.day!==row.day||proof.revision!==row.revision||
-    proof.snapshot_id!==row.proof88||proof.disputed||!Array.isArray(proof.rejected))
+    (proof.snapshot_id!==row.proof88&&!proof.versions?.includes(row.proof88))||proof.disputed||!Array.isArray(proof.rejected))
     return {inputs:{},reason:"Missing or conflicting source evidence"};
   const inputs={...row};
   const links={trend:"trend_diff",credit:"credit_spread",equityVol:"vix_gap",rv:"rv20",bondVol:"move_gap",

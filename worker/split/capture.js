@@ -377,7 +377,7 @@ async function read(env,day,now,archive=false){
       const current=await db.prepare("SELECT revision,json_extract(record,'$.proof88') AS id FROM intelligence_daily WHERE day=?").bind(day).first();
       if(current?.id){
         const evidence=await sourceAudit88(db,day,current.revision,now);
-        const disputed=!evidence||evidence.disputed||current.id!==evidence.snapshot_id||current.revision!==verified.row.row_id;
+        const disputed=!evidence||evidence.disputed||!advisory88.matches(evidence,current.id)||current.revision!==verified.row.row_id;
         if(disputed||evidence.blocked.includes("gold"))data.gold_pct=null;
         if(disputed||evidence.blocked.includes("equityVol")||evidence.blocked.includes("bondVol"))
           data.joint=absent610("Paired volatility proof unavailable");
