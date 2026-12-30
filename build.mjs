@@ -668,7 +668,13 @@ for(const d of JSON.parse(stress).decisions){
     throw Error("Disagreement source mismatch on "+d.signal_date);
   studyInputs[d.signal_date]={trend:event.result.trend_diff,count:event.inputs.epPassCount,credit:event.result.credit_bps};
 }
+// Reuse the same calendar, return chaining and validation as Sandbox.
+const flatHelpers = read("app/forward.js").split("const forward = (() => {");
+if(flatHelpers.length!==2||!flatHelpers[0].includes("function forwardRows("))
+  throw Error("Projection helpers changed");
 const code =
+  "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
+  flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
   "const publicFiles=" +
   JSON.stringify(files) +
   ",spec=" +

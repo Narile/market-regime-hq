@@ -36,6 +36,7 @@ const dailyContext = (() => {
             next[key]=r;
         }
         if(x.capital?.allocation_authority_pct===0&&x.capital.changes_the_share===false)next.capital=x.capital;
+        if(Number.isFinite(x.flat))next.flat=x.flat;
         if(Number.isFinite(x.rv_rank)&&x.rv_rank>=0&&x.rv_rank<=100)next.rv_rank=x.rv_rank;
         const e=x.escalation;
         const t=indexByDay.get(day),prior=e?.prior_dispersion,pairs=e?.curve_dates;

@@ -291,7 +291,7 @@ function schedule(env,ctx,clock,receipt,publish){
     ctx.waitUntil(Promise.race([work(),expiry]).catch(()=>report(day,'reconcile_failure')).finally(()=>clearTimeout(timer)));
   }catch{report(day,'unavailable_context');}
 }
-async function eligibleToday(env,day,now,archive=false) {
+async function eligibleToday(env,day,now,archive,verified) {
   const absent=why=>unavailable610(day,why);
   if(!contextOn(env)||!allowed('HQ_CONTEXT_DISPLAY_DISABLED',env))return absent('Context paused');
   const db=env.DB;
@@ -307,6 +307,7 @@ async function eligibleToday(env,day,now,archive=false) {
   const row=recordOf(tip);
   if(row.reading_date_et!==day||row.checkedAt!==q.checked_at||row.crossCheckStatus!=='verified'||
      tip.row_sha256!==await auditHash(row))return absent('Close revision mismatch');
+  verified.row=row;
   const event=await find(db,CONTEXT,day,'FREEZE');
   if(!event&&day===registration.through.through&&registration.through.head===tip.row_sha256&&registration.through.captured<=stamp(now))
     return reviewedSeed();
@@ -352,9 +353,12 @@ async function attachWatch(db,data){
     lock.anchorDay===e.anchorDay&&lock.anchorClose===e.anchorClose)data.locked_watch=lock;
 }
 async function read(env,day,now,archive=false){
-  const data=await eligibleToday(env,day,now,archive);
+  const verified={};
+  const data=await eligibleToday(env,day,now,archive,verified);
   if(!data.as_of)return data;
   const db=env.DB;
+  try{data.flat=await flatRadarSpread(db,day,verified.row);}
+  catch{data.flat=null;report(day,'flat_history');}
   try{await attachWatch(db,data);}catch{report(day,'watch_history');}
   if(allowed('HQ_CAPITAL_DISABLED',env))data.capital=await capital82.read(db,day,now*1000);
   try{
