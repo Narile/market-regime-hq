@@ -238,8 +238,8 @@ const thresholdRadar=(()=>{
     if(!r)return;
     if(home()){evidencePages.radarRow(r,lastBoard.s.day);return;}
     const html=para(lastBoard.s.day+' · '+r.output+' · '+r.status)+para(r.description)+para(r.core?'Month-end signal · 50% weight':'Observational only · No change to the model target.');
-    if(historicalPanels)openResearchSheet(r.title,html,lastBoard.s.day,true);
-    else dialog(r.title,html);
+    if(historicalPanels)openResearchSheet(r.title,html+lineage7.sheet(r.key),lastBoard.s.day,true);
+    else dialog(r.title,html+lineage7.sheet(r.key));
   });
-  return {board,matrix,watch,state,link,draw,historyNote};
+  return {keys,board,matrix,watch,state,link,draw,historyNote};
 })();

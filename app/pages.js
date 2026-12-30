@@ -99,6 +99,7 @@ const evidencePages = (() => {
       item.evidence_status === "COMPLETE" ? "" : ui.tip("Some inputs are missing.", (item.attention_uncertain ? "The level could be too low. " : "") +
         [...missing.map((k) => researchLabel(k) + " is missing"), ...late.map((x) => researchLabel(x.id) + " is from " + ui.day(x.as_of) + " and is excluded")].join(". ") + "."),
       item.conflict_banner ? ui.tip("Two signals disagree.", "Few sectors are in an uptrend while the volatility curve is inverted.", "signals/group/breadth", "See breadth") : "",
+      independenceView.glance(s),
       ui.section("What it says", ui.points([["Where we are", says("where")], ["What to watch", says("focus")]]),
         ui.fold({ key: "rest", name: "More about this level", value: " " }, ui.points([["What changed", says("changing")], ["Agreement", says("confirm_vs_contradict")], ["What would change it", says("strengthen_vs_invalidate")], ["What followed in the past", says("historical_next")], ["Easy to misread", says("misread_risk")]]))),
       ui.section("The four risk groups", Object.entries(risks).map(([k, [name, ids]]) => {
@@ -203,7 +204,7 @@ const evidencePages = (() => {
     const [name, basis] = lineName(z);
     dialog(name, '<div class="hm-sheet">' + ui.big({ value: lineValue(z), tone: lineTone(z) === "near" ? "" : lineTone(z), text: basis }) +
       ui.facts([["Status", lineState(z)], [z.stamp ? "As of" : "Close", ui.words(z.stamp ? z.stamp.replace(/^As of /, "") : day)], ["Say in the target", z.core ? "Half" : "None"]]) +
-      ui.list(z.description.split(" · Line ").join(". The line is ").split(" · ").map((x) => ui.words(x).replace(/\d+\.\d{3,}/g, (n) => (+n < 0.01 ? n : (+n).toFixed(2))))) + (z.reading && z.key !== "count" ? '<a class="hm-main" data-hm="evidence" href="#signals/reading/' + z.key + '">Source and evidence</a>' : "") + "</div>");
+      ui.list(z.description.split(" · Line ").join(". The line is ").split(" · ").map((x) => ui.words(x).replace(/\d+\.\d{3,}/g, (n) => (+n < 0.01 ? n : (+n).toFixed(2))))) + lineage7.sheet(z.key) + (z.reading && z.key !== "count" ? '<a class="hm-main" data-hm="evidence" href="#signals/reading/' + z.key + '">Source and evidence</a>' : "") + "</div>");
   }
   const radarSheet = (rows) => '<div class="hm-sheet">' + ui.section("Real yields and the slow economy", rows.map(gauge)) + "</div>";
   return { decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };

@@ -1413,6 +1413,7 @@ function openReading(id, key, origin) {
   else explainGap(id);
   const dialog = $("sheet");
   if (entry && !clientView()) showObservation(entry.key, dialog);
+  else if(entry&&dialog?.open&&typeof lineage7!=="undefined")$("dialogBody").insertAdjacentHTML("beforeend",lineage7.sheet(entry.key));
   if (dialog?.open && origin) dialog.addEventListener("close", () =>
     origin.isConnected && origin.focus({preventScroll:true}), {once:true});
 }

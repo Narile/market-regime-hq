@@ -149,7 +149,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         );
         assert.equal(await dock.locator("a").count(),view==="quant"?5:4);
         assert.equal(await dock.locator("[aria-current]").count(),1);
-        assert.match(await page.locator(".release").textContent(), /UI v6\.10\.5\s*Engine v4\.6\.5/);
+        assert.match(await page.locator(".release").textContent(), /UI v7\.0\.0\s*Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -606,7 +606,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v6\.10\.5$/);
+          assert.match(await page.title(), /Market Regime HQ · v7\.0\.0$/);
           await page.locator("#returnLive").click();
           await page.locator("#reader h2").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");
@@ -624,7 +624,10 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await studies.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
           await studies.screenshot({ path: dest + "-benchmarks.png" });
           const analysis = page.locator("#disagreements");
+          assert.equal(await analysis.locator("#eventTable th").count(), 17);
           assert.equal(await analysis.locator("#eventTable a").count(), 38);
+          await analysis.locator('[data-set="cluster"][data-value="false"]').click();
+          assert.equal(await analysis.locator("#eventTable th").count(), 38);
           await analysis.locator('[data-set="cluster"][data-value="true"]').click();
           assert.equal(await analysis.locator("#eventTable th").count(), 17);
           await analysis.locator('[data-set="horizon"][data-value="3"]').click();

@@ -323,7 +323,29 @@ function allocationText(d) {
     "% T-Bills"
   );
 }
+let rejectedAge7=null,coreRecovery7=false;
+try{coreRecovery7=localStorage.getItem("hq_core_recheck")==="required";}catch{}
 function render() {
+  const delay=$("coreDelay");
+  if(delay){
+    const hold=coreDelay7(bundle,closingSession(),eod,indexByDay,rejectedAge7);
+    delay.hidden=!hold;
+    const wasHeld=coreRecovery7;
+    if(hold?.hard)coreRecovery7=true;
+    if(coreRecovery7&&!hold&&bundle&&!bundle.suspended&&!bundle.offline&&eod?.state==="verified"&&eod.day===closingSession())coreRecovery7=false;
+    if(coreRecovery7!==wasHeld)try{
+      if(coreRecovery7)localStorage.setItem("hq_core_recheck","required");
+      else localStorage.removeItem("hq_core_recheck");
+    }catch{}
+    if(coreRecovery7&&!hold){
+      delay.hidden=false;
+      delay.className="warning";
+      delay.textContent="Fail-Closed Halt · Waiting for both price sources to agree.";
+    }else{
+    delay.className=hold?.hard?"warning":"warning caution";
+    delay.textContent=hold?.text||"";
+    }
+  }
   if (!bundle) {
     $("levels").hidden = $("overviewAlert").hidden = true;
     $("workspace").hidden = true;
@@ -348,7 +370,7 @@ function render() {
   $("btnEP").disabled=!!bundle.quality?.shadow && !sim;
   $("epPolicy").title=$("btnEP").disabled?"Low-Turnover reading inconsistent. Comparison withheld.":"";
   const time=instant(bundle.serverTime);
-  const governingLine=decisionLine(bundle,now(),quarantineReason,mode!=="base_me",!!sim);
+  const governingLine=decisionLine(bundle,now(),quarantineReason||(coreRecovery7?"a delayed Core close pending a two-source check":""),mode!=="base_me",!!sim);
   current=viewOf(bundle,mode,time,sim);
   // Retain the original validation outcome. Translate technical field names only for display.
   current.status = governingLine.held
@@ -650,6 +672,8 @@ async function refresh(manual = false) {
       const clock=instant(b?.serverTime);
       check(Number.isFinite(clock),"serverTime");
       // Server time bounds lock chronology, including when the device lags.
+      const observedAge=coreAge7(b,closingSession(),indexByDay);
+      if(observedAge)rejectedAge7=observedAge;
       assessReading(b,clock,lastValid);
       if (b.staleSeries.some(x=>coreSymbols.includes(x.ticker)))
         check(false,b.staleSeries.map(lagLabel).join(" · "));
@@ -749,6 +773,7 @@ async function refresh(manual = false) {
     } else {
       quarantineReason = "";
       if (candidate) {
+        if(verified?.state==="verified"&&verified.day===day&&!coreAge7(candidate,day,indexByDay))rejectedAge7=null;
         if (
           sim &&
           (candidate.hold || candidate.suspended || candidate.day !== baseline?.day ||

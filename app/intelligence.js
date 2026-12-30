@@ -320,7 +320,7 @@ function intelEvidenceBody(s, historical) {
 function openIntelEvidence(s, historical) {
   openResearchSheet(
     "Market evidence",
-    intelEvidenceBody(s, historical),
+    intelEvidenceBody(s, historical) + (historical || clientView() || typeof independenceView==="undefined" ? "" : independenceView.glance(lastBoard?.s)),
     s.as_of_et,
     historical,
   );

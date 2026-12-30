@@ -176,7 +176,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   }
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
-    try{return await intelligenceRead(db,url.searchParams.get("date"));}
+    try{return await intelligenceRead(db,url.searchParams.get("date"),env,now);}
     catch{return send({error:"Context unavailable"},503);}
   }
   const lab = p.replace(/\/+$/, "");

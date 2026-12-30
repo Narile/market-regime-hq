@@ -1,6 +1,11 @@
 /* Shared parts beyond New Home, then the older panels in the same language.
    New screens should need only the first block. See docs/DESIGN.md. */
 @media screen {
+  #coreDelay:not([hidden]) { display:block; padding:14px; border:1px solid var(--accent-red); background:var(--bg-card); color:var(--accent-red); font-weight:600; }
+  #coreDelay.caution:not([hidden]) { color:var(--accent-amber); border-color:var(--accent-amber); }
+  .hm-sheet .hm-fold > summary, .sb-observation .hm-fold > summary { display:flex; align-items:center; justify-content:space-between; min-height:48px; gap:8px; }
+  .hm-sheet .hm-fold > summary small:empty, .sb-observation .hm-fold > summary small:empty { display:none; }
+  .hm-sheet .hm-fold > summary span, .sb-observation .hm-fold > summary span { color:var(--text-muted); }
   #reader .hm [data-tone="good"], .hm-sheet [data-tone="good"] { color: var(--accent-green); }
   #reader .hm [data-tone="bad"], .hm-sheet [data-tone="bad"] { color: var(--accent-red); }
   #reader .hm [data-tone="watch"], .hm-sheet [data-tone="watch"] { color: var(--accent-amber); }

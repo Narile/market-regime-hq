@@ -1,5 +1,5 @@
 // Full decision sample. Filters change the event set, never the study clock.
-let analysisBook, cluster=false, filter="all", horizon=1;
+let analysisBook, cluster=true, filter="all", horizon=1;
 const reportFmt=(n,p=1)=>Number.isFinite(n)?n.toFixed(p).replace("-","−"):"—";
 const rPct=n=>reportFmt(100*n,2)+"%";
 const rBp=n=>Math.abs(n)<0.05?"0.0 bps":(n>0?"+":"")+reportFmt(n,1)+" bps";

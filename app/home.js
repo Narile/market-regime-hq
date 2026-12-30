@@ -293,27 +293,27 @@ const homeView = (() => {
     const study = dailyContext.study(now.s, key);
     if (study) {
       dialog(study.name, '<div class="hm-sheet"><p>' + study.meaning + "</p>" + facet([[label(now.s.day), study.state], ...study.facts, ["Sets the target?", "No"]].map(([k, v]) => [k, esc(v)])) +
-        (study.known ? "" : '<p class="hm-soft">' + esc(study.brief) + "</p>") + evidence("signals/group/" + study.group, "Source and evidence") + "</div>");
+        (study.known ? "" : '<p class="hm-soft">' + esc(study.brief) + "</p>") + lineage7.sheet(key) + evidence("signals/group/" + study.group, "Source and evidence") + "</div>");
       return;
     }
     const r = now.rows.find((r) => r.key === key), [, name, basis, meaning] = factors[key];
     dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([[label(r.asOf || now.s.day), esc(reading(r))], ["Prior close", esc(reading(r, r.then))], ["Measured", esc(basis)], ...(r.risk == null || !r.reference ? [] : [["Limit", esc(r.reference)]]), ["Sets the target?", "No"]]) +
-      (r.reason ? '<p class="hm-soft">' + esc(r.reason) + "</p>" : "") + twins(key) + evidence("signals/reading/" + key, "Source and evidence") + "</div>");
+      (r.reason ? '<p class="hm-soft">' + esc(r.reason) + "</p>" : "") + twins(key) + lineage7.sheet(key) + evidence("signals/reading/" + key, "Source and evidence") + "</div>");
   }
   function howSheet(test) {
     const { i, r } = now.s;
     if (test === "t")
       dialog("How the trend test works", '<div class="hm-sheet"><p>Is the S&amp;P 500 above its average price over the last 200 sessions? Matching the average counts as a pass.</p>' +
-        facet([["SPY", "$" + i.spy.toFixed(2)], ["200-session average", "$" + i.sma.toFixed(2)], ["Result", show.t(r.trend_diff), r.trend ? "yes" : "no"], ["Worth", "Half the target"]]) + evidence("signals/reading/trend", "Source and evidence") + "</div>");
+        facet([["SPY", "$" + i.spy.toFixed(2)], ["200-session average", "$" + i.sma.toFixed(2)], ["Result", show.t(r.trend_diff), r.trend ? "yes" : "no"], ["Worth", "Half the target"]]) + lineage7.sheet("trend") + evidence("signals/reading/trend", "Source and evidence") + "</div>");
     else
       dialog("How the credit test works", '<div class="hm-sheet"><p>Are riskier company bonds keeping up with safer ones? The result must be above zero. Exactly zero does not pass.</p>' +
         facet([["High-yield bonds, 63 sessions", number(i.hyg) + "%"], ["Hurdle, 0.42 × investment grade", number(i.lqd * 0.42) + "%"], ["Result", show.c(r.credit_bps), r.credit ? "yes" : "no"], ["Worth", "Half the target"]]) +
-        '<p class="hm-soft">This compares returns. It is not a yield spread.</p>' + evidence("signals/reading/credit", "Source and evidence") + "</div>");
+        '<p class="hm-soft">This compares returns. It is not a yield spread.</p>' + lineage7.sheet("credit") + evidence("signals/reading/credit", "Source and evidence") + "</div>");
   }
   function secondSheet() {
     const alt = bundle.allocations.extra_patient_me, decided = alt.evidence?.active?.day;
     dialog("Low-Turnover model", '<div class="hm-sheet"><p>A slower version of the same idea that trades less. It runs beside the Month-End model and never sets the target.</p>' +
-      facet([["Low-Turnover", alt.activeEquityPct + "% equity"], ["Month-End, the governing model", facts(now).active], ...(decided ? [["Decided", label(decided, { month: "short", day: "numeric", year: "numeric" })]] : [])]) +
+      lineage7.sheet("count") + facet([["Low-Turnover", alt.activeEquityPct + "% equity"], ["Month-End, the governing model", facts(now).active], ...(decided ? [["Decided", label(decided, { month: "short", day: "numeric", year: "numeric" })]] : [])]) +
       evidence("research/comparison", "Compare the two models") + "</div>");
   }
 

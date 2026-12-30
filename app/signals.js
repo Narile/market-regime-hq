@@ -945,6 +945,7 @@ function showObservation(key, dialog) {
     "</p>";
   if (typeof sixRow === "function" && ["equityVol","sectors"].includes(key))
     heading.insertAdjacentHTML("beforeend",sixRow(r.domain,lastBoard.s));
+  if(typeof lineage7!=="undefined")heading.insertAdjacentHTML("beforeend",lineage7.sheet(key));
   body.prepend(heading);
   body.scrollTop = 0;
   dialog.addEventListener("close", () => heading.remove(), { once: true });

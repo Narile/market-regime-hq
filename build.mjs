@@ -55,8 +55,12 @@ const releaseLine = [
   "changes_the_share: no",
   "233/233 parity verified",
 ].join(" | ");
+import {panel7,observe7} from "./worker/independence.mjs";
+const architecture=json("seed/architecture.json");
 const radarSource=(()=>{
-  const config=json("seed/thresholds.json"), rows=config.threshold_radar_indicators;
+  const config=json("seed/thresholds.json"), rows=architecture.threshold_radar_indicators;
+  if(architecture.baseline_verified.engine_version!==engineVersion || architecture.baseline_verified.changes_the_share!==false ||
+    rows.some((r,i)=>Object.entries(config.threshold_radar_indicators[i]).some(([k,v])=>k!=="is_new"&&JSON.stringify(v)!==JSON.stringify(r[k]))))throw Error("Radar drift");
   if(rows.length!==34||config.changes_the_share!==false||config.engine_version!==engineVersion||
     rows.some((r,i)=>r.weight!==(i<2 ? .5 : 0)))throw Error("Threshold configuration");
   const colors=config.threshold_radar_visual_spec.colors;
@@ -151,6 +155,10 @@ const intelSeed={
  tape:gzipSync(JSON.stringify(intelRows),{level:9}).toString("base64")
 };
 if(intelSeed.latest.day!==intelPrices.days.at(-1)||intelRows.some((row,i)=>row.day!==intelPrices.days[i]))throw Error("Intelligence calendar");
+const panel=panel7();
+intelRows.forEach(({day,inputs},i)=>observe7(panel,day,intelPrices.spy[i],inputs,intelRows[i-1]?.day));
+const independenceSeed={panel,rules:{gate:architecture.fail_closed_operational_rules.prospective_validation_ledger,
+  limit:architecture.canonical_conflict_and_sequence_scenarios[6].n_eff_compression_threshold}};
 const intelEvidence=json("seed/cond_probs_v215.json");
 const intelRules=(read("worker/macro.js")+"\n"+read("worker/intelligence.js").replace(/^import .*macro\.js.*$/gm,"")).replace(/^export /gm,"");
 const worker = [
@@ -183,7 +191,7 @@ const worker = [
   "intelligence-feeds",
   "forecast-audit",
   "hedge-rules", "hedge-sources", "hedge-log",
-  "intelligence-store",
+  "independence-read", "intelligence-store",
   "observation-pack",
   "replay",
   "stress",
@@ -300,7 +308,8 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  radarSource + read("app/parts.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
+  radarSource + read("app/parts.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
+  "const benchmark7="+JSON.stringify(json("evidence/benchmark7.json"))+";\n" + read("app/independence.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
@@ -480,7 +489,7 @@ const replayScript = [
   ...["growth","triangle","curve","slope","replay-observations"].map(k=>read("app/"+k+".js")),
   read("app/overview.js") + "\n" + read("app/six.js") + "\n" + read("app/signals.js") + "\n" + read("app/briefing.js"),
   read("app/plain.js"),
-  radarSource,read("app/radar-history.js"),read("app/replay.js"),
+  radarSource,read("app/parts.js"),read("app/lineage.js"),read("app/radar-history.js"),read("app/replay.js"),
   read("app/navigation.js"),
   "})();",
 ].join("\n");
@@ -694,6 +703,7 @@ const code =
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
+  "const independenceSeed="+JSON.stringify(independenceSeed)+";\n"+read("worker/independence.mjs").replace(/^export /gm,"")+"\n"+
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+

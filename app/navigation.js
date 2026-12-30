@@ -1102,6 +1102,7 @@
       ) +
       '<div class="nav-columns"><section>' +
       label("Interpret") +
+      (archive ? "" : link("research/independence","Independence","Shared signals, disagreements and evidence")) +
       act(
         "macroMatrix",
         "Macro forecast matrix",
@@ -1440,6 +1441,8 @@
       up +
       (daily ? back("signals", home ? "Factors" : "Signals overview") : dateTag(s, f)) +
       "</div>";
+    if (!archive && !sim && page==="research" && piece==="independence")
+      return top+independenceView.page(s);
     if (home && !sim) {
       const own = page === "research" && piece === "comparison" ? evidencePages.comparison(b)
         : page === "today" && piece === "position" && !s.shadow ? evidencePages.position(b)
@@ -1544,7 +1547,7 @@
           (piece === "attention"
             ? note(
                 "The four risk groups can share inputs. Their count does not measure independent evidence.",
-              )
+              ) + (archive || sim ? "" : independenceView.glance(s))
             : "") +
           ($(id)?.hidden
             ? note(
@@ -1895,7 +1898,7 @@
             ) +
             "</p>";
           if (archive) openResearchSheet(row.name, info, row.asOf, true);
-          else dialog(row.name, info);
+          else dialog(row.name, info+lineage7.sheet(row.key));
         } else openReading(row.id, row.key, null);
       }
     }

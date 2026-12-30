@@ -74,6 +74,9 @@ async function check() {
     assert.match($("disagreements").textContent, /sole governing model through 2027/);
     const events=()=>d.querySelectorAll("#eventTable tr:not(.members) th").length;
     const set=(group,value)=>d.querySelector('[data-set="'+group+'"][data-value="'+value+'"]').click();
+    assert.equal(events(),17);
+    assert.match($("disagreements").textContent,/50\.0%/);
+    set("cluster",false);
     assert.equal(events(),38);
     assert.match($("eventTable").querySelector("a").href,/history\?date=\d{4}-\d\d-\d\d&mode=quant/);
     set("cluster",true);
@@ -134,7 +137,7 @@ async function check() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v6.10.5", "Engine v4.6.5"],
+      ["UI v7.0.0", "Engine v4.6.5"],
     );
     // CSSOM in jsdom does not paint pseudo-elements. Check the compiled
     // declarations too, so a shared ID cannot silently hide the checkmark.
