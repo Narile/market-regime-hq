@@ -1913,6 +1913,11 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
+  // A completed dated supplement changes evidence, never the current route.
+  if (archive) window.addEventListener("hq:dated-radar", e => {
+    if (lastBoard?.s.day === e.detail && location.hash.startsWith("#signals/thresholds"))
+      draw();
+  });
   window.addEventListener("pagehide", () => save());
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) {

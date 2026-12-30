@@ -43,7 +43,7 @@ function radarArchive82(data,tape) {
             ['escalation','dispersion','tightening','joint'].every(k=>x[k]?.allocation_authority_pct===0)){
             archive.set(day,x);
             if(lastBoard?.s.day===day&&location.hash.startsWith('#signals/thresholds'))
-              dispatchEvent(new Event('hashchange'));
+              window.dispatchEvent(new CustomEvent('hq:dated-radar',{detail:day}));
           }
         }catch{/* Keep missing rows hollow. */}finally{pending.delete(day);}
       })();
