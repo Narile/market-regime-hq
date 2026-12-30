@@ -111,7 +111,7 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     await p.close();
     p = await open("#signals", { report: missing });
     assert.match(await row(p, "joint"), /No data .*Awaiting same-session VIX and MOVE closes/);
-    assert.match(await p.textContent(".hm-coverage"), /Stock and bond volatility/);
+    assert.match(await p.textContent(".hm"), /Stock and bond volatility has no recent data\./);
     await p.close();
     p = await open("#signals/group/vol", { report: active });
     assert.match(await p.textContent(".hm"), /High before the declineOct 5, 2026.*Sector dispersion, Dec 232\.10%.*−4\.00 bps/);

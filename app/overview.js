@@ -1333,6 +1333,8 @@ function showOverview(s, v, item, earlier, plain, ctx) {
     alert.hidden = !quality;
     ovSet(alert, quality);
     alert.dataset.priority = f.held ? "0" : "verification";
+    // The page already shows "Intraday preview" or "Provisional".
+    alert.dataset.said = String(!f.held && ctx.feed !== "warning");
   }
   ovSet(
     $("overview"),

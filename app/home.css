@@ -1,9 +1,6 @@
 /* Opt-in Home. Uses the active theme's tokens, so all four themes apply.
    Green is above a pass line, red is below it. Neither color means buy or sell. */
 @media screen {
-  #reader .hm-coverage, #reader .hm-row small.hm-coverage {
-    grid-column: 1 / -1; margin-top: 5px; text-align: left; color: var(--accent-amber);
-  }
   .hm-prior { color: var(--text-muted); font-size: .875rem; font-weight: 500; }
   #reader .hm, .hm-sheet { --hm-tile: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); }
   #reader .hm { color: var(--text-primary); font-size: 1rem; line-height: 1.45; padding-top: 14px; font-variant-numeric: tabular-nums; }
@@ -132,8 +129,8 @@
 @media screen {
   /* A routine price note repeats the status line above it. Real gaps still show. */
   :root:is([data-layout="home"], [data-layout="guide"]) #continuity[data-routine="true"] { display: none !important; }
-  /* More, in the same type and rows as the other New Home pages. */
-  .hq-shell[data-layout="home"][data-tab="more"] #reader .nav-label { font-size: 1.28rem; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--text-primary); }
-  .hq-shell[data-layout="home"][data-tab="more"] #reader .nav-heading h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
-  .hq-shell[data-layout="home"][data-tab="more"] #reader .price-note:not(.stop) { min-height: 72px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding-inline: 0; }
+  /* More, in the same type and rows as the other pages. */
+  .hq-shell:is([data-layout="home"], [data-layout="guide"])[data-tab="more"] #reader .nav-label { font-size: 1.28rem; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--text-primary); }
+  .hq-shell:is([data-layout="home"], [data-layout="guide"])[data-tab="more"] #reader .nav-heading h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+  .hq-shell:is([data-layout="home"], [data-layout="guide"])[data-tab="more"] #reader .price-note:not(.stop) { min-height: 72px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding-inline: 0; }
 }

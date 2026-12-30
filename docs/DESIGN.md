@@ -55,6 +55,12 @@ A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` wit
 
 **Rows, not cards.** A line under each row. No boxes, badges, pills around statuses, icons as decoration or shadows. A status is a colored word.
 
+**Show the last close, with its date.** For most of a trading day the context readings for today do not exist yet. Use `homeView.last(reading)` and say "Dec 24 close". "No data" is only for a reading with no recent close. Never list missing inputs in a warning. A dated value never becomes a pass or a fail for today.
+
+**Check three moments.** After a verified close, at 1 PM on a trading day, and when the prices fail to load. `npm run test:design` opens every page in the first two. `tests/intraday-fixture.cjs` supplies the second.
+
+**History, Stress Test and Files are separate documents.** `app/records.css` gives them the same type, pills and rows. Style a new control there, not in `stress.css` or `replay.css`.
+
 **Color means one thing.** `tone: "good"` passes, `"bad"` fails, `"watch"` needs a look. None of them means buy or sell. Leave tone out when a reading is only observed.
 
 **Words a person would say.** Sentence case everywhere. "Small caps", not "IWM/SPY 63d". "Dec 24", not "2026-12-24". "Under stress", not `NARROW_STRESS`. A true minus sign. Tickers and methods belong in the evidence.

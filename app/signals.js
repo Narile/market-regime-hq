@@ -918,6 +918,7 @@ function showObservation(key, dialog) {
         " · Available " +
         (r.availableAt || "time unrecorded");
   const home = typeof homeChosen === "function" && homeChosen();
+  if (home) $("dialogTitle").textContent = evidencePages.nameOf(r);
   heading.innerHTML = home ? evidencePages.reading(r) :
     "<strong>" +
     esc(r.name + " · " + boardValue(r, r.current)) +

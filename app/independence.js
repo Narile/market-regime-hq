@@ -51,21 +51,21 @@ const independenceView=(()=>{
     return x;
   }
   const gap=()=>{
+    if(typeof homeChosen==="function"&&homeChosen()&&!(loading7&&forReport===latestIntel))return ui.soft("No comparison is available for this close.");
     if(loading7&&forReport===latestIntel)return ui.soft("Checking the dated evidence…");
     const a=forReport===latestIntel?last7?.matrix?.missing:null;
     return ui.soft("No matching verified close for this comparison. "+(Array.isArray(a)&&a.length?"Missing or disputed · "+a.map(k=>ui.words(researchLabel(k))).join(", ")+". ":"Check the price, breadth and daily evidence records. ")+"No calm reading is inferred.");
   };
-  function primary(x){
+  function primary(x,full=true){
     if(!x)return gap();
     const {matrix:m}=x;
-    return ui.row({name:m.primary==null?"No pattern matched":scenarios[m.primary][0],value:ui.day(x.metrics.through),
-      basis:"Equity stress readings · "+m.stress,
-      note:m.stress?"One group":"None active",tone:m.primary==null?"":"watch"})+
-      (m.missing.length?ui.soft("Missing or disputed · "+m.missing.map(k=>ui.words(researchLabel(k))).join(", ")):"");
+    return ui.row({name:m.primary==null?"No pattern matched":scenarios[m.primary][0],value:m.stress+" of 4",
+      basis:ui.day(x.metrics.through)+" close",note:"Equity stress readings"})+
+      (full&&m.missing.length?ui.soft("No reading: "+m.missing.map(k=>ui.words(researchLabel(k))).join(", ")+"."):"");
   }
   function glance(s){
     if(clientView()||s?.replay||sim)return "";
-    return ui.linked({title:"Shared evidence",text:"Independence",to:"research/independence"},primary(recent(s)),
+    return ui.linked({title:"Shared evidence",text:"Independence",to:"research/independence"},primary(recent(s),false),
       ui.soft("Trend, credit and both stock volatility readings can reflect one shock. They count once here."));
   }
   const two=(flag,yes,no)=>flag===null?"Unavailable":flag?yes:no;
@@ -121,7 +121,7 @@ const independenceView=(()=>{
   function page(s){
     const x=recent(s),j=x?.journal;
     return ui.page({view:"independence",title:"Independence",intro:"Which warnings describe the same shock, and which add information?"},
-      primary(x),ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)),matrix(x),
+      primary(x),x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
       ui.section("Stress and recovery",ui.fold({name:"Stress tests",key:"stress-comparisons",basis:"Compare each warning on the same dates",value:" "},benchmark()),
         ui.fold({name:"Recovery checks",key:"recovery",value:" "},ui.soft("From a drawdown of at least 10%, how often was the index higher 21 sessions later? Each check uses only what was known at the close, without a future low."),
           b.recovery.map((r,i)=>ui.row({name:["Sector participation rises","Trend returns","Credit returns"][i],value:r.n<15?"Limited sample":r.higher+" of "+r.n,basis:r.n+" observations"})),

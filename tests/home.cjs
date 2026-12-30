@@ -201,8 +201,8 @@ async function samples() {
     assert.equal(await p.locator("#homeSpy").count(), 0, "practice tool locked");
     await p.close();
     p = await open("&today=home", { check: { state: "verified", day: "2026-12-24" } });
-    assert.equal(await p.locator(".hm").count(), 0, "invalid evidence keeps the native hold");
-    assert.match(await p.textContent("#reader"), /Decision on hold/);
+    assert.equal(await p.locator('.hm:not([data-view="unavailable"])').count(), 0, "invalid evidence shows no reading");
+    assert.match(await p.textContent("#reader"), /aren’t confirmed right now.*Model targetNot confirmed/);
     await p.close();
     done("unverified and invalid closes stay guarded");
 

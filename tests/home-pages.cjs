@@ -4,21 +4,26 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const verified = require("./verified-close.cjs")();
+const midday = require("./intraday-fixture.cjs");
 const passed = [], done = (name) => { passed.push(name); console.log("ok", name); };
 
 (async () => {
   const { get, db, faults } = await require("./ui-fixture.cjs")();
   const browser = await chromium.launch({ executablePath: process.env.HQ_TEST_CHROMIUM });
-  async function open(hash, { query = "mode=quant&today=home", close = verified, width = 390 } = {}) {
+  async function open(hash, { query = "mode=quant&today=home", close = verified, width = 390, trading = false, down = false } = {}) {
     const p = await browser.newPage({ viewport: { width, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
     p.on("pageerror", (e) => faults.push(e.message));
-    await p.clock.setFixedTime(new Date(Date.now()));
+    await p.clock.setFixedTime(new Date(trading ? midday.NOW : Date.now()));
     await p.route("**/*", async (route) => {
       const u = new URL(route.request().url());
       if (u.origin !== "https://hq.test") return route.abort();
       if (u.pathname === "/api/eod-cross-check") return route.fulfill({ json: close });
+      if (trading && u.pathname === "/api/market-context") return route.fulfill({ json: midday.studies });
+      if (down && u.pathname === "/api/regime-snapshot") return route.fulfill({ status: 503, json: { error: "down" } });
       const res = await get(u.pathname + u.search, "quant");
       let body = Buffer.from(await res.arrayBuffer());
+      if (trading && u.pathname === "/api/regime-snapshot") return route.fulfill({ json: midday.preview(JSON.parse(body)) });
+      if (trading && u.pathname === "/") body = midday.page(body.toString());
       if (u.pathname === "/") body = body.toString().replace("  const warning = (b) =>", "  window.testBoard = () => now;\n  const warning = (b) =>")
         .replace(": lastBoard;\n    let path", ": window.testHold && lastBoard ? (lastBoard = { ...lastBoard, s: { ...lastBoard.s, blocked: true } }) : lastBoard;\n    let path");
       return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body });
@@ -103,12 +108,13 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     await p.close();
     done("the comparison model is labeled everywhere");
 
-    // 6. A failed price check: the native hold replaces every page. A held close
+    // 6. A failed price check: one plain page replaces every other. A held close
     // that still has values never shows a verdict.
     for (const hash of ["today/position", "signals/board", "signals/attention", "signals/group/trend"]) {
       p = await open(hash, { close: { state: "verified", day: "2026-12-24" } });
-      assert.equal(await p.locator("#reader .hm").count(), 0, hash);
-      assert.match(await text(p), /Decision on hold/, hash);
+      assert.equal(await p.locator('#reader .hm:not([data-view="unavailable"])').count(), 0, hash);
+      assert.match(await text(p), /The numbers aren’t confirmed right now New decisions are on hold/, hash);
+      assert.match(await text(p), /Model target Not confirmed/, hash);
       await p.close();
     }
     p = await open("signals/board");
@@ -129,6 +135,43 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     assert.equal(await p.locator('.hm-fold[data-fold="rest"][open]').count(), 1);
     await p.close();
     done("opened rows survive a refresh");
+
+    // 6c. During the trading day every page shows the last completed close, with
+    // its date, and the same number for it. Nothing dated counts as a pass.
+    p = await open("signals/compare", { trading: true });
+    const same = async (q) => Object.fromEntries(await p.$$eval(q, (all) => all.map((e) => [e.querySelector("b").innerText.trim(), e.querySelector("span").innerText.trim()])));
+    const closes = await same("#reader .hm-fold > summary");
+    for (const hash of ["signals", "signals/board/1", "signals/board/detail"]) {
+      await go(p, hash);
+      const now = await same("#reader .hm-row"), both = Object.keys(now).filter((k) => k in closes);
+      assert(both.length > 15, hash);
+      for (const k of both) assert.equal(now[k], closes[k], k + " on " + hash);
+      const dated = await p.$$eval("#reader .hm-row", (all) => all.map((e) => e.innerText.replace(/\s+/g, " ")).filter((t) => /Dec 24 close/.test(t)));
+      assert(dated.length > 8, hash);
+      for (const t of dated) assert(!/Passing|Under stress|missing/i.test(t), t);
+    }
+    await go(p, "signals/thresholds");
+    assert.match(await text(p), /Small caps −0\.85% Against the S&P 500, 63 sessions, Dec 24/);
+    assert.match(await text(p), /Credit if prices hold flat −5\.9 bps Projection to month-end, Dec 24 Below its line/);
+    await go(p, "today/what-if");
+    assert.match(await text(p), /This works from a verified close.*If today’s readings hold Target after the next decision 50% equity/);
+    await go(p, "today/calendar");
+    assert.match(await text(p), /28 Live.*Tests passing so far 1 of 2/);
+    await go(p, "signals/reading/small"); await p.waitForSelector(".sb-observation");
+    assert.equal(await text(p, "#dialogTitle"), "Small caps");
+    assert.match(await text(p, ".sb-observation"), /Dec 24 close −0\.85% Today’s reading comes after the close\./);
+    assert.equal(await p.locator("#continuity:visible, #overviewAlert:visible").count(), 0, "routine notices stay quiet");
+    await p.close();
+    done("the trading day shows the last close, dated and consistent");
+
+    // 6d. No snapshot at all: one plain page, one action, nothing said twice.
+    p = await open("today", { down: true });
+    await p.waitForSelector('[data-view="unavailable"]');
+    assert.match(await text(p), /The numbers aren’t confirmed right now.*Model target Not confirmed.*What failed.*Check again Past closes/);
+    assert.equal(await p.locator("#warnings:visible, #overviewAlert:visible, #loading:visible").count(), 0);
+    assert(!/\d%/.test(await text(p)), "no target is shown");
+    await p.close();
+    done("a failed load says so once and offers a retry");
 
     // 7. The other layouts keep their own pages.
     for (const [query, hash] of [["mode=quant", "signals/board"], ["mode=quant", "signals/attention"], ["mode=quant", "signals/group/vol"], ["mode=quant", "signals/thresholds"], ["mode=guide", "today"]]) {

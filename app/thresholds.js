@@ -13,7 +13,8 @@ const thresholdRadar=(()=>{
   const units=(spec,plain)=>({'%':'%',bps:plain?' basis points':' bps',pctile:'th pct.',x:'×',
     '/9':' / 9','/15':' / 15','/100':' / 100','days/126':' / 126',r:'','% DD':'%','pp off 52w peak':' pp',pts:' pts'})[spec.unit]||'';
   const pretty=(x,r,p)=>r.unit==='pctile'?fmt(x,2)+' / 100':fmt(x,r.unit==='r'||r.unit==='x'?3:2)+units(r,p);
-  const now=(s)=>s.replay?machine?.thresholds?.(s.day):dailyContext.read(s);
+  const home=()=>typeof homeChosen==='function'&&homeChosen();
+  const now=(s)=>s.replay?machine?.thresholds?.(s.day):home()?dailyContext.latest(s):dailyContext.read(s);
   const valid=s=>!!(s.replay||(!s.blocked&&s.settled&&s.agree&&!sim));
   const sessionGap=s=>indexByDay.get(monthEnds.find(d=>d>=s.day))-indexByDay.get(s.day);
   const inWindow=s=>sessionGap(s)>=0&&sessionGap(s)<5;
@@ -52,6 +53,9 @@ const thresholdRadar=(()=>{
   function rows(b,x,plain){
     const s=b.s,day=s.day,confirmed=valid(s),map=new Map(b.rows.map(z=>[z.key,z]));
     const watch=watch82(x,indexByDay);
+    // New Home shows the last completed close, with its date, wherever this
+    // session has no reading yet. A held or simulated session shows nothing.
+    const fill=home()&&!s.blocked&&!s.replay&&!sim,early=fill&&!confirmed;
     const list=[];
     for (const [j,spec] of radarConfig.rows.entries()){
       const key=keys[j],group=+spec.section[0],reading=map.get(key),core=spec.weight>0;
@@ -95,7 +99,17 @@ const thresholdRadar=(()=>{
         }else stale=!(age>=0&&age<=2);
         stamp=date;
       }
-      if(!confirmed||stale||reading&&reading.asOf!==day)values=values.map(()=>null);
+      const own=key==='trend'||key==='credit'||comparison;
+      if(early){
+        const last=reading&&!own&&!finite(reading.current)&&homeView.last(reading);
+        if(last){values=[last.n];stamp=last.date;stale=false;}
+        else if(!own&&!finite(reading?.current)&&x&&x.day!==day&&!stamp)stamp=x.day;
+        if(flat)values=[x?.flat];
+      }else if(!confirmed||stale||reading&&reading.asOf!==day)values=values.map(()=>null);
+      if(fill&&!early&&reading&&!own&&!values.some(finite)){
+        const last=homeView.last(reading);
+        if(last){values=[last.n];stamp=last.date;stale=false;}
+      }
       const m=threshold82(spec,values),score=m?.score;
       const n=values[0];
       const fail=key==='trend'?n<0:key==='count'?n<26:n<=0;
@@ -131,8 +145,8 @@ const thresholdRadar=(()=>{
   const scale='<div class="tr-axis" aria-hidden="true"><span>Calm</span><span>Halfway</span><span>Threshold</span><span>Beyond</span></div>';
   const link=()=>'<a class="tr-link" href="#signals/thresholds"><span>'+ovIcon("threshold",19)+'Threshold Radar</span><span>View all 31 thresholds →</span></a>';
   // New Home draws the same rows in its own parts. See evidencePages.radar.
-  const home=()=>typeof homeChosen==='function'&&homeChosen();
-  const state=s=>watch82(now(s),indexByDay);
+  // A watch lasts 21 sessions, so it also shows while the next one trades.
+  const state=s=>watch82(s.replay?now(s):dailyContext.latest(s),indexByDay);
   function board(b,preview=false){
     if(home())return evidencePages.radar(rows(b,now(b.s),false),preview,closest,b);
     const plain=clientView(),showAll=!plain||expanded||preview;

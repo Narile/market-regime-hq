@@ -126,7 +126,9 @@ const file = (name) => {
   return page
     .replace("</body>", () => "<script>" + read("app/destinations.js") + "</script></body>")
     .replace("<style>", versionMeta + "<style>")
-    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/guide.css") : ""))
+    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/guide.css") :
+      name === "replay" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/records.css") :
+      ["stress", "report"].includes(name) ? "\n" + read("app/records.css") : ""))
     .replace("</style>", () =>
       "</style><script>" + read("app/themes.js") + "</script>" +
       (["index", "replay", "stress","report"].includes(name)

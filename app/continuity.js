@@ -119,7 +119,10 @@ function continuityPanel(cold, held) {
   const evidenceDay = !cold && !held && bundle?.locked && activeBrief?.agree
     ? activeBrief.day : spec.baseline_snapshot_date;
   const link = (key, name) =>
-    '<a href="' + datedEvidence(key, plain, evidenceDay) + '">' + name + " ↗</a>";
+    '<a href="' + datedEvidence(key, plain, evidenceDay) + '">' + name + (calm ? "</a>" : " ↗</a>");
+  const calm = ["home", "guide"].includes(document.documentElement.dataset.layout);
+  // New Home already says what failed, at the top of the page.
+  host.dataset.cold = String(!!cold);
   const lines = [...availability];
   if (!breadth && !breadthBusy)
     lines.push(
@@ -143,15 +146,15 @@ function continuityPanel(cold, held) {
   // Routine: the close is verified and nothing failed. The lines only say when
   // prices were collected, which the status dialog also shows.
   host.dataset.routine = String(!cold && !held && !intelFailed && !!(breadth || breadthBusy) &&
-    eod?.state === "verified" && !!activeBrief?.agree);
+    eod?.state === "verified" && (!!activeBrief?.agree || (!!bundle && !bundle.locked && eod.day === bundle.lastLocked)));
   host.innerHTML =
     '<div class="gap-notice"><strong>Data availability</strong> · ' +
     esc(lines.join(" ")) +
     "<p>Last verified cross-check · " +
     esc(stamp) +
     ". Separate studies show their own observation dates and carry no allocation weight.</p></div>" +
-    '<nav class="archive-paths" aria-label="Dated historical evidence"><b>Read-only archive · ' +
-    esc(evidenceDay) +
+    '<nav class="archive-paths" aria-label="Dated historical evidence"><b>' + (calm ? "Studies from the " : "Read-only archive · ") +
+    esc(calm ? hqParts.day(evidenceDay) + " close" : evidenceDay) +
     "</b>" +
     link("marketBackdrop", "Market Backdrop") +
     link("breadth", "Breadth") +

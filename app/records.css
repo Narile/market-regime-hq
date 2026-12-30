@@ -1,0 +1,57 @@
+/* History, Stress Test and Files are separate pages. Opened from New Home they
+   take its type, pills and rows. Screen only: reports and print stay as they are. */
+@media screen {
+  :root[data-layout="home"] body { --rc-tile: color-mix(in srgb, var(--text-primary) 7%, var(--bg-page)); }
+  :root[data-layout="home"] :is(.time-machine .nav-heading, .lab-title) h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
+
+  /* The same quiet view switch as every other page. */
+  :root[data-layout="home"]:not(.hq-shell) .mast { border-bottom: 1px solid var(--border-subtle); }
+  :root[data-layout="home"]:not(.hq-shell) .mast .view-picker { background: none !important; border: 0; box-shadow: none; padding: 0; }
+  :root[data-layout="home"]:not(.hq-shell) .mast .view-picker button { background: none !important; border: 0; box-shadow: none; padding: 0 6px; min-height: 44px; font-size: .8rem; font-weight: 600; color: var(--text-muted) !important; }
+  :root[data-layout="home"]:not(.hq-shell) .mast .view-picker button[aria-pressed="true"] { color: var(--accent-link, var(--aqua, var(--sky))) !important; font-weight: 700; }
+
+  /* The date in view, and the two controls that change it. */
+  :root[data-layout="home"] .time-machine .replay-strip { background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; box-shadow: none; padding: 12px 0; margin: 0; }
+  :root[data-layout="home"] .time-machine .replay-strip > svg { display: none; }
+  :root[data-layout="home"] .time-machine .replay-strip .stamp :is(strong, span) { color: var(--text-primary); font-size: 1rem; }
+  :root[data-layout="home"] .time-machine .replay-strip .stamp .read-only { color: var(--text-muted); font-size: .875rem; }
+  :root[data-layout="home"] .time-machine .replay-strip :is(button, a) { background: var(--rc-tile) !important; border: 0 !important; border-radius: 999px !important; min-height: 44px; padding: 0 16px; font-weight: 600; box-shadow: none; }
+  :root[data-layout="home"] .time-machine .history-model { background: none; border: 0; padding: 8px 0; gap: 8px; }
+  :root[data-layout="home"] .time-machine .history-model button { background: var(--rc-tile) !important; border: 0 !important; border-radius: 999px !important; box-shadow: none; color: var(--text-primary) !important; font-size: .95rem; min-height: 44px; padding: 0 14px !important; font-weight: 600; }
+  :root[data-layout="home"] .time-machine .history-model button[aria-pressed="true"] { background: var(--text-primary) !important; color: var(--bg-page) !important; }
+  :root[data-layout="home"] .time-machine #reader .nav-position { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 18px; }
+  :root[data-layout="home"] .time-machine #reader .nav-state b { background: none; border: 0; padding: 0; }
+
+  :root[data-layout="home"] .time-machine #reader .tr-link { background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; box-shadow: none; padding: 0; min-height: 56px; }
+
+  /* Files. */
+  :root[data-layout="home"] .sheet .card { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 40px 0 0; }
+  :root[data-layout="home"] .sheet .audit-front { margin-top: 22px; }
+  :root[data-layout="home"] .audit-front h1 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; }
+  :root[data-layout="home"] .sheet h2 { font-size: 1.28rem; letter-spacing: -.01em; }
+  :root[data-layout="home"] .sheet .card p { max-width: 70ch; }
+  :root[data-layout="home"] .sheet header .pill { background: none; border: 0; padding: 0; color: var(--text-muted); }
+  :root[data-layout="home"] .sheet a:not(.action) { text-decoration: none; font-weight: 600; }
+  :root[data-layout="home"] .sheet .audit-actions :is(.action, button) { border: 0; border-radius: 999px; box-shadow: none; background: var(--rc-tile); color: var(--text-primary); }
+  :root[data-layout="home"] .sheet .audit-actions .action.primary { background: var(--text-primary); color: var(--bg-page); }
+
+  /* Sections under a heading, with a line between rows. */
+  :root[data-layout="home"] #lab .lab-panel { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin-top: 40px; }
+  :root[data-layout="home"] #lab .lab-controls { margin-top: 18px; }
+  :root[data-layout="home"] #lab .lab-panel h3 { font-size: 1.28rem; font-weight: 700; letter-spacing: -.01em; }
+  :root[data-layout="home"] #lab .research-scope { background: none; border: 0; padding: 0; text-align: left; color: var(--text-muted); font-size: 1rem; font-weight: 400; }
+  :root[data-layout="home"] #lab .schedule-note { background: none; border: 0; padding: 0; color: var(--text-muted); font-size: .95rem; font-weight: 400; }
+  :root[data-layout="home"] #lab .jump-study { text-decoration: none; font-weight: 600; }
+  :root[data-layout="home"] #lab #periods { display: flex; flex-wrap: wrap; gap: 8px; }
+  :root[data-layout="home"] #lab :is(#periods, .study-choice, #scales) button { flex: 0 1 auto; width: auto; max-width: 100%; white-space: normal; background: var(--rc-tile); border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px; font-size: .95rem; font-weight: 600; color: var(--text-primary); box-shadow: none; }
+  :root[data-layout="home"] #lab :is(#periods, .study-choice, #scales) button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-page); }
+  :root[data-layout="home"] #lab #scales { background: none; border: 0; padding: 0; gap: 8px; }
+  :root[data-layout="home"] #lab .study-choice button { border-radius: 22px; padding-block: 8px; }
+  :root[data-layout="home"] #lab #runWindow { background: var(--text-primary); color: var(--bg-page); border: 0; border-radius: 999px; min-height: 48px; font-size: 1rem; font-weight: 600; }
+  :root[data-layout="home"] #lab .lab-controls input { background: var(--rc-tile); border: 0; border-radius: 14px; min-height: 48px; }
+  :root[data-layout="home"] #lab .lab-panel :is(td, th) { font-size: .95rem; padding-block: 13px; }
+  :root[data-layout="home"] #lab #eventCards section, :root[data-layout="home"] #lab .oos { background: none; border: 0; border-top: 1px solid var(--border-subtle); border-radius: 0; padding: 16px 0; }
+  :root[data-layout="home"] #lab details.lab-panel { border-top: 1px solid var(--border-subtle); margin-top: 0; }
+  :root[data-layout="home"] #lab #switchLog { margin-top: 40px; }
+  :root[data-layout="home"] #lab details.lab-panel > summary { min-height: 56px; display: flex; align-items: center; font-size: 1.06rem; font-weight: 600; }
+}

@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const verified = require("./verified-close.cjs")();
+const midday = require("./intraday-fixture.cjs");
 const themes = ["daylight", "original", "ft-paper", "obsidian-gold"];
 
 // Runs in the page. Returns the rules this screen breaks.
@@ -32,6 +33,15 @@ function audit() {
       if (ratio < 4.45) out.push("is hard to read, " + ratio.toFixed(2) + " to 1, " + name(e));
     }
   }
+  // A long note once squeezed a name to one letter per line.
+  for (const e of [...document.querySelectorAll("#reader .hm :is(.hm-row, .hm-fold > summary) > b")].filter(seen)) {
+    const r = e.getBoundingClientRect(), line = parseFloat(getComputedStyle(e).fontSize) * 1.2;
+    if (r.height > line * 3.6 || (r.width < 60 && e.innerText.trim().length > r.width / 5)) out.push("squeezes a name, " + name(e));
+  }
+  // Blank rows mean the last completed close was not used.
+  const values = [...document.querySelectorAll("#reader .hm :is(.hm-row, .hm-fold > summary) > span")].filter(seen), blank = values.filter((e) => /^No data$/i.test(e.innerText.trim())).length;
+  if (values.length > 7 && blank > values.length / 4) out.push("is mostly blank, " + blank + " of " + values.length + " readings");
+  for (const a of areas) if (/\b\d+ missing\b/i.test(a.innerText)) out.push("lists missing inputs, " + name(a));
   for (const e of [...document.querySelectorAll("#reader .hm :is(a, button, summary)")].filter(seen))
     if (e.getBoundingClientRect().height < 43.5) out.push("has a small tap target, " + name(e));
   return [...new Set(out)];
@@ -43,20 +53,26 @@ if (require.main === module) (async () => {
   const browser = await chromium.launch({ executablePath: process.env.HQ_TEST_CHROMIUM });
   const wrong = [];
   try {
+    // Two ordinary moments: after the verified close, and 1 PM on a trading day.
+    for (const open of [false, true]) {
     const p = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
     p.on("pageerror", (e) => faults.push(e.message));
-    await p.clock.setFixedTime(new Date(Date.now()));
+    await p.clock.setFixedTime(new Date(open ? midday.NOW : Date.now()));
     await p.route("**/*", async (route) => {
       const u = new URL(route.request().url());
       if (u.origin !== "https://hq.test") return route.abort();
       if (u.pathname === "/api/eod-cross-check") return route.fulfill({ json: verified });
+      if (open && u.pathname === "/api/market-context") return route.fulfill({ json: midday.studies });
       const res = await get(u.pathname + u.search, "quant");
-      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) });
+      let body = Buffer.from(await res.arrayBuffer());
+      if (open && u.pathname === "/api/regime-snapshot") return route.fulfill({ json: midday.preview(JSON.parse(body)) });
+      if (open && u.pathname === "/") body = midday.page(body.toString());
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body });
     });
     const routes = ["today", "signals", "research", "more", "today/what-if", "today/calendar", "today/position", "signals/attention",
       // Older pages that only saved links open.
       "today/workbench", "signals/developments", "signals/backdrop", "signals/context", "signals/drivers", "signals/macro", "signals/board/detail", "signals/thresholds"];
-    for (const theme of themes) {
+    for (const theme of open ? themes.slice(0, 2) : themes) {
       await p.setViewportSize({ width: 390, height: 844 });
       await p.goto("https://hq.test/?mode=quant&today=home&theme=" + theme);
       await p.waitForLoadState("networkidle"); await p.waitForTimeout(300);
@@ -67,12 +83,23 @@ if (require.main === module) (async () => {
         // A reading opens over its page. It is checked separately below.
         for (const width of theme === themes[0] ? [390, 320, 1280] : [390]) {
           await p.setViewportSize({ width, height: 844 });
-          for (const x of await p.evaluate(audit)) wrong.push(theme + " " + width + " #" + routes[i] + " " + x);
+          for (const x of await p.evaluate(audit)) wrong.push((open ? "midday " : "") + theme + " " + width + " #" + routes[i] + " " + x);
         }
         await p.setViewportSize({ width: 390, height: 844 });
       }
     }
-    console.log("Checked", routes.length, "pages in", themes.length, "themes");
+    if (open) assert(!/isn’t confirmed|aren’t confirmed/.test(await p.textContent("#reader")), "the midday preview is accepted");
+    // Separate documents, opened from New Home.
+    for (const page of ["history", "files/", "stress-test"]) for (const width of [390, 320, 1280]) {
+      await p.setViewportSize({ width, height: 844 });
+      await p.goto("https://hq.test/" + page + "?mode=quant&today=home"); await p.waitForLoadState("networkidle"); await p.waitForTimeout(300);
+      const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (over > 1) wrong.push(page + " " + width + " scrolls sideways by " + over + "px");
+      if (!await p.evaluate(() => [...document.styleSheets].some((x) => [...x.cssRules].some((r) => /--rc-tile/.test(r.cssText))))) wrong.push(page + " is missing app/records.css");
+    }
+    console.log("Checked", routes.length, "pages", open ? "during the trading day" : "after the verified close");
+    await p.close();
+    }
     assert.deepEqual(faults, []);
     assert.deepEqual(wrong, [], "These pages break docs/DESIGN.md");
     console.log("Design pages passed");

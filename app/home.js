@@ -66,7 +66,7 @@ const homeView = (() => {
     ["equityVol", "rv", 0.59], ["volatilityCurve", "rv", 0.57], ["volatilityCurve", "equityVol", 0.57],
   ];
   const state = { test: "c", span: "1M", at: null, spy: 0, credit: 0, month: null, day: null };
-  let store = null, job = null, now = null, shell = null, geometry = null, hold = false;
+  let store = null, series = null, job = null, now = null, shell = null, geometry = null, hold = false;
 
   const remember = (key, value) => {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
@@ -123,6 +123,40 @@ const homeView = (() => {
     return study && { key, study };
   };
   const rowFor = (b, key) => b.rows.find((r) => r.key === key) || studyRow(b, key);
+  // The last completed close behind a reading that this session lacks. During
+  // the session that is normal. After the close it marks a real gap. The same
+  // dated records feed Compare closes. Never fills a held or replayed reading.
+  const older = new WeakMap(), ready7 = new WeakSet();
+  function prepare(b) {
+    if (!b || ready7.has(b) || b.s.replay || sim) return;
+    ready7.add(b);
+    const { s, closed, reports = [] } = b, at = indexByDay.get(s.day);
+    const columns = [1, 2].map((n) => dates[at - n]).filter((day) => day && closed && day <= closed).map((day) => {
+      const pair = datedReports(day, ...reports);
+      return [day, savedColumn(day, pair.current, s.shadow, s.prev)];
+    });
+    for (const r of b.rows) {
+      if (Number.isFinite(r.current)) continue;
+      const refused = [];
+      for (const [day, read] of columns) {
+        const x = Object.hasOwn(closeStudies, r.key) ? read(r) : null;
+        if (["Late", "Conflict"].includes(x?.state)) refused.push(day);
+        if (Number.isFinite(x?.n)) { older.set(r, { n: x.n, date: r.key === "btc" ? x.date : day }); break; }
+      }
+      if (!older.has(r) && Number.isFinite(r.then) && r.previousDate && !refused.includes(r.previousDate)) older.set(r, { n: r.then, date: r.previousDate });
+    }
+  }
+  const last = (r) => older.get(r) || null;
+  // On hold counts too: today has nothing to show, earlier closes still do.
+  const early = (s) => !s.settled || !s.agree || !!s.blocked;
+  const short = (day) => label(day, { month: "short", day: "numeric" });
+  // Only readings with neither a current nor a recent value. Said briefly.
+  function gaps(b) {
+    if (/^Checking/.test(coverage(b))) return "Checking factors…";
+    const none = factorRows(b).filter((r) => !Number.isFinite(r.current) && !last(r)).map((r) => factors[r.key][1]);
+    for (const k of Object.keys(factors)) { const x = dailyContext.study(b.s, k); if (x && !x.known) none.push(x.name); }
+    return !none.length ? "" : none.length > 3 ? none.length + " factors have no recent data." : none.join(none.length === 2 ? " and " : ", ") + (none.length === 1 ? " has" : " have") + " no recent data.";
+  }
   const factorRows = (b) => (b?.rows || []).filter((r) => Object.hasOwn(factors, r.key));
   function coverage(b) {
     // A request still in flight isn't an outage. Wait for the independent
@@ -151,12 +185,12 @@ const homeView = (() => {
     if (study) return '<button type="button" class="hm-row" data-hm="factor" data-key="' + r.key + '"><b>' + study.name + '</b><span data-active="' + study.active + '">' + study.state +
       "</span><small>" + study.basis + "</small><small>" + esc(study.brief) + "</small></button>";
     const [, name, basis] = factors[r.key];
-    const datedGold = r.key === "gold" && !Number.isFinite(r.current) && Number.isFinite(r.then) && r.previousDate;
-    const prior = datedGold ? "Missing today"
-      : !Number.isFinite(r.current) ? (r.reason || "Unavailable today")
+    const old = !Number.isFinite(r.current) && last(r), gap = now && !early(now.s);
+    const prior = old ? short(old.date) + (gap ? ", missing today" : " close")
+      : !Number.isFinite(r.current) ? (r.key === "premium" ? "Source unavailable" : "No recent close")
       : !Number.isFinite(r.then) ? "" : reading(r) === reading(r, r.then) ? "Unchanged" : "was " + reading(r, r.then);
     return '<button type="button" class="hm-row" data-hm="factor" data-key="' + r.key + '"><b>' + esc(name) +
-      "</b><span>" + (datedGold ? '<span class="hm-prior">' + esc(reading(r, r.then) + " · " + label(r.previousDate, {month:"short", day:"numeric"})) + "</span>" : esc(reading(r))) + "</span><small>" + esc(basis) + "</small><small>" + esc(prior) + "</small></button>";
+      "</b><span>" + esc(old ? reading(r, old.n) : reading(r)) + "</span><small>" + esc(basis) + "</small><small" + (old && gap ? ' data-tone="watch"' : "") + ">" + esc(prior) + "</small></button>";
   }
   const segment = (name, items, chosen, aria) =>
     '<div class="hm-seg" role="group" aria-label="' + aria + '">' + items.map(([id, text, spoken]) =>
@@ -198,10 +232,8 @@ const homeView = (() => {
     const second = [0, 50, 100].includes(other)
       ? '<section><h3>Second opinion</h3><button type="button" class="hm-row" data-hm="second"><b>Low-Turnover model</b><span>' + other +
         "%</span><small>For comparison only</small><small>" + (known && other !== share ? "Differs from yours" : "Agrees") + "</small></button></section>" : "";
-    const missing = coverage(b);
-    const attention = x.attention || missing ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention || 'Attention unavailable') +
-      "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small>" +
-      (missing ? '<small class="hm-coverage">' + esc(missing) + "</small>" : "") + "</a></section>" : "";
+    const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
+      "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
     return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + chart + '<div class="hm-watch">' + watch(b) + "</div></div><div>" +
       warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + thresholdRadar.board(b,true) + "</div></div></div>";
   }
@@ -292,13 +324,13 @@ const homeView = (() => {
   function factorSheet(key) {
     const study = dailyContext.study(now.s, key);
     if (study) {
-      dialog(study.name, '<div class="hm-sheet"><p>' + study.meaning + "</p>" + facet([[label(now.s.day), study.state], ...study.facts, ["Sets the target?", "No"]].map(([k, v]) => [k, esc(v)])) +
+      dialog(study.name, '<div class="hm-sheet"><p>' + study.meaning + "</p>" + facet([[label(study.day || now.s.day), study.state], ...study.facts, ["Sets the target?", "No"]].map(([k, v]) => [k, esc(v)])) +
         (study.known ? "" : '<p class="hm-soft">' + esc(study.brief) + "</p>") + lineage7.sheet(key) + evidence("signals/group/" + study.group, "Source and evidence") + "</div>");
       return;
     }
-    const r = now.rows.find((r) => r.key === key), [, name, basis, meaning] = factors[key];
-    dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([[label(r.asOf || now.s.day), esc(reading(r))], ["Prior close", esc(reading(r, r.then))], ["Measured", esc(basis)], ...(r.risk == null || !r.reference ? [] : [["Limit", esc(r.reference)]]), ["Sets the target?", "No"]]) +
-      (r.reason ? '<p class="hm-soft">' + esc(r.reason) + "</p>" : "") + twins(key) + lineage7.sheet(key) + evidence("signals/reading/" + key, "Source and evidence") + "</div>");
+    const r = now.rows.find((r) => r.key === key), [, name, basis, meaning] = factors[key], old = !Number.isFinite(r.current) && last(r);
+    dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([...(old ? [[label(old.date) + " close", esc(reading(r, old.n))], [label(now.s.day), early(now.s) ? "After the close" : "Missing"]] : [[label(r.asOf || now.s.day), esc(reading(r))], ...(Number.isFinite(r.then) ? [["Prior close", esc(reading(r, r.then))]] : [])]), ["Measured", esc(basis)], ...(r.risk == null || !r.reference ? [] : [["Limit", esc(r.reference)]]), ["Sets the target?", "No"]]) +
+      (r.reason && !old ? '<p class="hm-soft">' + esc(hqParts.words(r.reason)) + "</p>" : "") + twins(key) + lineage7.sheet(key) + evidence("signals/reading/" + key, "Source and evidence") + "</div>");
   }
   function howSheet(test) {
     const { i, r } = now.s;
@@ -318,15 +350,16 @@ const homeView = (() => {
   }
 
   function factorsPage(b) {
-    const list = factorRows(b), mine = favorites(), t = facts(b), missing = coverage(b);
+    const list = factorRows(b), mine = favorites(), t = facts(b), missing = gaps(b);
     const core = t && !t.blocked ? '<section class="hm-group"><h3>Sets the target</h3>' + ["trend", "credit"].map((k) => {
       const r = t.crossing[k], id = k[0];
       return '<a class="hm-row" href="#signals/reading/' + k + '"><b>' + names[id] + "</b><span>" + show[id](r.now) + "</span><small>Half the target</small><small data-pass=\"" + r.pass + '">' + (r.pass ? "Passing" : "Not passing") + "</small></a>";
     }).join("") + "</section>" : "";
     return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
-      (missing ? '<p class="hm-coverage">' + esc(missing) + "</p>" : "") +
-      warning(b) +
-      '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p><div class="hm-groups">' + core +
+      '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p>' +
+      (early(b.s) ? '<p class="hm-soft">' + (b.s.blocked ? "Today’s prices are on hold. " : "Today’s close isn’t verified yet. ") + 'A date marks each reading from an earlier close.</p>' : "") +
+      (missing ? '<p class="hm-soft">' + esc(missing) + "</p>" : "") + warning(b) +
+      '<div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rows = [...list, ...Object.keys(factors).map((k) => studyRow(b, k)).filter(Boolean)].filter((r) => factors[r.key][0] === group);
         return rows.length ? '<section class="hm-group"><h3>' + (group==="Bonds"?"Rates":group) + "</h3>" + rows.map((r) => '<div class="hm-star">' + factorRow(r) + '<button type="button" data-hm="star" data-key="' + r.key +
@@ -338,7 +371,7 @@ const homeView = (() => {
   function whatIfPage(b) {
     const day = b ? label(b.s.review, { weekday: "long", month: "short", day: "numeric" }) : "";
     const lead = '<div class="hm" data-view="what-if"><h2 tabindex="-1">What if?</h2>';
-    if (!ready(facts(b))) return lead + '<p class="hm-soft">This opens when the latest close is verified.</p><button type="button" class="hm-main" data-tool="eodStatus">See the price check</button></div>';
+    if (!ready(facts(b))) return lead + '<p class="hm-soft">This works from a verified close. ' + (b && early(b.s) && !b.s.blocked ? "Today’s opens after the price check this evening." : "It opens again once the price check passes.") + '</p>' + evidencePages.hold(b) + '<nav class="hm-more"><button type="button" class="hm-link" data-tool="eodStatus">See the price check</button><a class="hm-link" href="#today/position">See the current target</a></nav></div>';
     return lead + '<p class="hm-soft">Move prices from the next close through ' + day + ' and see where the model would land.</p><p class="hm-tag">Practice only. Your records don’t change.</p>' +
       '<div class="hm-try"><div class="hm-ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle class="on" id="homeArc" cx="100" cy="100" r="82" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><strong id="homeShare">…</strong><p id="homeResult" role="status">Loading the model</p></div>' +
       '<div><div class="hm-presets" role="group" aria-label="Quick scenarios">' + presets.map(([name], i) => '<button type="button" data-hm="preset" data-key="' + i + '">' + name + "</button>").join("") + "</div>" +
@@ -394,13 +427,13 @@ const homeView = (() => {
       if (d.getUTCDay() % 6 === 0) continue;
       const day = d.toISOString().slice(0, 10), p = byDay.get(day), n = d.getUTCDate();
       if (!p) { cells += '<span class="hm-off">' + n + "<small>" + (!indexByDay.has(day) ? "Closed" : day === now.s.review ? "Decides" : day > now.s.day ? "" : "No data") + "</small></span>"; continue; }
-      const count = passes.t(p.t) + passes.c(p.c);
-      cells += '<button type="button" data-hm="day" data-key="' + day + '" data-count="' + count + '" aria-pressed="' + (day === state.day) + '" aria-label="' + label(day) + ", " + count + ' of 2 passed">' + n + "<small>" + count + " of 2</small></button>";
+      const count = passes.t(p.t) + passes.c(p.c), open = day === now.s.day && !now.s.settled;
+      cells += '<button type="button" data-hm="day" data-key="' + day + '" data-count="' + count + '" aria-pressed="' + (day === state.day) + '" aria-label="' + label(day) + ", " + count + " of 2 " + (open ? "passing so far" : "passed") + '"' + (open ? ' data-open="true"' : "") + ">" + n + "<small>" + (open ? "Live" : count + " of 2") + "</small></button>";
     }
     box.innerHTML = '<div class="hm-month"><button type="button" data-hm="month" data-key="' + shift(-1) + '" aria-label="Previous month"' + (state.month <= first ? " disabled" : "") + ">" + ovIcon("right", 20) + "</button><h3>" +
       label(state.month + "-01", { month: "long", year: "numeric" }) + '</h3><button type="button" data-hm="month" data-key="' + shift(1) + '" aria-label="Next month"' + (state.month >= last ? " disabled" : "") + ">" + ovIcon("right", 20) + '</button></div><div class="hm-cal">' + cells + "</div>";
     const p = byDay.get(state.day), q = keepTodayView(new URLSearchParams({ mode: "quant", theme: document.documentElement.dataset.theme || "original", date: state.day }));
-    $("homeDay").innerHTML = "<h3>" + label(p.day, { weekday: "long", month: "long", day: "numeric" }) + "</h3>" + facet([["Trend", show.t(p.t), passes.t(p.t) ? "yes" : "no"], ["Credit", show.c(p.c), passes.c(p.c) ? "yes" : "no"], ["Tests passing", passes.t(p.t) + passes.c(p.c) + " of 2"], ["Month-end decision", isME(p.day) ? "Yes" : "No"]]) +
+    $("homeDay").innerHTML = "<h3>" + label(p.day, { weekday: "long", month: "long", day: "numeric" }) + "</h3>" + facet([["Trend", show.t(p.t), passes.t(p.t) ? "yes" : "no"], ["Credit", show.c(p.c), passes.c(p.c) ? "yes" : "no"], [p.day === now.s.day && !now.s.settled ? "Tests passing so far" : "Tests passing", passes.t(p.t) + passes.c(p.c) + " of 2"], ["Month-end decision", isME(p.day) ? "Yes" : "No"]]) +
       '<a class="hm-main" href="/history?' + q + '">Open this day’s record</a>';
   }
 
@@ -419,10 +452,12 @@ const homeView = (() => {
     };
     const promise = (async () => {
       const t = facts(b), out = { id, points: [], window: null, path: null };
-      try {
+      if (series?.day === s.day) out.points = [...series.points];
+      else try {
         const [trend, credit] = await Promise.all([read("CORE_TREND"), read("CORE_CREDIT")]);
         const spread = new Map(credit.map(([d, v]) => [d, v]));
         out.points = trend.filter(([d, v]) => d < s.day && Number.isFinite(v) && Number.isFinite(spread.get(d))).map(([day, v]) => ({ day, t: v, c: spread.get(day) * 100 }));
+        if (out.points.length) series = { day: s.day, points: [...out.points] };
       } catch {}
       if (t && !t.blocked) out.points.push({ day: s.day, t: t.crossing.trend.now, c: t.crossing.credit.now });
       if (ready(t)) try {
@@ -438,7 +473,9 @@ const homeView = (() => {
   }
 
   const visible = () => {
-    const points = store?.id === now?.s.id ? store.points : [];
+    // A refresh changes the last point only. Never blank the line for it.
+    const x = facts(now)?.crossing;
+    const points = store?.id === now?.s.id ? store.points : series?.day === now?.s.day && x?.trend ? [...series.points, { day: now.s.day, t: x.trend.now, c: x.credit.now }] : [];
     return points.slice(-(spans[state.span] + 1));
   };
   function readout(points) {
@@ -466,7 +503,7 @@ const homeView = (() => {
       el.innerHTML = '<text x="4" y="' + H / 2 + '">' + (store?.id === now.s.id ? "Chart history is unavailable. The reading above is unaffected." : "Loading closes") + "</text>";
       return;
     }
-    const path = store.path && state.span !== "1Y" ? store.path.slice(1).map((r) => (k === "t" ? r.trend : r.spread)) : [];
+    const path = store?.id === now.s.id && store.path && state.span !== "1Y" ? store.path.slice(1).map((r) => (k === "t" ? r.trend : r.spread)) : [];
     const values = points.map((p) => p[k]), all = [...values, ...path], n = all.length - 1, last = values.length - 1;
     let low = Math.min(...all, 0), high = Math.max(...all, 0);
     const pad = (high - low || 1) * 0.14;
@@ -535,6 +572,7 @@ const homeView = (() => {
   }
   function mount(root, b) {
     shell = root;
+    prepare(b);
     if (!b || !root.querySelector(".hm")) { now = null; return; }
     now = b;
     bind(root.querySelector("#homeChart"));
@@ -597,6 +635,6 @@ const homeView = (() => {
     simulate();
   });
   // The router supplies open, so evidence returns to the page it came from.
-  const view = { panel, coverage, factorRow, reading, factor: (key) => Object.hasOwn(factors, key) ? factors[key] : null, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
+  const view = { panel, coverage, gaps, prepare, last, early, factorRow, reading, factor: (key) => Object.hasOwn(factors, key) ? factors[key] : null, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
   return view;
 })();

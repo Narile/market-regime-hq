@@ -21,7 +21,8 @@ const hqParts = (() => {
   ];
   // How things are written, whatever they are called.
   const marks = [
-    [/\bShare in Force · (\d+)% Equity\b/g, "Equity target $1%"], [/>=\s?/g, "at least "], [/\s→\s/g, " to "], [/(^|[\s(])-(?=[\d.])/g, "$1−"],
+    [/\b126D\b/g, "126 sessions"], [/\bDFII10\b/g, "Real yield"], [/\bTerm Prem: /g, "Term premium "], [/ · lag 0 sessions/g, ""], [/ · lag (\d+) sessions?/g, " ($1 behind)"],
+    [/\bShare in Force · (\d+)% Equity\b/g, "Equity target $1%"], [/[ \t]*\u3000[ \t\u3000]*([·\/])[ \t]*\u3000[ \t\u3000]*/g, " $1 "], [/>=\s?/g, "at least "], [/\s→\s/g, " to "], [/(^|[\s(])-(?=[\d.])/g, "$1−"],
   ];
   const number = (n, places = 2) => (!Number.isFinite(n) ? "No data" : (n < 0 ? "−" : n > 0 ? "+" : "") + Math.abs(n).toFixed(places));
   const day = (iso, options = { month: "short", day: "numeric" }) =>

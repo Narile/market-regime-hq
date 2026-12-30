@@ -267,7 +267,8 @@
     const sideText = side.length
       ? side.map((x) => x.short).join(", ") + " missing"
       : "";
-    const named = b && homeView.coverage(b);
+    const newHome = typeof homeChosen === "function" && homeChosen();
+    const named = b && (newHome || document.documentElement.dataset.layout === "guide" ? homeView.gaps(b) : homeView.coverage(b));
     // Attention can also have model-specific gaps outside the factor list.
     // Report those separately without adding or double-counting factors.
     const problem = named || (issues.length ? "Attention inputs incomplete" : "");
@@ -906,6 +907,15 @@
         (["equityVol","bondVol"].includes(r.key)?'<p>Both volatility inputs must qualify for the joint signal. A daily bar cannot establish tick freshness.</p>':"")+
         '<a href="#signals/reading/'+r.key+'">'+(intraday?'Open preview detail':'Open reading')+'</a></div></details>';
     });
+    if (typeof homeChosen === "function" && homeChosen() && !archive)
+      return evidencePages.compare(b, { left, right, preview, intraday, rows: rows.map((r) => {
+        const now = preview || !intraday ? priceColumn(r,right,preview) : completed(r);
+        const saved = !preview && !intraday && now.n == null ? completed(r) : now, old = homeView.last(r);
+        // The same dated value every other page shows for this close.
+        const same = r.sourceSession === right && Number.isFinite(r.current) ? r.current : old?.date === right ? old.n : null;
+        const stored = !preview && saved.n == null && same != null && !["Late", "Conflict"].includes(saved.state) ? { ...saved, n: same } : saved;
+        return { r, was: previous(r), now: s.blocked && r.auth && (preview || !intraday) ? { ...stored, n: null, state: "Withheld" } : stored };
+      }) });
     return heading(preview?"Intraday preview":"Compare closes")+toggle+
       note(preview?"Provisional readings can change. Daily bars do not establish live quote freshness.":
         marketName(s)+" · "+(s.blocked ? "Decision on hold. " :
@@ -1098,7 +1108,7 @@
       note(
         (archive
           ? "Read-only · " + dateLabel(s?.day, true)
-          : "Studies and scenarios") + "　 /　 0% model weight",
+          : "Studies and scenarios") + (typeof homeChosen === "function" && homeChosen() ? ". Nothing here changes the target." : "　 /　 0% model weight"),
       ) +
       '<div class="nav-columns"><section>' +
       label("Interpret") +
@@ -1189,7 +1199,7 @@
       link(
         "more/appearance",
         "View and appearance",
-        "Guide or Quant　 ·　 Four themes",
+        typeof homeChosen === "function" && (homeChosen() || document.documentElement.dataset.layout === "guide") ? "Guide or Quant, four themes" : "Guide or Quant　 ·　 Four themes",
       ) +
       (clientView()
         ? ""
@@ -1201,7 +1211,7 @@
         Array.from(
           document.querySelectorAll(".release span"),
           (n) => n.textContent,
-        ).join("　 /　 "),
+        ).join(typeof homeChosen === "function" && homeChosen() ? ", " : "　 /　 "),
       ) +
       "</p>"
     );
@@ -1335,6 +1345,7 @@
     draw();
   }
   function renderPage(page, piece, key, filter, b) {
+    if (!archive && typeof homeView !== "undefined") homeView.prepare(b);
     const { s, f, rows } = b || {};
     const home = !archive && typeof homeChosen === "function" && homeChosen();
     const guide = !archive && root.dataset.layout === "guide" && typeof guideView !== "undefined";
@@ -1380,6 +1391,7 @@
     if (!b) {
       if (archive) return "";
       if ($("workspace").hidden) return "";
+      if (home) return evidencePages.unavailable(page);
       scene("overview", page === "today");
       scene("domains", page === "signals");
       scene("macroForecasts", piece === "macro");

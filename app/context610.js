@@ -5,6 +5,7 @@ const dailyContext = (() => {
   // One name and one wording for every page that shows a study.
   const sign = (n, d = 0) => (n < 0 ? "−" : n > 0 ? "+" : "") + Math.abs(n).toFixed(d);
   const pct = (n) => (100 * n).toFixed(2) + "%";
+  const briefDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
   const cards = [
     ["joint", "vol", "Stock and bond volatility", "Stress", "VIX and MOVE both high",
       ["vix","move","vix_p80","move_p80"],
@@ -27,8 +28,16 @@ const dailyContext = (() => {
   const applicable = s => !!s && !s.replay && !sim && s.day > spec.baseline_snapshot_date;
   const read = s => applicable(s) && !s.blocked && s.settled && s.agree &&
     report?.day === s.day ? report : null;
+  // Today's studies, or the last completed close until today's exist. Callers
+  // must show report.day whenever it is not the session on screen.
+  const latest = s => read(s) || (applicable(s) && !s.blocked && !s.shadow && report && report.day < s.day &&
+    indexByDay.get(s.day) - indexByDay.get(report.day) === 1 && (!s.settled || !s.agree) ? report : null);
+  const dated = () => typeof homeChosen === "function" && homeChosen();
   async function refresh(day,id) {
-    if (!bundle?.locked || day<=spec.baseline_snapshot_date) { report=pending=null; return; }
+    // During the session the studies still describe the last completed close.
+    // Only New Home and Guide use them, always with that date. See latest().
+    if (!bundle?.locked) day=bundle?.lastLocked;
+    if (!day || day<=spec.baseline_snapshot_date) { report=pending=null; return; }
     pending=day;
     let next=null;
     try {
@@ -71,7 +80,7 @@ const dailyContext = (() => {
         }
       }
     } catch { /* Independent studies can fail without blocking the close. */ }
-    if(id!==intelRequest || bundle?.day!==day)return;
+    if(id!==intelRequest || (bundle?.locked?bundle.day:bundle?.lastLocked)!==day)return;
     report=next;pending=null;paintLiveIntel();
   }
   const missing=s=>applicable(s) && pending!==s.day ?
@@ -81,10 +90,11 @@ const dailyContext = (() => {
     const card = cards.find(([k]) => k === key);
     if (!card || !applicable(s)) return null;
     const [, group, name, active, basis,, brief, facts, meaning] = card;
-    const r = read(s)?.[key], known = r?.state === "Clear" || r?.state === active, waiting = pending === s.day;
-    return { key, group, name, basis, meaning, known, active: known && r.state === active,
+    const from = dated() ? latest(s) : read(s), old = from && from.day !== s.day ? from.day : "";
+    const r = from?.[key], known = r?.state === "Clear" || r?.state === active, waiting = pending === s.day;
+    return { key, group, name, basis, meaning, known, day: old, active: known && r.state === active,
       state: known ? (r.state === "High Dispersion" ? "High" : r.state) : waiting ? "Checking…" : "No data",
-      brief: known ? brief(r) : waiting ? "" : r?.reason || "Needs a verified close",
+      brief: known ? (old ? briefDay(old) + " close" : brief(r)) : waiting ? "" : r?.reason || "Needs a verified close",
       facts: known ? facts(r) : [] };
   }
   function tiles(s,group) {
@@ -100,5 +110,5 @@ const dailyContext = (() => {
   function radar(s,plain=clientView()){
     return thresholdRadar.watch(s,plain);
   }
-  return {refresh,read,missing,study,tiles,radar,applicable,checking:s=>pending===s?.day};
+  return {refresh,read,latest,missing,study,tiles,radar,applicable,checking:s=>pending===s?.day};
 })();
