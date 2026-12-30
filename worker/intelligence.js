@@ -357,7 +357,7 @@ export function intelligenceSnapshot(record, table) {
             : "IWM comparison unavailable",
       ],
       joint_state: joint,
-      iwm_status: s.iwm_status,
+      iwm_status: s.iwm_status==="verified"&&Number.isFinite(s.iwm_spy)?"ok":s.iwm_status,
     },
     C_rates_bondvol: {
       stressed: availableC ? C : null,
@@ -381,7 +381,7 @@ export function intelligenceSnapshot(record, table) {
         "SPY−GLD " + n(s.spy_gld, 3, "", true),
       ],
       nested: [
-        "IEF worst-day return · on SPY’s worst day " + p(s.ief_worst_day),
+        "IEF worst-day return · on SPY’s worst day " + p(s.ief_worst_day) + (s.ief_worst_date ? " · "+s.ief_worst_date : ""),
         "IEF mean on the seven worst SPY days " + p(s.ief_worst),
         "Flag if both 64-return stock correlations reach +0.15. Correlation alone cannot establish downside protection.",
       ],

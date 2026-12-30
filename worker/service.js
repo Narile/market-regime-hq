@@ -178,15 +178,15 @@ async function route(request, env, ctx, now, clock = () => now) {
     const absent={error:"Research unavailable",allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
     if(!get)return send(absent,405);
     try{
-      const last=await db.prepare("SELECT record FROM intelligence_daily ORDER BY day DESC LIMIT 1").first();
-      const row=last?JSON.parse(last.record):intelSeed.latest;
-      const study=await independence7(env,row.day,now,intelligenceSnapshot(row,intelEvidence));
+      const last=await db.prepare("SELECT record,revision FROM intelligence_daily ORDER BY day DESC LIMIT 1").first();
+      const row=last?reviewed701(JSON.parse(last.record),last.revision,now):intelSeed.latest;
+      const study=await independence7(env,row.day,now,intelligenceSnapshot(row,intelEvidence),row.inputs);
       return study?send(study):send(absent,503);
     }catch{return send(absent,503)}
   }
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
-    try{return await intelligenceRead(db,url.searchParams.get("date"));}
+    try{return await intelligenceRead(env,url.searchParams.get("date"),now);}
     catch{return send({error:"Context unavailable"},503);}
   }
   const lab = p.replace(/\/+$/, "");
@@ -324,7 +324,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && p === "/feedback") return inbox(request, env, url);
   if (get && p === "/api/ledger-v4.3.csv") return legacyCSV(db);
   if (get && p === "/api/ledger-v4.5.csv") return ledgerCSV(db, true);
-  if (get && p === "/api/ledger/verify") {
+  if (get && (p === "/api/ledger/verify" || p === "/api/ledger")) {
     await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
     const notes = await db
@@ -402,6 +402,7 @@ async function route(request, env, ctx, now, clock = () => now) {
         await refreshPreview(env,now);
       }
       b = await readBundle(env, now, !(session.locked && isME(session.day)), clock);
+      if (url.searchParams.get("view")!=="intraday") b=await official701(db,b,now);
       await gatePresentation(db,b,now);
       if (b.hold?.details?.reason==="final_confirmation_missing")
         b.hold.message="Final closing verification incomplete · Hold prior allocation";

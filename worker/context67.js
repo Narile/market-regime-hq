@@ -128,12 +128,12 @@ async function etfPanel67(env, now, key) {
   if (through > contextSeed.latest.day) {
     const filter = key === "small" ? "$.inputs.iwm_spy" : "$.context67.gold";
     const rows = await env.DB.prepare(
-      "SELECT record FROM intelligence_daily WHERE day<=? AND json_extract(record,?) IS NOT NULL ORDER BY day DESC LIMIT 36",
+      "SELECT record,revision FROM intelligence_daily WHERE day<=? AND (json_extract(record,?) IS NOT NULL OR day=?) ORDER BY day DESC LIMIT 36",
     )
-      .bind(through, filter)
+      .bind(through, filter, through)
       .all();
-    for (const { record } of rows.results) {
-      const r = JSON.parse(record);
+    for (const { record,revision } of rows.results) {
+      const r = reviewed701(JSON.parse(record),revision,now);
       items.push({ day: r.day, small: r.inputs.iwm_spy, ...r.context67 });
     }
   }

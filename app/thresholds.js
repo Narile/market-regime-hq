@@ -28,13 +28,13 @@ const thresholdRadar=(()=>{
     tightening:'Matched 10-year real yields and breakevens over 63 sessions, lagged one trading session. Both changes must cross their lines.',
     TOTCI:'Weekly business loans. Annual growth compared with the highest annual growth of the prior 52 weeks. A drop of at least 1.5 percentage points marks rollover. Zero or negative annual growth means contraction.',
     DRTSCILM:'Quarterly survey of banks tightening loans to large and middle-market firms. More than 10% indicates tightening. At least 40% indicates severe tightening.',
-    privateMoney:'No verified private-credit issuance input. The supplied series measures corporate equity liabilities. No substitute is used.',
+    privateMoney:'The value of corporate equity liabilities is compared with the same quarter a year ago. Growth of 8.5% or more is elevated. Prices can move the figure even without new issuance.',
     decline:'A first decline of at least 10% from the fixed closing high consumes the check. A tied or new 252-session high rearms it. A first loss of 20% or more skips escalation.',
   };
   function slow(x,key,day){
     const r=x?.capital?.[key];
     if(!r||r.allocation_authority_pct!==0||!r.released||r.released>day||!r.period||r.period>r.released)return null;
-    const age=(Date.parse(day)-Date.parse(r.period))/86400000;
+    const age=(Date.parse(day)-Date.parse(key==="privateMoney"?r.released:r.period))/86400000;
     if(!Number.isInteger(age)||age<0)return null;
     return age>(key==='TOTCI'?21:105)?{...r,state:'Stale — Halted',value:null}:r;
   }
@@ -83,7 +83,7 @@ const thresholdRadar=(()=>{
       if(group===7){
         const a=slow(x,key,day);values=[a?.value];state=a?.state||'';
         stale=state.startsWith('Stale');stamp=a?.released?'As of '+a.released:'';
-        if(a)info='FRED · '+key+' · Observation '+a.period+' · Released '+a.released+
+        if(a)info='FRED · '+(a.series||key)+' · Observation '+a.period+' · Released '+a.released+
           (key==='TOTCI'?' · Annual growth '+fmt(a.yoy)+'% · Prior peak '+fmt(a.peak)+'%':'');
       }
       if(rare){
