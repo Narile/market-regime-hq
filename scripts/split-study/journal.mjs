@@ -68,7 +68,7 @@ export function journal(records,schedule,through,asOf){
     const b=f?.body,x=b?.row??{},p=b?.forecast??{};
     const row={date,due,i,elapsed,status:'invalid',y:null,reason:b?.reason??'no_frozen_record'};
     for(const k of columns)row[k]=bit(x[k])?x[k]:null;
-    row.dimValid=columns.slice(0,7).every(k=>bit(row[k]));
+    row.dimValid=!conflict&&columns.slice(0,7).every(k=>bit(row[k]));
     row.stress=pathDetails(calendar,t,prints).stress;
     if(conflict){row.reason='disputed_record';tape.push(row);continue;}
     if(f?.event==="ISSUE"){
