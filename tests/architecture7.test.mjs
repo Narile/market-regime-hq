@@ -59,6 +59,7 @@ test("Prospective gates count only on-time original observations and high-water 
  assert.equal(prospective7(sessions,rows,Date.parse("2026-12-31")/1000,gate).accepted,0);
 });
 test("No substitutions in the deployed intelligence read, no writes and no research authority",async()=>{
+ const realNow=Date.now,realFetch=globalThis.fetch;
  const k=await (await import("./ui-fixture.cjs")).default();
  try{
   const before=k.db.prepare("SELECT total_changes() n").get().n;
@@ -70,5 +71,5 @@ test("No substitutions in the deployed intelligence read, no writes and no resea
   assert.deepEqual(x.metrics,json("evidence/benchmark7.json").metrics);
   assert.equal(x.matrix.primary,7);
   assert.equal(k.db.prepare("SELECT total_changes() n").get().n,before);
- }finally{k.db.close();}
+ }finally{Date.now=realNow;globalThis.fetch=realFetch;k.db.close();}
 });
