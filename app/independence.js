@@ -101,7 +101,7 @@ const independenceView=(()=>{
         ui.row({name:"Seven warnings",value:pretty(a.rank),basis:"Archive · "+fmt(a.through),
           note:a.matched+" of 756 closes · "+pretty(a.median)+" median"}),
         ui.row({name:"Eight market readings",value:pretty(current),basis:m?"Through "+fmt(m.through):"No matching verified close",
-          note:Number.isFinite(current)?"63 matched closes"+(m.windowFrom?" from "+fmt(m.windowFrom):""):"A complete window is required."})),
+          note:Number.isFinite(current)?"63 matched closes"+(x.matchedWindow?.from?" from "+fmt(x.matchedWindow?.from):""):"A complete window is required."})),
       ui.soft("The goal of six applies only to the seven warnings. Neither measure changes the target."),
       ui.fold({key:"same-dates",name:"Compare on the same dates",value:String(a.paired),basis:fmt(a.from)+" to "+fmt(a.through)},
         ui.points([["Same closes","Seven warnings scored "+pretty(a.pairedSeven)+" and eight readings scored "+pretty(a.pairedEight)+" on the "+a.paired+" shared dates. These are historical comparisons."],

@@ -17,8 +17,7 @@ async function independence7(env,day,now,summary){
     }
   }
   const metrics=metrics7(p),rules=independenceSeed.rules,missing=[...summary.missing_inputs,...summary.stale_sources.map(x=>x.id)];
-  metrics.windowFrom=p.tailDates[0]??null;
-  metrics.windowTo=p.tailDates.at(-1)??null;
+  const matchedWindow={from:p.tailDates[0]??null,through:p.tailDates.at(-1)??null};
   const context=await context81.read(env,day,now,true).catch(()=>null);
   const verified=context?.day===day&&context.changes_the_share===false&&context.allocation_authority_pct===0&&!!context.as_of;
   const j=verified&&context.joint?.allocation_authority_pct===0?context.joint.state:null;
@@ -30,5 +29,5 @@ async function independence7(env,day,now,summary){
     metrics.window.effective,rules.limit,missing);
   const {results}=await db.prepare("SELECT market_date day,logged_at_utc AS at,json_extract(raw_features,'$.spy') spy,json_extract(frozen_forecasts,'$.as_of_et') origin,app_version AS versions,allocation_authority_pct weight FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date").bind(day).all();
   const journal=prospective7(sessions,results.map(x=>({...x,engine:x.versions?.split('/')[1]})),now,rules.gate);
-  return {metrics,matrix,journal,verified,allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
+  return {matchedWindow,metrics,matrix,journal,verified,allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
 }
