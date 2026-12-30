@@ -1182,9 +1182,12 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         ["2027-01-04T21:05Z",/New target in force since today/,"50%"],
       ]){
         const clock=ts(stamp);
-        win.Date.now=()=>clock*1000;
+        // Prepare the new snapshot before moving the browser clock. A timer
+        // tick during readBundle would see Dec 24 prices at Dec 31 and
+        // correctly latch a four-session hold, a different test scenario.
         mockLive=api.expose(await api.readBundle(isolated,clock,false),"base_me",clock);
         mockEod={state:"waiting",day:"2026-12-31"};
+        win.Date.now=()=>clock*1000;
         await click("sync");
         assert.match(text("decisionLine"),expected);
         assert.equal(text("sifValue"),share);
