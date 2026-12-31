@@ -86,7 +86,7 @@ const earlyWarningView=(()=>{
           "Full and half equity samples stay separate. The candidate replaces spot volatility with the credit spread. It has no demonstrated advantage.",
           "The interval comes from resampling overlapping episode groups. Fewer than five positive groups or an interval wider than 35 percentage points means low power."])));
     const speed=ui.section("Two speeds",
-      ui.row({name:"Fast shock",value:Number.isFinite(fast?.percentile)?fast.percentile+" / 100":"Unavailable",basis:"One combined volatility reading",note:"Historical rank"}),
+      ui.row({name:"Fast shock",value:Number.isFinite(fast?.percentile)?fast.percentile+" / 100":"Unavailable",basis:"Rounded mean of three historical ranks on a 0–100 scale",note:"One reading"}),
       ui.facts([["Spot VIX",num(fast?.vix_spot)],["20-day volatility",Number.isFinite(fast?.rv20)?num(fast.rv20)+"%":"Unavailable"],["VIX / 3-month VIX",num(fast?.vix_vix3m)]]),
       ui.row({name:"Slow erosion",value:c?.trend_light&&c.credit_light?[c.trend_light,c.credit_light].map(k=>k==="GREEN"?"Pass":"Fail").join(" · "):"Unavailable",basis:"Trend · Credit",note:"Close inputs"}),
       typeof macroCoverageView==="function"?macroCoverageView(x?.macroCoverage):"",

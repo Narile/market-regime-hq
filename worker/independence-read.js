@@ -2,6 +2,7 @@
 // using one dated observation set. Never reuse a cached rank across revisions.
 async function independence7(env,day,now,summary,official=null){
   const db=env.DB,p=structuredClone(independenceSeed.panel),start=p.last;
+  const paired=independenceSeed.paired, tape=paired?structuredClone(paired.tape):null;
   const expected=official?.edition?day:sectorDay(now);
   if(day<start||!indexByDay.has(day)||!expected||day>expected)return null;
   const names=[...dimensions7,"vix_ratio","c06_cnt","iwm_spy"];
@@ -33,6 +34,7 @@ async function independence7(env,day,now,summary,official=null){
       revision=r.revision;
       reason=check.reason;
       observe7(p,r.day,Object.keys(current).length?r.spy:null,current,prev);
+      if(tape)observePair7(tape,r.day,prev,p.current?current:null,!!check.historical);
       seen.push([r.day,r.revision,r.proof88??null,proof?.disputed??null,proof?.rejected??null,proof?.blocked??null]);
       if(!p.current)history.push(r.day);
       if(p.current){matched.push(p.tail.at(-1));observedDates.push(p.last);}
@@ -84,5 +86,13 @@ async function independence7(env,day,now,summary,official=null){
     available?metrics.window.effective:null,rules.limit,missing);
   const {results}=await db.prepare("SELECT market_date day,logged_at_utc AS at,json_extract(raw_features,'$.spy') spy,json_extract(frozen_forecasts,'$.as_of_et') origin,app_version AS versions,allocation_authority_pct weight FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date").bind(day).all();
   const journal=prospective7(sessions,results.map(x=>({...x,engine:x.versions?.split('/')[1]})),now,rules.gate);
-  return {matchedWindow,basis:historical?"Historical basis":null,metrics,matrix,journal,verified,allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
+  // Pair quality cannot promote a source or alter the existing matrix.
+  let pairEvidence=null;
+  if(paired){
+    const source=day===start?"archive":day!==expected?"unavailable":
+      verified&&p.current?"verified":historical?"historical":"unavailable";
+    try{ pairEvidence={archive:paired.archive,latest:pairedResult7(tape,day,dates,source)}; }
+    catch{ pairEvidence={archive:paired.archive,latest:null}; }
+  }
+  return {matchedWindow,pairEvidence,basis:historical?"Historical basis":null,metrics,matrix,journal,verified,allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
 }

@@ -61,6 +61,7 @@ const releaseLine = [
   "233/233 parity verified",
 ].join(" | ");
 import {reference86} from "./scripts/dimension-reference.mjs";
+import {pairedArchive7} from "./scripts/paired-overlap.mjs";
 import {panel7,observe7} from "./worker/independence.mjs";
 const architecture=json("seed/architecture.json");
 const advisoryRoutes=json("seed/advisory-routes.json");
@@ -172,7 +173,7 @@ const intelSeed={
 if(intelSeed.latest.day!==intelPrices.days.at(-1)||intelRows.some((row,i)=>row.day!==intelPrices.days[i]))throw Error("Intelligence calendar");
 const panel=panel7();
 intelRows.forEach(({day,inputs},i)=>observe7(panel,day,intelPrices.spy[i],inputs,intelRows[i-1]?.day));
-const independenceSeed={panel,rules:{gate:architecture.fail_closed_operational_rules.prospective_validation_ledger,
+const independenceSeed={panel,paired:pairedArchive7(intelRows,intelPrices),rules:{gate:architecture.fail_closed_operational_rules.prospective_validation_ledger,
   limit:architecture.canonical_conflict_and_sequence_scenarios[6].n_eff_compression_threshold}};
 const intelEvidence=json("seed/cond_probs_v215.json");
 const intelRules=(read("worker/macro.js")+"\n"+read("worker/intelligence.js").replace(/^import .*macro\.js.*$/gm,"")).replace(/^export /gm,"");
@@ -324,7 +325,7 @@ const pageScript =
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
   radarSource + read("app/parts.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
-  "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
+  "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,paired:independenceSeed.paired.archive,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +

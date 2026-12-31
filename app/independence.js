@@ -110,6 +110,34 @@ const independenceView=(()=>{
       move_gap:"bond volatility gap",t10y3m:"yield curve",xli_xlu:"industry leadership",spy_ief:"stock and bond correlation"};
     return list?.length?list.map(p=>names[p.a]+" and "+names[p.b]+" "+ui.number(p.rho)).join(" · "):"No complete comparison";
   }
+  function pairedView(x) {
+    const report=x?.pairEvidence, archive=report?.archive??b.paired;
+    const fmt=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
+    const comparable=v=>Number.isFinite(v?.levels?.effective)&&Number.isFinite(v?.changes?.effective);
+    const pair=v=>pretty(v.levels.effective)+" / "+pretty(v.changes.effective);
+    const evidence=v=>ui.points([["Levels",pretty(v.levels.meanAbs)+" average absolute correlation. "+overlapPairs(v.levels.largest)],
+      ["Daily changes",pretty(v.changes.meanAbs)+" average absolute correlation. "+overlapPairs(v.changes.largest)]]);
+    const dates=v=>ui.points([["Same end dates",fmt(v.from)+" to "+fmt(v.through)+" · "+v.matched+" pairs over "+v.sessions+" sessions."],
+      ["Excluded dates",v.excluded.length?v.excluded.map(fmt).join(", "):"None"]]);
+    const latest=report?.latest, archived=archive?.last;
+    const fresh=comparable(latest)&&latest.through===x.metrics?.through&&["verified","mixed","historical"].includes(latest.status);
+    const basis=fresh?latest.status==="verified"?"Verified closes":latest.status==="historical"?"Historical evidence":
+      latest.archived+" historical pairs · "+(63-latest.archived)+" verified pairs":"No matching close";
+    const group=(key,title,v)=>ui.fold({key:"paired-"+key,name:title,value:pair(v),
+      basis:v.windows.toLocaleString("en-US")+" historical windows",note:"Median dimensions"},evidence(v));
+    return ui.section("Levels and daily changes",
+      ui.soft("Effective dimensions on the same 63 dates, levels first. Each change needs the prior session. A gap excludes both dates."),
+      fresh?ui.fold({key:"paired-current",name:fmt(latest.through),value:pair(latest),basis,note:"Levels / changes"},
+        dates(latest),evidence(latest)):ui.soft("Latest comparison unavailable. "+(latest?.reason||"A matched, dated reading is required.")),
+      comparable(archived)?ui.fold({key:"paired-history",name:"Historical comparison",value:pair(archived),
+        basis:"Archive through "+fmt(archived.through),note:"Levels / changes"},
+        dates(archived),evidence(archived),
+        ui.soft(archive.windows.toLocaleString("en-US")+" overlapping windows. The split uses the closing price relative to its running high since "+fmt(archive.from)+". Correlations below are medians, ranked by magnitude."),
+        group("normal","Less than 10% below the high",archive.normal),
+        group("stress","At least 10% below the high",archive.stress),
+        ui.soft("In declines, stock trend and the volatility gap moved in opposite directions even in daily changes. Treat them as overlapping evidence. The gap differs from spot volatility. More dimensions alone cannot change the target.")):
+        ui.soft("Historical comparison unavailable."));
+  }
   function comparison(x){
     const a=b.reference,m=x?.metrics,fmt=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
     const w=x?.matchedWindow, current=w?.status==="verified"||x?.basis==="Historical basis"?m?.window?.effective:null;
@@ -171,7 +199,7 @@ const independenceView=(()=>{
   function page(s){
     const x=recent(s),h=!x&&historyBasis(s),j=x?.journal||h?.journal;
     return ui.page({view:"independence",title:"Independence",intro:"Which warnings describe the same shock, and which add information?"},
-      h?ui.big({value:pretty(h.metrics.window.effective)+" of 8",text:"The eight market readings are moving like "+pretty(h.metrics.window.effective)+" separate ones. The lower the number, the more they repeat each other."})+basis(h):primary(x),comparison(x||h),h?ranks(h):"",x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
+      h?ui.big({value:pretty(h.metrics.window.effective)+" of 8",text:"The eight market readings are moving like "+pretty(h.metrics.window.effective)+" separate ones. The lower the number, the more they repeat each other."})+basis(h):primary(x),comparison(x||h),pairedView(x||h),h?ranks(h):"",x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
       ui.section("Stress and recovery",ui.fold({name:"Stress tests",key:"stress-comparisons",basis:"Compare each warning on the same dates",value:" "},benchmark()),
         ui.fold({name:"Recovery checks",key:"recovery",value:" "},ui.soft("From a drawdown of at least 10%, how often was the index higher 21 sessions later? Each check uses only what was known at the close, without a future low."),
           b.recovery.map((r,i)=>ui.row({name:["Sector participation rises","Trend returns","Credit returns"][i],value:r.n<15?"Limited sample":r.higher+" of "+r.n,basis:r.n+" observations"})),
@@ -192,3 +220,23 @@ const independenceView=(()=>{
       ? "Eight readings act like "+pretty(x.metrics.window.effective) : x.matrix.stress+" of 4 warning groups stressed";
   }};
 })();
+
+// One sealed observation per date, independent of the number of models.
+function macroCoverageView(v) {
+  const ui=hqParts;
+  if(!v||v.changes_the_share!==false||v.allocation_authority_pct!==0||
+    v.alert_authority_pct!==0||v.confidence_change!==0||!Array.isArray(v.eligible)||
+    v.denominator!==v.eligible.length||v.eligible.filter(t=>t.reason==="MACRO_ONLY").length!==v.blocked)
+    return ui.soft("Macro coverage unavailable. No missing forecast count can be inferred.");
+  const date=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
+  const missing=x=>x.series==="DGS10"?"10-year Treasury history missing or stale":
+    x.reason==="STALE_VINTAGE"?"Term premium too old":"Term premium unavailable by cutoff";
+  return ui.section("Missing context",
+    ui.fold({key:"ew-macro",name:"Blocked by macro data alone",
+      value:v.denominator?v.blocked+" of "+v.denominator:"No eligible dates",
+      basis:date(v.from)+" to "+date(v.through),note:"18% decline · 126 sessions"},
+      ui.soft("Both forecast models omit these macro inputs. This count checks the other requirements without changing the publication gate."),
+      ui.soft(v.first_crossings+" first crossings recorded. "+v.excluded.length+" excluded by other checks. Each date counts once."),
+      v.eligible.length?ui.list(v.eligible.map(t=>date(t.day)+" · "+t.exposure+"% equity · "+
+        (t.missing.length?t.missing.map(missing).join(", "):"Issued"))):""));
+}

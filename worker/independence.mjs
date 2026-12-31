@@ -154,3 +154,49 @@ export function conflicts7(i,prior,context,rank,limit,missing=[]) {
   const primary=[7,2,3,4,5,1,6,0].find(j=>states[j])??null;
   return {states,primary,missing:[...holes],stress,twins,families,down,credit,bounce,thin,narrow,hedge,joint,loans,curve};
 }
+
+// A second sample for changes. Never subtract the previous *complete* row.
+// A missing session invalidates its own pair and the following session's pair.
+export function pairTape7(){
+  return {prior:null,tail:[]};
+}
+export function observePair7(tape,day,prev,inputs,historical){
+  const level=dimensions7.map(k=>inputs?.[k]),p=tape.prior;
+  tape.prior=level.every(Number.isFinite)?{day,level,historical}:null;
+  if(!tape.prior||!p||p.day!==prev||day<=prev)return false;
+  const change=level.map((x,i)=>x-p.level[i]);
+  if(!change.every(Number.isFinite))return false;
+  tape.tail.push({day,level,change,historical:historical||p.historical});
+  if(tape.tail.length>63)tape.tail.shift();
+  return true;
+}
+export function pairedMatrix7(tail,key){
+  if(tail.length!==63)return null;
+  const data=scatter7();
+  for(const item of tail)add7(data,item[key]);
+  const {effective}=rank7(data);
+  if(data.skipped||!Number.isFinite(effective))return null;
+  const all=[];
+  for(let i=1;i<dimensions7.length;i++)for(let j=0;j<i;j++){
+    const rho=data.sum[i][j]/Math.sqrt(data.sum[i][i]*data.sum[j][j]);
+    if(!Number.isFinite(rho))return null;
+    all.push({a:dimensions7[j],b:dimensions7[i],rho});
+  }
+  return {effective,meanAbs:all.reduce((s,x)=>s+Math.abs(x.rho),0)/all.length,all};
+}
+export function pairedResult7(tape,day,grid,source){
+  const tail=tape.tail,from=tail[0]?.day, through=tail.at(-1)?.day;
+  const used=new Set(tail.map(x=>x.day)), archived=tail.filter(x=>x.historical).length;
+  const slots=grid.indexOf(from)<0?[]:grid.slice(grid.indexOf(from),grid.indexOf(day)+1);
+  const unavailable=reason=>({status:"unavailable",reason,through:day,levels:null,changes:null});
+  if(source==="unavailable"||through!==day)return unavailable("No complete pair at this close");
+  if(tail.length!==63||used.size!==63||slots.filter(d=>used.has(d)).length!==63)
+    return unavailable("Fewer than 63 complete pairs");
+  const levels=pairedMatrix7(tail,"level"),changes=pairedMatrix7(tail,"change");
+  if(!levels||!changes)return unavailable("Constant column or invalid matrix");
+  const trim=({effective,meanAbs,all})=>({effective,meanAbs,
+    largest:all.sort((a,b)=>Math.abs(b.rho)-Math.abs(a.rho)).slice(0,3)});
+  return {from,through,matched:63,days:[...used],sessions:slots.length,excluded:slots.filter(d=>!used.has(d)),
+    status:source==="verified"&&archived?(archived===63?"historical":"mixed"):source,
+    archived,levels:trim(levels),changes:trim(changes)};
+}

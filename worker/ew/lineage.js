@@ -159,3 +159,79 @@ function clusterEW(vix,rv,ratio){
     drivers:['vix_spot','rv20','vix_vix3m'],vix_spot:vix??null,rv20:rv??null,vix_vix3m:ratio??null,
     reference:'2007–2026 fixed empirical percentiles'};
 }
+
+// Denominator = distinct eligible first-crossing origins in the primary
+// 18% / 126-session study, when *only* the macro gate is omitted. No fit,
+// forecast, substituted input or alternative eligibility decision is issued.
+function ewMacroCase(input,meta,training=seed.training) {
+  const day=meta.as_of_close_date,i=indexByDay.get(day),at=instant(meta.recorded_at_utc);
+  const {core:c,data:d,proof,holding}=input,a=d.anchor,price=d.prices?.spy;
+  if(!meta.verification_passed||input.verified!==true||input.detail||proof?.review!=="verified"||
+    !(at>=sessions[i][2]&&at<sessions[i+1][1])||
+    !holding?.source||holding.reason||holding.pct!==c.share||![50,100].includes(c.share)||
+    ![c.trend,c.credit].every(x=>x==='GREEN'||x==='RED')||![c.dist,c.spread].every(valid)||
+    !pos(d.spot_vix)||d.vix?.value!==d.spot_vix||d.vix.obs_date!==day||
+    input.training_sha256!==seed.digest)return null;
+  if(!a?.trigger||a.start!==day||!a.high||a.high>=day||!pos(a.peak)||!pos(d.spy)||
+    !valid(a.depth)||Math.abs(a.depth-100*(a.peak-d.spy)/a.peak)>1e-8||!hitEW(d.spy,a.peak,5)||hitEW(d.spy,a.peak,10)||
+    !(instant(price?.received)>=sessions[i][2]&&instant(price.received)<=at)||
+    price?.bars?.length!==325||!price.bars.every(([t,p,adj],j)=>t===dates[i-324+j]&&pos(p)&&pos(adj))||
+    Math.abs(price.bars.at(-1)[1]-d.spy)>=.005)return null;
+  const rows=training.filter(r=>r.share===c.share&&[0,1].includes(r.y[0]));
+  const blocks=horizonBlocks(rows,horizonsEW[0][1]);
+  if(blocks.length<=1||!rows.some(r=>r.y[0]===1)||!rows.some(r=>r.y[0]===0))return null;
+  const macro=d.macro,term=macro?.threefytp10,missing=[];
+  if(!macro?.dgs10||macro.dgs10_window?.length!==64||!macro.dgs10_window.every(Boolean))
+    missing.push({series:"DGS10",reason:"MISSING_OR_STALE_WINDOW"});
+  if(!term||term.lag_business_days>8||term.lag_calendar_days>14)
+    missing.push({series:"THREEFYTP10",reason:term?"STALE_VINTAGE":"NO_ELIGIBLE_VINTAGE"});
+  const blocked=!macro||macro.stale;
+  if(blocked?input.reason!=="STALE_INPUT"||!missing.length:
+    input.reason!==null||meta.status!=="FORECAST"||missing.length)return null;
+  return {day,exposure:c.share,missing,reason:blocked?"MACRO_ONLY":"ISSUED"};
+}
+async function ewMacroHistory(db,now,deadline){
+  const until=sessions.findLastIndex(x=>x[2]<=now),through=dates[until];
+  const reviewed=new Set(),eligible=[],excluded=[];
+  let cursor="";
+  for(;;){
+    if(Date.now()>=deadline)return null;
+    const rows=(await db.prepare(`SELECT e.*,c.checked_at AS checked FROM hq_ew e
+      LEFT JOIN hq_ew_check c ON c.day=e.as_of_close_date AND c.model_id=e.model_id
+      AND c.version=e.schema_version AND c.status='VERIFIED' AND c.digest=e.digest
+      AND NOT EXISTS (SELECT 1 FROM hq_ew_check f WHERE f.model_id=e.model_id
+         AND f.version=e.schema_version AND f.day=e.as_of_close_date AND f.status!='VERIFIED')
+      WHERE e.model_id=? AND e.schema_version=? AND e.as_of_close_date>?
+      AND e.as_of_close_date BETWEEN ? AND ?
+      AND json_extract(e.body,'$.context_state.first_crossing')=1
+      ORDER BY e.as_of_close_date LIMIT 24`).bind(benchmark,schema,cursor,first,through).all()).results;
+    for(const row of rows){
+      const day=row.as_of_close_date;
+      if(reviewed.has(day))continue;
+      reviewed.add(day);
+      let result=null;
+      if(row.checked&&instant(row.checked)>=instant(row.persisted_at)&&
+        instant(row.checked)<instant(row.next_session_open_utc)&&instant(row.checked)<=now){
+        try{
+          const {data,input}=await decode(row);
+          result=ewMacroCase(input,data.record_meta);
+        }catch{/* Untrusted records supply no evidence. */}
+      }
+      if(result)eligible.push(result);
+      else excluded.push(day);
+    }
+    if(rows.length<24)break;
+    cursor=rows.at(-1).as_of_close_date;
+  }
+  return {...veto,study:benchmark,target:targetEW(horizonsEW[0]),from:first,through,
+    first_crossings:reviewed.size,denominator:eligible.length,
+    blocked:eligible.filter(x=>x.reason==="MACRO_ONLY").length,eligible,excluded};
+}
+async function ewMacroCoverage(db,now){
+  let timer;
+  try{
+    return await Promise.race([ewMacroHistory(db,now,Date.now()+1400),new Promise(resolve=>{
+      timer=setTimeout(()=>resolve(null),1400);
+    })]);
+  }finally{clearTimeout(timer);}
+}
