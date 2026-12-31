@@ -439,7 +439,14 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(await page.locator(".ov-domain").count(),7);
           assert.equal(await page.locator("#positionRecord[open]").count(),0);
           assert.match(await page.locator("#overviewAlert").innerText(),/Provisional/);
-          await page.locator("#brief-position").click();await page.locator("#hero").focus();
+          await page.locator("#brief-position").click();
+          // The position view mounts after the hash-change frame. Only
+          // focus its control once that route is actually visible.
+          await page.locator("#hero").waitFor({state:"visible"});
+          await page.waitForFunction(()=>location.hash==="#today/position");
+          await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+          await page.locator("#hero").focus();
+          assert.equal(await page.evaluate(()=>document.activeElement.id),"hero");
           await page.keyboard.press("Enter");
           await page.locator("#sheet[open]").waitFor();
           await page.keyboard.press("Escape");

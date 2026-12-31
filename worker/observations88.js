@@ -25,7 +25,7 @@ const advisory88=(()=>{
     SPY:['USD','unadjusted_close'],VIX:['index','level'],VIX3M:['index','level'],MOVE:['index','level'],
     TNX:['percent','level'],T10Y3M:['percent','level'],DFII10:['percent','level'],THREEFYTP10:['percent','level'],
     'BTC-USD':['USD','utc_close'],TOTCI:['USD billions','level'],DRTSCILM:['percent','level'],
-    ...Object.fromEntries(['HYG','LQD','IWM','IWM_TIINGO','SPY_ADJ','GLD','DBC','IEF'].map(k=>[k,['USD','adjusted_close']]))
+    ...Object.fromEntries(['HYG','LQD','IWM','IWM_TIINGO','IWM_PRIMARY','SPY_ADJ','GLD','DBC','IEF'].map(k=>[k,['USD','adjusted_close']]))
   };
   function validate(x,day,cutoff){
     if(!x||!time(cutoff)||!date(day)||!date(x.period)||x.period>day||!x.source||!x.unit||!x.adjustment||!x.revision||!x.release||
@@ -104,7 +104,7 @@ const advisory88=(()=>{
           (!credit||end?.start_adj>0&&end.end_adj===value&&indexByDay.get(day)>=63&&
             Math.abs((value/end.start_adj-1)*100-p[k+'_tr63'])<1e-8);
       source[series]={series,period,unit:series==='TNX'||data?'percent':['VIX','VIX3M','MOVE'].includes(series)?'index':'USD',
-        source:data?'FRED':'Yahoo Finance',adjustment:credit?'adjusted_close':series==='SPY'?'unadjusted_close':'level',
+        source:data?'FRED':series==='VIX3M'?(observed[2]?.sources?.vix3m_close??'Yahoo Finance'):'Yahoo Finance',adjustment:credit?'adjusted_close':series==='SPY'?'unadjusted_close':'level',
         value,revision,quote_time:timeSeen??null,release:period,available:received,received,validated:at,quality:evidence?'verified':'rejected',anchor:credit?dates[indexByDay.get(day)-63]:null,
         anchor_value:end?.start_adj??null,calendar:data?'Treasury':'NYSE',timezone:zone};
     }
@@ -135,7 +135,7 @@ const advisory88=(()=>{
         received:at,available:at,validated:at,unit:'count',value:i.c06_cnt,adjustment:'adjusted_close',
         quality:sealed&&Number.isInteger(i.c06_cnt)&&!sectorCheck?.quarantine?'verified':'rejected'};
     const coin=record.context67?.coin;
-    if(coin)source['BTC-USD']={series:'BTC-USD',unit:'USD',value:coin.metrics?.btc_close,source:'Yahoo Finance',adjustment:'utc_close',
+    if(coin)source['BTC-USD']={series:'BTC-USD',unit:'USD',value:coin.metrics?.btc_close,source:coin.source??'Yahoo Finance',adjustment:'utc_close',
       period:coin.bar_date_utc,release:coin.available_at_utc,revision,available:coin.available_at_utc?.replace(/(\d\d)Z$/,'$1.000Z'),received:at,validated:at,timezone:'UTC',
       quality:coin.as_of_live<=day&&coin.bar_date_utc===dateShift67(coin.as_of_live,1)&&coin.bar_date_utc<day&&!coin.halted&&coin.metrics?.btc_ma200>0?'verified':'rejected'};
     // Preserve native calculations, dates and source requirements. Each route uses the same close envelope.
@@ -149,7 +149,7 @@ const advisory88=(()=>{
     for(const r of advisoryRoutes88){
       if(contextKeys.has(r.key))continue;
       const k=r.key,failed=[],bad=[],v=values[k]??null;
-      const legs=({small:['SPY_ADJ','IWM','IWM_TIINGO'],gold:['GLD_MA'],cyclicals:['XLI_XLU'],sectors:['SPDR'],weak:['pair_ief_worst'],
+      const legs=({small:['SPY_ADJ','IWM','IWM_TIINGO',...(source.IWM_PRIMARY?['IWM_PRIMARY']:[])],gold:['GLD_MA'],cyclicals:['XLI_XLU'],sectors:['SPDR'],weak:['pair_ief_worst'],
         spy_ief:['pair_spy_ief'],spy_gld:['pair_spy_gld'],ief_gld:['pair_ief_gld']})[k]??r.inputs.filter(t=>t!=='Calendar');
       if(k==='cycle')continue;
       if(r.clock==='BLOCKED')failed.push('Private credit source unavailable');

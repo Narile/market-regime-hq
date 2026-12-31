@@ -239,7 +239,7 @@ function curveInspection() {
     "Tracks 30-day implied volatility (^VIX) relative to 90-day implied volatility (^VIX3M). At 1.00 or higher, options markets are pricing short-term stress at least as high as longer-term stress. This radar has 0% weight. Engine v4.6.5 remains frozen.",
   );
   const input = curvePayload.sources;
-  const source = (k) => (input?.[k] === "Cboe" ? "Cboe" : "Yahoo Finance");
+  const source = (k) => (input?.[k] === "FRED VIXCLS" ? "FRED VIXCLS" : input?.[k] === "Cboe" ? "Cboe" : "Yahoo Finance");
   const delta = m.delta_5d;
   const metrics =
     row("VIX / VIX3M", fmt(m.vix_ratio, 4)) +

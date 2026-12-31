@@ -27,8 +27,8 @@ async function intelligenceYahoo(symbol, day) {
   ensure(["IWM","SPY","IEF"].includes(symbol));
   return observationYahoo(symbol, day);
 }
-async function intelligenceReal(day,db) {
-  return publications701.load("DFII10",db,{accept:text=>macroFred(text,"DFII10").size>=127});
+async function intelligenceReal(day,db,apiKey) {
+  return publications701.load("DFII10",db,{apiKey,accept:text=>macroFred(text,"DFII10").size>=127});
 }
 function realYieldObservation(csv, day) {
   const empty = { real_yield: null, real_date: null, real_lag: null };
@@ -72,28 +72,42 @@ async function intelligenceFeeds(
     ...["IWM","SPY","IEF"].map(k=>optional(()=>source(k==="SPY"?"SPY_ADJ":k,()=>provider.yahoo(k,day)))),
     optional(()=>source("IWM_TIINGO",()=>provider.check(env.TIINGO_API_KEY,day))),
     optional(async()=>{
-      const text=await source("DFII10",()=>provider.real(day,env.DB));
+      const text=await source("DFII10",()=>provider.real(day,env.DB,env.FRED_API_KEY));
       if(text&&!stamps.DFII10?.cached&&typeof context81!=="undefined")context81.remember(env,day,text);
       return text;
     }),
-    optional(()=>source("THREEFYTP10",()=>provider.term(day,env.DB))),
+    optional(()=>source("THREEFYTP10",()=>provider.term(day,env.DB,env.FRED_API_KEY))),
     optional(()=>source("GLD",()=>provider.asset("GLD",day))),
     optional(()=>source("DBC",()=>provider.asset("DBC",day))),
   ]);
   const t = indexByDay.get(day),
     start = dates[t - 63],
     value = iwm?.get(day);
+  // The Yahoo IWM history stays available for independent verification.
+  // A missing Yahoo quote may never verify its own Tiingo replacement.
+  const primary=async(k,fallback)=>{
+    if(!env.DB||!env.TIINGO_API_KEY||typeof dailyFeeds==="undefined")return fallback;
+    const saved=await dailyFeeds.adjusted(env.DB,k,day).catch(()=>null);
+    if(!saved)return fallback;
+    if(positive(fallback?.get(day))&&Math.abs(percentChange(fallback.get(day),saved.get(day)))>.25)return null;
+    return saved;
+  };
+  const [fund,benchmark,bond,gold,commodity]=await Promise.all(
+    [["IWM",iwm],["SPY",spy],["IEF",ief],["GLD",GLD],["DBC",DBC]].map(([k,v])=>primary(k,v)));
+  for(const [k,rows] of [["SPY_ADJ",benchmark],["IEF",bond],["GLD",gold],["DBC",commodity]]){
+    if(rows?.source==="Tiingo EOD")stamps[k]={received:rows.received,cached:true,source:rows.source};
+  }
   let iwm_status = "unavailable",
     iwm_spy = null;
   if (
-    [value, secondary, iwm?.get(start), spy?.get(day), spy?.get(start)].every(
+    [value, secondary, fund?.get(day),fund?.get(start),benchmark?.get(day),benchmark?.get(start)].every(
       positive,
     )
   ) {
-    if (Math.abs(percentChange(value, secondary)) <= 0.25) {
+    if (Math.abs(percentChange(value, secondary)) <= 0.25 && Math.abs(percentChange(fund.get(day),secondary))<=0.25) {
       iwm_status = "verified";
       iwm_spy =
-        100 * (value / iwm.get(start) / (spy.get(day) / spy.get(start)) - 1);
+        100 * (fund.get(day) / fund.get(start) / (benchmark.get(day) / benchmark.get(start)) - 1);
     } else iwm_status = "divergent";
   }
   let worst = Infinity,
@@ -101,20 +115,20 @@ async function intelligenceFeeds(
   for (let i = t - 62; i <= t; i++) {
     const a = dates[i - 1],
       b = dates[i];
-    if (![spy?.get(a), spy?.get(b), ief?.get(a), ief?.get(b)].every(positive)) {
+    if (![benchmark?.get(a), benchmark?.get(b), bond?.get(a), bond?.get(b)].every(positive)) {
       ief_worst_date=ief_worst_day = null;
       break;
     }
-    const drop = spy.get(b) / spy.get(a) - 1;
+    const drop = benchmark.get(b) / benchmark.get(a) - 1;
     if (drop < worst) {
       worst = drop;
       ief_worst_date = b;
-      ief_worst_day = 100 * (ief.get(b) / ief.get(a) - 1);
+      ief_worst_day = 100 * (bond.get(b) / bond.get(a) - 1);
     }
   }
   const termSeries = macroFred(term,"THREEFYTP10");
   const closed=typeof contextRules==="undefined"?undefined:contextRules.treasuryClosed;
-  const macroInput=macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:termSeries,GLD,DBC},{closed});
+  const macroInput=macroSample(dates,t,{DFII10:macroFred(csv,"DFII10"),THREEFYTP10:termSeries,GLD:gold,DBC:commodity},{closed});
   const keys=["DFII10","THREEFYTP10","GLD","DBC"];
   const digest=async (key,raw)=>{
     if(!raw)return null;
@@ -123,14 +137,18 @@ async function intelligenceFeeds(
     const h=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
     return Array.from(h,v=>v.toString(16).padStart(2,"0")).join("");
   };
-  const digests=await Promise.all([csv,term,GLD,DBC].map((x,i)=>digest(keys[i],x)));
-  const providers={IWM:iwm,SPY_ADJ:spy,IEF:ief,IWM_TIINGO:secondary};
+  const digests=await Promise.all([csv,term,gold,commodity].map((x,i)=>digest(keys[i],x)));
+  const providers={IWM:iwm,SPY_ADJ:benchmark,IEF:bond,IWM_TIINGO:secondary};
+  if(fund?.source==="Tiingo EOD"){
+    providers.IWM_PRIMARY=fund;
+    stamps.IWM_PRIMARY={source:fund.source,received:fund.received,cached:true};
+  }
   const reports=await Promise.all(Object.entries(providers).map(async([series,prices])=>{
     const secondary=series==="IWM_TIINGO", paired=series==="IWM"||secondary;
     const {received=null,cached=false}=stamps[series]??{};
     const bars=secondary?[[day,prices??null]]:dates.slice(t-63,t+1).map(d=>[d,prices?.get(d)??null]);
     const level=bars.at(-1)?.[1],history=bars.length===(secondary?1:64)&&bars.every(([,v])=>positive(v));
-    const sourceName=secondary?"Tiingo EOD":"Yahoo Finance";
+    const sourceName=secondary?"Tiingo EOD":(stamps[series]?.source??"Yahoo Finance");
     const sha=received?await digest(series,bars):null;
     const valid=!!sha&&history&&(!paired||iwm_status==="verified");
     return [series,{series,period:positive(level)?day:null,
@@ -145,7 +163,7 @@ async function intelligenceFeeds(
   macroInput.provenance=Object.fromEntries(keys.map((series,i)=>{
     const ep=macroInput.endpoints[i], {received=null,cached=false}=stamps[series]??{};
     return [series,{series,period:ep.as_of,baseline:ep.baseline,baseline_value:ep.baseline_level,
-      value:ep.level,unit:i<2?"percent":"USD",source:i<2?"FRED":"Yahoo Finance",
+      value:ep.level,unit:i<2?"percent":"USD",source:i<2?"FRED":(stamps[series]?.source??"Yahoo Finance"),
       adjustment:i<2?"level":"adjusted_close",zone:"America/New_York",
       // Knowledge is bounded by the matched dated response, never by a
       // scheduled hour. A cache hit cannot invent an earlier receipt.
@@ -159,7 +177,7 @@ async function intelligenceFeeds(
       result:term==null?"No response":termSeries.size?"Received":"No valid observations"},
     iwm_status,iwm_spy,ief_worst_day,ief_worst_date,
     ...realYieldObservation(csv,day),
-    goldDistance:goldAverage67(GLD,day),
+    goldDistance:goldAverage67(gold,day),
     macroInput,
   };
 }

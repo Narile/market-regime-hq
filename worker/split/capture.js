@@ -18,7 +18,7 @@ async function readRates(env,day,clock) {
         if(real?.day!==day||instant(real.at)<sessions[indexByDay.get(day)][2])throw Error('missing_shared_input');
         ({text,at}=real);
       }else{
-        const source=await publications701.load(name,env.DB);
+        const source=await publications701.load(name,env.DB,{apiKey:env.FRED_API_KEY});
         // Archived releases never become a synthetic first observation.
         if(source.cached)throw Error("missing_rate_series");
         text=source.csv;
@@ -278,7 +278,7 @@ function schedule(env,ctx,clock,receipt,publish){
             if(firstCapture && receipt.status==='verified' && receipt.symbols_verified===12 &&
                contextRules.eligibleClock(day,clock(),sessions,receipt.job_name)&&
                allowed('HQ_CAPITAL_DISABLED',env))
-              ctx.waitUntil(capital82.collect(env.DB,day,realClock).catch(()=>report(day,'capital')));
+              ctx.waitUntil(capital82.collect(env.DB,day,realClock,env.FRED_API_KEY).catch(()=>report(day,'capital')));
           } catch { report(day,'capital'); }
         }
       }catch{

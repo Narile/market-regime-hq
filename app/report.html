@@ -110,7 +110,7 @@
         <h2>Backend checks</h2>
         <p><strong>End-of-day ETF check</strong></p>
         <p>
-          The server checks SPY, HYG, LQD and nine sector funds across Yahoo Finance and Tiingo EOD (CRSP adjusted closes). VIX, MOVE and the 10-year yield use Yahoo alone.
+          The server checks SPY, HYG, LQD and nine sector funds across Yahoo Finance and Tiingo EOD (CRSP adjusted closes). The volatility curve uses Cboe first. The decision-day volatility and 10-year yield checks use Yahoo. <a href="/feed-health">Check data feeds</a>.
           The comparisons run after
           5:30 PM ET and again after 8 PM ET. The warning thresholds are above
           10 bps for SPY, HYG and LQD, and above 25 bps for the nine sectors.

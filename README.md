@@ -1,4 +1,11 @@
-# Market Regime HQ · UI v7.0.3
+# Market Regime HQ · UI v7.0.4
+
+## Data feeds · December 30, 2026 · 21:14 ET
+
+Tiingo supplies the 18-fund end-of-day cache and completed Bitcoin bars. FRED supplies dated observations with a validated cache. Cboe leads the volatility curve, and MOVE retries up to three times. The public status page shows coverage dates and sources. Engine v4.6.5, decision evidence, allocation weights, existing job times and ledger rules stay unchanged. No credentials or personal data appear in the new responses.
+
+The new read-only page is [Data feeds](https://market-regime-hq-beta.fearlessverbena256.chatgpt.site/feed-health). Its JSON endpoint `GET /api/provider-health` reports day, checked, etfs, btc, indices, economy and allocation_authority_pct. Entries give symbols, source and through dates, plus an exact-day indicator for daily prices or receipt and check information for economic data. An expiring authenticated installation check on POST also returns ran. BTC adds source, curve history recognizes FRED VIXCLS, and IWM_PRIMARY preserves separate adjusted price evidence when present. No settlement fields were removed. See [operation and recovery](docs/DATA-FEEDS.md).
+
 
 [Dated readings and release history](docs/R86-followup.md)
 

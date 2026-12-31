@@ -131,6 +131,7 @@ async function curveGet(symbol, day, cboe) {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      redirect: "error",
       headers: { "User-Agent": "Market-Regime-HQ/6.3.3" },
     });
     ensure(response.ok);
@@ -141,21 +142,28 @@ async function curveGet(symbol, day, cboe) {
     clearTimeout(timer);
   }
 }
-async function curveSeries(symbol, day, get) {
-  const primary = await get(symbol, day, false).catch(() => null);
-  const rows = new Map(primary);
+async function curveSeries(symbol, day, get, env) {
+  const rows = new Map(await get(symbol, day, true).catch(() => null));
   const i = indexByDay.get(day);
   const window = dates.slice(i - 29, i + 1);
-  let source = "Yahoo Finance";
-  if (window.some((d) => !rows.has(d))) {
-    const fallback = await get(symbol, day, true).catch(() => null);
-    if (fallback)
-      for (const d of window) {
-        if (rows.has(d) || !fallback.has(d)) continue;
-        rows.set(d, fallback.get(d));
-        if (d === day) source = "Cboe";
-      }
+  let source = "Cboe";
+  const missing = () => window.some(d => !rows.has(d));
+  const fill = (series, provider) => {
+    for (const d of window) {
+      if (rows.has(d) || !positive(series?.get(d))) continue;
+      rows.set(d, series.get(d));
+      if (d === day) source = provider;
+    }
+  };
+  // Never substitute yesterday's VIX for a missing close. An explicitly
+  // invalid Cboe close still freezes the curve under the original rule.
+  if (missing() && symbol === "^VIX" && env.FRED_API_KEY?.trim()) {
+    try {
+      const back = await publications701.load("VIXCLS",env.DB,{apiKey:env.FRED_API_KEY});
+      fill(macroFred(back.csv, "VIXCLS"), "FRED VIXCLS");
+    } catch { /* one independent backup remains */ }
   }
+  if (missing()) fill(await get(symbol, day, false).catch(() => null), "Yahoo Finance");
   return { rows, source };
 }
 // Refresh on the normal close jobs or on demand. One lease per market date.
@@ -198,7 +206,7 @@ async function curveReading(env, now, get = curveGet) {
         .run();
       if (!lease.meta.changes) return hold;
       const [front, term] = await Promise.all(
-        ["^VIX", "^VIX3M"].map((k) => curveSeries(k, day, get)),
+        ["^VIX", "^VIX3M"].map((k) => curveSeries(k, day, get, env)),
       );
       const value = curveResult(front.rows, term.rows, day, old);
       const result = {

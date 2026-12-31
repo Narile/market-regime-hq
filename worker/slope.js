@@ -24,9 +24,9 @@ function slopeFredRows(csv, key, day) {
   ensure(rows.size > 0);
   return rows;
 }
-async function slopeFred(key, day, db) {
+async function slopeFred(key, day, db, apiKey) {
   ensure(slopeKeys.includes(key));
-  const source=await publications701.load(key,db,{accept:csv=>slopeFredRows(csv,key,day).size>0});
+  const source=await publications701.load(key,db,{apiKey,accept:csv=>slopeFredRows(csv,key,day).size>0});
   return slopeFredRows(source.csv, key, day);
 }
 async function slopeRates(db, day) {
@@ -182,7 +182,7 @@ async function slopeReading(env, now, get = slopeFred, readRates = slopeRates) {
           (cache[k] || []).filter(([d]) => d >= first && d <= day),
         );
         if (!rows.has(day)) {
-          const fresh = await get(k, day, db).catch(() => null);
+          const fresh = await get(k, day, db, env.FRED_API_KEY).catch(() => null);
           if (fresh)
             for (const [d, n] of fresh)
               if (d <= day && d >= first) rows.set(d, n);

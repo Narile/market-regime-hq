@@ -18,13 +18,13 @@ async function macroYahoo(symbol, day) {
     ),
   );
 }
-async function macroTerm(day,db) {
+async function macroTerm(day,db,apiKey) {
   const seed=typeof repairSeed701==="undefined"?null:repairSeed701;
   const prior=seed&&day>=seed.day&&Date.parse(seed.received)<=Date.now()?{
     csv:"observation_date,THREEFYTP10\n"+seed.term.map(x=>x.join(",")).join("\n"),
     received:seed.received,count:seed.term.length,last:seed.term.at(-1)[0]
   }:null;
-  return publications701.load("THREEFYTP10",db,{prior,accept:csv=>{
+  return publications701.load("THREEFYTP10",db,{apiKey,prior,accept:csv=>{
     const s=macroFred(csv,"THREEFYTP10");
     return s.size>=127&&Number.isFinite(macroSample(dates,indexByDay.get(day),{THREEFYTP10:s}).values[1]);
   }});

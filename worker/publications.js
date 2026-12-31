@@ -1,7 +1,7 @@
 // Research adapter. Cache source vintages, never extend their market date on retry.
 const publications701 = (() => {
   const supported = new Set(["THREEFYTP10","DFII10","DGS10","DFF","T10YIE","T10Y2Y","T10Y3M",
-    "NCBEILQ027S","TOTCI","DRTSCILM"]);
+    "NCBEILQ027S","TOTCI","DRTSCILM","VIXCLS"]);
   function validate(series,text) {
     if (!supported.has(series) || typeof text!=="string") return null;
     const [header,...rows]=text.trim().split(/\r?\n/);
@@ -27,18 +27,38 @@ const publications701 = (() => {
     } catch { /* cache unavailable */ }
     return null;
   }
-  async function load(series,db,{get=fetch,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),prior,
+  // Keep the same canonical representation for existing release checks,
+  // data vintages and the last-known-good cache. No token reaches storage.
+  function fromJSON(series,payload) {
+    const rows=payload?.observations;
+    if(!supported.has(series)||!Array.isArray(rows)||!rows.length||
+       rows.length!==payload.count||payload.offset!==0)throw Error("Incomplete observations");
+    const values=rows.map(({date,value})=>{
+      if(typeof date!=="string"||!/^\d{4}-\d\d-\d\d$/.test(date)||
+         typeof value!=="string"||!/^(\.|[-+]?\d+(\.\d+)?)$/.test(value))
+        throw Error("Invalid observation");
+      return date+","+(value==="."?"":value);
+    });
+    return ["observation_date,"+series,...values].join("\n")+"\n";
+  }
+  async function load(series,db,{apiKey,get=fetch,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),prior,
     accept=()=>true}={}) {
     if(!supported.has(series))throw Error("Unknown FRED series");
     const cached=await stored(db,series)??prior;
+    const key=apiKey?.trim();
+    const url=key ? "https://api.stlouisfed.org/fred/series/observations?"+new URLSearchParams({
+      series_id:series,file_type:"json",api_key:key,sort_order:"asc",limit:"100000"
+    }) : "https://fred.stlouisfed.org/graph/fredgraph.csv?id="+series;
+    // With a configured key, an API failure can use only a validated cache.
+    // Older installations without credentials retain the previous CSV adapter.
     for(let attempt=0;attempt<3;attempt++){
       if(attempt)await delay(250*2**(attempt-1));
       try{
-        const r=await get("https://fred.stlouisfed.org/graph/fredgraph.csv?id="+series,{
-          headers:{"User-Agent":"Market-Regime-HQ/7.0.4 (economic observations)",Accept:"text/csv"},
-          redirect:"error",signal:AbortSignal.timeout(15000)});
-        if(!r.ok)continue;
-        const csv=await r.text(),info=validate(series,csv);
+        const r=await get(url,{
+          headers:{"User-Agent":"Market-Regime-HQ/7.0.4 (economic observations)",Accept:key?"application/json":"text/csv"},
+          redirect:"error",signal:AbortSignal.timeout(key?4500:15000)});
+        if(!r.ok){if([400,401,403,429].includes(r.status))break;continue;}
+        const csv=key?fromJSON(series,await r.json()):await r.text(),info=validate(series,csv);
         if(!info||!accept(csv)||cached&&(info.last<cached.last||info.count<cached.count))continue;
         const received=new Date().toISOString();
         if(db)try{
@@ -51,5 +71,5 @@ const publications701 = (() => {
     if(cached&&accept(cached.csv))return {...cached,cached:true};
     throw Error("No usable FRED vintage for "+series);
   }
-  return {load,stored,validate};
+  return {load,stored,validate,fromJSON};
 })();

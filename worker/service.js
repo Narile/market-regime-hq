@@ -151,6 +151,23 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p==="/api/provider-health"||p==="/feed-health"){
+    if(get){
+      const report=await dailyFeeds.health(db,now);
+      return p==="/feed-health"?htmlPage(providerReport(report)):send(report);
+    }
+    if(p!=="/api/provider-health"||request.method!=="POST")return send({error:"Read only."},405);
+    // A single-purpose check can fill the fixed feed cache only. It cannot
+    // call any scheduler, edit a decision or choose arbitrary instruments.
+    const [expiry,digest]=(env.HQ_FEED_PROBE??"").split(".");
+    const token=request.headers.get("Authorization")?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+    if(url.search||!token||!(Number(expiry)>now&&Number(expiry)<=now+3600)||
+       Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token))),
+         b=>b.toString(16).padStart(2,"0")).join("")!==digest)
+      return send({error:"Feed check authorization required."},403);
+    const ran=await dailyFeeds.capture(env,now,{probe:true});
+    return send({ran,...await dailyFeeds.health(db,now)});
+  }
   if (p === "/api/research/k3") return k3.handle(request,env,clock);
   if (p === "/api/research/sd2") return sd2Study.handle(request,env,clock);
   if (p === "/api/research/severe") return severeStudy.handle(request,env,clock);
@@ -261,6 +278,12 @@ async function route(request, env, ctx, now, clock = () => now) {
     await enforceClosingEvidence(db, now);
     const result=await runScheduled(env, now, ctx, clock, name);
     if(result.duplicate)return send(result);
+    // Keep the market-data cache detached from settlement and its evidence.
+    if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)){
+      if(name.endsWith("_verification"))
+        ctx.waitUntil(dailyFeeds.capture(env,now).catch(()=>console.warn("Daily feed cache unavailable")));
+      else ctx.waitUntil(liquidityReading(db,now,coinLoader(env,now)).catch(()=>null));
+    }
     // Isolated side cache. No additional jobs, receipt changes or core writes.
     // Verified EOD replay publishes these same four readings once.
     const replaying=name.endsWith("_verification") && result.receipt.status==="verified" &&

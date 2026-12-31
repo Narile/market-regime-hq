@@ -125,7 +125,7 @@ function createObservationalArchive(seed, captured, replay) {
       cross_read_key: curveCross(r, lights),
       trailing_30d,
       sources: {
-        vix_close: s1 ? "Cboe" : "Yahoo Finance",
+        vix_close: s1 === 2 ? "FRED VIXCLS" : s1 ? "Cboe" : "Yahoo Finance",
         vix3m_close: s2 ? "Cboe" : "Yahoo Finance",
       },
       metrics: {

@@ -61,7 +61,7 @@ async function cachedBars67(db, now, load) {
     if (
       !load ||
       !last ||
-      last >= dateShift67(utc, -1) ||
+      (last >= dateShift67(utc, -1) && !(load.preferTiingo && bars.at(-1)[2]!=="Tiingo Crypto")) ||
       (row && now - row.checked < 1800)
     )
       return bars;
@@ -73,12 +73,16 @@ async function cachedBars67(db, now, load) {
       .bind(now, last, JSON.stringify(bars), row?.checked ?? -1, now - 1800)
       .run();
     if (!lease.meta.changes) return bars;
-    const next = completeCoinBars(await load(), utc);
-    if (!next.length || next.at(-1)[0] <= last) return bars;
-    const combined = new Map([...bars, ...next]);
-    const merged = [...combined]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-410);
+    const value=await load();
+    const native=value?.complete;
+    const next=native??completeCoinBars(value,utc);
+    if(!next.length||next.at(-1)[0]<last||(!native&&next.at(-1)[0]===last))return bars;
+    // Switch providers as one whole window. A partial Yahoo response must
+    // never be appended to a Tiingo moving average.
+    const changing=bars.at(-1)[2]==="Tiingo Crypto"&&!native;
+    if(changing && (next.length<410||next.slice(-410).some(([d],i)=>d!==dateShift67(utc,i-410))))return bars;
+    const merged=native??[...new Map([...(changing?[]:bars), ...next])]
+      .sort(([a],[b])=>a.localeCompare(b)).slice(-410);
     // A truncated response must not erase the previous computable reading.
     const day = sectorDay(now);
     const series = coinSeries(
@@ -88,7 +92,7 @@ async function cachedBars67(db, now, load) {
     if (!series.length) return bars;
     await db
       .prepare(
-        "UPDATE liquidity670 SET latest=?,bars=? WHERE id=1 AND checked=? AND latest<?",
+        "UPDATE liquidity670 SET latest=?,bars=? WHERE id=1 AND checked=? AND latest<=?",
       )
       .bind(merged.at(-1)[0], JSON.stringify(merged), now, merged.at(-1)[0])
       .run();
@@ -97,18 +101,20 @@ async function cachedBars67(db, now, load) {
     return bars;
   }
 }
-async function liquidityReading(db, now, load = cryptoYahoo67, officialDay=null) {
+async function liquidityReading(db, now, load = null, officialDay=null) {
   const through = officialDay??sectorDay(now),
     utc = stamp(now).slice(0, 10);
   const bars = await cachedBars67(db, now, load);
   if (!through || !bars.length) return null;
   const calendar = dates.filter((d) => d <= through && d >= bars[0][0]);
-  return visibleLiquidity(
+  const reading = visibleLiquidity(
     coinSeries(calendar, bars),
     bars.at(-1)[0],
     utc,
     through,
   );
+  if(reading)reading.source=bars.find(b=>b[0]===reading.bar_date_utc)?.[2]??"Yahoo Finance";
+  return reading;
 }
 // These inputs are captured by the existing verified-close work. There are no
 // separate price requests or cross-checks from either ETF endpoint.
@@ -188,7 +194,7 @@ async function researchResponse67(env, now, key,edition=null) {
   try {
     result =
       key === "coin"
-        ? await liquidityReading(env.DB, now, cryptoYahoo67,edition?.day)
+        ? await liquidityReading(env.DB, now, coinLoader(env,now),edition?.day)
         : await etfPanel67(env, now, key,edition);
   } catch {
     result = null;

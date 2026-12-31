@@ -46,7 +46,7 @@ function packedCurve(spot, term, sources) {
     y = scaledClose(term, 100);
   if (!(x > 0 && y > 0)) return null;
   return sources
-    ? [x, y, +(sources.vix_close === "Cboe"), +(sources.vix3m_close === "Cboe")]
+    ? [x, y, sources.vix_close === "FRED VIXCLS" ? 2 : +(sources.vix_close === "Cboe"), +(sources.vix3m_close === "Cboe")]
     : [x, y];
 }
 function packedSlope(s) {

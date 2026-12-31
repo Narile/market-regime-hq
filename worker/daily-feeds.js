@@ -1,0 +1,163 @@
+// The as-received daily tape is independent of the early Yahoo lock and
+// the mandatory two-vendor check. No values or provider errors go to visitors.
+const dailyFeeds = (() => {
+  const tickers=[...twelve,"IWM","GLD","IEF","UUP","DBC","RSP"];
+  const macro=["DFII10","T10YIE","T10Y2Y","T10Y3M","THREEFYTP10","TOTCI","DRTSCILM","NCBEILQ027S","DGS10","VIXCLS","DFF"];
+  const width=k=>k==="SPY"?325:["GLD","IEF","UUP","DBC","XLI","XLU"].includes(k)?127:
+    sectorSymbols.includes(k)?50:64;
+  function calendar(symbol,day) {
+    ensure(tickers.includes(symbol)&&indexByDay.has(day));
+    const end=indexByDay.get(day)+1;
+    ensure(end>=width(symbol));
+    return dates.slice(end-width(symbol),end);
+  }
+  function windowRows(symbol,day,raw,tiingo) {
+    const period=calendar(symbol,day), bars=new Map();
+    if(tiingo){
+      ensure(Array.isArray(raw));
+      for(const q of raw){
+        ensure(typeof q.date==="string" && Number.isFinite(instant(q.date)));
+        const d=q.date.slice(0,10);
+        ensure(!bars.has(d)&&indexByDay.has(d)&&d>=period[0]&&d<=day&&
+          (!q.ticker||q.ticker.toUpperCase()===symbol)&&positive(q.close)&&positive(q.adjClose)&&
+          Number.isFinite(q.divCash)&&q.divCash>=0&&positive(q.splitFactor));
+        bars.set(d,[q.close,q.adjClose,q.divCash,q.splitFactor]);
+      }
+    }else{
+      ensure(raw?.chart?.result?.[0]?.meta?.currency==="USD");
+      for(const [d,q] of decodePrices(raw,symbol))
+        if(d>=period[0]&&d<=day)bars.set(d,[q.close,q.adj,null,null]);
+    }
+    // Neither a raw close nor a value from another provider can fill an
+    // adjusted-price gap. Audit SPY and credit on their original bases.
+    return period.map(d=>{
+      const bar=bars.get(d);
+      ensure(positive(bar?.[0])&&positive(bar?.[1]));
+      return [d,...bar];
+    });
+  }
+  async function equities(env,symbol,day,get=fetch) {
+    const start=calendar(symbol,day)[0],key=env.TIINGO_API_KEY?.trim();
+    if(key)try{
+      const r=await get("https://api.tiingo.com/tiingo/daily/"+symbol+"/prices?startDate="+start+"&endDate="+day,
+        {headers:{Authorization:"Token "+key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(4800)});
+      if(r.ok)return {source:"Tiingo EOD",bars:windowRows(symbol,day,await r.json(),true)};
+    }catch{ /* Yahoo must deliver the entire requested window independently. */ }
+    const r=await get("https://query1.finance.yahoo.com/v8/finance/chart/"+symbol+
+      "?range=2y&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
+      {headers:{"User-Agent":"Market-Regime-HQ/7.0.4"},redirect:"error",signal:AbortSignal.timeout(4500)});
+    ensure(r.ok);
+    return {source:"Yahoo Finance",bars:windowRows(symbol,day,await r.json(),false)};
+  }
+  async function storeWindow(db,symbol,day,{source,bars}){
+    const received=new Date().toISOString();
+    await db.prepare("INSERT INTO hq_feed_windows(symbol,through_day,received,source,bars) VALUES(?,?,?,?,?) "+
+      "ON CONFLICT(symbol) DO UPDATE SET through_day=excluded.through_day,received=excluded.received,source=excluded.source,bars=excluded.bars "+
+      "WHERE excluded.through_day>through_day OR (excluded.through_day=through_day AND excluded.received>received AND (source='Yahoo Finance' OR excluded.source!='Yahoo Finance'))")
+      .bind(symbol,day,received,source,JSON.stringify(bars)).run();
+    return {source,through:day,received};
+  }
+  // The signed settlement and the research reader may overlap. Share the
+  // active request for an instrument, with no cross-session reuse.
+  const pending=new WeakMap();
+  async function adjusted(db,symbol,day){
+    const inProgress=pending.get(db)?.get(symbol);
+    if(inProgress?.day===day)await inProgress.promise.catch(()=>null);
+    const row=await db.prepare("SELECT source,bars,received FROM hq_feed_windows WHERE symbol=? AND through_day=?")
+      .bind(symbol,day).first();
+    if(row?.source!=="Tiingo EOD")return null;
+    const bars=JSON.parse(row.bars),period=calendar(symbol,day);
+    ensure(bars.length===period.length && bars.every(([d,close,adj],i)=>d===period[i]&&positive(close)&&positive(adj)));
+    return Object.assign(new Map(bars.map(([d,,adj])=>[d,adj])),{source:row.source,received:row.received});
+  }
+  async function capture(env,now,{probe=false}={}){
+    const db=env.DB,day=sectorDay(now),slot=checkSlot(day,now);
+    if(!slot||!env.TIINGO_API_KEY?.trim())return false;
+    const claim=await db.prepare("INSERT OR IGNORE INTO hq_feed_checks(day,slot,started) VALUES(?,?,?)")
+      .bind(day,slot,now).run();
+    if(!claim.meta.changes)return false;
+    const existing=(await db.prepare("SELECT symbol,source,through_day FROM hq_feed_windows WHERE through_day=?").bind(day).all()).results;
+    const done=new Set(existing.filter(q=>q.source==="Tiingo EOD").map(q=>q.symbol));
+    const summary={};
+    const preferred=["IWM","SPY","IEF","GLD","DBC"];
+    const queue=[...new Set([...preferred,...tickers])].filter(s=>!done.has(s));
+    const tasks=new Map();
+    pending.set(db,tasks);
+    const work=async()=>{
+      while(queue.length){
+        const k=queue.shift();
+        const promise=equities(env,k,day).then(data=>storeWindow(db,k,day,data));
+        tasks.set(k,{day,promise});
+        try{await promise;}catch{summary[k]="unavailable";}
+        finally{tasks.delete(k);}
+      }
+    };
+    await Promise.all(Array.from({length:5},work));
+    if(pending.get(db)===tasks)pending.delete(db);
+    // A manual installation check is independent of scheduled research.
+    // Do not mint dated releases, settlement evidence or ledger entries.
+    if(probe){
+      const names=[...macro];
+      const run=async()=>{
+        while(names.length){
+          const series=names.shift();
+          try{
+            ensure(env.FRED_API_KEY?.trim());
+            const e=await publications701.load(series,db,{apiKey:env.FRED_API_KEY});
+            summary[series]=e.cached?"cache":"FRED API";
+          }catch{summary[series]="unavailable";}
+        }
+      };
+      await Promise.all([run(),run(),run()]);
+    }
+    const watch=async(k,load)=>{
+      try{summary[k]=await load();}catch{summary[k]={source:"Unavailable",through:null};}
+    };
+    await Promise.all([
+      ...["^VIX","^VIX3M"].map(k=>watch(k,async()=>{
+        const v=await curveSeries(k,day,curveGet,env);
+        ensure(positive(v.rows.get(day)));
+        return {source:v.source,through:day};
+      })),
+      watch("^MOVE",async()=>{
+        const v=await moveHistory(day);
+        ensure(positive(v.get(day)?.close)&&radarHistory(v,day).observations===756);
+        return {source:"Yahoo Finance",through:day};
+      }),
+      watch("BTC-USD",async()=>{
+        const v=await liquidityReading(db,now,coinLoader(env,now));
+        ensure(v?.as_of_btc_utc);
+        return {source:v.source,through:v.as_of_btc_utc};
+      })
+    ]);
+    await db.prepare("UPDATE hq_feed_checks SET summary=? WHERE day=? AND slot=? AND started=?")
+      .bind(JSON.stringify(summary),day,slot,now).run();
+    return true;
+  }
+  async function health(db,now){
+    const day=sectorDay(now);
+    const [windows,economic,last,coin]=await Promise.all([
+      db.prepare("SELECT symbol,source,through_day FROM hq_feed_windows").all(),
+      db.prepare("SELECT series,through_day,received FROM hq_observation_cache").all(),
+      db.prepare("SELECT day,started,summary FROM hq_feed_checks WHERE summary IS NOT NULL ORDER BY day DESC,slot DESC LIMIT 1").first(),
+      db.prepare("SELECT latest,json_extract(bars,'$[#-1][2]') source FROM liquidity670 WHERE id=1").first()
+    ]);
+    const report=JSON.parse(last?.summary??"{}");
+    const etfs=tickers.map(symbol=>{
+      const r=windows.results.find(q=>q.symbol===symbol);
+      return {symbol,source:r?.source??"Unavailable",through:r?.through_day??null,current:r?.through_day===day};
+    });
+    const economy=macro.map(symbol=>{
+      const r=economic.results.find(q=>q.series===symbol);
+      return {symbol,source:"FRED",through:r?.through_day??null,received:r?.received??null,check:report[symbol]??null};
+    });
+    const indices=["^VIX","^VIX3M","^MOVE"].map(symbol=>{
+      const v=report[symbol];
+      return {symbol,source:v?.source??"Unavailable",through:v?.through??null,current:v?.through===day};
+    });
+    const btc={symbol:"BTC-USD",source:coin?(coin.source??"Yahoo Finance"):"Unavailable",through:coin?.latest??null,
+       current:coin?.latest===dateShift67(stamp(now).slice(0,10),-1)};
+    return {day,checked:last?stamp(last.started):null,etfs,btc,indices,economy,allocation_authority_pct:0};
+  }
+  return {capture,health,adjusted,windowRows,equities,storeWindow,tickers,calendar};
+})();

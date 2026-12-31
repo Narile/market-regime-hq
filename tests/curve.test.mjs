@@ -127,7 +127,7 @@ test("Yahoo quote closes only, exact symbol, no holiday or future reading, Cboe 
     "DATE,OPEN,HIGH,LOW,CLOSE\r\n12/24/2026,0,0,0,18.710000\r\n12/25/2026,0,0,0,20\r\n12/28/2026,0,0,0,21\r\n12/29/2026,0,0,0,33";
   assert.deepEqual([...api.curveCboeRows(csv, day)], expected);
 });
-test("wait for 16:15 ET, use Cboe only for missing prints and cache the matched close", async () => {
+test("wait for 16:15 ET, use Cboe first and Yahoo only for missing prints and cache the matched close", async () => {
   const { env } = setup(),
     [v, t] = prices(),
     calls = [];
@@ -137,7 +137,7 @@ test("wait for 16:15 ET, use Cboe only for missing prints and cache the matched 
     calls.push([symbol, cboe]);
     return symbol === "^VIX"
       ? v
-      : cboe
+      : !cboe
         ? new Map([
             [day, 15],
             [dates[i - 5], 88],
@@ -152,13 +152,13 @@ test("wait for 16:15 ET, use Cboe only for missing prints and cache the matched 
   const live = await api.curveReading(env, close, get);
   assert.equal(live.vix_curve_radar.live_state, "PANIC_BACKWARDATION");
   assert.equal(live.vix_curve_radar.metrics.delta_5d, 18 / 15 - 18 / 20);
-  assert.equal(live.sources.vix3m_close, "Cboe");
-  assert.equal(live.sources.vix_close, "Yahoo Finance");
+  assert.equal(live.sources.vix3m_close, "Yahoo Finance");
+  assert.equal(live.sources.vix_close, "Cboe");
   assert.deepEqual(await api.curveReading(env, close + 1800, get), live);
   assert.deepEqual(calls, [
-    ["^VIX", false],
-    ["^VIX3M", false],
+    ["^VIX", true],
     ["^VIX3M", true],
+    ["^VIX3M", false],
   ]);
   const unpaired = (await api.curveEnvelope(env, close + 1)).vix_curve_radar;
   assert.equal(unpaired.cross_read_key, null);

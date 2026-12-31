@@ -41,8 +41,8 @@ const capital82=(()=>{
       credit_eligible:false,measure:"corporate_equity_liabilities",allocation_authority_pct:0};
     return result;
   }
-  async function collect(db,day,clock){
-    const collectEquity=publications701.load("NCBEILQ027S",db,{accept:csv=>
+  async function collect(db,day,clock,apiKey){
+    const collectEquity=publications701.load("NCBEILQ027S",db,{apiKey,accept:csv=>
       !!equityGrowth701(macroFred(csv,"NCBEILQ027S"),day,clock()*1000).period
     }).catch(()=>console.warn("Quarterly equity data unavailable",day));
     const get=async path=>{
@@ -54,7 +54,7 @@ const capital82=(()=>{
       try{
         const saved=await best(db,name,day,clock()*1000);
         const meta=await get('series/'+name);
-        const vintage=await publications701.load(name,db,{accept:text=>!!parseFed82(name,text,meta,clock()*1000)});
+        const vintage=await publications701.load(name,db,{apiKey,accept:text=>!!parseFed82(name,text,meta,clock()*1000)});
         if(vintage.cached)return;
         const csv=vintage.csv;
         const received=clock()*1000;

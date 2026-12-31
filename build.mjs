@@ -199,7 +199,7 @@ const worker = [
   "decision-reference",
   "intelligence",
   "observational-rules","context67","context610","context610-feed",
-  "publications","feed-repair","atomic-close","macro-feeds",
+  "publications","coin-feed","daily-feeds","feed-repair","atomic-close","macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
   "hedge-rules", "hedge-sources", "hedge-log",
@@ -208,7 +208,7 @@ const worker = [
   "replay",
   "stress",
   "disagreement",
-  "service",
+  "feed-report","service",
 ]
   .map((s) => s==="context610"?compileSplit(sessions)+read("worker/context610.js"):s==="launch"?observeReceipts(read("worker/launch.js")):s==="reconcile"?etfModule(read("worker/reconcile.js")):s==="intelligence"?intelRules:read("worker/" + s + ".js"))
   .join("\n");
@@ -715,6 +715,8 @@ const code =
   ",intelSeed="+JSON.stringify(intelSeed)+",intelEvidence="+JSON.stringify(intelEvidence)+
   ",studyInputs=" + JSON.stringify(studyInputs) +
   ";\n" +
+  "const feedParts=(()=>{const esc=value=>escapeText(value);"+read("app/parts.js")+"\nreturn hqParts;})();\n"+
+  "const feedStyles="+JSON.stringify([read("app/themes.css").split(":root[data-theme")[0],read("app/home.css"),read("app/pages.css")].join("\n"))+";\n"+
   "const advisoryRoutes88="+JSON.stringify(advisoryRoutes)+";\n"+read("worker/observations88.js")+"\n"+
   "const independenceSeed="+JSON.stringify(independenceSeed)+";\n"+read("worker/independence.mjs").replace(/^export /gm,"")+"\n"+
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +

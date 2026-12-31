@@ -273,9 +273,36 @@ function calculate(frames, day, now, events, prior) {
     },
   };
 }
+// Keep the original independent Yahoo tape for the decision-day radar.
+// Retry MOVE three times on missing, stale or malformed data. Bound the
+// whole attempt sequence so the optional index cannot strand the lock.
+async function moveHistory(day,get=fetch,delay=ms=>new Promise(r=>setTimeout(r,ms))) {
+  let best;
+  for(let attempt=0;attempt<=3;attempt++){
+    if(attempt)await delay(50*2**(attempt-1));
+    try {
+      const response=await get("https://query"+(1+attempt%2)+
+        ".finance.yahoo.com/v8/finance/chart/%5EMOVE?range=4y&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
+        {headers:{"User-Agent":"Market-Regime-HQ/7.0.4"},redirect:"error",signal:AbortSignal.timeout(2600)});
+      if(!response.ok)continue;
+      const rows=decodePrices(await response.json(),"^MOVE");
+      const complete=positive(rows.get(day)?.close);
+      if(complete && radarHistory(rows,day).observations===756)return rows;
+      if(!best || complete || !positive(best.get(day)?.close))best=rows;
+    } catch { /* continue with the other Yahoo endpoint */ }
+  }
+  if(best)return best;
+  throw Error("MOVE unavailable");
+}
+function resilientQuotes(env) {
+  const provider=providerFor(env);
+  const original=provider.getVolatilityAndRates.bind(provider);
+  provider.getVolatilityAndRates=(symbol,day)=>symbol==="^MOVE"?moveHistory(day):original(symbol,day);
+  return provider;
+}
 async function observe(env, day, now, prior, locked, manual = false) {
   const [frames, events] = await Promise.all([
-    quotes(day, now, providerFor(env)),
+    quotes(day, now, resilientQuotes(env)),
     Promise.all(
       ["HYG", "LQD"].map(async (s) => {
         try {
