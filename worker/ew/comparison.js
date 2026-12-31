@@ -278,5 +278,22 @@ const comparisonEW=(()=>{
       state.observation.issued?'ISSUED':'ABSTAINED',registered_at:reg.written,registration:reg.digest,
       training_through:seed.through,protocol,evaluation};
   }
-  return {begin,collect,report};
+  // Only the companion receives this capability. Never hold the core
+  // writer or a verified summary open on a slow optional journal. A SQL
+  // call already accepted by storage may finish. Do not initiate another.
+  function bounded(run,ms){
+    return async(db,...args)=>{
+      let expired=false,timer;
+      const isolated={prepare(sql){
+        if(expired)throw Error("TRIAL_TIMEOUT");
+        return db.prepare(sql);
+      }};
+      try{
+        return await Promise.race([run(isolated,...args),new Promise((_,fail)=>{
+          timer=setTimeout(()=>{expired=true;fail(Error("TRIAL_TIMEOUT"));},ms);
+        })]);
+      }finally{clearTimeout(timer);}
+    };
+  }
+  return {begin:bounded(begin,1500),collect:bounded(collect,5000),report:bounded(report,2500)};
 })();

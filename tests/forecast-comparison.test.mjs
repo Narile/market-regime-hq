@@ -269,3 +269,15 @@ test('A fresh worker abstains on a thin same-exposure sample and honors a restar
   assert.equal((await calc.collect(back.DB,reg,start,back.env)).status,'BEFORE_REGISTRATION');
   assert(!row(back));
 });
+
+test("Unavailable companion storage is bounded and cannot continue a late registration",async()=>{
+  let calls=0;
+  const wait=Promise.withResolvers();
+  const delayed={prepare(){calls++;return {first:()=>wait.promise}}};
+  await assert.rejects(calc.begin(delayed,{}),/TRIAL_TIMEOUT/);
+  wait.resolve({name:"hq_ew_trials"});
+  await new Promise(done=>setImmediate(done));
+  assert.equal(calls,1);
+  assert.equal(await calc.begin(delayed,{HQ_EW_FORECAST_DISABLED:"1"}),null);
+  assert.equal(calls,1);
+});
