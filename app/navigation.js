@@ -1110,6 +1110,7 @@
       ) +
       '<div class="nav-columns"><section>' +
       label("Interpret") +
+      (archive || sim ? "" : link("research/early-warning","Early warning","Drawdown study, volatility and Treasury cushion")) +
       (archive ? "" : link("research/independence","Independence","Shared signals, disagreements and evidence")) +
       act(
         "macroMatrix",
@@ -1450,6 +1451,7 @@
       up +
       (daily ? back("signals", home ? "Factors" : "Signals overview") : dateTag(s, f)) +
       "</div>";
+    if (!archive && !sim && page==="research" && piece==="early-warning")return top+earlyWarningView.page(s);
     if (!archive && !sim && page==="research" && piece==="independence")
       return top+independenceView.page(s);
     if (home && !sim) {
@@ -1956,6 +1958,7 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
+  if(!archive) window.addEventListener("hq:warning-study",()=>{if(currentPath==="research/early-warning")draw();});
   if(!archive) window.addEventListener("hq:dimensions",()=>{
     if(currentPath==="research/independence"||currentPath==="signals/attention"||currentPath==="today"&&root.dataset.layout==="home")draw();
   });

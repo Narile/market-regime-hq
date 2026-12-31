@@ -169,6 +169,11 @@ async function route(request, env, ctx, now, clock = () => now) {
     const ran=await dailyFeeds.capture(env,now,{probe:true});
     return send({ran,...await dailyFeeds.health(db,now)});
   }
+  if(p==="/api/research/early-warning"){
+    if(!get)return send({error:"Read only."},405);
+    try{return send(await earlyWarning.report(db,now));}
+    catch{return send({status:"UNVERIFIED",allocation_authority_pct:0,changes_the_share:false},503);}
+  }
   if (p === "/api/research/k3") return k3.handle(request,env,clock);
   if (p === "/api/research/sd2") return sd2Study.handle(request,env,clock);
   if (p === "/api/research/severe") return severeStudy.handle(request,env,clock);

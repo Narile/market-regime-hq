@@ -309,6 +309,7 @@ const evidencePages = (() => {
     const value=macro?.halted===false&&Number.isFinite(macro.d_tp126)?ui.number(macro.d_tp126*100,1)+" bps":"View readings";
     const links=ui.section("Explore",
       link("/signals/thresholds","Threshold Radar",nearby?lineName(nearby)[0]:rows.length+" readings"),
+      !sim&&!clientView()?ui.row({name:"Early warning",value:"Shadow study",to:"research/early-warning"}):"",
       link("/signals/independence","Independence",independenceView.summary(b.s)),
       link("/signals/capital","Capital cycle",loans?.m?gaugeValue(loans):"Release dates"),
       link("/signals/macro","Macro forecasts",value),
