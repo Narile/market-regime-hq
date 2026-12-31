@@ -83,7 +83,7 @@ test("In market hours the default snapshot uses the prior lock, aliases agree, a
  const read=async p=>(await send("/api/"+p,null,{},clock)).json();
  const live=await read("snapshot"),alias=await read("regime-snapshot");
  assert.equal(live.day,initial.day);assert.equal(live.locked,true);assert.deepEqual(live,alias);
- assert.equal(live.inputs.spy,initial.inputs.spy);assert.equal(live.releaseVersion,"v7.0.4");assert.equal(live.engineVersion,"v4.6.5");
+ assert.equal(live.inputs.spy,initial.inputs.spy);assert.equal(live.releaseVersion,"v7.0.5");assert.equal(live.engineVersion,"v4.6.5");
  assert.equal((await read("snapshot?view=intraday")).day,"2026-12-28");
  assert.deepEqual(await read("ledger"),await read("ledger/verify"));
 });

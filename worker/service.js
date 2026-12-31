@@ -265,6 +265,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       headers: { Location: "/history" + url.search },
     });
   if (get && p === "/api/decision-history") return decisionReference(db, now);
+  if (get && p === "/api/delivery-status") return send(await delivery90.audit(db,now));
   if (get && p === "/api/receipts") return send(await receipts(db,now));
   if (request.method === "POST" && p.startsWith("/api/scheduled/")) {
     const name = p.split("/").at(-1);
@@ -275,8 +276,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       if(url.search || await request.text())return send({error:"Empty job request required"},400);
       return send(await capturePreClose(env,now,clock,name));
     }
-    await enforceClosingEvidence(db, now);
-    const result=await runScheduled(env, now, ctx, clock, name);
+    const result=await delivery90.deliverOnce(env, now, ctx, clock, name);
     if(result.duplicate)return send(result);
     // Keep the market-data cache detached from settlement and its evidence.
     if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)){
