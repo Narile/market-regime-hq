@@ -1,8 +1,8 @@
 // Read-only. Each request rebuilds the live extension from the signed archive,
 // using one dated observation set. Never reuse a cached rank across revisions.
-async function independence7(env,day,now,summary){
+async function independence7(env,day,now,summary,official=null){
   const db=env.DB,p=structuredClone(independenceSeed.panel),start=p.last;
-  const expected=sectorDay(now);
+  const expected=official?.edition?day:sectorDay(now);
   if(day<start||!indexByDay.has(day)||!expected||day>expected)return null;
   const names=[...dimensions7,"vix_ratio","c06_cnt","iwm_spy"];
   const version="continuous-8-v2", history=[];
@@ -38,7 +38,7 @@ async function independence7(env,day,now,summary){
   const metrics=metrics7(p),rules=independenceSeed.rules;
   const today=proofs.get(day),blocked=new Set(today?.blocked||[]);
   const missing=[...summary.missing_inputs,...summary.stale_sources.map(x=>x.id)];
-  const context=await context81.read(env,day,now,true).catch(()=>null);
+  const context=official?.context??await context81.read(env,day,now,true).catch(()=>null);
   const sameDay=context?.day===day&&context.changes_the_share===false&&context.allocation_authority_pct===0&&!!context.as_of;
   const verified=!!(sameDay&&day===expected&&tracked&&Object.keys(current).length);
   const rank=overlapWindow7(p.tail,dimensions7),from=p.tailDates[0]??null,through=p.tailDates.at(-1)??null;

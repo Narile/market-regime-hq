@@ -24,23 +24,11 @@ async function intelligenceIwm(key, day) {
   }
 }
 async function intelligenceYahoo(symbol, day) {
-  if (symbol !== "IWM") return observationYahoo(symbol, day);
-  const res = await fetchVendor(
-    "https://query1.finance.yahoo.com/v8/finance/chart/IWM?range=6mo&interval=1d&includeAdjustedClose=true",
-  );
-  const rows = decodePrices(await res.json(), "IWM");
-  return new Map(
-    Array.from(rows, ([d, p]) => [d, p.adj]).filter(
-      ([d, v]) => d <= day && positive(v),
-    ),
-  );
+  ensure(["IWM","SPY","IEF"].includes(symbol));
+  return observationYahoo(symbol, day);
 }
-async function intelligenceReal() {
-  return (
-    await fetchVendor(
-      "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10",
-    )
-  ).text();
+async function intelligenceReal(day,db) {
+  return publications701.load("DFII10",db,{accept:text=>macroFred(text,"DFII10").size>=127});
 }
 function realYieldObservation(csv, day) {
   const empty = { real_yield: null, real_date: null, real_lag: null };
@@ -109,17 +97,18 @@ async function intelligenceFeeds(
     } else iwm_status = "divergent";
   }
   let worst = Infinity,
-    ief_worst_day = null;
-  for (let i = t - 63; i <= t; i++) {
+    ief_worst_date = null, ief_worst_day = null;
+  for (let i = t - 62; i <= t; i++) {
     const a = dates[i - 1],
       b = dates[i];
     if (![spy?.get(a), spy?.get(b), ief?.get(a), ief?.get(b)].every(positive)) {
-      ief_worst_day = null;
+      ief_worst_date=ief_worst_day = null;
       break;
     }
     const drop = spy.get(b) / spy.get(a) - 1;
     if (drop < worst) {
       worst = drop;
+      ief_worst_date = b;
       ief_worst_day = 100 * (ief.get(b) / ief.get(a) - 1);
     }
   }
@@ -168,7 +157,7 @@ async function intelligenceFeeds(
     termDelivery: {received:stamps.THREEFYTP10?.received??null,rows:termSeries.size,
       cached:stamps.THREEFYTP10?.cached??false,
       result:term==null?"No response":termSeries.size?"Received":"No valid observations"},
-    iwm_status,iwm_spy,ief_worst_day,
+    iwm_status,iwm_spy,ief_worst_day,ief_worst_date,
     ...realYieldObservation(csv,day),
     goldDistance:goldAverage67(GLD,day),
     macroInput,

@@ -97,8 +97,8 @@ async function cachedBars67(db, now, load) {
     return bars;
   }
 }
-async function liquidityReading(db, now, load = cryptoYahoo67) {
-  const through = sectorDay(now),
+async function liquidityReading(db, now, load = cryptoYahoo67, officialDay=null) {
+  const through = officialDay??sectorDay(now),
     utc = stamp(now).slice(0, 10);
   const bars = await cachedBars67(db, now, load);
   if (!through || !bars.length) return null;
@@ -112,10 +112,10 @@ async function liquidityReading(db, now, load = cryptoYahoo67) {
 }
 // These inputs are captured by the existing verified-close work. There are no
 // separate price requests or cross-checks from either ETF endpoint.
-async function etfPanel67(env, now, key) {
-  const through = sectorDay(now);
+async function etfPanel67(env, now, key,edition=null) {
+  const through = edition?.day??sectorDay(now);
   if (!through || through < contextSeed.latest.day) return null;
-  const current = key === "metal" ? await growthReading(env, now) : null;
+  const current = key === "metal" ? edition?.panels["growth-dollar"]??await growthReading(env, now) : null;
   const g = current?.growth_dollar_quad;
   const items = [
     {
@@ -128,14 +128,15 @@ async function etfPanel67(env, now, key) {
   if (through > contextSeed.latest.day) {
     const filter = key === "small" ? "$.inputs.iwm_spy" : "$.context67.gold";
     const rows = await env.DB.prepare(
-      "SELECT record FROM intelligence_daily WHERE day<=? AND json_extract(record,?) IS NOT NULL ORDER BY day DESC LIMIT 36",
+      "SELECT record,revision FROM intelligence_daily WHERE day<=? AND (json_extract(record,?) IS NOT NULL OR day=?) ORDER BY day DESC LIMIT 36",
     )
-      .bind(through, filter)
+      .bind(through, filter, through)
       .all();
     const proofs=typeof sourceBatch88==="function"&&rows.results.some(x=>JSON.parse(x.record).proof88)
       ?await sourceBatch88(env.DB,contextSeed.latest.day,through,now):new Map();
-    for (const { record } of rows.results) {
-      const r = JSON.parse(record),proof=proofs.get(r.day);
+    for (const { record,revision } of rows.results) {
+      const original=JSON.parse(record),r=original.proof88?original:reviewed701(original,revision,now),proof=proofs.get(r.day);
+      if(original.disputed||edition&&original.day===through&&revision!==edition.revision)continue;
       if(r.proof88&&(!proof||proof.disputed||!advisory88.matches(proof,r.proof88)||
         (key==="small"?["small"]:["gold","dollar"]).some(k=>proof.blocked.includes(k))))continue;
       items.push({ day: r.day, small: r.inputs.iwm_spy, ...r.context67 });
@@ -149,7 +150,7 @@ async function etfPanel67(env, now, key) {
         (x.day === g?.as_of_live || Number.isFinite(x.usdDistance)),
   );
   if (!live) return null;
-  const lag = indexByDay.get(through) - indexByDay.get(live.day);
+  const lag = indexByDay.get(sectorDay(now)) - indexByDay.get(live.day);
   const month = items.find(
     (x) =>
       x.day <= live.day &&
@@ -182,13 +183,13 @@ async function etfPanel67(env, now, key) {
     verification: uupEvidence(same ? current.verification : live.verification, dollar.uup_dist_ma126_pct),
   };
 }
-async function researchResponse67(env, now, key) {
+async function researchResponse67(env, now, key,edition=null) {
   let result;
   try {
     result =
       key === "coin"
-        ? await liquidityReading(env.DB, now)
-        : await etfPanel67(env, now, key);
+        ? await liquidityReading(env.DB, now, cryptoYahoo67,edition?.day)
+        : await etfPanel67(env, now, key,edition);
   } catch {
     result = null;
   }

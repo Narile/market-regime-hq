@@ -1,0 +1,238 @@
+// The only commit point for display editions is an insert. Neither the
+// staging jobs nor a dashboard request can write a decision or run settlement.
+const official704=(()=>{
+  const names=['growth-dollar','corr-triangle','vix-curve-radar','yield-curve'];
+  const panels=new Set([...names,'market-context','intelligence-snapshot','independence','sector-breadth']);
+  const stampOf=e=>e.day+'.'+e.revision;
+  const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),
+    n=>n.toString(16).padStart(2,'0')).join('');
+  const revisionSQL="SELECT * FROM journal465 WHERE json_extract(payload,'$.reading_date_et')=? ORDER BY audit_id DESC LIMIT 1";
+  async function cert(db,edition,now){
+    const {day,revision,seal}=edition;
+    const tip=await db.prepare(revisionSQL).bind(day).first();
+    if(!tip||tip.audit_id!==revision||tip.row_sha256!==seal)return null;
+    const record=recordOf(tip);
+    if(record.crossCheckStatus!=='verified'||await auditHash(record)!==seal)return null;
+    const q=await cachedCheck(db,day,record.checkSlot);
+    if(!q||q.state!=='verified'||q.quarantine||q.yahoo_provenance_unknown||
+      q.checked_at!==record.checkedAt||q.slot!==record.checkSlot||
+      (q.slot===2&&!q.yahoo_lineage&&!q.yahoo_reuse))return null;
+    validateComparison(q,day,now);
+    if(await db.prepare("SELECT day FROM discrepancies46 WHERE day=? AND reviewed IS NULL").bind(day).first())return null;
+    return q;
+  }
+  function checkPanels(day,p,legacy=false){
+    const g=p['growth-dollar'],tri=p['corr-triangle'],curve=p['vix-curve-radar'],slope=p['yield-curve'];
+    const items=[g?.growth_dollar_quad,tri?.corr_triangle,curve?.vix_curve_radar,slope?.yield_curve];
+    if(items.some((x,i)=>!x||x.allocation_authority_pct!==0||(i===3?x.as_of:x.as_of_live)!==day||x.stale))return false;
+    if(p['sector-breadth']?.day!==day||!tri.verification?.checked)return false;
+    const proof=uupEvidence(g.verification,items[0].metrics.uup_dist_ma126_pct);
+    if(!proof?.checked||!Number.isFinite(proof.uup_divergence_bps))return false;
+    // The named migration anchor is an already settled historical close,
+    // with its original UUP warning visible. It can never enter the writer.
+    return legacy||(proof.yahoo_field==='indicators.adjclose[0].adjclose'&&proof.tiingo_field==='adjClose'&&
+      proof.uup_divergence_bps<50);
+  }
+  function complete(day,c,i,m){
+    return c?.day===day&&!!c.as_of&&c.changes_the_share===false&&c.allocation_authority_pct===0&&
+      [c.joint,c.tightening,c.dispersion,c.escalation,c.capital?.privateMoney].every(r=>r?.allocation_authority_pct===0&&r.state&&
+        !/unavailable|halted/i.test(r.state))&&Number.isFinite(c.escalation.prior_dispersion?.disp21)&&
+      i?.as_of_et===day&&i.evidence_status==='COMPLETE'&&!i.missing_inputs.length&&
+      i.macro?.tile10?.halted===false&&Number.isFinite(i.macro.tile10.d_tp126)&&
+      ['gold','iwm_spy','ief_single_worst_day'].every(k=>Number.isFinite(i.display_inputs?.[k]))&&
+      i.clusters.B_credit_breadth.iwm_status==='ok'&&m?.metrics.through===day&&m.verified&&
+      m.matrix?.missing?.length===0&&m.matrix.families.every(x=>typeof x==='boolean')&&typeof m.matrix.narrow==='boolean';
+  }
+  async function select(db,now,pin){
+    if(pin&&!/^\d{4}-\d\d-\d\d\.\d{1,12}$/.test(pin))throw Error('Invalid edition');
+    const found=await (pin?db.prepare('SELECT * FROM hq_official_closes WHERE day=? AND revision=?').bind(...pin.split('.')):
+      db.prepare('SELECT * FROM hq_official_closes ORDER BY day DESC,revision DESC LIMIT 1')).first();
+    let entry;
+    if(found){
+      if(await sha(found.body)!==found.digest||instant(found.published)>now)throw Error('Invalid publication digest');
+      entry=JSON.parse(found.body);
+      if(entry.day!==found.day||entry.revision!==found.revision||entry.seal!==found.seal||
+        entry.published!==found.published||!checkPanels(entry.day,entry.panels))throw Error('Invalid edition');
+    }else if(typeof archive704!=='undefined'&&sectorDay(now)>=archive704.day&&(!pin||pin===stampOf(archive704))){
+      const present=await db.prepare('SELECT audit_id FROM journal465 WHERE audit_id=? AND row_sha256=?')
+        .bind(archive704.revision,archive704.seal).first();
+      if(present){
+        entry={...archive704,panels:structuredClone(archive704.panels),legacy:true};
+        if(!checkPanels(entry.day,entry.panels,true))throw Error('Archived panel date');
+      }
+    }
+    if(!entry){if(pin)throw Error('Unknown edition');return null;}
+    const q=await cert(db,entry,now);
+    if(!q){
+      // Never expose a newly disputed close. Prior releases remain available,
+      // including while a same-day correction is being captured. A pinned
+      // reader must refresh rather than silently receiving a different date.
+      if(pin)throw Error('Superseded or disputed edition');
+      const prior=await db.prepare("SELECT day,revision FROM hq_official_closes WHERE day<? ORDER BY day DESC,revision DESC LIMIT 1")
+        .bind(entry.day).first();
+      if(prior)return select(db,now,stampOf(prior));
+      if(typeof archive704!=='undefined'&&entry.day>archive704.day)return select(db,now,stampOf(archive704));
+      throw Error('No trusted prior edition');
+    }
+    const local=et(now).day,expected=indexByDay.has(local)&&now>=sessions[indexByDay.get(local)][1]?local:sectorDay(now);
+    return {...entry,q,id:stampOf(entry),pending:expected>entry.day?expected:null};
+  }
+  async function report(env,e,key,now){
+    const {day,revision,panels:p}=e;
+    if(key==='eod-cross-check'){
+      const notice=await correctionNotice(env.DB,now);
+      return notice?{...e.q,correction_notice:notice}:e.q;
+    }
+    if(names.includes(key)){
+      const r=p[key];
+      if(key==='growth-dollar')return {...contextOnly,...growthEnvelope(r,day),as_of_live:day};
+      return key==='yield-curve'?{...r,as_of:day}:{...r,as_of_live:day};
+    }
+    if(key==='sector-breadth')return p[key];
+    // Reapply the dispute and observation gates at read time. A late
+    // revocation can suppress a field but cannot advance an individual clock.
+    const db=env.DB;
+    const row=await db.prepare('SELECT record,revision FROM intelligence_daily WHERE day=?').bind(day).first();
+    if(row?.revision!==revision)throw Error('Mismatched revision');
+    const record=JSON.parse(row.record);
+    if(record.disputed||record.day!==day)throw Error('Disputed record');
+    if(key==='intelligence-snapshot'){
+      const r=await(await intelligenceRead(env,day,now,true)).json();
+      if(r.as_of_et!==day)throw Error('Wrong close');
+      return r;
+    }
+    const c=await context81.read(env,day,now,true);
+    if(c.day!==day||!c.as_of)return key==='market-context'?c:null;
+    if(e.legacy&&c.capital){
+      const current=await capital82.read(db,day,now*1000);
+      c.capital.privateMoney=current.privateMoney;
+    }
+    if(key==='market-context')return c;
+    const item=record.proof88?record:reviewed701(record,revision,now);
+    const m=await independence7(env,day,now,intelligenceSnapshot(item,intelEvidence),{context:c,edition:revision});
+    if(m&&e.legacy&&item.reviewed_at&&!record.proof88){
+      // A reconstructed diagnostic does not qualify a new prospective window.
+      const prior=await db.prepare('SELECT record FROM intelligence_daily WHERE day=?').bind(dates[indexByDay.get(day)-1]).first();
+      const before=prior&&JSON.parse(prior.record);
+      const summary=intelligenceSnapshot(item,intelEvidence);
+      const loan=c.capital?.TOTCI;
+      m.matrix=conflicts7(item.inputs,before&&!before.disputed?before.inputs:null,
+        {loans:loan?.state!=='Unavailable'?loan?.value:null,joint:c.joint.state==='Clear'?false:c.joint.state==='Stress'?true:null},
+        e.panels.rank,independenceSeed.rules.limit,[...summary.missing_inputs,...summary.stale_sources.map(x=>x.id)]);
+      m.reconstructed_at=item.reviewed_at;
+    }
+    return m;
+  }
+  async function project(db,b,e,now){
+    const {day}=e;
+    if(day>b.lastLocked||modes.some(k=>b.decisions[k].decision_date_et>day||b.decisions[k].pending?.day>day))
+      check(false,'Later governing decision requires separate close evidence');
+    const row=await db.prepare("SELECT snapshot,write_timestamp_utc AS written FROM book45 WHERE mode='base_me' AND reading_date_et=? ORDER BY row_id DESC LIMIT 1").bind(day).first();
+    check(!!row,'Missing official record');
+    const snap=currentPayload(JSON.parse(row.snapshot));
+    check(snap.locked&&snap.day===day,'Wrong official session');
+    checkObservation(snap);
+    const result=await official701(db,b,now,snap);
+    result.lastLocked=day;
+    result.lockedAt=row.written;
+    result.vintage={...result.vintage,verified:day,official:{id:e.id,day,pending_session:e.pending,checked_at:e.q.checked_at}};
+    return result;
+  }
+  async function commit(db,entry){
+    const body=JSON.stringify(entry);
+    const {day,revision,published,seal}=entry;
+    // Recheck the ledger revision within this single write. Delayed or
+    // duplicate workers cannot roll back an already selected session.
+    return (await db.prepare("INSERT INTO hq_official_closes(day,revision,published,seal,body,digest) SELECT ?,?,?,?,?,? WHERE "+
+      "NOT EXISTS(SELECT 1 FROM hq_official_closes WHERE day>? OR (day=? AND revision>=?)) AND "+
+      "NOT EXISTS(SELECT 1 FROM discrepancies46 WHERE day=? AND reviewed IS NULL) AND "+
+      "EXISTS(SELECT 1 FROM journal465 WHERE audit_id=? AND row_sha256=? AND audit_id=(SELECT MAX(audit_id) FROM journal465 WHERE json_extract(payload,'$.reading_date_et')=?)) "+
+      "ON CONFLICT(day,revision) DO NOTHING").bind(day,revision,published,seal,body,await sha(body),day,day,revision,day,revision,seal,day).run()).meta.changes;
+  }
+  async function publish(env,value,clock){
+    const {day,revision,observations,sector}=value;
+    const db=env.DB,now=clock();
+    if(day!==sectorDay(now)||!indexByDay.has(day)||!value.record?.proof88)return false;
+    const tip=await db.prepare(revisionSQL).bind(day).first();
+    if(!tip||tip.audit_id!==revision)return false;
+    const entry={day,revision,seal:tip.row_sha256};
+    const q=await cert(db,entry,now);
+    if(!q)return false;
+    const snap=await latest(db);
+    if(snap?.day!==day||!snap.locked||snap.issues?.length||!settled(snap,q))return false;
+    const stage=await db.prepare("SELECT started,result FROM hq_close_stages WHERE day=? AND result IS NOT NULL ORDER BY started DESC LIMIT 1")
+      .bind(day).first();
+    if(stage){
+      const prior=JSON.parse(stage.result);
+      if(prior.pending_session!==day||stage.started>instant(q.checked_at))return false;
+      // A probe is provisional. A later verified quote supersedes it, never vice versa.
+      entry.staging={slot:prior.slot,at:stamp(stage.started),changed:coreSymbols.filter(k=>{
+        const final=snap.diagnostics.yahoo_prints[k],early=prior.samples[k];
+        return early&&(early.close!==final.close||early.adj!==final.adjClose);
+      })};
+    }
+    const p=Object.fromEntries(names.map((k,i)=>[k,observations[i]]));
+    p['sector-breadth']=sector;
+    if(!checkPanels(day,p))return false;
+    const i=await report(env,entry,'intelligence-snapshot',now);
+    if(!i.eligibility||i.eligibility.disputed||i.display_inputs.c06_cnt!==recount(sector,day).count)return false;
+    const c=await report(env,entry,'market-context',now),m=await report(env,entry,'independence',now);
+    if(!complete(day,c,i,m))return false;
+    p['vix-curve-radar']=await curveEnvelope(env,now);
+    if(!checkPanels(day,p))return false;
+    return !!await commit(db,{...entry,panels:p,published:stamp(clock())});
+  }
+  function settled(snap,q){
+    return coreSymbols.every(k=>{
+      const print=snap.diagnostics.yahoo_prints?.[k];
+      const obs=q.yahoo_observations?.[k]?.findLast(x=>x.day===snap.day&&x.status==='complete');
+      return print&&obs&&obs.provider==='Yahoo Finance'&&obs.symbol===k&&
+        instant(obs.observed_at)>=sessions[indexByDay.get(snap.day)][2]+2700&&
+        instant(obs.observed_at)<=instant(q.checked_at)&&positive(obs.adj)&&positive(obs.close)&&
+        obs.close===print.close&&obs.adj===print.adjClose;
+    });
+  }
+  // The three isolated observation probes sample Yahoo only. Read cached Tiingo
+  // evidence where it exists. No early use of the settlement capability or quota.
+  function slotAt(now){
+    const day=et(now).day;
+    if(!indexByDay.has(day))return null;
+    const t=new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(now*1000));
+    const slot=['16:45','17:00','17:30'].findLast(x=>x<=t);
+    return slot&&t<'17:45'?{day,slot}:null;
+  }
+  async function probe(env,now,get=closingYahooEvidence){
+    const at=slotAt(now);
+    if(!at)return {status:'outside_window'};
+    const {day,slot}=at,db=env.DB;
+    const token=await db.prepare('INSERT INTO hq_close_stages(day,slot,started) VALUES(?,?,?) ON CONFLICT(day,slot) DO NOTHING')
+      .bind(day,slot,now).run();
+    if(!token.meta.changes)return {day,slot,status:'duplicate'};
+    const prior=dates[indexByDay.get(day)-1],samples={};
+    await Promise.all(coreSymbols.map(async k=>{
+      try{
+        const {today}=await get(k,day,prior,now,[],false);
+        if(today?.day===day&&today.symbol===k&&today.status==='complete'&&positive(today.close)&&positive(today.adj))
+          samples[k]={close:today.close,adj:today.adj,observed:today.observed_at};
+      }catch{ /* the next slot retries */ }
+    }));
+    const q=await cachedCheck(db,day,2);
+    const missing=coreSymbols.filter(k=>!samples[k]);
+    const result={pending_session:day,slot,missing,samples,checked_at:q?.checked_at??null,
+      status:missing.length?'waiting_yahoo':q?.state!=='verified'?'waiting_dual_feed':'waiting_receipts'};
+    await db.prepare('UPDATE hq_close_stages SET result=? WHERE day=? AND slot=? AND started=? AND result IS NULL')
+      .bind(JSON.stringify(result),day,slot,now).run();
+    return {day,slot,status:result.status,missing};
+  }
+  async function stage(request,env,now){
+    const sig=request.headers.get('X-HQ-Run')||'',secret=env.HQ_DISPLAY_PROBE_SECRET;
+    if(!secret||!/^([0-9a-f]{2}){32}$/.test(sig))return send({error:'Authentication required'},403);
+    const slot=slotAt(now);
+    if(!slot)return send({status:'outside_window'},409);
+    const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+    if(!await crypto.subtle.verify('HMAC',key,Uint8Array.from(sig.match(/../g),h=>parseInt(h,16)),
+      enc.encode('display|'+slot.day+'|'+slot.slot)))return send({error:'Authentication required'},403);
+    return send(await probe(env,now));
+  }
+  return {panels,stage,slotAt,probe,select,report,project,commit,publish,settled,checkPanels,complete};
+})();

@@ -84,9 +84,10 @@ test('HQ-22 stale changes are locally withheld in live and cached reads, native 
 test('HQ-22 production collector links first evidence, suppresses disputes and can recover on a new vintage',async()=>{
   const db=new DatabaseSync(':memory:');
   db.exec(read('drizzle/0030_capital.sql'));
+  db.exec(read('drizzle/0032_observation_cache.sql'));
   const conn={prepare:sql=>({bind:(...args)=>({run:()=>db.prepare(sql).run(...args),first:()=>db.prepare(sql).get(...args)})})};
   const api=Function('fetch','capitalSeed','archiveCapital88','disputedCapital88',
-    read('worker/capital.mjs').replace(/^export /gm,'')+'\n'+read('worker/capital-feed.js')+';return capital82');
+    read('worker/publications.js')+'\n'+read('worker/capital.mjs').replace(/^export /gm,'')+'\n'+read('worker/capital-feed.js')+';return capital82');
   let clock=at,modified='2026-11-02T13:02:00-06:00',val=1.7;
   const q='DRTSCILM',seen=new Map(),conflicts=new Set();
   const listener=async(_,p)=>{

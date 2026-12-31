@@ -105,13 +105,15 @@ function growthQuad(series, day, prior = null) {
   );
 }
 async function observationYahoo(symbol, day) {
-  ensure(growthSymbols.includes(symbol) || triangleSymbols.includes(symbol));
+  ensure(symbol==="IWM" || growthSymbols.includes(symbol) || triangleSymbols.includes(symbol));
   const response = await fetchVendor(
     "https://query1.finance.yahoo.com/v8/finance/chart/" +
       symbol +
       "?range=2y&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
   );
-  const prices = decodePrices(await response.json(), symbol);
+  const payload=await response.json(),prices=decodePrices(payload,symbol);
+  const adj=payload.chart.result[0].indicators.adjclose?.[0]?.adjclose;
+  ensure(Array.isArray(adj)&&adj.length===payload.chart.result[0].timestamp.length);
   return new Map(
     Array.from(prices, ([d, p]) => [d, p.adj]).filter(
       ([d, p]) => d <= day && indexByDay.has(d) && positive(p),
@@ -154,6 +156,7 @@ function uupEvidence(proof, selected) {
   const gap = ready ? Math.abs(selected-y)*100 : null;
   return {...proof, tiingo_distance_pct:proof.dollar==="Tiingo" ? selected : null,
     uup_divergence_bps:gap, uup_divergence_warning:ready ? gap > 150 : null,
+    adjustment_review: ready && gap>150 ? "Adjusted histories disagree. Verify the distribution factors." : null,
     threshold_bps:150};
 }
 function growthEnvelope(saved, day) {
@@ -263,6 +266,8 @@ async function growthReading(
       verification: {
         checked,
         dollar: usd ? "Tiingo" : "Yahoo Finance",
+        yahoo_field:"indicators.adjclose[0].adjclose",
+        tiingo_field:usd?"adjClose":null,
         yahoo_distance_pct: other?.metrics.uup_dist_ma126_pct ?? null,
       },
     };

@@ -80,3 +80,29 @@ export function priorRank82(x,past){
   if(!Number.isFinite(x)||!past.length||!past.every(Number.isFinite))return null;
   return 100*past.filter(y=>y<=x).length/past.length;
 }
+
+// NCBEILQ027S is equity liabilities, not lending. The FRED observation
+// date denotes the *start* of the quarter. Apply the embargo after its end.
+export function equityGrowth701(series,day,now){
+  const name="NCBEILQ027S";
+  const missing={state:"Unavailable",series:name,allocation_authority_pct:0};
+  const cutoff=Math.min(Date.parse(day),now);
+  if(!Number.isFinite(cutoff))return missing;
+  for(const [period,value] of [...series].reverse()){
+    if(!/^\d{4}-(01|04|07|10)-01$/.test(period))continue;
+    const end=Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7))+2,0);
+    const release=end+75*DAY82;
+    if(release>cutoff)continue;
+    const previous=(Number(period.slice(0,4))-1)+period.slice(4);
+    const base=series.get(previous);
+    if(![base,value].every(v=>Number.isFinite(v)&&v>0))return missing;
+    const age=(Date.parse(day)-release)/DAY82;
+    const yoy=100*(value/base-1);
+    if(!Number.isFinite(yoy)||!Number.isInteger(age)||age<0)return missing;
+    const details={...missing,period,released:new Date(release).toISOString().slice(0,10),
+      age,definition:"Nonfinancial business corporate equity liabilities · annual growth"};
+    if(age>105)return {...details,state:"Stale — Halted",value:null,yoy:null};
+    return {...details,yoy,value:yoy,state:value*200>=base*217?"Elevated":"Clear"};
+  }
+  return missing;
+}

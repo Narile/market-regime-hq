@@ -169,6 +169,25 @@ async function route(request, env, ctx, now, clock = () => now) {
     try{return send(await context81.read(env,datedRadar[1],now,true));}
     catch{return send({error:"Dated evidence unavailable",allocation_authority_pct:0},503);}
   }
+  const panel67={"/api/smallcap-breadth":"small","/api/dollar-gold-quad":"metal","/api/btc-liquidity":"coin"}[p];
+  const sectorKey=p.slice(5),officialRequest=get&&p.startsWith('/api/')&&!(sectorKey==='intelligence-snapshot'&&url.searchParams.has('date'))&&
+    (panel67||official704.panels.has(sectorKey)||sectorKey==='eod-cross-check'||['snapshot','regime-snapshot'].includes(sectorKey));
+  let edition=null;
+  if(officialRequest&&!(url.searchParams.get('view')==='intraday'&&['snapshot','regime-snapshot'].includes(sectorKey))){
+    try{
+      edition=await official704.select(db,now,url.searchParams.get('edition'));
+      if(edition&&panel67)return researchResponse67(env,now,panel67,edition);
+      if(edition&&!['snapshot','regime-snapshot'].includes(sectorKey)){
+        const item=await official704.report(env,edition,sectorKey,now);
+        if(!item)throw Error('Incomplete report');
+        const reply=send(item);
+        reply.headers.set('X-HQ-Edition',edition.id);
+        return reply;
+      }
+    }catch{
+      return send({error:'Official close evidence unavailable. Refresh the close.',allocation_authority_pct:0},503);
+    }
+  }
   if(p==="/api/market-context"){
     if(!get)return send({error:"Read only.",allocation_authority_pct:0},405);
     try{return send(await marketContext610(env,now));}
@@ -178,15 +197,16 @@ async function route(request, env, ctx, now, clock = () => now) {
     const absent={error:"Research unavailable",allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
     if(!get)return send(absent,405);
     try{
-      const last=await db.prepare("SELECT record FROM intelligence_daily ORDER BY day DESC LIMIT 1").first();
-      const row=last?JSON.parse(last.record):intelSeed.latest;
+      const last=await db.prepare("SELECT record,revision FROM intelligence_daily ORDER BY day DESC LIMIT 1").first();
+      const raw=last?JSON.parse(last.record):intelSeed.latest;
+      const row=last&&!raw.proof88&&!raw.disputed?reviewed701(raw,last.revision,now):raw;
       const study=await independence7(env,row.day,now,intelligenceSnapshot(row,intelEvidence));
       return study?send(study):send(absent,503);
     }catch{return send(absent,503)}
   }
   if(p==="/api/intelligence-snapshot"){
     if(!get)return send({error:"Read only."},405);
-    try{return await intelligenceRead(db,url.searchParams.get("date"),now);}
+    try{return await intelligenceRead(env,url.searchParams.get("date"),now);}
     catch{return send({error:"Context unavailable"},503);}
   }
   const lab = p.replace(/\/+$/, "");
@@ -231,6 +251,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && p === "/api/receipts") return send(await receipts(db,now));
   if (request.method === "POST" && p.startsWith("/api/scheduled/")) {
     const name = p.split("/").at(-1);
+    if(p==="/api/scheduled/display-probe")return official704.stage(request,env,now);
     if (!(await signedJob(request, env, name, now)))
       return send({ error: "Job authentication required" }, 403);
     if(Object.hasOwn(preJobs,name)){
@@ -324,7 +345,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   if (get && p === "/feedback") return inbox(request, env, url);
   if (get && p === "/api/ledger-v4.3.csv") return legacyCSV(db);
   if (get && p === "/api/ledger-v4.5.csv") return ledgerCSV(db, true);
-  if (get && p === "/api/ledger/verify") {
+  if (get && (p === "/api/ledger/verify" || p === "/api/ledger")) {
     await seedClose(db, now, env, clock);
     const report = await verifyLedger(db);
     const notes = await db
@@ -370,7 +391,6 @@ async function route(request, env, ctx, now, clock = () => now) {
     return send(await curveEnvelope(env, now));
   if (get && p === "/api/corr-triangle")
     return send(await triangleReading(env,now));
-  const panel67={"/api/smallcap-breadth":"small","/api/dollar-gold-quad":"metal","/api/btc-liquidity":"coin"}[p];
   if(panel67)return get?researchResponse67(env,now,panel67):send({allocation_authority_pct:0,error:"Read only."},405);
   if (get && p === "/api/growth-dollar")
     return send({...contextOnly,...await growthReading(env,now)});
@@ -397,12 +417,15 @@ async function route(request, env, ctx, now, clock = () => now) {
       await enforceClosingEvidence(db, now);
       // Leave month-end staging and both evening leases to scheduled jobs.
       const session = target(now);
-      if(!session.locked && now<sessions[session.i][2]) {
+      if(!edition&&!session.locked && now<sessions[session.i][2]) {
         await seedClose(db,now,env,clock);
         await refreshPreview(env,now);
       }
-      b = await readBundle(env, now, !(session.locked && isME(session.day)), clock);
+      b = await readBundle(env, now, !edition && !(session.locked && isME(session.day)), clock);
       await gatePresentation(db,b,now);
+      if(edition)b=await official704.project(db,b,edition,now);
+      else if(officialRequest&&url.searchParams.get('view')!=='intraday')b=await official701(db,b,now);
+      else if(officialRequest&&!b.locked)b.vintage={...b.vintage,non_governing:true};
       if (b.hold?.details?.reason==="final_confirmation_missing")
         b.hold.message="Final closing verification incomplete · Hold prior allocation";
       s = assessReading(expose(b, mode, now), now);
@@ -465,7 +488,9 @@ async function route(request, env, ctx, now, clock = () => now) {
         !!env.HQ_FEEDBACK_OWNER &&
         request.headers.get("oai-authenticated-user-email")?.toLowerCase() ===
           env.HQ_FEEDBACK_OWNER.toLowerCase();
-    return send(s);
+    const response=send(s);
+    if(edition)response.headers.set('X-HQ-Edition',edition.id);
+    return response;
   }
   if (
     get &&

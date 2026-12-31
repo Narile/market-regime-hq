@@ -228,7 +228,7 @@ function ovDomains(s, v, item, earlier, plain, context) {
           ? "Small stocks lag"
           : "Participating",
       breadthPair[0]
-        ? "Two or fewer sectors are above trend."
+        ? "Two or fewer sectors are above the 50-day average."
         : smallWeak
           ? "Large companies are leading."
           : "Participation extends beyond a few sectors.",
@@ -761,7 +761,7 @@ function ovFacts(s, v, item, earlier, plain, ctx) {
     trend: s.shadow
       ? "Too few closes passed the trend test."
       : "Stocks are below their 200-day average.",
-    breadth: "Two or fewer sectors are above trend.",
+    breadth: "Two or fewer sectors are above the 50-day average.",
     vol: "Market volatility is under stress.",
     rates: "The rate pressure warning is active.",
     hedge: "Bonds and gold are moving with stocks.",
@@ -1310,7 +1310,9 @@ function showOverview(s, v, item, earlier, plain, ctx) {
   );
   const quality = f.held
     ? ovTone(
-        "Governing data unavailable · New decisions suspended",
+        !s.replay&&typeof pendingEdition704==="function"&&pendingEdition704()
+          ? "Awaiting the new close · New decisions suspended"
+          : "Governing data unavailable · New decisions suspended",
         "danger",
         "stop",
       )
@@ -1330,7 +1332,9 @@ function showOverview(s, v, item, earlier, plain, ctx) {
   paintBoard(boardOpen);
   const alert = $("overviewAlert");
   if (alert) {
-    alert.hidden = !quality;
+    // The dated hold already has a dedicated status line and a review action.
+    alert.hidden = !quality || !!(!s.replay&&typeof pendingEdition704==="function"&&pendingEdition704()&&f.held&&
+      ctx.status?.message?.includes("a delayed close"));
     ovSet(alert, quality);
     alert.dataset.priority = f.held ? "0" : "verification";
     // The page already shows "Intraday preview" or "Provisional".

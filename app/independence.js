@@ -3,10 +3,10 @@ const independenceView=(()=>{
   const ui=hqParts, b=benchmark7;
   const scenarios=[
     ["One equity shock","At least two of trend, credit, stock volatility and realized volatility show stress. Count the group once.","Fewer than two remain under stress."],
-    ["Weak participation","Both tests pass, but small companies lag or at most one sector is above trend.","Small companies catch up and more sectors participate, or either test fails."],
+    ["Weak participation","Both tests pass, but small companies lag or at most one sector is above the 50-day average.","Small companies catch up and more sectors participate, or either test fails."],
     ["Funding pressure","Credit fails or business loan growth rolls over while the stock trend still holds. Check funding first.","Trend breaks, or credit passes and loan growth recovers."],
     ["Bonds stop cushioning","Volatility is high in both markets and stock and bond correlation reaches +0.15.","Joint stress clears or correlation falls below +0.15."],
-    ["Washout without stability","At most one sector is above trend, stocks are below trend and near-term volatility is at least as high as three-month volatility. A bounce can fail.","The curve returns below one, breadth improves or the trend recovers."],
+    ["Washout without stability","At most one sector is above the 50-day average, stocks are below trend and near-term volatility is at least as high as three-month volatility. A bounce can fail.","The curve returns below one, breadth improves or the trend recovers."],
     ["Breadth improves","More sectors clear their averages than yesterday while credit still fails. Credit has yet to confirm the rally.","Breadth stops improving or credit passes."],
     ["Signals converge","At most 3.65 effective dimensions. Separate markets may reflect one shock.","The reading moves above 3.65 on matched observations."],
     ["Incomplete evidence","A missing input or a failed comparison prevents a complete assessment. Available observations remain dated evidence only.","All required sources pass their checks for the same close."],
@@ -24,7 +24,7 @@ const independenceView=(()=>{
       void (async()=>{
         let v=null;
         try{
-          const response=await fetch("/api/independence",{cache:"no-store",signal:hqDeadline(12000)});
+          const response=await fetch(closeURL704("/api/independence"),{cache:"no-store",signal:hqDeadline(12000)});
           if(response.ok)v=await response.json();
         }catch{}
         if(forReport!==item)return;

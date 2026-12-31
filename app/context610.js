@@ -41,7 +41,7 @@ const dailyContext = (() => {
     pending=day;
     let next=null;
     try {
-      const res=await fetch("/api/market-context",{cache:"no-store",signal:hqDeadline(15000)});
+      const res=await fetch(closeURL704("/api/market-context"),{cache:"no-store",signal:hqDeadline(15000)});
       const x=res.ok && await res.json();
       if(x?.day===day && x.allocation_authority_pct===0 && x.changes_the_share===false) {
         next={day,gold_pct:Number.isFinite(x.gold_pct)?x.gold_pct:null};

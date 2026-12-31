@@ -45,7 +45,7 @@ async function refreshGrowth() {
   const id = ++growthRequest;
   let data = null;
   try {
-    const response = await fetch("/api/growth-dollar", {
+    const response = await fetch(closeURL704("/api/growth-dollar"), {
       cache: "no-store",
       signal: hqDeadline(16000),
     });
@@ -120,7 +120,7 @@ async function refreshTriangle() {
   const id = ++triangleRequest;
   let data = null;
   try {
-    const response = await fetch("/api/corr-triangle", {
+    const response = await fetch(closeURL704("/api/corr-triangle"), {
       cache: "no-store",
       signal: hqDeadline(16000),
     });
@@ -203,7 +203,7 @@ async function refreshCurve() {
   const id = ++curveRequest;
   let payload = null;
   try {
-    const response = await fetch("/api/vix-curve-radar", {
+    const response = await fetch(closeURL704("/api/vix-curve-radar"), {
       cache: "no-store",
       signal: hqDeadline(16000),
     });
@@ -295,7 +295,7 @@ async function refreshSlope() {
   const id = ++slopeRequest;
   let g;
   try {
-    const r = await fetch("/api/yield-curve", {
+    const r = await fetch(closeURL704("/api/yield-curve"), {
       cache: "no-store",
       signal: hqDeadline(15000),
     });

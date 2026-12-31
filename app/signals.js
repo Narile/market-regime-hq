@@ -467,7 +467,7 @@ function signalRows(s, v, item, prior, ctx) {
     "breadth",
     "smallcap",
     "Small-cap breadth",
-    timely(small) ? small.metrics.iwm_spy_63d_pct : null,
+    timely(small) ? small.metrics.iwm_spy_63d_pct : close?.clusters?.B_credit_breadth?.iwm_status==="ok" ? a.iwm_spy : null,
     b.iwm_spy,
     "%",
     2,

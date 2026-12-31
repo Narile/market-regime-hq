@@ -18,10 +18,10 @@ async function readRates(env,day,clock) {
         if(real?.day!==day||instant(real.at)<sessions[indexByDay.get(day)][2])throw Error('missing_shared_input');
         ({text,at}=real);
       }else{
-        const r=await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+name,
-          {signal:AbortSignal.timeout(4500),redirect:'error'});
-        if(!r.ok)throw Error('missing_rate_series');
-        text=await r.text();
+        const source=await publications701.load(name,env.DB);
+        // Archived releases never become a synthetic first observation.
+        if(source.cached)throw Error("missing_rate_series");
+        text=source.csv;
         at=isoNow(clock);
       }
       const vintage=await sealed([name,text]);
@@ -269,6 +269,10 @@ function schedule(env,ctx,clock,receipt,publish){
         if(!value)throw Error('publish_failed');
         else {
           const firstCapture=await capture(env,value,receipt,clock);
+          if(receipt.status==='verified' && receipt.symbols_verified===12 && typeof official704!=='undefined'){
+            try{ctx.waitUntil(official704.publish(env,value,realClock).then(ok=>{if(!ok)report(day,'display_pending');}).catch(()=>report(day,'display_failed')));}
+            catch{report(day,'display_dispatch_failed');}
+          }
           // A failure of a slow series never creates a price or study gap.
           try {
             if(firstCapture && receipt.status==='verified' && receipt.symbols_verified===12 &&
@@ -371,6 +375,7 @@ async function read(env,day,now,archive=false){
   const verified={};
   const data=await eligibleToday(env,day,now,archive,verified);
   if(!data.as_of)return data;
+  priorDispersion701(data,now);
   const db=env.DB;
   try{
     if(typeof sourceAudit88==="function"&&verified.row&&data.as_of){

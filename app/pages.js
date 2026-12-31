@@ -112,7 +112,7 @@ const evidencePages = (() => {
         ui.fold({ key: "rest", name: "More about this level", value: " " }, ui.points([["What changed", says("changing")], ["Agreement", says("confirm_vs_contradict")], ["What would change it", says("strengthen_vs_invalidate")], ["What followed in the past", says("historical_next")], ["Easy to misread", says("misread_risk")]]))),
       ui.section("The four risk groups", Object.entries(risks).map(([k, [name, ids]]) => {
         const g = item.clusters[k];
-        const checked = k !== "B_credit_breadth" || ["verified", "historical"].includes(g.iwm_status) ? "" : g.iwm_status === "divergent" ? "Small-company prices disagree" : "Small-company check unavailable";
+        const checked = k !== "B_credit_breadth" || ["ok", "verified", "historical"].includes(g.iwm_status) ? "" : g.iwm_status === "divergent" ? "Small-company prices disagree" : "Small-company check unavailable";
         return ui.fold({ key: k, name, value: g.stressed === null ? "No data" : g.stressed ? "Stressed" : "Clear", tone: g.stressed === false ? "" : "watch", basis: checked },
           ui.list([...g.primary, ...(g.context_badge ? [g.context_badge] : []), ...g.nested].map(ui.words)),
           ui.more(ids.map((id) => ui.link(title(f.domains.find((d) => d.id === id)) + " readings", "signals/group/" + id))));
@@ -190,19 +190,19 @@ const evidencePages = (() => {
   const lines = {
     trend: ["Trend", "Half the target"], credit: ["Credit", "Half the target"], flat: ["Credit if prices hold flat", "Projection to month-end"], count: ["Low-Turnover trend", "Comparison only"],
     joint: ["Stock and bond volatility", "Percentiles of VIX, then MOVE"], dispersion: ["Sector dispersion", "Percentile of the past year"], tightening: ["Real yield tightening", "Real yields, then expected inflation"],
-    TOTCI: ["Business loan growth", "Points below its 1-year peak"], DRTSCILM: ["Banks tightening loans", "Net share of banks"], privateMoney: ["Private credit", "No verified source"], decline: ["Drop from the high", "S&P 500"],
+    TOTCI: ["Business loan growth", "Points below its 1-year peak"], DRTSCILM: ["Banks tightening loans", "Net share of banks"], privateMoney: ["Corporate equity liabilities", "Annual growth"], decline: ["Drop from the high", "S&P 500"],
   };
   const lineName = (z) => (lines[z.key] || homeView.factor(z.key)?.slice(1) || own[z.key] || [z.title, ""]);
   // A projection from an earlier close is described, never passed or failed.
   const past = (z) => !!z.stamp && (z.core || z.flat);
   const lineTone = (z) => (!z.m || past(z) ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
-  const emptyGauge = z => z.status === "Stale — Halted" ? z.status : "No data";
+  const emptyGauge = z => z.equityOnly ? z.status : z.status === "Stale — Halted" ? z.status : "No data";
   // Preserve the earlier projection's relation to zero without restoring a live gauge.
   const priorNote = z => !z.flat ? "Earlier close" :
     (z.historical.n < 0 ? "Below its line" : z.historical.n > 0 ? "Above its line" : "At its line") + " · Earlier close";
   const lineState = (z) => (z.historical ? priorNote(z) : !z.m ? emptyGauge(z) : past(z) ? (z.status === "Fail" ? "Below its line" : "Above its line") : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
   const plainOf = (n) => ui.words(String(+n.toFixed(1)));
-  const lineValue = (z) => (z.historical ? ui.words(z.output) : !z.m ? emptyGauge(z) : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
+  const lineValue = (z) => (z.equityOnly || z.historical ? ui.words(z.output) : !z.m ? emptyGauge(z) : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
     : ui.words(z.output).replace(/ \/ (\d+)$/, " of $1"));
   // Use the watchlist's units and precision for the same dated observation.
   // The sheet retains the full threshold precision and distance.

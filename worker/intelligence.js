@@ -248,7 +248,7 @@ function sessionExplanation(s, h) {
       " zero",
     Number.isInteger(s.c06_cnt)
       ? s.c06_cnt +
-        "/9 sectors above trend" +
+        "/9 sectors above the 50-day average" +
         (s.c06_cnt <= 1
           ? " (washout at 1 or fewer)"
           : s.c06_cnt === 2
@@ -357,7 +357,7 @@ export function intelligenceSnapshot(record, table) {
             : "IWM comparison unavailable",
       ],
       joint_state: joint,
-      iwm_status: s.iwm_status,
+      iwm_status: s.iwm_status==="verified"&&Number.isFinite(s.iwm_spy)?"ok":s.iwm_status,
     },
     C_rates_bondvol: {
       stressed: availableC ? C : null,
@@ -381,7 +381,7 @@ export function intelligenceSnapshot(record, table) {
         "SPY−GLD " + n(s.spy_gld, 3, "", true),
       ],
       nested: [
-        "IEF worst-day return · on SPY’s worst day " + p(s.ief_worst_day),
+        "IEF worst-day return · on SPY’s worst day " + p(s.ief_worst_day) + (s.ief_worst_date ? " · "+s.ief_worst_date : ""),
         "IEF mean on the seven worst SPY days " + p(s.ief_worst),
         "Flag if both 64-return stock correlations reach +0.15. Correlation alone cannot establish downside protection.",
       ],
@@ -409,7 +409,7 @@ export function intelligenceSnapshot(record, table) {
     focus: conflict
       ? "Check short-term volatility against sector participation."
       : narrow
-        ? breadthLine + " sectors above trend. Watch for broader participation."
+        ? breadthLine + " sectors above the 50-day average. Watch for broader participation."
         : s.core_credit === 0
           ? "Credit is at or below zero at " + p(s.credit_spread) + "."
           : A

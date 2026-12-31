@@ -325,6 +325,17 @@ function allocationText(d) {
 }
 let rejectedAge7=null,coreRecovery7=false;
 try{coreRecovery7=localStorage.getItem("hq_core_recheck")==="required";}catch{}
+// This is solely a description of an older certified edition. It never
+// qualifies the pending session or clears a clock, dispute or allocation hold.
+function pendingEdition704(){
+  const e=bundle?.vintage?.official,q=validatedClose;
+  if(!e?.pending_session||sim||bundle.offline||bundle.suspended||bundle.hold||quarantineReason||
+     bundle.issues.length||bundle.staleSeries.length||bundle.quality?.faults?.length||
+     !bundle.locked||bundle.day!==e.day||e.day!==q?.day||q.state!=='verified'||
+     q.checked_at!==e.checked_at||!indexByDay.has(e.pending_session)||
+     indexByDay.get(e.pending_session)-indexByDay.get(e.day)!==1)return null;
+  return e;
+}
 function render() {
   const delay=$("coreDelay");
   if(delay){
@@ -343,7 +354,11 @@ function render() {
       delay.textContent="Fail-Closed Halt · Waiting for both price sources to agree.";
     }else{
     delay.className=hold?.hard?"warning":"warning caution";
-    delay.textContent=hold?.text||"";
+    const official=pendingEdition704(),pending=official?.pending_session;
+    if(pending&&!hold?.hard){
+      delay.hidden=false;
+      delay.textContent="Verified Close: "+briefDate(official.day,false)+" · Pending "+briefDate(pending,false)+" Dual-Feed Lock";
+    }else delay.textContent=hold?.text||"";
     }
   }
   if (!bundle) {
@@ -365,7 +380,7 @@ function render() {
     }
     return;
   }
-  if (breadth && breadth.day !== closingSession()) breadth = null;
+  if (breadth && breadth.day !== officialDay704(bundle)) breadth = null;
   if(bundle.quality?.shadow && mode==="extra_patient_me" && !sim) mode=liveMode="base_me";
   $("btnEP").disabled=!!bundle.quality?.shadow && !sim;
   $("epPolicy").title=$("btnEP").disabled?"Low-Turnover reading inconsistent. Comparison withheld.":"";
@@ -395,7 +410,7 @@ function render() {
       bundle.offline ||
       !bundle.locked ||
       bundle.day !== eod.day ||
-      eod.day !== closingSession() ||
+      eod.day !== officialDay704(bundle) ||
       (!sim && current.health.stale))
   )
     eod = { state: "single" };
@@ -488,7 +503,7 @@ function renderBreadth() {
       ? stamp +
           b.count +
           (clientView()
-            ? " of 9 sectors above trend"
+            ? " of 9 sectors above the 50-day average"
             : " of 9 sectors > 50-day avg")
       : "Awaiting nine same-session closes",
   );
@@ -529,6 +544,15 @@ function sectorTable(b) {
     "</tbody></table></details>"
   );
 }
+function closeURL704(path,source=bundle){
+  const id=source?.vintage?.official?.id;
+  return id&&id.split('.')[0]===source.day ? path+'?edition='+encodeURIComponent(id):path;
+}
+function officialDay704(source){
+  const e=source?.vintage?.official;
+  return e?.day&&source.locked&&source.day===e.day&&indexByDay.has(e.day)&&
+    indexByDay.get(closingSession())-indexByDay.get(e.day)<=1?e.day:closingSession();
+}
 async function api(path, post) {
   const resp = await fetch("/api/" + path, {
     cache: "no-store",
@@ -555,7 +579,7 @@ async function api(path, post) {
     "sector-breadth",
     "eod-cross-check",
     "regime-snapshot",
-  ].includes(path);
+  ].includes(path.split("?")[0]);
   try {
     const data = await resp.json();
     if (primary) return data;
@@ -634,14 +658,13 @@ async function refresh(manual = false) {
   if (syncing) return;
   if (sim && (manual || baseline?.day !== closingSession())) reset();
   syncing = true;
-  void refreshGrowth();
-  void fetchContext67();
-  void refreshTriangle();
+
   clearTimeout(eodRetry);
   $("sync").disabled = true;
   breadthBusy = true;
-  const [live, comparison, sectors] = await Promise.allSettled(
-    ["regime-snapshot", "eod-cross-check", "sector-breadth"].map((p) => api(p)),
+  const [live] = await Promise.allSettled([api("regime-snapshot")]);
+  const [comparison,sectors]=await Promise.allSettled(
+    ["eod-cross-check","sector-breadth"].map(p=>api(closeURL704(p,live.value??null))),
   );
   // Operational text is never part of the verified comparison or its cache.
   liveCorrectionNotice = "";
@@ -651,7 +674,7 @@ async function refresh(manual = false) {
     liveCorrectionNotice = typeof correction_notice === "string" && correction_notice.length <= 8192
       ? correction_notice : "Correction log unavailable. Check the automation receipts.";
   }
-  const day = closingSession();
+  const day = officialDay704(live.value);
   let candidate,
     verified,
     computed,
@@ -840,6 +863,9 @@ async function refresh(manual = false) {
     }
     recordAvailability(live,comparison,candidate,verified,failed);
     render();
+    void refreshGrowth();
+    void fetchContext67();
+    void refreshTriangle();
     void refreshIntelligence();
     void refreshCurve();
     void refreshSlope();

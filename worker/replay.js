@@ -81,10 +81,11 @@ async function publishReplay(db, snap, breadth, revision, proof = null, panels =
 async function refreshReplay(env, now, day) {
   const snap = await latest(env.DB);
   ensure(snap?.day === day);
+  let sector=null;
   // Uses the existing sector cache. A gap affects only the breadth card.
   let breadth = null;
   try {
-    const sector = await sectorReading(env, now);
+    sector = await sectorReading(env, now);
     if (sector?.day === day) breadth = recount(sector, day).count;
   } catch {
     /* Unavailable is distinct from zero sectors above trend. */
@@ -123,5 +124,5 @@ async function refreshReplay(env, now, day) {
     // Do not affect live locks or Time Machine if research data is late.
     console.warn("Stress Test cache update deferred", day);
   }
-  return {day, record:intelligence, revision:tip.audit_id, proof};
+  return {day, record:intelligence, revision:tip.audit_id, proof, observations, sector};
 }

@@ -327,7 +327,7 @@ function contextCards() {
     "breadth",
     "breadth",
     b == null ? null : b <= 1 ? "WASHOUT" : "NORMAL",
-    b + " of 9 sectors " + (c ? "above trend" : "> 50-day avg"),
+    b + " of 9 sectors " + (c ? "above the 50-day average" : "> 50-day avg"),
     b != null && b <= 1 ? "amber" : "sky",
   );
 }
@@ -432,7 +432,7 @@ function explain(key) {
         : "A complete 63-session range is required.",
     ],
     breadth: [
-      breadth == null ? unavailable : breadth + " of 9 above trend",
+      breadth == null ? unavailable : breadth + " of 9 above the 50-day average",
       "Each sector ETF is compared with its own 50-session moving average. Zero or one above average signals a washout.",
     ],
   }[key];

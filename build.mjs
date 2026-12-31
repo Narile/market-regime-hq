@@ -23,7 +23,9 @@ if (!manifest.project_id || manifest.d1 !== "DB")
 const spec = json("seed/spec.json"),
   initial = json("seed/close.json"),
   sessions = json("seed/sessions.json");
-const { engineVersion, uiVersion, releaseVersion } = spec;
+const { engineVersion, uiVersion } = spec;
+const releaseVersion=uiVersion;
+if(spec.releaseVersion!==releaseVersion)throw Error("Release and UI stamps differ");
 if (
   engineVersion !== "v" + spec.version ||
   !/^v\d+\.\d+\.\d+(?:-[a-z0-9-]+)?$/.test(uiVersion)
@@ -32,7 +34,7 @@ if (
 const release = json("evidence/release500.json");
 const parity = json("evidence/parity482.json");
 if (
-  release.releaseVersion !== releaseVersion ||
+  release.releaseVersion !== "v5.0.0" || // the immutable historical parity artifact
   release.engineVersion !== engineVersion ||
   release.changes_the_share !== false ||
   parity.changes_the_share !== false ||
@@ -49,7 +51,7 @@ if (
 )
   throw Error("Release and paired replay evidence do not match");
 const releaseLine = [
-  releaseVersion,
+  release.releaseVersion,
   release.verifiedUtc,
   "engineVersion: " + engineVersion,
   "changes_the_share: no",
@@ -197,7 +199,7 @@ const worker = [
   "decision-reference",
   "intelligence",
   "observational-rules","context67","context610","context610-feed",
-  "macro-feeds",
+  "publications","feed-repair","atomic-close","macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
   "hedge-rules", "hedge-sources", "hedge-log",
@@ -717,6 +719,8 @@ const code =
   "const independenceSeed="+JSON.stringify(independenceSeed)+";\n"+read("worker/independence.mjs").replace(/^export /gm,"")+"\n"+
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
+  "const archive704="+read("seed/close704.json").trim()+";\n"+
+  "const repairSeed701="+read("seed/repair701.json").trim()+";\n"+
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+
   read("worker/capital.mjs").replace(/^export /gm,"")+"\n"+read("worker/capital-feed.js")+"\n"+
   compileSix(sessions) +

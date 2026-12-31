@@ -2,7 +2,7 @@
 // Only the two relevant dates and price fields are kept. Never persist URLs,
 // request headers, arbitrary vendor messages or authentication data.
 async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat) {
-  const range = symbol === "SPY" ? "4y" : "6mo";
+  const range = symbol === "SPY" ? "4y" : sectorSymbols.includes(symbol) ? "2y" : "6mo";
   const query = repeat
     ? "period1=" +
       (sessions[indexByDay.get(priorDay)][1] - 3600) +

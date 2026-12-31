@@ -28,7 +28,7 @@ const thresholdRadar=(()=>{
     tightening:'Matched 10-year real yields and breakevens over 63 sessions, lagged one trading session. Both changes must cross their lines.',
     TOTCI:'Weekly business loans. Annual growth compared with the highest annual growth of the prior 52 weeks. A drop of at least 1.5 percentage points marks rollover. Zero or negative annual growth means contraction.',
     DRTSCILM:'Quarterly survey of banks tightening loans to large and middle-market firms. More than 10% indicates tightening. At least 40% indicates severe tightening.',
-    privateMoney:'No verified private-credit issuance input. The supplied series measures corporate equity liabilities. No substitute is used.',
+    privateMoney:'The value of corporate equity liabilities is compared with the same quarter a year ago. Growth of 8.5% or more is elevated. Prices can move the figure even without new issuance.',
     decline:'A first decline of at least 10% from the fixed closing high consumes the check. A tied or new 252-session high rearms it. A first loss of 20% or more skips escalation.',
   };
   function slow(x,key,day){
@@ -36,7 +36,7 @@ const thresholdRadar=(()=>{
     if(key==='privateMoney')return null;
     if(r?.state?.startsWith('Stale'))return {...r,value:null};
     if(!r||r.allocation_authority_pct!==0||!r.released||r.released>day||!r.period||r.period>r.released)return null;
-    const age=(Date.parse(day)-Date.parse(r.period))/86400000;
+    const age=(Date.parse(day)-Date.parse(key==="privateMoney"?r.released:r.period))/86400000;
     if(!Number.isInteger(age)||age<0)return null;
     return age>(key==='TOTCI'?21:105)?{...r,state:'Stale — Halted',value:null}:r.eligible===false||r.history_only?{...r,value:null}:r;
   }
@@ -145,6 +145,19 @@ const thresholdRadar=(()=>{
       const row={key,spec,historical,route,proof,provisional:early,group,core,comparison,flat,rare,reading,stamp,info,values,m,status,color,output,title,
         description:''};
       row.description=detail(row,plain);
+      // Separate, non-scoring observation. Never use this as a credit series.
+      const q=x?.capital?.privateMoney;
+      if(key==='privateMoney'&&confirmed&&!s.blocked&&!s.replay&&!sim&&x?.day===day&&
+         q?.measure==='corporate_equity_liabilities'&&q.series==='NCBEILQ027S'&&
+         q.credit_eligible===false&&q.allocation_authority_pct===0&&finite(q.yoy)&&
+         q.period<q.released&&q.released<=day&&q.age>=0&&q.age<=105&&['Elevated','Clear'].includes(q.state)){
+        row.equityOnly=true;
+        row.title='Corporate equity liabilities';
+        row.output=fmt(q.yoy,2)+'%';
+        row.status=q.state+' · Equity only';
+        row.stamp='Quarter starting '+q.period;
+        row.description=extra[key]+' FRED reports corporate equity liabilities. This observation has no private-credit or allocation weight.';
+      }
       list.push(row);
     }
     return list;

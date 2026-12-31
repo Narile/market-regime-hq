@@ -36,18 +36,18 @@ const lineage7=(()=>{
     weak:["SPY IEF","Bond performance on the seven weakest stock days in the comparison window","Hedge pressure","Bond hedgers","Seven observations are noisy","Bonds failing specifically on bad stock days"],
     TOTCI:["TOTCI","Annual growth against its prior 52-week peak","Credit","Business borrowers","Reporting delay and revisions","Loan growth rolling over"],
     DRTSCILM:["DRTSCILM","Latest published quarterly net share of lenders tightening","Credit","Commercial borrowers","A survey can lag actual lending","Banks restricting new loans"],
-    privateMoney:["NCBEILQ027S","No calculation. This identifier measures equity liabilities","Credit","Private borrowers","Issuance series and growth definition unverified","No usable issuance warning yet"],
+    privateMoney:["NCBEILQ027S","Annual change in the value of corporate equity liabilities","Valuation","Nonfinancial companies","Valuation changes can look like issuance","Elevated growth in corporate equity values"],
     decline:["SPY "+sectors+" DGS10 DFF","First 10% loss from the episode high, prior dispersion and five lagged rate gaps","Market liquidity","Leveraged investors","Very few events. A first loss of 20% skips the test","Broad stress at the first deep decline"],
   };
   const keys=Object.keys(definitions), ui=hqParts;
   if(keys.join()!==thresholdRadar.keys.join())throw Error("Reading dictionary mismatch");
   const label=k=>k==="flat"?"Month-end flat credit path":radarConfig.rows[keys.indexOf(k)].label.split(" (")[0].replace(/^-10/,"−10").replace("RV20","Realized volatility");
-  const lag=k=>({TOTCI:"Only after release and receipt. Stops after 21 days from the Wednesday reading",DRTSCILM:"Only after release and receipt. Stops after 105 days from the quarter label",privateMoney:"Unavailable. Corporate equity is not private credit",decline:"Rate preview lags one session. The crossing uses the previous close’s preview",cycle:"Calendar, no publication lag",btc:"Only candles available at the equity close",premium:"Published estimates subject to the term premium date check",slope:"Prior published observation. An overdue release cannot be scored"})[k]||
+  const lag=k=>({TOTCI:"Only after release and receipt. Stops after 21 days from the Wednesday reading",DRTSCILM:"Only after release and receipt. Stops after 105 days from the quarter label",privateMoney:"Corporate equity growth only. Private credit remains blocked",decline:"Rate preview lags one session. The crossing uses the previous close’s preview",cycle:"Calendar, no publication lag",btc:"Only candles available at the equity close",premium:"Published estimates subject to the term premium date check",slope:"Prior published observation. An overdue release cannot be scored"})[k]||
     (["real","tightening"].includes(k)?"One session offset, then halt after two missed releases":"Close of the session, subject to source checks");
   function lifecycle(k){
     const x=radarConfig.rows[keys.indexOf(k)];
     if(x.weight)return "Retain · 50% at month-end";
-    if(k==="privateMoney")return "Blocked · No verified input";
+    if(k==="privateMoney")return "Annual growth · 0%";
     return ({introduce:"Introduce",retain:"Retain",consolidate:"Consolidate",quarantine_until_feed_fixed:"Use only after verification"})[x.disposition]+" · 0%";
   }
   function detail(k){

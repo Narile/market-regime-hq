@@ -19,7 +19,9 @@ function presentStatus(v) {
   notice.textContent = notes.join(" ");
   line.hidden = plain && s.kind === "normal";
   line.dataset.state = s.kind;
-  line.textContent = s.message;
+  const waiting=typeof pendingEdition704==="function"&&pendingEdition704();
+  line.textContent = waiting&&s.waiting&&s.settling&&!s.finalPending&&governing()?
+    "Hold the "+d.share_in_force_pct+"% equity target until both sources agree.":s.message;
   if ($("settingsStatus")) $("settingsStatus").textContent = s.message;
   if (sim) return;
   if (s.held || activeBrief?.blocked) {

@@ -132,18 +132,24 @@ const homeView = (() => {
     ready7.add(b);
     const { s, closed, reports = [] } = b, at = indexByDay.get(s.day);
     const study = dailyContext.latest(s);
-    const columns = [1, 2].map((n) => dates[at - n]).filter((day) => day && closed && day <= closed).map((day) => {
+    // During an ordinary close delay only, read the dated, signed column
+    // including the locked session. Do not copy it into any current value.
+    const hold=typeof pendingEdition704==="function"&&pendingEdition704();
+    const lags=hold?.day===closed&&closed===s.day?[0,1,2]:[1,2];
+    const columns = lags.map((n) => dates[at - n]).filter((day) => day && closed && day <= closed).map((day) => {
       const pair = datedReports(day, ...reports);
       // The independent gold average also serves the verified-close view.
       // Use it only on its own date, never for a rejected input or a new vote.
       const gold = study?.day === day && pair.current && !pair.current.missing_inputs?.some((id) => id === "GLD" || (typeof id === "string" && id.startsWith("GLD.")))
         ? study.gold_pct : null;
-      return [day, savedColumn(day, pair.current, s.shadow, s.prev), gold];
+      return [day, savedColumn(day, pair.current, s.shadow, s.prev), gold, pair.current];
     });
     for (const r of b.rows) {
       if (Number.isFinite(r.current)) continue;
       const refused = [];
-      for (const [day, read, gold] of columns) {
+      for (const [day, read, gold, report] of columns) {
+        if(day===closed&&hold?.day===closed&&(!report||r.auth||
+          report.eligibility?.rows?.[r.key]?.eligible===false))continue;
         const x = Object.hasOwn(closeStudies, r.key) ? read(r) : null;
         if (["Late", "Conflict"].includes(x?.state)) { refused.push(day); continue; }
         const n = x?.n ?? (r.key === "gold" ? gold : null);
@@ -193,7 +199,7 @@ const homeView = (() => {
       "</span><small>" + study.basis + "</small><small>" + esc(study.brief) + "</small></button>";
     const [, name, basis] = factors[r.key];
     const old = !Number.isFinite(r.current) && last(r), gap = now && !early(now.s);
-    const prior = old ? short(old.date) + (gap ? ", missing today" : " close")
+    const prior = old ? short(old.date) + (gap && old.date!==now.s.day ? ", missing today" : " close")
       : !Number.isFinite(r.current) ? (r.key === "premium" ? "Source unavailable" : "No recent close")
       : !Number.isFinite(r.then) ? "" : reading(r) === reading(r, r.then) ? "Unchanged" : "was " + reading(r, r.then);
     return '<button type="button" class="hm-row" data-hm="factor" data-key="' + r.key + '"><b>' + esc(name) +
@@ -221,7 +227,8 @@ const homeView = (() => {
     const status = '<button type="button" class="hm-status" data-tool="eodStatus" data-ok="' + (ready(t) && !t.exception) + '"><span>' +
       esc(label(s.day, { weekday: "long", month: "short", day: "numeric" })) + "</span><b>" + esc(t.stamp) + "</b></button>";
     const stop = t.blocked
-      ? '<div class="hm-stop" role="alert"><b>New decisions are on hold.</b><p>' + esc(t.detail) + "</p>" +
+      ? '<div class="hm-stop" role="alert"><b>New decisions are on hold.</b><p>' + esc(typeof pendingEdition704==="function"&&pendingEdition704()&&t.detail?.includes("a delayed close")?
+        "The target stays in place while both sources are checked.":t.detail) + "</p>" +
         '<button type="button" class="hm-main" data-tool="eodStatus">Review the failed check</button></div>' : "";
     const share = known ? x.equity : null;
     const hero = '<a class="hm-hero" id="home-target" href="#today/position"><span><h2 tabindex="-1">' +

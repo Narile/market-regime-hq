@@ -80,7 +80,7 @@ async function fetchContext67() {
       coin: "btc-liquidity",
     }).map(async ([key, path]) => {
       try {
-        const res = await fetch("/api/" + path, {
+        const res = await fetch(closeURL704("/api/" + path), {
           cache: "no-store",
           signal: hqDeadline(14000),
         });

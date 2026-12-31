@@ -110,7 +110,11 @@ function plainSurface(s,count){
     if(e.firstElementChild)e.firstElementChild.textContent=phrase;
     const bar=$("disputeNotice");
     if(conflict){bar.hidden=false;bar.textContent=s.share==null?"Data sources disagree. No reliable target is available.":"Data sources disagree on today's reading — holding the last verified target while data is checked."}
-    else if(hold){bar.hidden=false;bar.textContent="The latest information is unavailable. The preview is paused."}
+    else if(hold){
+      const waiting=typeof pendingEdition704==="function"&&pendingEdition704();
+      bar.hidden=!!(waiting&&current.status?.message?.includes("a delayed close"));
+      bar.textContent=waiting?"The preview is paused until the new close passes both checks.":"The latest information is unavailable. The preview is paused.";
+    }
     else if(s.old){bar.hidden=false;bar.textContent="The prior reading was corrected. Open the official target to see the change."}
     const w=$("warnings");
     if(!w.hidden&&w.textContent.trim()){

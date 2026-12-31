@@ -147,7 +147,8 @@ async function refreshIntelligence() {
     if (!day) return;
     let result = null;
     try {
-      const url = "/api/intelligence-snapshot" + (previous ? "?date=" + day : "");
+      const base="/api/intelligence-snapshot";
+      const url=previous?base+"?date="+day:bundle?.vintage?.official?closeURL704(base):base;
       const response = await fetch(url, { cache: "no-store", signal: hqDeadline(9000) });
       if (response.ok && id === intelRequest) {
         const item = await response.json();
