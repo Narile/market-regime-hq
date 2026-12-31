@@ -69,6 +69,24 @@ const dailyFeeds = (() => {
             else if(calendar(symbol,day).some(d=>!days.includes(d)))reason="history_gap";
           }
         }
+        if(env.DB)try{
+          const defects=[];
+          if(Array.isArray(raw)){
+            const period=calendar(symbol,day),present=new Set();
+            for(const x of raw){
+              const d=x?.date?.slice?.(0,10);
+              if(!period.includes(d)||!Number.isFinite(instant(x?.date))){defects.push(["date"]);continue;}
+              if(present.has(d))defects.push([d,"duplicate"]);
+              present.add(d);
+              if(x.ticker&&String(x.ticker).toUpperCase()!==symbol)defects.push([d,"ticker"]);
+              for(const k of ["close","adjClose","splitFactor"])if(!positive(x[k]))defects.push([d,k]);
+              if(!Number.isFinite(x.divCash)||x.divCash<0)defects.push([d,"divCash"]);
+            }
+            for(const d of period)if(!present.has(d))defects.push([d,"missing"]);
+          }
+          await env.DB.prepare("INSERT INTO hq_window_diagnostics(day,symbol,reason,http,through_day,defects) VALUES(?,?,?,?,?,?)")
+            .bind(day,symbol,reason,http,through,JSON.stringify(defects)).run();
+        }catch{} // Logging is independent of window eligibility.
         console.warn(JSON.stringify({event:"tiingo_window_rejected",symbol,day,reason,http,through}));
       }catch{} // Diagnostics never affect the rejection or alternate path.
       throw Error("Independent print unavailable");
@@ -96,6 +114,15 @@ const dailyFeeds = (() => {
     return {source:"Yahoo Finance",bars:windowRows(symbol,day,await r.json(),false)};
   }
   async function storeWindow(db,symbol,day,{source,bars}){
+    // Copy before rolling the one-row cache. Never consult this table when
+    // validating a decision. Auxiliary storage failure cannot stall publication.
+    try{
+      await db.prepare("INSERT INTO hq_preview_prior(symbol,through_day,received,source,bars) "+
+        "SELECT symbol,through_day,received,source,bars FROM hq_feed_windows WHERE symbol=? AND through_day<? AND source='Tiingo EOD' "+
+        "ON CONFLICT(symbol) DO UPDATE SET through_day=excluded.through_day,received=excluded.received,bars=excluded.bars "+
+        "WHERE excluded.through_day>through_day OR (excluded.through_day=through_day AND excluded.received>received)")
+        .bind(symbol,day).run();
+    }catch{console.warn("Prior preview storage unavailable");}
     const received=new Date().toISOString();
     await db.prepare("INSERT INTO hq_feed_windows(symbol,through_day,received,source,bars) VALUES(?,?,?,?,?) "+
       "ON CONFLICT(symbol) DO UPDATE SET through_day=excluded.through_day,received=excluded.received,source=excluded.source,bars=excluded.bars "+

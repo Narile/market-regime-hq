@@ -45,7 +45,7 @@ export function makeMarketTape({sessions, tickers, get, clock}) {
       return quote(symbol,m.regularMarketPrice,m.regularMarketTime,"Yahoo Finance","quote",clock());
     } catch {return null;}
   }
-  async function readFunds(token) {
+  async function readFunds(token,{primaryOnly=false}={}) {
     let rows;
     if (!openAt(clock())) return [];
     if (token?.trim()) try {
@@ -57,6 +57,7 @@ export function makeMarketTape({sessions, tickers, get, clock}) {
     const now=clock();
     if(!openAt(now))return [];
     const results=tickers.map(k=>primary(rows,k,now));
+    if(primaryOnly)return results.filter(Boolean);
     // Only missing, invalid or stale symbols go to the backup. Bound concurrency.
     const pending=results.flatMap((r,i)=>r?[]:[i]);
     await Promise.all(Array.from({length:Math.min(5,pending.length)},async()=>{

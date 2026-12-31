@@ -45,6 +45,30 @@ const ownerTape = (() => {
       ["Trend vs. 200-day avg",ui.number(x.trend_pct)+"%",x.trend?"good":"watch"],
       ["Credit spread",ui.number(x.credit_bps,1)+" bps",x.credit?"good":"watch"]]);
   }
+  function deliveryLine(data,session,waiting){
+    if(!session)return "";
+    const [day,start,close]=session,first=close-start===12600?"13:15":"16:15";
+    const names={early_close:"Initial check",eod_close:"Initial check",eod_verification:"Verification",correction_verification:"Correction"};
+    const events=data?.delivery;
+    const valid=Array.isArray(events)&&events.length===3&&events.every((e,i)=>e.day===day&&
+      e.job===[first==="13:15"?"early_close":"eod_close","eod_verification","correction_verification"][i]&&
+      e.due===[first,"17:45","20:15"][i]);
+    const current=valid&&events.findLast(e=>e.expected);
+    const planned=valid&&events.find(e=>!e.expected);
+    const fmt=h=>String(Number(h.slice(0,2))-12)+h.slice(2)+" PM ET";
+    const schedule=waiting?"Next check "+fmt(first):!valid?"Check schedule unavailable":
+      planned?"Next check "+fmt(planned.due):"Last scheduled check "+fmt("20:15");
+    if(!current)return ui.soft((valid?"Awaiting the initial check":"Delivery status unavailable")+" · "+schedule+".");
+    const record=current.receipt_at?
+      (current.verified?"Verified receipt":current.status==="pending"?"Pending receipt":"Receipt under review")+
+        (Number.isInteger(current.count)?" · "+current.count+" of "+(current.job.endsWith("verification")?12:6)+" verified":""):
+      (current.claimed?"Claimed · awaiting receipt":"No receipt")+(current.escalate?" · Escalated":"");
+    const issues=prices.filter(k=>data.review_symbols?.includes(k)||data.over_15_bps?.includes(k));
+    const reason=issues.length?"Review "+issues.join(", "):data.rejected?.length?"Incomplete daily history":
+      !current.core_saved?"No saved Core row":!current.verified?"Verification incomplete":"Final decision subject to ledger checks";
+    return ui.soft(names[current.job]+" · "+record+". "+schedule+".")+
+      ui.soft((root().dataset.hold==="true"?"Decision held. ":"")+reason+".");
+  }
   function draw(){
     const box=document.getElementById("quoteBoard");
     if(!box||!allowed)return;
@@ -60,7 +84,7 @@ const ownerTape = (() => {
       const valid=trading&&(data?.feed_mode==="intraday_live"||indices.includes(k)&&data?.feed_mode==="intraday_delayed")&&
         data?.day===session[0]&&data?.allocation_authority_pct===0&&
         data?.changes_the_share===false&&Number.isFinite(q?.price)&&q.price>0&&
-        (q.source==="Yahoo Finance"&&q.kind==="quote"||q.source==="Tiingo IEX"&&
+        (indices.includes(k)&&q.source==="Yahoo Finance"&&q.kind==="quote"||q.source==="Tiingo IEX"&&
           prices.includes(k)&&["indicative","trade"].includes(q.kind))&&ms>=session[1]*1000&&ms<=t;
       const delayed=valid&&t-ms>=300000;
       if(!valid||delayed&&!indices.includes(k))return ui.row({name:k,value:"Unavailable",basis:"No current quote"});
@@ -76,8 +100,10 @@ const ownerTape = (() => {
       const ok=comparison&&source?.day===day&&x?.day===day&&x.symbol===k&&x.source==="Tiingo EOD"&&
         Number.isFinite(x.close)&&x.close>0;
       if(source!==closing&&!ok)return "";
-      return ui.row(ok?{name:k,value:show(x.close,k),basis:"Tiingo close",note:ui.day(day)}:
-        {name:k,value:"Unavailable",basis:"No complete Tiingo history"});
+      const flag=source!==closing?"":closing?.over_15_bps?.includes(k)?"Difference above 15 bps":
+        closing?.review_symbols?.includes(k)?(closing.review_reasons?.[k]?.includes("distribution review")?"Distribution review":"Price review"):"";
+      return ui.row(ok?{name:k,value:show(x.close,k),basis:"Tiingo close",note:ui.day(day)+(flag?" · "+flag:""),noteTone:flag?"watch":""}:
+        {name:k,value:"Unavailable",basis:"No complete Tiingo history"+(flag?" · "+flag:"")});
     }
     const drawPrice=k=>trading?intraday(state.funds,k):eod(k);
     const group=prices.slice(3).map(drawPrice);
@@ -88,12 +114,14 @@ const ownerTape = (() => {
         basis:x.source+(x.symbol==="DGS10"?" · daily yield":""),note:ui.day(done)}):ui.row({name:k,value:"Unavailable"});
     });
     const waiting=!trading&&session&&session[0]!==done;
+    const coverage=comparison?prices.filter(k=>closing.prices?.[k]?.day===done).length:0;
     const status=trading?"Updates every 3 minutes. Indicative prices may differ from trades.":
-      waiting?"Closing prices pending for "+ui.day(session[0])+". Previous session · "+ui.day(done)+".":
-      "Closing prices for "+ui.day(done)+(closing?.price_status==="incomplete"?" · Core prices pending.":".")+
+      waiting?"Closing prices pending for "+ui.day(session[0])+". Previous session · "+ui.day(done)+". Historical prices only.":
+      (coverage<18?"Closing prices pending for ":"Closing prices for ")+ui.day(done)+
+      (comparison?" · "+coverage+" of 18 funds.":" · Coverage unavailable.")+
       " Separate from the verified decision.";
     let history="";
-    const prior=sessions[indexByDay.get(done)-1]?.[0];
+    const prior=!trading&&sessions[indexByDay.get(done)-1]?.[0];
     if(!trading&&!waiting&&comparison&&prior&&closing.previous?.day===prior){
       const rows=prices.map(k=>eod(k,closing.previous,prior));
       const other=rows.slice(3).filter(Boolean);
@@ -101,15 +129,16 @@ const ownerTape = (() => {
         rows.slice(0,3).join("")+(other.length?ui.fold({key:"previousFunds",name:"Other prior closes",
           value:String(other.length)},other.join("")):"");
     }
-    const caution=!trading&&closing?.day===done?({
+    const caution=!trading&&!waiting&&closing?.day===done?({
       conflict:"The two providers differ by more than 15 bps. Check the close evidence.",
-      incomplete:"Some Core prices are missing. The last verified decision still applies.",
+      incomplete:"Some Core prices are missing. Decision checks remain separate.",
       secondary_delayed:"The independent comparison is incomplete."
     })[closing.price_status]:null;
     const preview=prices.slice(0,3).map(drawPrice).join("")+
       ui.fold({key:"fundQuotes",name:"Other funds",value:"15"},group.join(""))+
       ui.fold({key:"indexQuotes",name:"Rates and volatility",value:"3"},ix.join(""));
     box.innerHTML=(trading?estimate(current,session):"")+ui.soft(status+" No effect on the target.")+
+      (!trading?deliveryLine(comparison?closing:null,session,waiting):"")+
       (caution?ui.soft(caution):"")+preview+history;
     open?.();
     const button=document.getElementById("refreshQuotes");

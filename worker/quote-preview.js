@@ -27,7 +27,7 @@ const preview716=(()=>{
           .bind(stamp(now-3600).slice(0,13)).first();
         // Leave room for independently scheduled calls, even near the close.
         const key=(usage?.n??0)<42?env.TIINGO_API_KEY:null;
-        rows=await tape.readFunds(key);
+        rows=await tape.readFunds(key,{primaryOnly:true});
       }
       const seen=tape.view(rows,group);
       if(seen.day===day)await db.prepare("UPDATE hq_quote_preview SET quotes=? WHERE scope=? AND day=? AND requested=?")
@@ -35,7 +35,8 @@ const preview716=(()=>{
       return {...seen,refresh_after_utc:stamp(now+180)};
     }
     const cached=await db.prepare("SELECT quotes,requested FROM hq_quote_preview WHERE scope=? AND day=?").bind(group,day).first();
-    return {...tape.view(cached?.requested<=clock()?JSON.parse(cached.quotes):[],group),
+    const stored=cached?.requested<=clock()?JSON.parse(cached.quotes):[];
+    return {...tape.view(group==="funds"?stored.filter(q=>q?.source==="Tiingo IEX"):stored,group),
       refresh_after_utc:cached?stamp(cached.requested+180):null};
   }
   // Run separately so issuer latency can never block prices. This route has
@@ -56,7 +57,7 @@ const preview716=(()=>{
     if(!session||!(i>=325))return {...empty,reason:"outside_session"};
     const cached=await env.DB.prepare("SELECT requested,quotes FROM hq_quote_preview WHERE scope='funds' AND day=?").bind(day).first();
     const rows=cached?.requested<=now?JSON.parse(cached.quotes):[];
-    const core=()=>tape.view(rows).quotes.filter(q=>coreSymbols.includes(q.symbol));
+    const core=()=>tape.view(rows).quotes.filter(q=>q.source==="Tiingo IEX"&&coreSymbols.includes(q.symbol));
     const quotes=core();
     if(quotes.length!==3)return {...empty,reason:"quotes"};
     const windows=await env.DB.prepare("SELECT symbol,bars,source,received FROM hq_feed_windows "+
@@ -91,21 +92,28 @@ const preview716=(()=>{
   async function endOfDay(env,clock){
     const db=env.DB,now=clock(),day=sectorDay(now);
     const prior=dates[indexByDay.get(day)-1]??null;
-    const [rows,locked,receipt,official]=await Promise.all([
+    const [rows,locked,receipt,official,history,delivery]=await Promise.all([
       db.prepare("SELECT symbol,through_day,source,bars,received FROM hq_feed_windows WHERE through_day IN (?,?)").bind(day,prior).all(),
       latest(db).catch(()=>null),observations91.attempt(db,day,now).catch(()=>null),
-      official704.select(db,now).catch(()=>null)
+      official704.select(db,now).catch(()=>null),
+      Promise.resolve().then(()=>db.prepare("SELECT symbol,through_day,source,bars,received FROM hq_preview_prior WHERE through_day=?").bind(prior).all()).catch(()=>null),
+      delivery90.audit(db,now).catch(()=>null)
     ]);
     const snap=locked?.day===day&&locked.locked?locked:null;
-    const q=primary717.tagged(snap)?await cachedCheck(db,day,2):null;
+    const slot=async n=>{const x=await cachedCheck(db,day,n).catch(()=>null);return primary717.active(x)&&x.day===day&&instant(x.checked_at)<=now?x:null;};
+    const q=await slot(2);
     const match=snap?await close710.current(db,snap,now).catch(()=>null):null;
     const review=(date,evidence={})=>inspectPrimaryClose({day:date,now,sessions,provider:dailyFeeds,trend,creditCheck,percentChange,
-      windows:Object.fromEntries(rows.results.filter(r=>r.through_day===date).map(r=>[r.symbol,r])),...evidence});
+      windows:Object.fromEntries((date===prior?[...(history?.results??[]),...rows.results]:rows.results).filter(r=>r.through_day===date).map(r=>[r.symbol,r])),...evidence});
     const result=review(day,{
       yahoo:primary717.active(q)?q.yahooPrints:snap?.diagnostics?.yahoo_prints,coreMatch:match,fullReview:receipt,officialDay:receipt?.confirmation_status==="confirmed_tiingo_primary"?day:official?.day});
-    // Display only. Validate each session separately. The table holds one
-    // window per symbol, so historical coverage shrinks as new data arrives.
-    if(result.rejected.length&&indexByDay.get(prior)>=324&&rows.results.some(r=>r.through_day===prior)){
+    // Never let quote counts, a prior record or a lone receipt grant authority.
+    const closed=sessions.findLast(r=>r[2]<=now)?.[0];
+    result.delivery=delivery?.events.filter(e=>e.day===closed)??null;
+    result.review_symbols=dailyFeeds.tickers.filter(k=>q?.divergent?.includes(k)||q?.pending?.includes(k));
+    result.review_reasons=Object.fromEntries(result.review_symbols.map(k=>[k,
+      [q.divergent?.includes(k)?"price difference":"",q.pending?.includes(k)?"distribution review":""].filter(Boolean)]));
+    if(result.rejected.length&&indexByDay.get(prior)>=324){
       const {prices}=review(prior);
       if(Object.keys(prices).length)result.previous={day:prior,prices};
     }

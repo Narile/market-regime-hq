@@ -1,3 +1,4 @@
+import {transport,recorder,observation} from './runner-health.mjs';
 // External owner job. No prices or user inputs are accepted. One scheduled
 // fallback delivery, independent of an early dispatcher losing its response.
 import {createHmac} from 'node:crypto';
@@ -18,7 +19,28 @@ export async function deliver(key,now,post){
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
  const origin="https://market-regime-hq-beta.fearlessverbena256.chatgpt.site";
- const result=await deliver(process.env.HQ_CORRECTION_SECRET,new Date(),(url,init)=>fetch(origin+url,{...init,headers:{...init.headers,Origin:origin}}));
- console.log(JSON.stringify(result));
- if(!["verified","skipped"].includes(result.receipt.status))process.exitCode=1;
+ transport();
+ const log=recorder(import.meta.url),start=new Date(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(start);
+ const record=(phase,result,http=null,row=null)=>log({day,job,scheduled_et:'20:15',at:Date.now(),phase,result,http,...(row?observation(row):{})});
+ record('dispatch','started');
+ async function read(phase){
+   try{
+     const r=await fetch(origin+'/api/delivery-status',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
+     if(!r.ok)throw Error();
+     const data=await r.json(), row=data.events.find(e=>e.day===day&&e.job===job);
+     if(data.day!==day||!row)throw Error();
+     record(phase,'ok',r.status,row);return row;
+   }catch{record(phase,'unavailable');throw Error('Reconcile only')}
+ }
+ const prior=await read('preflight');
+ if(prior.status==='missing'&&prior.expected===true&&prior.claimed===null&&prior.receipt_at===null&&!prior.verified){
+   try{
+     const result=await deliver(process.env.HQ_CORRECTION_SECRET,new Date(),async(url,init)=>{
+       const r=await fetch(origin+url,{...init,headers:{...init.headers,Origin:origin}});
+       record('post',r.ok?'ok':'http',r.status);return r;
+     });
+     console.log(JSON.stringify(result));
+   }catch{record('delivery','uncertain');process.exitCode=1}
+   if(!(await read('readback')).verified)process.exitCode=1;
+ }else if(!prior.verified)process.exitCode=1;
 }

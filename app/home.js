@@ -619,7 +619,11 @@ const homeView = (() => {
   function mount(root, b) {
     shell = root;
     prepare(b);
-    if (!b || !root.querySelector(".hm")) { now = null; return; }
+    if (!b || !root.querySelector(".hm")) {
+      now = null;
+      if(typeof ownerTape!=="undefined"&&root.querySelector("#ownerQuotes"))ownerTape.mount();
+      return;
+    }
     now = b;
     bind(root.querySelector("#homeChart"));
     if(typeof ownerTape!=="undefined")ownerTape.mount();

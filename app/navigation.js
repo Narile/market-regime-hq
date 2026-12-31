@@ -1808,6 +1808,11 @@
     }
     if (!archive && $("sheet").open) paintIssues(b);
     let html = renderPage(page, piece, key, filter, b);
+    // Independent owner prices remain reachable when the decision is withheld.
+    if(!archive&&page==="today"&&!piece&&!sim&&typeof ownerTape!=="undefined"&&ownerTape.allowed&&
+       typeof homeChosen==="function"&&homeChosen()&&!html.includes('id="ownerQuotes"')){
+      html='<div class="hm" data-view="home">'+ownerTape.panel(true)+'</div>'+html;
+    }
     if (!archive && !piece && ["signals", "more", "research"].includes(page)) {
       const prev = recalled(page);
       const bm = prev.path === page ? prev.bookmark : prev;

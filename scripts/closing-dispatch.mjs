@@ -1,4 +1,5 @@
 // External dispatcher. A second reader never supplies a price, date or outcome.
+import {transport,recorder,observation} from './runner-health.mjs';
 import {readFileSync} from 'node:fs';
 import {createHmac} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -16,9 +17,9 @@ function classify(error,fallback){
 export async function dispatch({job,key,watch=false,clock=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),request=fetch,diagnostic=()=>{}}){
   const date=dayAt(clock()),s=calendar.find(r=>r[0]===date);
   if(!Object.hasOwn(windows,job)||!key)throw Error('Invalid scheduled identity');
-  const report=(phase,result,status=null)=>{
+  const report=(phase,result,status=null,item=null)=>{
     // Only allowlisted metadata. Logging must never prevent reconciliation.
-    try{diagnostic({at:clock(),day:date,job,watch:!!watch,phase,result,http:Number.isInteger(status)?status:null});}catch{}
+    try{diagnostic({at:clock(),day:date,job,watch:!!watch,phase,result,scheduled_et:Object.hasOwn(windows,job)?String(Math.floor(windows[job]/60)).padStart(2,'0')+':'+String(windows[job]%60).padStart(2,'0'):null,...(item?observation(item):{}),http:Number.isInteger(status)?status:null});}catch{}
   };
   report('dispatch','started');
   if(!s||(job!=='eod_verification'&&((s[2]-s[1]===12600)!==(job==='early_close'))))return 'skipped';
@@ -37,7 +38,7 @@ export async function dispatch({job,key,watch=false,clock=Date.now,sleep=ms=>new
       failure='invalid_status';
       const item=data.events.find(row=>row.day===date&&row.job===job);
       if(data.day!==date||!item){failure='wrong_day_or_job';throw Error();}
-      report(phase,'ok',status);
+      report(phase,'ok',status,item);
       return item;
     }catch(error){
       report(phase,classify(error,failure),status);
@@ -50,7 +51,9 @@ export async function dispatch({job,key,watch=false,clock=Date.now,sleep=ms=>new
     await sleep(Math.max(1000,(due-minute(clock()))*60000-clock()%60000+250));
   if(!valid())throw Error('Window expired');
   const entry=await exchange('preflight');
-  if(entry.receipt_at||entry.claimed)return entry;
+  if(entry.receipt_at||entry.claimed||entry.verified||entry.status && !['missing','scheduled'].includes(entry.status))return entry;
+  // A real response must explicitly say that the slot is unclaimed.
+  if(request===fetch&&(entry.status!=='missing'||entry.claimed!==null||entry.receipt_at!==null||entry.expected!==true))throw Error('Reconcile only');
   if(!valid()||minute(clock())<due)throw Error('Clock changed');
   const sig=createHmac('sha256',key).update(job+'|'+date).digest('hex');
   await exchange('post',sig);
@@ -58,7 +61,8 @@ export async function dispatch({job,key,watch=false,clock=Date.now,sleep=ms=>new
   return {...outcome,recovered_dispatch:watch};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- const r=await dispatch({job:process.argv[2],watch:process.argv[3]==='watch',key:process.env.HQ_JOB_SECRET,diagnostic:e=>console.error(JSON.stringify(e))});
+ transport();
+ const r=await dispatch({job:process.argv[2],watch:process.argv[3]==='watch',key:process.env.HQ_JOB_SECRET,diagnostic:recorder(import.meta.url)});
  console.log(JSON.stringify(r));
  if(r!=='skipped'&&(!r.verified||r.rejected||r.recovered_dispatch))process.exitCode=1;
 }

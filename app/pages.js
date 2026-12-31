@@ -294,7 +294,8 @@ const evidencePages = (() => {
     if (clientView()) return ui.page({ view: "unavailable", title: "Prices are still being checked", intro: "Make no changes yet. Your answer returns when the check passes." }, ui.main("Check again", { tool: "sync" }));
     const why = quarantineReason ? readerText(quarantineReason) : "", at = lastMatch ? eastern(lastMatch) : "";
     return ui.page({ view: "unavailable", title: "The numbers aren’t confirmed right now", intro: "New decisions are on hold until the prices pass their checks. Nothing here changes your records." },
-      ui.facts([["Model target", "Not confirmed"], ...(why ? [["What failed", why.replace(/\.$/, "")]] : []), ...(at ? [["Last price check that passed", at]] : [])]),
+      ui.facts([["Model target", "Not confirmed"], ...(at ? [["Last price check that passed", at]] : [])]),
+      why?ui.soft("What failed · "+why):"",
       ui.main("Check again", { tool: "sync" }), ui.more('<a class="hm-link" href="/history?mode=quant&today=home">Past closes</a>'));
   }
   // Nine macro readings, one row each. The state machines, records and evidence

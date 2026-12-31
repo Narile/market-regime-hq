@@ -825,7 +825,12 @@ async function refresh(manual = false) {
       }
     }
     if (failed || (!candidate && quarantineReason)) {
-      quarantine(failed || quarantineReason);
+      const observed=live.value?.vintage?.official?.day??live.value?.day;
+      const expected=closingSession(), reason=failed||quarantineReason;
+      const dated=indexByDay.has(observed)&&observed<expected&&!reason.includes(observed);
+      const missing=coreSymbols.map(k=>k+" · last missing · expected "+expected).join(" · ");
+      const detail=reason===missing?"SPY, HYG, LQD missing · expected "+expected:reason;
+      quarantine(detail+(dated?(detail.includes(expected)?"":" · Expected "+expected)+" · Earlier evidence "+observed:""));
     } else {
       quarantineReason = "";
       if (candidate) {
