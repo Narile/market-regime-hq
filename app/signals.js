@@ -460,7 +460,7 @@ function signalRows(s, v, item, prior, ctx) {
     0,
     "Narrow ≤2 · washout ≤1",
     (x) => x <= 2,
-    "Above 50-day avg",
+    !s.replay && typeof breadth !== "undefined" && breadth?.day === s.day && breadth.basis==="adjusted_close" ? "Adjusted closes above 50-day avg" : "Above 50-day avg",
   );
   add(
     "small",

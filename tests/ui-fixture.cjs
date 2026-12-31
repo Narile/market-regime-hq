@@ -14,7 +14,7 @@ module.exports = async function uiFixture() {
   const series = Object.fromEntries(
     archive.sectors.map((s) => [
       s.symbol,
-      new Map(archive.dates.map((date, i) => [date, { close: s.values[i] }])),
+      new Map(archive.dates.map((date, i) => [date, { close: s.values[i], adj: s.values[i] }])),
     ]),
   );
   for (const rows of Object.values(series)) rows.source = "Yahoo Finance";

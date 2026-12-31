@@ -38,6 +38,9 @@ function installViewPicker() {
       // Set the address first. The pages below choose their layout from it.
       const url = new URL(location.href), layout = document.documentElement.dataset.layout;
       url.searchParams.set("mode", choice);
+      if(choice==="client" && (url.pathname.startsWith("/signals/") || url.pathname==="/sandbox" || url.hash.startsWith("#research/"))){
+        url.pathname="/";url.hash="";url.searchParams.delete("model");
+      }
       // Return to the Quant page that was left. A visit that began in Guide
       // has none, so it opens New Home.
       if (!url.searchParams.has("today")) {

@@ -507,8 +507,8 @@ function renderBreadth() {
       ? stamp +
           b.count +
           (clientView()
-            ? " of 9 sectors above the 50-day average"
-            : " of 9 sectors > 50-day avg")
+            ? " of 9 sectors above the 50-day "+(b.basis==="adjusted_close"?"adjusted ":"")+"average"
+            : " of 9 sectors > 50-day "+(b.basis==="adjusted_close"?"adjusted ":"")+"avg")
       : "Awaiting nine same-session closes",
   );
 }
@@ -542,7 +542,7 @@ function sectorTable(b) {
     })
     .join("");
   return (
-    "<details><summary>View all nine sectors</summary>" +
+    "<details><summary>View all nine sectors</summary>" + (b.basis==="adjusted_close"?"Adjusted closes · 50 sessions":"Historical price closes · 50 sessions") +
     '<table class="sector-table"><thead><tr><th scope="col">ETF</th><th scope="col">Close</th><th scope="col">50-day avg</th><th scope="col">Status</th></tr></thead><tbody>' +
     rows +
     "</tbody></table></details>"
@@ -742,7 +742,10 @@ async function refresh(manual = false) {
     },sectorOnly || (!!quotes?.missing?.length && quotes.missing.every(k=>sectorsExpected.includes(k))));
     computed = test(sectors, (b) => {
       if (b?.checking === true && b.day === day && !b.sectors) return null;
-      return recount(b, day);
+      // Keep the independently recounted reading. Basis is presentation
+      // metadata and cannot supply a value or bypass a missing close.
+      const checked = recount(b, day);
+      return b.basis==="adjusted_close" ? {...checked,basis:b.basis} : checked;
     }, true);
     breadth = computed || null;
     breadthFromCache = false;
@@ -2196,4 +2199,55 @@ function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:")
     navigator.serviceWorker.register("/beta-sw.js").catch(() => {});
 }
+// Consolidate existing diagnostics without changing any safety check. Keep
+// the source elements intact for the print view and the verification sheet.
+function bindCloseSummary(){
+  const action=$("closeSummary"), details=$("closeDetails"), reasons=$("closeReasons");
+  if(!action)return;
+  const fields=["coreDelay","overviewAlert","warnings","disputeNotice","marketNotice","decisionLine","clockNote"].map($).filter(Boolean);
+  const draw=()=>{
+    if(typeof document==="undefined"||!action.isConnected)return;
+    const live=!!document.documentElement.dataset.layout;
+    const gap=$("continuity");
+    if(live&&gap&&gap.parentNode!==details)details.append(gap);
+    action.hidden=!live;
+    if(!live){details.hidden=true;return;}
+    const t=lastBoard?.today, b=bundle, incident=continuity91(b);
+    const notices=fields.filter(x=>!x.hidden&&x.textContent.trim()&&x.dataset.said!=="true");
+    const hard=coreRecovery7, held=!!(hard||incident||quarantineReason||t?.blocked||b?.hold||b?.stale||b?.offline||b?.suspended);
+    const verified=!held&&t?.phase==="verified"&&!t.exception;
+    const day=b?.day, pending=b?.vintage?.official?.pending_session;
+    const date=day?hqParts.day(day):"";
+    const time=b&&instant(b.serverTime);
+    const session=time&&sessions[indexByDay.get(et(time).day)];
+    const settling=session&&time>=session[2]&&time<session[2]+4500&&day!==session[0];
+    const label=hard?"Halted":quarantineReason?"Invalid data":settling?"Pending":
+      !b?.stale&&!b?.hold&&b?.vintage?.core?.status==="matched"&&!b.offline&&!b.suspended?"Core matched":
+      held?"On hold":verified?"Verified":"Pending";
+    const stamp=settling?hqParts.day(session[0]):!held&&pending?hqParts.day(pending):date;
+    const title=day?label+" · "+stamp:quarantineReason?"Check failed":"Checking";
+    const text=[...new Set([incident,quarantineReason,t?.detail, ...notices.map(x=>x.textContent.trim())].filter(v=>typeof v==="string"&&v.trim()))];
+    action.dataset.ok=String(verified&&!settling);
+    const prefix=hard?"New decisions halted":label==="Core matched"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
+    action.setAttribute("aria-label",prefix+" "+stamp+". Show close details");
+    if(action.textContent!==title){
+      action.replaceChildren(Object.assign(document.createElement("b"),{textContent:day?label:title}),Object.assign(document.createElement("span"),{textContent:day?" · "+stamp:""}));
+    }
+    const gapVisible=gap&&!gap.hidden&&gap.dataset.routine==="false";
+    if(gapVisible&&!verified&&label==="Checking"&&!b)action.setAttribute("aria-label","Data unavailable. Show details");
+    const description=text.length?text.join("\n"):day?prefix+" · "+date:"Checking the latest close.";
+    if(reasons.textContent!==description)reasons.textContent=description;
+    if(hard)details.hidden=false;
+    action.setAttribute("aria-expanded",String(!details.hidden));
+    $("closeEvidence").disabled=!b;
+  };
+  action.onclick=()=>{details.hidden=!details.hidden;draw();};
+  $("closeEvidence").onclick=()=>{$("eodStatus").click();};
+  const observer=new MutationObserver(draw);
+  for(const element of [...fields,$("reader"),$("loading"),$("continuity")].filter(Boolean))
+    observer.observe(element,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","data-said"]});
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-layout","data-tab"]});
+  draw();
+}
 boot();
+bindCloseSummary();

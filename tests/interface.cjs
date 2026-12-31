@@ -10,7 +10,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
   const series = Object.fromEntries(
     capture.sectors.map((s) => [
       s.symbol,
-      new Map(capture.dates.map((d, i) => [d, { close: s.values[i] }])),
+      new Map(capture.dates.map((d, i) => [d, { close: s.values[i], adj: s.values[i] }])),
     ]),
   );
   for (const s of Object.values(series)) s.source = "Yahoo Finance";
@@ -155,7 +155,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v7.0.6Engine v4.6.5",
+      "UI v7.1.0Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -226,7 +226,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       /\b(OPEN(?! Full Source PDF)|BLOCKED|STANDBY|CARRY MODE|TIGHTENING|Full Risk-On|Constructive|Macro Overlay|T63|T74|T02|Vol-Target Washout|Volatility washout|Momentum thrust|Previous T74 state|Max RV|SPY 28d)\b/i;
     assert.equal(d.querySelectorAll("#radar button").length, 8);
     assert.match(text("breadth"), /Sector Breadth/);
-    assert.match(text("breadth"), /3 of 9 sectors > 50-day avg/);
+    assert.match(text("breadth"), /3 of 9 sectors > 50-day adjusted avg/);
     assert.match(text("breadth"), /NORMAL/);
     assert.match(text("qaResult"), /✓ Ledger CSV/);
     assert.match(text("qaResult"), /volatility hold after calm VIX/);
@@ -539,7 +539,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v7.0.6Engine v4.6.5",
+      "UI v7.1.0Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
@@ -623,7 +623,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v7.0.6"), true);
+    assert.equal(d.title.endsWith("v7.1.0"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -1068,7 +1068,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await wait();
       assert.equal(Number(text("scoreVal")), [59, 64, 100, 78, 67, 11][n++]);
       assert.match(text("breadth"), /Observed · 3 of 9/);
-      assert.match(text("breadth"), /3 of 9 sectors > 50-day avg/);
+      assert.match(text("breadth"), /3 of 9 sectors > 50-day adjusted avg/);
       if (n === 2) {
         assert.match(text("calendar"), /YEAR 3/);
         assert.match(text("calendar"), /Cycle year 3/);

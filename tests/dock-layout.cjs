@@ -70,7 +70,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         verified = false;
         const label = [width, theme, path.slice(1) || "home", view].join("-");
         const dest = output + "/" + label;
-        await page.goto(origin + path + "?mode=" + mode + (mode === "client" ? "&today=a" : "") + "&theme=" + theme);
+        await page.goto(origin + path + "?mode=" + mode + "&today=a" + "&theme=" + theme);
         await page
           .locator(path === "/stress-test" ? "#results" : "#reader h2")
           .waitFor();
@@ -149,7 +149,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         );
         assert.equal(await dock.locator("a").count(),view==="quant"?5:4);
         assert.equal(await dock.locator("[aria-current]").count(),1);
-        assert.match(await page.locator(".release").textContent(), /UI v7\.0\.6\s*Engine v4\.6\.5/);
+        assert.match(await page.locator(".release").textContent(), /UI v7\.1\.0\s*Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -316,6 +316,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await rateBody.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
           await page.locator("#sheet").screenshot({path:dest+"-slope.png",animations:"disabled"});
           await page.locator("#sheet [data-home]").click();
+          await page.locator(view==="quant"?"#home-target":".gd").first().waitFor();
+          await page.goto(origin + "/?mode=" + mode + "&today=a&theme=" + theme);
           await page.locator("#brief-position").waitFor();await visit("signals/context");
           await page.locator("#slope .pill.sky").waitFor();
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
@@ -364,6 +366,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
             await page.locator("#sheet").screenshot({path:dest+"-curve-detail.png",animations:"disabled"});
           }
           await page.locator("#sheet [data-home]").click();
+          await page.locator(view==="quant"?"#home-target":".gd").first().waitFor();
+          await page.goto(origin + "/?mode=" + mode + "&today=a&theme=" + theme);
           await page.locator("#brief-position").waitFor();await visit("signals/context");
           await page.locator("#curve .pill.green").waitFor();
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
@@ -403,6 +407,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert(await body.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
           await page.locator("#sheet").screenshot({path:dest+"-triangle.png",animations:"disabled"});
           await page.locator("#sheet [data-home]").click();
+          await page.locator(view==="quant"?"#home-target":".gd").first().waitFor();
+          await page.goto(origin + "/?mode=" + mode + "&today=a&theme=" + theme);
           await page.locator("#brief-position").waitFor();await visit("signals/context");
           await page.locator("#growth .signal-data b").first().waitFor({state:"attached"});
           assert.equal(new URL(page.url()).searchParams.get("theme"),theme);
@@ -427,6 +433,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           assert.equal(home.searchParams.get("mode"), view);
           assert.equal(home.searchParams.get("theme"), theme);
           assert.equal(await page.locator("dialog[open]").count(),0);
+          await page.locator(view==="quant"?"#home-target":".gd").first().waitFor();
+          await page.goto(origin + "/?mode=" + mode + "&today=a&theme=" + theme);
           const overview=page.locator("#overview");
           await page.locator("#reader #brief-position").waitFor();
           assert.equal(await page.locator(".brief-today details").count(),5);
@@ -613,7 +621,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v7\.0\.6$/);
+          assert.match(await page.title(), /Market Regime HQ · v7\.1\.0$/);
           await page.locator("#returnLive").click();
           await page.locator("#reader h2").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

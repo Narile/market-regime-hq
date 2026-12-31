@@ -8,7 +8,8 @@ function sectorResult(day, series) {
   const index = indexByDay.get(day);
   const sectors = sectorSymbols.map((symbol) => {
     try {
-      const prices = dayWindow(series[symbol], index, 50).map((v) => v.close);
+      const prices = dayWindow(series[symbol], index, 50).map((v) => v.adj);
+      ensure(prices.every(positive),"Missing adjusted sector close");
       const close = prices.at(-1);
       // Compare as decimal integers so an exact tie cannot round into a pass.
       const scaled = prices.map(decimal);
@@ -34,6 +35,7 @@ function sectorResult(day, series) {
     id: "C06",
     day,
     period: 50,
+    basis: "adjusted_close",
     count,
     total: 9,
     state: count == null ? "UNAVAILABLE" : count <= 1 ? "WASHOUT" : "NORMAL",
@@ -41,6 +43,14 @@ function sectorResult(day, series) {
     missing,
     sectors,
   };
+}
+// A dated display correction, never an overwrite of the original capture.
+function reviewedSector710(day){
+  if(typeof sectorReview710==="undefined"||day!==sectorReview710.day)return null;
+  const {dates:period,adjusted,source}=sectorReview710;
+  const bars=Object.fromEntries(sectorSymbols.map(symbol=>[symbol,Object.assign(
+    new Map(period.map((d,j)=>[d,{close:adjusted[symbol][j],adj:adjusted[symbol][j]}])),{source})]));
+  return {...recount({...sectorResult(day,bars),source},day),basis:"adjusted_close",period:50};
 }
 async function fetchSectors(provider, day, historyDB = null) {
   let cursor = 0;
@@ -81,7 +91,7 @@ async function sectorReading(env, now) {
   if (prior?.day === day && prior.payload) {
     const reading = JSON.parse(prior.payload);
     try {
-      return recount(reading, day);
+      if(reading.basis==="adjusted_close")return {...recount(reading, day),basis:reading.basis,period:50};
     } catch {
       if (reading.count === null && now - prior.started < 180) return reading;
     }

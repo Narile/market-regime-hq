@@ -46,23 +46,25 @@ const publications701 = (() => {
     if(!supported.has(series))throw Error("Unknown FRED series");
     const cached=await stored(db,series)??prior;
     const key=apiKey?.trim();
-    const url=key ? "https://api.stlouisfed.org/fred/series/observations?"+new URLSearchParams({
+    if(!key){
+      if(cached&&accept(cached.csv))return {...cached,cached:true};
+      throw Error("FRED access unavailable");
+    }
+    const url="https://api.stlouisfed.org/fred/series/observations?"+new URLSearchParams({
       series_id:series,file_type:"json",api_key:key,sort_order:"asc",limit:"100000"
-    }) : "https://fred.stlouisfed.org/graph/fredgraph.csv?id="+series;
-    // With a configured key, an API failure can use only a validated cache.
-    // Older installations without credentials retain the previous CSV adapter.
+    });
     for(let attempt=0;attempt<3;attempt++){
       if(attempt)await delay(250*2**(attempt-1));
       try{
         const r=await get(url,{
-          headers:{"User-Agent":"Market-Regime-HQ/7.0.4 (economic observations)",Accept:key?"application/json":"text/csv"},
-          redirect:"error",signal:AbortSignal.timeout(key?4500:15000)});
+          headers:{"User-Agent":"Market-Regime-HQ/7.0.4 (economic observations)",Accept:"application/json"},
+          redirect:"error",signal:AbortSignal.timeout(4500)});
         if(!r.ok){if([400,401,403,429].includes(r.status))break;continue;}
-        const csv=key?fromJSON(series,await r.json()):await r.text(),info=validate(series,csv);
+        const csv=fromJSON(series,await r.json()),info=validate(series,csv);
         if(!info||!accept(csv)||cached&&(info.last<cached.last||info.count<cached.count))continue;
         const received=new Date().toISOString();
         if(db)try{
-          await db.prepare("INSERT INTO hq_observation_cache(series,through_day,received,csv) VALUES(?,?,?,?) ON CONFLICT(series) DO UPDATE SET through_day=excluded.through_day,received=excluded.received,csv=excluded.csv WHERE excluded.through_day>=through_day AND excluded.received>received")
+          await db.prepare("INSERT INTO hq_observation_cache(series,through_day,received,csv) VALUES(?,?,?,?) ON CONFLICT(series) DO UPDATE SET through_day=excluded.through_day,received=excluded.received,csv=excluded.csv WHERE excluded.through_day>=through_day AND excluded.received>received AND length(excluded.csv)-length(replace(excluded.csv,char(10),''))>=length(csv)-length(replace(csv,char(10),''))")
             .bind(series,info.last,received,csv).run();
         }catch{console.warn("FRED cache write unavailable",series);}
         return {...info,received,csv,cached:false};

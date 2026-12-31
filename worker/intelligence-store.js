@@ -316,7 +316,12 @@ async function intelligenceRead(env, date, now = Date.now()/1000, official=false
     if(row.context67)for(const [key,prop] of [['dollar','usdDistance'],['gold','gold'],['btc','coin']])
       if(blocked.has(key))row.context67[prop]=null;
   }
+  const fix710=official&&!row.disputed&&!blocked.has("sectors")&&!denied.has("c06_cnt")&&reviewedSector710(row.day);
+  if(fix710&&Number.isInteger(row.inputs.c06_cnt)){
+    row={...row,inputs:{...row.inputs,c06_cnt:fix710.count}};
+  }
   const result = intelligenceSnapshot(row, intelEvidence);
+  if(fix710)result.breadth_basis=fix710.basis;
   if(evidence){
     result.eligibility=evidence;
     if(blocked.has('trend')&&result.clusters.A_trend_vol.stressed===false)result.clusters.A_trend_vol.stressed=null;

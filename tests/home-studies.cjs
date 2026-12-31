@@ -142,11 +142,14 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
 
     // 5. The price note steps aside only when it is routine.
     p = await open("");
-    const visible = () => p.$eval("#continuity", (e) => getComputedStyle(e).display !== "none" && !e.hidden);
+    await p.click("#closeSummary");
+    await p.locator("#closeDetails").waitFor();
+    const visible = () => p.$eval("#closeDetails #continuity", (e) => getComputedStyle(e).display !== "none" && !e.hidden);
     await p.evaluate(() => { const c = document.getElementById("continuity"); c.hidden = false; c.textContent = "Data availability"; c.dataset.routine = "true"; });
     assert.equal(await visible(), false);
     await p.evaluate(() => { document.getElementById("continuity").dataset.routine = "false"; });
     assert.equal(await visible(), true, "a real gap still shows");
+    await p.click("#closeSummary");
     await p.click('#destinations a:has-text("More")'); await p.waitForTimeout(150);
     assert.equal(await p.$eval("#reader .nav-label", (e) => getComputedStyle(e).textTransform), "none", "More uses the New Home headings");
     await shot(p, "more");

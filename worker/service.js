@@ -149,8 +149,9 @@ async function datedLaunchProof(db, check, now) {
 async function route(request, env, ctx, now, clock = () => now) {
   const db = env.DB,
     url = new URL(request.url),
-    p = url.pathname;
+    p = ["/today","/signals/thresholds","/signals/independence","/signals/capital","/signals/macro","/sandbox"].includes(url.pathname) ? "/" : url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p==="/api/admin/refresh")return close710.handle(request,env,now,clock);
   if(p==="/api/provider-health"||p==="/feed-health"){
     if(get){
       const report=await dailyFeeds.health(db,now);
@@ -199,12 +200,25 @@ async function route(request, env, ctx, now, clock = () => now) {
     const item=await cachedCheck(db,day,2);
     if(item?.day!==day||!item?.checked_at)return send({day,state:'single'});
     const q=await publishedCheck(env,now);
+    // A failed all-ETF attempt is still available verbatim in the audit.
+    // Partial pricing is never presented as a verified 12-symbol comparison.
+    if(q.day===day&&q.state==='single'&&q.missing?.length&&!q.quarantine&&
+       !q.pending?.length&&!q.divergent?.length&&
+       await close710.current(db,await latest(db),now).catch(()=>null))
+      return send({day,state:'single'});
     return send(q.day===day?q:{day,state:'single'});
   }
   let edition=null;
   if(officialRequest&&!(url.searchParams.get('view')==='intraday'&&['snapshot','regime-snapshot'].includes(sectorKey))){
     try{
       edition=await official704.select(db,now,url.searchParams.get('edition'));
+      // Unpinned readers can see a complete newer secondary module even
+      // while another one is unavailable. A pinned historical view never moves.
+      if(edition&&!url.searchParams.has('edition')&&edition.day<sectorDay(now)&&
+        ['growth-dollar','corr-triangle','vix-curve-radar','yield-curve','sector-breadth'].includes(sectorKey)){
+        const fresh=await close710.independent(db,sectorKey,sectorDay(now),now).catch(()=>null);
+        if(fresh)return send(fresh);
+      }
       if(edition&&panel67)return researchResponse67(env,now,panel67,edition);
       if(edition&&!['snapshot','regime-snapshot'].includes(sectorKey)){
         const item=await official704.report(env,edition,sectorKey,now);
@@ -536,6 +550,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     }
     const response=send(s);
     if(edition)response.headers.set('X-HQ-Edition',edition.id);
+    if(s.vintage?.core)response.headers.set('X-HQ-Price-Session',s.vintage.core.day);
     return response;
   }
   if (

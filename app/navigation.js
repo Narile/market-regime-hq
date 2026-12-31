@@ -68,13 +68,6 @@
       mode: root.dataset.viewMode,
       theme: root.dataset.theme || "original",
     }));
-  const layoutLink = (choice) =>
-    "/?" +
-    new URLSearchParams({
-      mode: root.dataset.viewMode,
-      theme: root.dataset.theme || "original",
-      today: choice,
-    });
   const act = (key, name, sub = "", tone = "") =>
     '<button class="nav-item ' +
     tone +
@@ -1298,6 +1291,11 @@
   }
   const tabs = ["today", "signals", "research", "more"];
   function resolve(path) {
+    if (!path && !archive && !clientView()) {
+      const route=({"/signals/independence":"research/independence","/signals/thresholds":"signals/thresholds",
+        "/signals/macro":"signals/macro","/signals/capital":"signals/capital","/sandbox":"research/sandbox"})[location.pathname];
+      if(route)return route;
+    }
     if (!path) return archive ? "history" : "today";
     if (path === "macroForecasts" && clientView()) return "signals/macro";
     if (Object.hasOwn(legacy, path)) return legacy[path];
@@ -1328,6 +1326,7 @@
         (restore?.comparison && path !== "today"))
     )
       url.searchParams.set("model", "low-turnover");
+    if(!archive&&(url.pathname.startsWith("/signals/")||url.pathname==="/sandbox"||url.pathname==="/today")) url.pathname="/";
     url.hash = path;
     history[replace ? "replaceState" : "pushState"](
       {
@@ -1378,14 +1377,7 @@
                 btn.textContent,
                 btn.dataset.choice === root.dataset.theme ? "Selected" : "",
               ),
-          ).join("") +
-          (clientView()
-            ? typeof homeView === "undefined" ? "" : label("Layout") +
-              link(layoutLink("home"), "Guide", guide ? "Selected" : "One plain answer, in your dollars") +
-              link(layoutLink("a"), "Earlier plain view", guide ? "" : "Selected")
-            : label("Layout") +
-              link(layoutLink("home"), "New Home", home ? "Selected" : "Drag the chart, star your factors") +
-              link(layoutLink("a"), "Today", home ? "" : "Selected"))
+          ).join("")
         );
       return more(s, f);
     }
@@ -1467,6 +1459,7 @@
         : piece === "board" || (!piece && s.shadow) ? evidencePages.board(b, key, filter)
         : piece === "group" ? evidencePages.group(b, key)
         : piece === "domains" ? evidencePages.inputs(b, key)
+        : piece === "capital" ? evidencePages.capital(b)
         : piece === "thresholds" ? evidencePages.thresholds(b)
         : piece === "attention" ? evidencePages.attention(b) : null;
       if (own && page === "today") scene("positionRecord");
@@ -1504,6 +1497,12 @@
       }
       if (piece === "macro") {
         scene("macroForecasts");
+        if(home){
+          scene("contextZone");
+          root.dataset.detail="macro";
+          return top+heading("Macro forecasts")+evidencePages.decline(s)+
+            ($("macroForecasts").hidden ? note("Forecasts unavailable for this close.") : "");
+        }
         return top + heading("Macro readings");
       }
       if (piece === "compare" && !archive)
@@ -1958,7 +1957,7 @@
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
   if(!archive) window.addEventListener("hq:dimensions",()=>{
-    if(currentPath==="research/independence"||currentPath==="signals/attention")draw();
+    if(currentPath==="research/independence"||currentPath==="signals/attention"||currentPath==="today"&&root.dataset.layout==="home")draw();
   });
   // A completed dated supplement changes evidence, never the current route.
   if (archive) window.addEventListener("hq:dated-radar", e => {

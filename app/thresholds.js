@@ -336,5 +336,5 @@ const thresholdRadar=(()=>{
     if(historicalPanels)openResearchSheet(r.title,html+lineage7.sheet(r.key),lastBoard.s.day,true);
     else dialog(r.title,html+lineage7.sheet(r.key));
   });
-  return {keys,board,matrix,watch,state,link,draw,historyNote};
+  return {keys,board,matrix,watch,state,link,draw,historyNote, snapshot:b=>rows(b,now(b.s),false)};
 })();

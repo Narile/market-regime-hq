@@ -95,12 +95,19 @@ test('HQ-22 production collector links first evidence, suppresses disputes and c
     if(!seen.has(p.release))seen.set(p.release,p.digest);
     return {disputed:conflicts.has(p.release)};
   };
-  const collector=api(async url=>({ok:true,text:()=>url.includes(q)?(url.includes('/series/')?
-    '"https://fred.stlouisfed.org/series/DRTSCILM" Percent "dateModified":"'+modified+'" end:2026-10-01; class="series-meta-observation-value">'+val:
-    'observation_date,DRTSCILM\n2026-10-01,'+val):url.includes('/series/')?
-    '"https://fred.stlouisfed.org/series/TOTCI" Billions of U.S. Dollars "dateModified":"2026-12-28T15:25:00-06:00" end:2026-12-16; class="series-meta-observation-value">100 Next Release Date: <span>Dec 31, 2026</span>':
-    'observation_date,TOTCI\n'+Array.from({length:105},(_,i)=>plus('2026-12-16',7*(i-104))+',100').join('\n')}),slow,listener,async (_,s,p,r)=>conflicts.has(r));
-  const load=async()=>{await collector.collect(conn,day,()=>clock/1000);return collector.read(conn,day,++clock)};
+  const collector=api(async url=>{
+    const id=new URL(url).searchParams.get("series_id");
+    if(id){
+      if(id==="NCBEILQ027S")return new Response("",{status:403});
+      const observations=id===q?[{date:"2026-10-01",value:String(val)}]:
+        Array.from({length:105},(_,i)=>({date:plus("2026-12-16",7*(i-104)),value:"100"}));
+      return Response.json({count:observations.length,offset:0,observations});
+    }
+    return new Response(url.includes(q)?
+      '"https://fred.stlouisfed.org/series/DRTSCILM" Percent "dateModified":"'+modified+'" end:2026-10-01; class="series-meta-observation-value">'+val:
+      '"https://fred.stlouisfed.org/series/TOTCI" Billions of U.S. Dollars "dateModified":"2026-12-28T15:25:00-06:00" end:2026-12-16; class="series-meta-observation-value">100 Next Release Date: <span>Dec 31, 2026</span>');
+  },slow,listener,async (_,s,p,r)=>conflicts.has(r));
+  const load=async()=>{await collector.collect(conn,day,()=>clock/1000,'fixture-only');return collector.read(conn,day,++clock)};
   let x=await load();assert.equal(x[q].value,1.7);assert.equal(x.TOTCI.value,0);
   assert.equal(x.privateMoney.value,null);
   await load(); assert.equal(seen.size,2);

@@ -1,4 +1,4 @@
-/* Opt-in Home. Uses the active theme's tokens, so all four themes apply.
+/* Default Home. Uses the active theme's tokens, so all four themes apply.
    Green is above a pass line, red is below it. Neither color means buy or sell. */
 @media screen {
   .hm-prior { color: var(--text-muted); font-size: .875rem; font-weight: 500; }
@@ -133,4 +133,50 @@
   .hq-shell:is([data-layout="home"], [data-layout="guide"])[data-tab="more"] #reader .nav-label { font-size: 1.28rem; font-weight: 700; letter-spacing: -.01em; text-transform: none; color: var(--text-primary); }
   .hq-shell:is([data-layout="home"], [data-layout="guide"])[data-tab="more"] #reader .nav-heading h2 { font-size: 2rem; line-height: 1.15; letter-spacing: -.02em; font-weight: 700; }
   .hq-shell:is([data-layout="home"], [data-layout="guide"])[data-tab="more"] #reader .price-note:not(.stop) { min-height: 72px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; padding-inline: 0; }
+}
+
+/* The header owns the sole expandable close notice on the two live views. */
+@media screen {
+  :root[data-layout] body:not(.briefing) .dashboard-home :is(#coreDelay,#overviewAlert,#warnings,#disputeNotice,#marketNotice,#decisionLine,#clockNote,.hm-stop,.hm-status,.gd-status) { display:none !important; }
+  :root[data-layout] body:not(.briefing) .dashboard-home > .mast { flex-wrap:nowrap; align-items:center; gap:clamp(4px,1.5vw,20px) !important; }
+  :root[data-layout] .dashboard-home .mast .identity { flex:1; min-width:0; }
+  :root[data-layout] .dashboard-home .mast .identity h1 { white-space:nowrap; }
+  :root[data-layout] .dashboard-home .mast .view-picker { padding:2px !important; border-radius:999px; background:color-mix(in srgb,var(--text-primary) 7%,var(--bg-page)) !important; }
+  :root[data-layout] .dashboard-home .mast .view-picker button { min-height:44px; padding-inline:10px !important; border-radius:999px !important; }
+  :root[data-layout] #viewQuant { order:-1; }
+  :root[data-layout] .dashboard-home .mast .view-picker button[aria-pressed="true"] { background:var(--bg-card) !important; color:var(--text-primary) !important; }
+  #closeSummary, #closeEvidence { flex:none; min-height:44px; font-size:.875rem; color:var(--accent-amber); padding:0; background:none; border:none; white-space:nowrap; }
+  #closeSummary[data-ok="true"] {color:var(--accent-green)}
+  #closeSummary::before { content:""; display:inline-block; background:currentColor; width:7px; height:7px; margin:0 6px 2px 0; border-radius:50%; }
+  #closeDetails { padding:12px 0; font-size:.95rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; border-bottom:1px solid var(--border-subtle); }
+  :root[data-layout] #closeDetails #continuity[data-routine="false"]:not([hidden]) { display:block !important; white-space:normal; }
+  :root[data-layout] #closeDetails #continuity[data-routine="true"] {display:none !important}
+  #closeEvidence { color:var(--text-primary); text-decoration:underline; }
+  #reader [data-view="home"] .hm-grid {gap:22px}
+  #reader [data-view="home"] .hm-grid > div {gap:20px}
+  #reader [data-view="home"] .hm-grid .hm-group {order:2;margin:0}
+  #reader [data-view="home"] .hm-grid > div:first-child > section:not(.hm-group) {order:2}
+  #reader [data-view="home"] [data-secondary] {margin-top:26px;padding-top:18px;border-top:1px solid var(--border-subtle)}
+  #reader [data-view="home"] .hm-group .hm-row small:empty {display:none}
+  #reader [data-view="home"] .hm-group a.hm-row {padding-block:10px;min-height:46px}
+  #reader [data-view="home"] .hm-group a.hm-row span {color:var(--text-muted);font-size:.9rem}
+  #reader [data-view="home"] .hm-group a.hm-row span::after {content:" ›";color:var(--text-muted)}
+  :root[data-layout] #reader .hm {font-family:inherit}
+  :root[data-layout][data-detail="macro"] #contextZone > :is(.group-heading,.pillar-bar,.signal-grid:not(#radar)), :root[data-layout][data-detail="macro"] #radar > :is(#move,#gate,#breadth) { display:none !important; }
+}
+@media screen and (max-width: 38rem) {
+  :root[data-layout] .dashboard-home .mast .view-picker button {font-size:.72rem !important;padding-inline:5px !important;}
+  :root[data-layout] .dashboard-home .mast .identity {gap:4px}
+  :root[data-layout] .dashboard-home .mast .identity h1 {font-size:clamp(13px,3.6vw,16px) !important}
+  #closeSummary { font-size:.78rem; }
+  #closeSummary span{display:none}
+}
+@media screen and (max-width: 360px) {
+  :root[data-layout] .dashboard-home .mast .identity svg {display:none}
+  #closeSummary b{font-size:.7rem}
+  #closeSummary::before{width:5px;height:5px;margin-right:3px}
+}
+@media screen and (max-width: 600px) {
+  :root[data-layout] .dashboard-home .mast:has(.identity h1) {flex-wrap:wrap;}
+  :root[data-layout] .dashboard-home .mast .identity {flex:1 0 auto}
 }

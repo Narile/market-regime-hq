@@ -203,7 +203,7 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     done("a failed load says so once and offers a retry");
 
     // 7. The other layouts keep their own pages.
-    for (const [query, hash] of [["mode=quant", "signals/board"], ["mode=quant", "signals/attention"], ["mode=quant", "signals/group/vol"], ["mode=quant", "signals/thresholds"], ["mode=guide", "today"]]) {
+    for (const [query, hash] of [["mode=quant&today=a", "signals/board"], ["mode=quant&today=a", "signals/attention"], ["mode=quant&today=a", "signals/group/vol"], ["mode=quant&today=a", "signals/thresholds"], ["mode=guide", "today"]]) {
       p = await open(hash, { query });
       assert.equal(await p.locator("#reader .hm").count(), 0, query + " " + hash);
       await p.close();

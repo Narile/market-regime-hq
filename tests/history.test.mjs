@@ -67,7 +67,7 @@ test("Chart history uses full NYSE slots, no forward fill, no future bars", asyn
         sessions
           .filter(([day]) => day <= d)
           .slice(-51)
-          .map(([day], i) => [day, { close: 100 + i }]),
+          .map(([day], i) => [day, { close: 200 - i, adj: 100 + i }]),
       ),
     ]),
   );

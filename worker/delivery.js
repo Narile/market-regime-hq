@@ -62,7 +62,7 @@ const delivery90=(()=>{
     const rows=(await db.prepare("SELECT market_date,job_name,run_at_et,status,symbols_verified FROM receipts465 WHERE market_date>=? ORDER BY id").bind(ref[0]).all()).results;
     const lock=(await db.prepare("SELECT DISTINCT reading_date_et day FROM book45 WHERE reading_date_et>=?").bind(ref[0]).all()).results;
     const due=(await db.prepare('SELECT day,job,claimed FROM hq_due_jobs WHERE day>=? AND day<=?').bind(ref[0],local).all()).results;
-    const probes=(await db.prepare('SELECT day,slot,started,result FROM hq_close_stages WHERE day=? ORDER BY slot').bind(local).all()).results;
+    const probes=(await db.prepare('SELECT day,slot,started,result FROM hq_close_stages WHERE day=? ORDER BY started').bind(local).all()).results;
     const events=ref.flatMap(day=>jobs(day).map(job=>{
       const elapsed=day===local?delta(now,job):1440;
       const tries=rows.filter(r=>r.market_date===day&&r.job_name===job);
@@ -85,7 +85,7 @@ const delivery90=(()=>{
         full:all.filter(x=>x.verified&&x.count===12).length,coverage_from:rows[0]?.market_date??null};
     });
     return {day:local,allocation_authority_pct:0,windows,events:events.slice(-9),
-      probes:probes.map(r=>({slot:r.slot,started:stamp(r.started),status:JSON.parse(r.result||'null')?.status??'unfinished'}))};
+      probes:probes.map(r=>({slot:r.slot,started:stamp(r.started),status:JSON.parse(r.result||'null')?.status??'unfinished',reason:JSON.parse(r.result||'null')?.reason??null}))};
   }
   return {deliverOnce,audit,jobs,delta};
 })();

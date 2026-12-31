@@ -62,7 +62,7 @@ async function run() {
       requests = 0,
       copied;
     const dom = new JSDOM(lab, {
-      url: "https://hq.example.org/?mode=quant",
+      url: "https://hq.example.org/?mode=quant&today=brief",
       runScripts: "dangerously",
       pretendToBeVisual: true,
       virtualConsole: log,

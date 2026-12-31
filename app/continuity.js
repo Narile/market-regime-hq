@@ -8,6 +8,9 @@ function continuity91(b){
   if(!r||m.allocation_authority_pct!==0||!indexByDay.has(r.day)||r.day!==m.session||
      r.day<b.day||!r.run_at&&r.day<=m.verified_through||!indexByDay.has(m.verified_through)||m.verified_through>r.day)return '';
   if(r.confirmed&&r.day===m.verified_through)return '';
+  const fresh=b.vintage.core;
+  if(fresh?.day===b.day&&b.day===r.day&&fresh.status==="matched"&&fresh.allocation_authority_pct===0)
+    return "Core prices matched · "+hqParts.day(b.day)+". "+(r.confirmed?"Research archive updating.":"Full verification incomplete. No new decision authorized.");
   const day=d=>new Date(d+"T12:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
   const matched=Number.isInteger(r.matched)&&r.matched>=0&&r.matched<=12?r.matched+' of 12 matched':'No completed comparison';
   const reason=[r.yahoo_missing?.length?'Yahoo missing '+r.yahoo_missing.length:'',

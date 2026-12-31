@@ -54,13 +54,18 @@ async function samples() {
   }
   const go = async (p, name) => { await p.click('#destinations a:has-text("' + name + '")'); await p.waitForTimeout(80); };
   try {
-    // 1. The default page is unchanged.
+    // 1. Both root and explicit Home use the designer navigation.
     let p = await open("");
-    assert(await p.locator(".crossing-today").count(), "Option A stays the default");
-    assert.equal(await p.locator(".hm").count(), 0);
-    assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Today", "Signals", "History", "Research", "More"]);
+    assert.equal(await p.locator(".crossing-today").count(),0);
+    assert.equal(await p.locator('.hm[data-view="home"]').count(),1);
+    assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Home", "Factors", "What if", "History", "More"]);
     await p.close();
-    done("default page and destinations unchanged");
+    done("New Home is the default");
+    p=await open("&today=a");
+    assert(await p.locator(".crossing-today").count());
+    assert.equal(await p.locator(".hm").count(),0);
+    assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Today","Signals","History","Research","More"]);
+    await p.close();
 
     // 2. The plain view opens Guide on a Home link, never the Quant layout.
     p = await open("&today=home", { mode: "client" });

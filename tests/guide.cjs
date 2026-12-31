@@ -59,7 +59,7 @@ async function builder() {
     let p = await open("&mode=guide");
     assert.equal(new URL(p.url()).searchParams.get("mode"), "client");
     assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Today", "Why", "Past"]);
-    assert.equal((await text(p, "#viewClient")).toLowerCase(), "guide");
+    assert.equal((await text(p, "#viewClient")).toLowerCase(), "client");
     assert.equal(await text(p, ".gd h2"), "Stay in Treasury bills");
     assert.match(await text(p, ".gd-step"), /Nothing to do today The next answer comes after the market closes on Thursday, Dec 31\./);
     for (const today of ["a", "brief", "classic"]) {
@@ -226,21 +226,29 @@ async function builder() {
     assert.match(await text(p, "#reader"), /Guide Selected Quant/);
     await p.close();
     // Leaving the default Quant page for Guide must return to that same page,
-    // without loading New Home, even after a reload.
+    // returning to the new default, even after a reload.
     for (const reload of [false, true]) {
       p = await open("&mode=quant", { mode: "quant" });
       const before = await text(p, "#reader");
       await p.click("#viewClient");
       await p.waitForTimeout(200);
       assert(await p.locator(".gd").count());
-      if (reload) { await p.reload(); await p.waitForLoadState("networkidle"); }
+      if (reload) {
+        const start=log.length;
+        await p.reload(); await p.waitForLoadState("networkidle");
+        assert.deepEqual(log.slice(start).filter(x=>x.includes("/api/chart/")), [], "Guide never preloads Quant charts");
+      }
       const calls = log.length;
       await p.click("#viewQuant");
       await p.waitForTimeout(250);
       assert.equal(new URL(p.url()).searchParams.has("today"), false);
-      assert.equal(await p.locator(".hm").count(), 0);
+      assert.equal(await p.locator('.hm[data-view="home"]').count(), 1);
       assert.equal(await text(p, "#reader"), before);
-      assert.deepEqual(log.slice(calls).filter((x) => x.includes("/api/chart/")), []);
+      // After a fresh Client document, only the first explicit Quant click
+      // loads the two charts. In-page view toggles must reuse them.
+      await p.waitForLoadState("networkidle");
+      assert.deepEqual(log.slice(calls).filter((x) => x.includes("/api/chart/")).sort(),
+        reload ? ["GET /api/chart/CORE_CREDIT", "GET /api/chart/CORE_TREND"] : [], "cold="+reload);
       await p.close();
     }
     done("Guide returns to the Quant page that was left, or New Home if there was none");

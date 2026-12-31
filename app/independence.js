@@ -171,5 +171,10 @@ const independenceView=(()=>{
           ui.soft("Only original records from 2027 count. Ten years and two declines of at least 20%, separated by a recovery to the high, are required. Replays cannot qualify. The independent reviewer is unassigned."))),
       ui.more(ui.link("Market attention","signals/attention"),ui.link("Threshold Radar","signals/thresholds")));
   }
-  return {page,glance};
+  return {page,glance,summary(s){
+    const x=recent(s);
+    if(!x)return loading7?"Checking":"Awaiting evidence";
+    return x.matchedWindow?.status==="verified"&&Number.isFinite(x.metrics?.window?.effective)
+      ? pretty(x.metrics.window.effective)+" effective" : x.matrix.stress+" of 4 stressed";
+  }};
 })();

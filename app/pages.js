@@ -294,5 +294,27 @@ const evidencePages = (() => {
       ui.facts([["Model target", "Not confirmed"], ...(why ? [["What failed", why.replace(/\.$/, "")]] : []), ...(at ? [["Last price check that passed", at]] : [])]),
       ui.main("Check again", { tool: "sync" }), ui.more('<a class="hm-link" href="/history?mode=quant&today=home">Past closes</a>'));
   }
-  return {previewGauges, compare, hold, nameOf, unavailable, decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };
+  function capital(b) {
+    const rows=thresholdRadar.snapshot(b).filter(z=>z.group===7);
+    return ui.page({view:"capital", title:"Capital cycle",intro:"Business lending, credit standards and corporate equity liabilities."},
+      ui.section("Latest releases",rows.map(gauge)),ui.soft("Corporate equity liabilities measure equity financing. They carry no private credit signal. All three readings are context only."),
+      ui.more(ui.link("See all thresholds","signals/thresholds")));
+  }
+  function overview710(b) {
+    const rows=thresholdRadar.snapshot(b),core=rows.filter(z=>z.core),nearby=previewGauges(rows.filter(z=>z.group>0))[0];
+    const date=ui.day(b.s.day), loans=rows.find(z=>z.key==="TOTCI");
+    const target=ui.section("Allocation drivers",core.map(gauge));
+    const link=(path,name,value)=>ui.row({name,value,to:path}).replace('href="#'+path+'"','href="'+esc(path+"?"+keepTodayView(new URLSearchParams({mode:"quant",theme:document.documentElement.dataset.theme||"original"})))+'"');
+    const macro=b.item?.as_of_et===b.s.day&&!b.s.blocked?b.item?.macro?.tile10:null;
+    const value=macro?.halted===false&&Number.isFinite(macro.d_tp126)?ui.number(macro.d_tp126*100,1)+" bps":"View readings";
+    const links=ui.section("Explore",
+      link("/signals/thresholds","Threshold Radar",nearby?lineName(nearby)[0]:rows.length+" readings"),
+      link("/signals/independence","Independence",independenceView.summary(b.s)),
+      link("/signals/capital","Capital cycle",loans?.m?gaugeValue(loans):"Release dates"),
+      link("/signals/macro","Macro forecasts",value),
+      link("/sandbox","Scenario Sandbox",b.today?.blocked?"On hold":"What if"),
+      link("/history","Time Machine",date));
+    return {target,links};
+  }
+  return {capital,overview710,previewGauges, compare, hold, nameOf, unavailable, decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };
 })();

@@ -47,12 +47,15 @@ function hqDeadline(ms) {
   syncHqLayout();
 })();
 
-// Guide and New Home are a pair, one per view. Every other Today choice keeps
-// the earlier layouts, so saved links open what they always did.
+// Default at boot, including existing installed icons. Only explicit debug links
+// can address the retired screens. Never inherit them through normal navigation.
+function useHome710(choice) {
+  return !["a","brief","classic"].includes(choice);
+}
 function syncHqLayout() {
   const { dataset } = document.documentElement;
   const choice = new URLSearchParams(location.search).get("today");
-  if (dataset.viewMode === "client" ? choice === null || choice === "home" : choice === "home")
+  if (useHome710(choice))
     dataset.layout = dataset.viewMode === "client" ? "guide" : "home";
   else delete dataset.layout;
 }
@@ -104,7 +107,7 @@ function createHqDeskToggle(detached = document.createDocumentFragment()) {
 // HQ pages. No cookies, API parameters, or retained prices.
 function keepTodayView(params) {
   const choice = new URLSearchParams(location.search).get("today");
-  if (choice !== null) params.set("today", ["brief", "a", "home"].includes(choice) ? choice : "classic");
+  if (choice === "home") params.set("today", choice); else params.delete("today");
   return params;
 }
 
@@ -116,7 +119,7 @@ function syncHqLinks() {
   // need to advertise the manifest for the actual view.
   const manifest = document.querySelector('link[rel="manifest"]');
   if (manifest) {
-    const href = { home: "/new-home.webmanifest", guide: "/guide.webmanifest" }[document.documentElement.dataset.layout] || "/manifest.webmanifest";
+    const href = { home: new URLSearchParams(location.search).get("today")==="home" ? "/new-home.webmanifest" : "/manifest.webmanifest", guide: "/guide.webmanifest" }[document.documentElement.dataset.layout] || "/manifest.webmanifest";
     if (manifest.getAttribute("href") !== href) manifest.setAttribute("href", href);
   }
   for (const link of document.querySelectorAll('a[href^="/files/methodology/"],a[href^="/files/month-end-check.html"]:not([download])')) {

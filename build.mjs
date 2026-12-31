@@ -199,7 +199,7 @@ const worker = [
   "decision-reference",
   "intelligence",
   "observational-rules","context67","context610","context610-feed",
-  "publications","coin-feed","daily-feeds","feed-repair","atomic-close","macro-feeds",
+  "publications","coin-feed","daily-feeds","feed-repair","close710","atomic-close","macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
   "hedge-rules", "hedge-sources", "hedge-log",
@@ -702,6 +702,7 @@ const code =
   JSON.stringify(initial) +
   ",charts=" +
   read("seed/charts.json") +
+  ",sectorReview710=" + read("seed/sector-review710.json") +
   ",sessions=" +
   JSON.stringify(sessions) +
   ",stressSeed=" +

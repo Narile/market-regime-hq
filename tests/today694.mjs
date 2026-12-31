@@ -28,18 +28,18 @@ const displayBrief = Function(
   "location",
   readFileSync("app/today.js", "utf8") + "; return todayFlag();",
 );
-for (const search of ["", "?mode=client", "?mode=quant", "?today=brief"])
+for (const search of ["", "?mode=client", "?mode=quant", "?today=unknown", "?today=brief"])
   assert.equal(displayBrief({search}), true);
-for (const search of ["?today=classic", "?mode=client&today=classic", "?today=unknown"])
+for (const search of ["?today=classic", "?mode=client&today=classic"])
   assert.equal(displayBrief({search}), false);
 
 const crossingView = Function(
   "location",
   readFileSync("app/today.js", "utf8") + "; return todayCrossings();",
 );
-for (const search of ["", "?mode=client", "?mode=quant", "?today=a", "?theme=daylight&mode=client"])
+for (const search of ["", "?mode=client", "?mode=quant", "?today=a", "?today=unknown", "?theme=daylight&mode=client"])
   assert.equal(displayBrief({search}) && crossingView({search}), true, search);
-for (const search of ["?today=brief", "?today=classic", "?today=unknown"])
+for (const search of ["?today=brief", "?today=classic"])
   assert.equal(crossingView({search}), false, search);
 
 const active = "2026-11-30",

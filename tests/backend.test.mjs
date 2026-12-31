@@ -645,7 +645,7 @@ function sectorFixtures(n) {
       new Map(
         sectorDates.map((day, j) => [
           day,
-          { close: 100.1 + (j === 49 && i < n ? 0.01 : 0), adj: 1 },
+          { close: 100.1 + (j === 49 && i < n ? 0.01 : 0), adj: 100.1 + (j === 49 && i < n ? 0.01 : 0) },
         ]),
       ),
     ]),
@@ -663,7 +663,7 @@ test("C06 real close replay, dates, exact ties, and all washout thresholds", asy
   const series = Object.fromEntries(
     data.sectors.map((s) => [
       s.symbol,
-      new Map(data.dates.map((d, i) => [d, { close: s.values[i] }])),
+      new Map(data.dates.map((d, i) => [d, { close: s.values[i], adj: s.values[i] }])),
     ]),
   );
   const reading = api.sectorResult(initial.day, series);
@@ -741,6 +741,7 @@ test("C06 endpoint caches nine reads separately and cannot affect either allocat
                 timestamp: sectorDates.map((d) => ts(d + "T15:00Z")),
                 indicators: {
                   quote: [{ close: [...bars.values()].map((v) => v.close) }],
+                  adjclose: [{adjclose: [...bars.values()].map(v=>v.adj)}],
                 },
               },
             ],

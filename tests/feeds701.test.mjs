@@ -17,20 +17,20 @@ const {reviewed701,priorDispersion701}=Function("repairSeed701","dates","indexBy
 const now=ts(seed.received)+1;
 test("FRED retries invalid and failed responses, retains original clock and refuses an older overwrite",async t=>{
  const {env,db}=setup();t.after(()=>db.close());
- const delays=[],settings=[],key="THREEFYTP10",csv="DATE,"+key+"\n2026-12-24,0.8966\n";
+ const delays=[],settings=[],key="THREEFYTP10",csv="observation_date,"+key+"\n2026-12-24,0.8966\n";
  let n=0;
- const run=get=>fred.load(key,env.DB,{get,delay:async ms=>delays.push(ms)});
+ const run=get=>fred.load(key,env.DB,{apiKey:"test",get,delay:async ms=>delays.push(ms)});
  const first=await run(async(url,o)=>{
-   assert.equal(url,"https://fred.stlouisfed.org/graph/fredgraph.csv?id="+key);
+   assert.equal(new URL(url).origin,"https://api.stlouisfed.org");assert.equal(new URL(url).searchParams.get("series_id"),key);
    settings.push(o);
    if(!n++)throw Error("timeout");
-   return new Response(n===2?"DATE,"+key+"\n2026-12-24,\n":csv);
+   return Response.json({count:1,offset:0,observations:[{date:"2026-12-24",value:n===2?".":"0.8966"}]});
  });
  assert.equal(first.csv,csv);
  assert.equal(settings.length,3);assert.ok(settings.every(s=>s.headers["User-Agent"]&&s.signal));
  assert.deepEqual(delays,[250,500]);
  for(const bad of ["","error","DATE,"+key+"\n2026-12-20,2","DATE,DFF\n2026-12-25,1"]){
-   const held=await run(async()=>new Response(bad));
+   const held=await run(async()=>bad.includes("2026-12-20")?Response.json({count:1,offset:0,observations:[{date:"2026-12-20",value:"2"}]}):new Response(bad));
    assert.equal(held.csv,csv);assert.equal(held.received,first.received);assert.equal(held.cached,true);
  }
  assert.equal(db.prepare("SELECT count(*) n FROM hq_observation_cache").get().n,1);
@@ -83,7 +83,7 @@ test("In market hours the default snapshot uses the prior lock, aliases agree, a
  const read=async p=>(await send("/api/"+p,null,{},clock)).json();
  const live=await read("snapshot"),alias=await read("regime-snapshot");
  assert.equal(live.day,initial.day);assert.equal(live.locked,true);assert.deepEqual(live,alias);
- assert.equal(live.inputs.spy,initial.inputs.spy);assert.equal(live.releaseVersion,"v7.0.6");assert.equal(live.engineVersion,"v4.6.5");
+ assert.equal(live.inputs.spy,initial.inputs.spy);assert.equal(live.releaseVersion,"v7.1.0");assert.equal(live.engineVersion,"v4.6.5");
  assert.equal((await read("snapshot?view=intraday")).day,"2026-12-28");
  assert.deepEqual(await read("ledger"),await read("ledger/verify"));
 });

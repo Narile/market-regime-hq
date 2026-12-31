@@ -36,13 +36,30 @@ const dailyFeeds = (() => {
       return [d,...bar];
     });
   }
-  async function equities(env,symbol,day,get=fetch) {
+  async function equities(env,symbol,day,get=fetch,independentOnly=false) {
     const start=calendar(symbol,day)[0],key=env.TIINGO_API_KEY?.trim();
     if(key)try{
       const r=await get("https://api.tiingo.com/tiingo/daily/"+symbol+"/prices?startDate="+start+"&endDate="+day,
         {headers:{Authorization:"Token "+key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(4800)});
       if(r.ok)return {source:"Tiingo EOD",bars:windowRows(symbol,day,await r.json(),true)};
     }catch{ /* Yahoo must deliver the entire requested window independently. */ }
+    if(independentOnly)throw Error("Independent print unavailable");
+    // Optional licensed source. A split-only price cannot replace a
+    // provider's total-return series, nor supply independent policy proof.
+    const second=env.EODHD_API_KEY?.trim();
+    if(second)try{
+      const url="https://eodhd.com/api/eod/"+symbol+".US?"+new URLSearchParams({from:start,to:day,api_token:second,fmt:"json",period:"d"});
+      const reply=await get(url,{signal:AbortSignal.timeout(4500),redirect:"error"});
+      if(reply.ok){
+        const rows=await reply.json(),period=calendar(symbol,day);
+        ensure(Array.isArray(rows)&&rows.length===period.length);
+        const bars=rows.map((q,i)=>{
+          ensure(q.date===period[i]&&positive(q.close)&&positive(q.adjusted_close));
+          return [q.date,q.close,q.adjusted_close,null,null];
+        });
+        return {source:"EODHD",bars};
+      }
+    }catch{ /* Last fallback must supply every session. */ }
     const r=await get("https://query1.finance.yahoo.com/v8/finance/chart/"+symbol+
       "?range=2y&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
       {headers:{"User-Agent":"Market-Regime-HQ/7.0.4"},redirect:"error",signal:AbortSignal.timeout(4500)});
@@ -53,7 +70,7 @@ const dailyFeeds = (() => {
     const received=new Date().toISOString();
     await db.prepare("INSERT INTO hq_feed_windows(symbol,through_day,received,source,bars) VALUES(?,?,?,?,?) "+
       "ON CONFLICT(symbol) DO UPDATE SET through_day=excluded.through_day,received=excluded.received,source=excluded.source,bars=excluded.bars "+
-      "WHERE excluded.through_day>through_day OR (excluded.through_day=through_day AND excluded.received>received AND (source='Yahoo Finance' OR excluded.source!='Yahoo Finance'))")
+      "WHERE excluded.through_day>through_day OR (excluded.through_day=through_day AND excluded.received>received AND (source='Yahoo Finance' OR excluded.source='Tiingo EOD' OR source=excluded.source))")
       .bind(symbol,day,received,source,JSON.stringify(bars)).run();
     return {source,through:day,received};
   }
@@ -113,7 +130,7 @@ const dailyFeeds = (() => {
     if(pending.get(db)===tasks)pending.delete(db);
     // A manual installation check is independent of scheduled research.
     // Do not mint dated releases, settlement evidence or ledger entries.
-    if(probe){
+    if(probe||env.FRED_API_KEY?.trim()){
       const names=[...macro];
       const run=async()=>{
         while(names.length){

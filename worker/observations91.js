@@ -108,7 +108,7 @@ const observations91=(()=>{
        policy={decisions,day:e?.day,hold:!latest.confirmed};
      }catch{/* Policy remains unavailable, never infer a target. */}
    }
-   const status=policy?{active:policy.decisions.base_me.share_in_force_pct,decision:policy.decisions.base_me.decision_date_et,pending:policy.decisions.base_me.pending??null,held:!!(policy.hold||policy.stale||policy.issues?.length||latest.day>policy.day&&!latest.confirmed)}:null;
+   const status=policy?{active:policy.decisions.base_me.share_in_force_pct,decision:policy.decisions.base_me.decision_date_et,pending:policy.decisions.base_me.pending??null,held:!!(policy.hold||policy.stale||policy.issues?.length||(latest.day>policy.day||policy.vintage?.core?.day===latest.day)&&!latest.confirmed)}:null;
    // Preserve field-level origin when a supplemental observation arrives.
    const signature=JSON.stringify([day,base?saved.revision:null,e?.id,latest,support,external],(k,v)=>k==='validated_at'?undefined:v);
    return {...veto,session:day,revision:await hash(signature),saved_revision:base?saved.revision:null,display_edition:e?.id??null,

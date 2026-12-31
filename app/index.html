@@ -28,10 +28,12 @@
   <button type="button" id="eodStatus" aria-live="polite" aria-haspopup="dialog" hidden></button></div>
    <div class="view-picker" role="group" aria-label="View mode">
     <span class="view-label" aria-hidden="true">View</span>
-    <button type="button" id="viewClient" data-view="client" aria-pressed="false">Guide</button>
+    <button type="button" id="viewClient" data-view="client" aria-pressed="false">Client</button>
     <button type="button" id="viewQuant" data-view="quant" aria-pressed="false">Quant</button>
    </div>
+  <button type="button" id="closeSummary" aria-controls="closeDetails" aria-expanded="false" hidden></button>
  </header>
+ <div id="closeDetails" hidden><div id="closeReasons" role="status"></div><button class="hm-link" type="button" id="closeEvidence">Review close evidence</button></div>
  <div id="coreDelay" role="alert" hidden></div>
  <div id="sandboxBanner" role="status" data-quant-only hidden><strong>SCENARIO SANDBOX ACTIVE · LIVE RECORDS UNCHANGED</strong><button id="exitSandbox" type="button">Return to Verified View</button></div>
  <div id="simFrame" hidden></div>

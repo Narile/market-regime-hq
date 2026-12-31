@@ -88,7 +88,7 @@ const official704=(()=>{
       if(key==='growth-dollar')return {...contextOnly,...growthEnvelope(r,day),as_of_live:day};
       return key==='yield-curve'?{...r,as_of:day}:{...r,as_of_live:day};
     }
-    if(key==='sector-breadth')return p[key];
+    if(key==='sector-breadth')return reviewedSector710(day)??p[key];
     // Reapply the dispute and observation gates at read time. A late
     // revocation can suppress a field but cannot advance an individual clock.
     const db=env.DB;
@@ -129,6 +129,15 @@ const official704=(()=>{
     // gatePresentation has already reconciled pending evidence. Never project an
     // old input row across a newer decision, or delay an authorized T+1 transition.
     const policyAhead=modes.some(k=>b.decisions[k].decision_date_et>day||b.decisions[k].pending?.day>day);
+    if(b.lastLocked>day){
+      const result=b.locked?b:await official701(db,b,now);
+      const proof=await close710.current(db,result,now).catch(()=>null);
+      if(proof&&result.day===b.lastLocked&&!result.hold){
+        result.vintage={...result.vintage,price_day:result.day,core:proof,
+          official:{id:e.id,day,pending_session:e.pending,checked_at:e.q.checked_at}};
+        return result;
+      }
+    }
     if(policyAhead||b.lastLocked>day&&b.locked){
       const tip=await db.prepare(revisionSQL).bind(b.lastLocked).first();
       const current=tip&&await cert(db,{day:b.lastLocked,revision:tip.audit_id,seal:tip.row_sha256},now);
@@ -174,7 +183,7 @@ const official704=(()=>{
     if(!q)return false;
     const snap=await latest(db);
     if(snap?.day!==day||!snap.locked||snap.issues?.length||!settled(snap,q))return false;
-    const stage=await db.prepare("SELECT started,result FROM hq_close_stages WHERE day=? AND result IS NOT NULL ORDER BY started DESC LIMIT 1")
+    const stage=await db.prepare("SELECT started,result FROM hq_close_stages WHERE day=? AND slot NOT LIKE 'core-%' AND result IS NOT NULL ORDER BY started DESC LIMIT 1")
       .bind(day).first();
     if(stage){
       const prior=JSON.parse(stage.result);

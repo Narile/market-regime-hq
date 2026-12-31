@@ -1,4 +1,4 @@
-// Opt-in Home (?today=home). Presentation only.
+// Home. Presentation only.
 //
 // Every verdict, date and hold comes from todayFacts. The forward path and the
 // practice tool call forwardRows, the same function as the Scenario Sandbox.
@@ -6,7 +6,7 @@
 // conveniences stay in this browser: factor sets and the if-then plan.
 const homeChosen = () =>
   !clientView() &&
-  new URLSearchParams(location.search).get("today") === "home";
+  document.documentElement.dataset.layout === "home";
 
 const homeView = (() => {
   const SERIES = 252,
@@ -249,8 +249,10 @@ const homeView = (() => {
         "%</span><small>For comparison only</small><small>" + (known && other !== share ? "Differs from yours" : "Agrees") + "</small></button></section>" : "";
     const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
-    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + chart + '<div class="hm-watch">' + watch(b) + "</div></div><div>" +
-      warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + plan(b) + second + attention + thresholdRadar.board(b,true) + "</div></div></div>";
+    const {target,links}=evidencePages.overview710(b);
+    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + target + second +
+      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + links + '</div></div>' +
+      '<div class="hm-grid" data-secondary><div>' + chart + '</div><div><div class="hm-watch">' + watch(b) + '</div>'+plan(b)+'</div></div></div>';
   }
 
   // The strongest dated fact earns the card. Quiet days show none.
