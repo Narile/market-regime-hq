@@ -79,7 +79,7 @@ const thresholdRadar=(()=>{
       if(key==='credit')values=[s.r.credit_bps];
       if(comparison)values=[s.i.epPassCount];
       if(flat)values=[s.replay||plain?x?.flat:flatResult&&flatResult.id===s.id?flatResult.value:null];
-      if(key==='percentile')values=[x?.rv_rank];
+      if(key==='percentile')values=[x?.rv_rank??(home()&&!s.blocked&&!s.replay&&!sim&&finite(reading?.current)?reading.current:null)];
       if(key==='joint'){
         values=[x?.joint?.vix_rank,x?.joint?.move_rank];
         if(finite(x?.joint?.vix_p80))info='VIX '+fmt(x.joint.vix)+' vs '+fmt(x.joint.vix_p80)+' · MOVE '+fmt(x.joint.move)+' vs '+fmt(x.joint.move_p80);

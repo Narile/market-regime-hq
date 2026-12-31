@@ -79,7 +79,13 @@ async function samples() {
     p = await open("&today=home");
     const s = await p.evaluate(() => ({ t: homeBundle.s.r.trend_diff, c: homeBundle.s.r.credit_bps, share: homeBundle.s.share }));
     assert.equal(await p.textContent(".hm-hero strong"), s.share + "%");
-    assert(Math.abs(value(await p.textContent(".hm-read strong")) - s.c) < 0.006);
+    // The open test shows today's number once, in its row. A past day shows under it.
+    const live = () => p.textContent('.hm-test[aria-expanded="true"] > span'), past = () => p.locator(".hm-read strong");
+    const onChart = async () => (await past().count()) ? past().textContent() : live();
+    const passing = async () => p.getAttribute((await past().count()) ? ".hm-read b[data-pass]" : '.hm-test[aria-expanded="true"] small[data-pass]', "data-pass");
+    assert(Math.abs(value(await live()) - s.c) < 0.006);
+    assert.equal(await p.locator(".hm-chart").count(), 1);
+    assert.equal(await p.locator('.hm-test[aria-expanded="true"] + .hm-chart').count(), 1, "the chart sits under the open test");
     const archive = async (key) => (await (await get("/api/chart/" + key + "?sessions=22", "quant")).json()).recent;
     const [trend, credit] = [await archive("CORE_TREND"), await archive("CORE_CREDIT")];
     const chart = p.locator("#homeChart");
@@ -88,9 +94,9 @@ async function samples() {
       await chart.focus();
       await p.keyboard.press("Home");
       for (const row of rows) {
-        assert(Math.abs(value(await p.textContent(".hm-read strong")) - row[1] * scale) < 0.006, row[0]);
+        assert(Math.abs(value(await onChart()) - row[1] * scale) < 0.006, row[0]);
         const ok = test === "t" ? row[1] >= 0 : row[1] > 0;
-        assert.equal(await p.getAttribute(".hm-read b", "data-pass"), String(ok), row[0]);
+        assert.equal(await passing(), String(ok), row[0]);
         await p.keyboard.press("ArrowRight");
       }
       await p.keyboard.press("Tab");

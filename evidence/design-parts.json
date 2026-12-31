@@ -194,7 +194,6 @@
   "hm-cal",
   "hm-chart",
   "hm-choice",
-  "hm-coverage",
   "hm-days",
   "hm-dot",
   "hm-dow",
@@ -240,6 +239,8 @@
   "hm-status",
   "hm-stop",
   "hm-tag",
+  "hm-test",
+  "hm-tests",
   "hm-tip",
   "hm-tools",
   "hm-track",
@@ -625,10 +626,12 @@
    "color": 1
   },
   "home.js": {},
+  "independence.js": {},
   "index.html": {},
   "intelligence-live.js": {},
   "intelligence.css": {},
   "intelligence.js": {},
+  "lineage.js": {},
   "live-observations.js": {},
   "live67.js": {},
   "macro.css": {
@@ -672,6 +675,7 @@
   "quick-view.css": {},
   "quick-view.js": {},
   "radar-history.js": {},
+  "records.css": {},
   "replay-core.js": {},
   "replay-observations.js": {},
   "replay.css": {

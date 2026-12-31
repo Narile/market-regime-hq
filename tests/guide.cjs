@@ -59,7 +59,7 @@ async function builder() {
     let p = await open("&mode=guide");
     assert.equal(new URL(p.url()).searchParams.get("mode"), "client");
     assert.deepEqual(await p.locator("#destinations a").allTextContents(), ["Today", "Why", "Past"]);
-    assert.equal((await text(p, "#viewClient")).toLowerCase(), "client");
+    assert.equal((await text(p, "#viewClient")).toLowerCase(), "guide");
     assert.equal(await text(p, ".gd h2"), "Stay in Treasury bills");
     assert.match(await text(p, ".gd-step"), /Nothing to do today The next answer comes after the market closes on Thursday, Dec 31\./);
     for (const today of ["a", "brief", "classic"]) {
@@ -204,7 +204,7 @@ async function builder() {
     await p.close();
     p = await open("&mode=client", { check: { state: "verified", day: "2026-12-24" } });
     assert.equal(await p.locator(".gd").count(), 0, "invalid evidence keeps the native hold");
-    assert.match(await p.textContent("#reader"), /Decision on hold/);
+    assert.match(await p.textContent("#reader"), /Prices are still being checked.*Make no changes yet/);
     await p.close();
     assert(!log.some((x) => /projection-history|stress|simulate|chart/.test(x)), "no Quant data is requested");
     done("unverified and invalid closes stay guarded and no Quant data loads");

@@ -74,9 +74,12 @@ const independenceView=(()=>{
       basis:ui.day(x.metrics.through)+" close",note:"Equity stress readings"})+
       (full&&m.missing.length?ui.soft("No reading: "+m.missing.map(k=>ui.words(researchLabel(k))).join(", ")+"."):"");
   }
+  // Reconstructed closes still show how much the readings overlap. Say so once.
+  const basis=(h)=>ui.soft("Rebuilt from past closes through "+ui.day(h.metrics.through)+". The live check has not confirmed it.");
   function glance(s){
     if(clientView()||s?.replay||sim)return "";
-    return ui.linked({title:"Shared evidence",text:"Independence",to:"research/independence"},primary(recent(s),false),
+    const x=recent(s),h=!x&&historyBasis(s);
+    return ui.linked({title:"Shared evidence",text:"Independence",to:"research/independence"},h?ui.row({name:"Eight market readings",value:"Act like "+pretty(h.metrics.window.effective),basis:"Over the last 63 matched closes",to:"research/independence"}):primary(x,false),
       ui.soft("Trend, credit and both stock volatility readings can reflect one shock. They count once here."));
   }
   const two=(flag,yes,no)=>flag===null?"Unavailable":flag?yes:no;
@@ -118,11 +121,9 @@ const independenceView=(()=>{
       a.distribution.filter(v=>v<=Math.round(current*1e5)).length/a.distribution.length:null;
     const study=b.table.find(z=>z.name==="scenario6").actual;
     return ui.section("Two ways to measure overlap",
-      ui.columns(
-        ui.row({name:"Seven warnings",value:pretty(a.rank),basis:"Archive · "+fmt(a.through),
-          note:a.matched+" of 756 closes · "+pretty(a.median)+" median"}),
-        ui.row({name:"Eight market readings",value:pretty(current),basis:Number.isFinite(current)?span:reason,
-          note:Number.isFinite(current)?"63 closes over "+w.elapsed+" sessions":"Historical · "+pretty(previous.effective)+" on "+fmt(previous.through)})),
+      ui.row({name:"Seven warnings",value:pretty(a.rank)+" of 7",basis:"Archive to "+fmt(a.through)+", "+a.matched+" of 756 closes",note:"Usually "+pretty(a.median)}),
+      ui.row({name:"Eight market readings",value:Number.isFinite(current)?pretty(current)+" of 8":pretty(current),basis:Number.isFinite(current)?span+", 63 closes":reason,
+        note:Number.isFinite(current)?"":pretty(previous.effective)+" on "+fmt(previous.through)}),
       ui.soft("The goal of six applies only to the seven warnings. Neither measure changes the target."),
       ui.fold({key:"same-dates",name:"Compare on the same dates",value:String(a.paired),basis:fmt(a.from)+" to "+fmt(a.through)},
         ui.points([["Same closes","Seven warnings scored "+pretty(a.pairedSeven)+" and eight readings scored "+pretty(a.pairedEight)+" on the "+a.paired+" shared dates. These are historical comparisons."],
@@ -140,9 +141,9 @@ const independenceView=(()=>{
   }
   function ranks(x){
     const m=x?.metrics;
-    return ui.section("Eight readings in detail",ui.soft("Higher values mean less overlap. Entropy rank is a separate measure of how widely variation is spread."),
+    return ui.section("Eight readings in detail",ui.fold({key:"ranks",name:"Compared with the past",value:m?"Usually "+pretty(m.full?.effective):" ",basis:"Calm markets, declines and the full history"},ui.soft("Higher values mean less overlap. Entropy rank is a separate measure of how widely variation is spread."),
       [["window","Latest 63 matched closes"],["full","Full history"],["calm","Less than 10% below peak"],["drawdown","At least 10% below peak"]].map(([key,name])=>
-        ui.row({name,value:pretty(m?.[key]?.effective),basis:"Entropy rank · "+pretty(m?.[key]?.entropy),note:m?m[key].n.toLocaleString("en-US")+" closes":""})),
+        ui.row({name,value:pretty(m?.[key]?.effective),basis:"Entropy rank · "+pretty(m?.[key]?.entropy),note:m?m[key].n.toLocaleString("en-US")+" closes":""}))),
       ui.fold({name:"How to read the numbers",key:"method",value:" "},ui.points([
         ["Series","Stock trend, credit, stock and bond volatility gaps, realized volatility, the yield curve, industrial leadership and stock versus bond correlation."],
         ["Dates","Use only dates with all eight observations. The running stock price peak starts in July 2007. The latest window needs a complete new close. "+(m?m.full.skipped+" incomplete observations excluded. "+m.gaps+" breaks in the session record.":"")],
@@ -170,7 +171,7 @@ const independenceView=(()=>{
   function page(s){
     const x=recent(s),h=!x&&historyBasis(s),j=x?.journal||h?.journal;
     return ui.page({view:"independence",title:"Independence",intro:"Which warnings describe the same shock, and which add information?"},
-      h?ui.soft("Historical basis · "+ui.day(h.metrics.through)+" · Reconstructed closes. No live confirmation."):primary(x),comparison(x||h),h?ranks(h):"",x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
+      h?ui.big({value:pretty(h.metrics.window.effective)+" of 8",text:"The eight market readings are moving like "+pretty(h.metrics.window.effective)+" separate ones. The lower the number, the more they repeat each other."})+basis(h):primary(x),comparison(x||h),h?ranks(h):"",x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
       ui.section("Stress and recovery",ui.fold({name:"Stress tests",key:"stress-comparisons",basis:"Compare each warning on the same dates",value:" "},benchmark()),
         ui.fold({name:"Recovery checks",key:"recovery",value:" "},ui.soft("From a drawdown of at least 10%, how often was the index higher 21 sessions later? Each check uses only what was known at the close, without a future low."),
           b.recovery.map((r,i)=>ui.row({name:["Sector participation rises","Trend returns","Credit returns"][i],value:r.n<15?"Limited sample":r.higher+" of "+r.n,basis:r.n+" observations"})),
@@ -185,9 +186,9 @@ const independenceView=(()=>{
     const x=recent(s);
     if(!x){
       const h=historyBasis(s);
-      return h?pretty(h.metrics.window.effective)+" · Historical basis":loading7?"Checking":"Awaiting evidence";
+      return h?"Eight readings act like "+pretty(h.metrics.window.effective):loading7?"Checking":"Awaiting evidence";
     }
     return x.matchedWindow?.status==="verified"&&Number.isFinite(x.metrics?.window?.effective)
-      ? pretty(x.metrics.window.effective)+" effective" : x.matrix.stress+" of 4 stressed";
+      ? "Eight readings act like "+pretty(x.metrics.window.effective) : x.matrix.stress+" of 4 warning groups stressed";
   }};
 })();

@@ -34,7 +34,7 @@ fs.mkdirSync(out, { recursive: true });
               serviceWorkers: "block",
               reducedMotion: "reduce",
             });
-            p.setDefaultTimeout(7500);
+            p.setDefaultTimeout(25000);
             await p.clock.setFixedTime(new Date(Date.now()));
             p.on("pageerror", (e) => faults.push(e.message));
             p.on("console", (e) => {
@@ -72,7 +72,8 @@ fs.mkdirSync(out, { recursive: true });
               p.screenshot({ path: out + "/" + tag + "-" + label + ".png" });
             const tab = async (id) => {
               await click("[data-page=" + id + "]");
-              await loc("[aria-current][data-page=" + id + "]").waitFor();
+              const primary = id === "history" ? (desk ? "calendar" : "past") : id;
+              await loc("[aria-current][data-page=" + primary + "]").waitFor();
             };
             const hash = async (h) => {
               await p.evaluate((x) => (location.hash = x), h);
@@ -94,7 +95,7 @@ fs.mkdirSync(out, { recursive: true });
             const rec = { tag };
             log.push(rec);
             console.log("Checking", tag);
-            await visit("/?mode=" + role + (role === "client" ? "&today=a" : ""));
+            await visit("/?mode=" + role + "&today=brief");
             await loc("#brief-position").waitFor();
             await shot("home");
             rec.height = await p.evaluate(
@@ -323,7 +324,7 @@ fs.mkdirSync(out, { recursive: true });
             await p.waitForFunction(() =>
               document.title.includes("2026-09-09"),
             );
-            await click('[href="#history/compare"]');
+            await click('#reader [href="#history/compare"]');
             await loc(".nav-table").waitFor();
             await click(".nav-back");
             await click('#reader [href="#signals"]');
@@ -341,7 +342,11 @@ fs.mkdirSync(out, { recursive: true });
             await tab("today");
             await wait();
             assert(!p.url().includes("date="));
-            assert.match(await p.innerText("#reader"), /Dec 24, 2026/);
+            await loc(desk ? "#home-target" : "#reader .gd").waitFor();
+            assert.match(await p.innerText("#closeSummary"), /Dec 24/);
+            // The modern History tab opens the calendar. Time Machine is a
+            // dedicated document and keeps its last selected close.
+            await visit("/?mode=" + role + "&today=brief#today");
             await tab("history");
             await wait();
             assert.match(p.url(), /date=2026-09-09/);

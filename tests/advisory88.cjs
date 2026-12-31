@@ -26,7 +26,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
          const rows=thresholdRadar.rows(b,x,false);
          const reader=document.querySelector('#reader');
          reader.innerHTML=evidencePages.radar(rows,true,false,b)+evidencePages.radar(rows,false,false,b);
-         return {count:rows.length,old:last(b.rows.find(r=>r.key==='small'))?.date,
+         return {expired:rows.find(r=>r.key==='DRTSCILM').status,count:rows.length,old:last(b.rows.find(r=>r.key==='small'))?.date,
            core:rows.filter(r=>r.core&&r.m).length,groups:evidencePages.previewGauges(rows).map(z=>z.route.displayFamily)};
        };
        const warning = (b) =>`);
@@ -42,7 +42,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
      assert.equal(new Set(info.groups).size,info.groups.length);
      const full=p.locator('#reader [data-radar=full]');
      assert.equal(await p.locator('#reader [data-radar=preview] [data-key=small]').count(),0);
-     assert.match(await full.locator('[data-key=DRTSCILM]').innerText(),/Stale — Halted/);
+     assert.equal(info.expired,'Stale — Halted');
+     const expired=full.locator('[data-key=DRTSCILM]');
+     assert.equal(await expired.getAttribute('data-score'),'');
+     assert.match(await expired.innerText(),/11%[\s\S]*Released Aug 3[\s\S]*Last available/);
      const small=full.locator('[data-key=small]');
      assert.equal(await small.getAttribute('data-score'),'');
      assert.match(await small.innerText(),/Earlier close/);

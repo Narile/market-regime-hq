@@ -2199,6 +2199,22 @@ function boot() {
   if ("serviceWorker" in navigator && location.protocol === "https:")
     navigator.serviceWorker.register("/beta-sw.js").catch(() => {});
 }
+// The reason a close is not final, in the order a reader asks: what is on
+// screen, what went wrong, what happens next. Wording only. continuity91 still
+// decides whether there is anything to say.
+function closeReason711(b){
+  if(!continuity91(b))return null;
+  const r=b.vintage.continuity.latest,core=b.vintage.core,day=hqParts.day(r.day);
+  if(r.confirmed)return [day+" prices passed their check. The research archive is still updating."];
+  const matched=core?.status==="matched"&&core.day===b.day&&b.day===r.day,short=[...new Set([...(r.yahoo_missing||[]),...(r.tiingo_missing||[])])].length;
+  const clock=/ (\d\d):(\d\d)/.exec(r.run_at||""),at=clock?" at "+(clock[1]%12||12)+":"+clock[2]+(clock[1]>11?" PM":" AM")+" ET":"";
+  const cause=!r.run_at?"The full check has not run yet.":short?"The full check"+at+" was missing prices for "+short+" of 12 funds from "+(r.yahoo_missing?.length&&r.tiingo_missing?.length?"its two sources":r.yahoo_missing?.length?"Yahoo":"Tiingo")+"."
+    :r.conflict?.length?"At the full check"+at+", the two price sources disagreed on "+r.conflict.length+(r.conflict.length===1?" fund.":" funds."):"The full check"+at+" did not finish.";
+  return [matched?"The three funds that set the target match in both price sources for "+day+"."
+    :day+" prices have not passed their check. HQ is showing "+hqParts.day(b.vintage.continuity.verified_through)+" until they do.",
+    cause+(r.next==="Escalated"?" Its scheduled retries are used up, so it needs a person to look.":r.next?" Next try "+r.next+".":""),
+    "No new decision can come from this close until the full check passes."];
+}
 // Consolidate existing diagnostics without changing any safety check. Keep
 // the source elements intact for the print view and the verification sheet.
 function bindCloseSummary(){
@@ -2222,16 +2238,19 @@ function bindCloseSummary(){
     const session=time&&sessions[indexByDay.get(et(time).day)];
     const settling=session&&time>=session[2]&&time<session[2]+4500&&day!==session[0];
     const label=hard?"Halted":quarantineReason?"Invalid data":settling?"Pending":
-      !b?.stale&&!b?.hold&&b?.vintage?.core?.status==="matched"&&!b.offline&&!b.suspended?"Core matched":
+      !b?.stale&&!b?.hold&&b?.vintage?.core?.status==="matched"&&!b.offline&&!b.suspended?"Provisional":
       held?"On hold":verified?"Verified":"Pending";
     const stamp=settling?hqParts.day(session[0]):!held&&pending?hqParts.day(pending):date;
-    const title=day?label+" · "+stamp:quarantineReason?"Check failed":"Checking";
-    const text=[...new Set([incident,quarantineReason,t?.detail, ...notices.map(x=>x.textContent.trim())].filter(v=>typeof v==="string"&&v.trim()))];
+    const shown=label==="Provisional"&&clientView()?"Being checked":label;
+    const title=day?shown+" · "+stamp:quarantineReason?"Check failed":"Checking";
+    const plain=!hard&&!quarantineReason&&closeReason711(b);
+    details.dataset.covered=String(!!plain&&/^Data availability · Full Yahoo \/ Tiingo agreement not established\.(Last verified|$)/.test(gap?.querySelector(".gap-notice")?.textContent.trim()||""));
+    const text=plain?[...new Set([...plain,...notices.filter(x=>!["coreDelay","overviewAlert","decisionLine","clockNote"].includes(x.id)&&!/^Delayed · \d+h since capture/.test(x.textContent.trim())).map(x=>hqParts.words(x.textContent.trim()))])]:[...new Set([incident,quarantineReason,t?.detail, ...notices.map(x=>x.textContent.trim())].filter(v=>typeof v==="string"&&v.trim()))];
     action.dataset.ok=String(verified&&!settling);
-    const prefix=hard?"New decisions halted":label==="Core matched"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
+    const prefix=hard?"New decisions halted":label==="Provisional"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
     action.setAttribute("aria-label",prefix+" "+stamp+". Show close details");
     if(action.textContent!==title){
-      action.replaceChildren(Object.assign(document.createElement("b"),{textContent:day?label:title}),Object.assign(document.createElement("span"),{textContent:day?" · "+stamp:""}));
+      action.replaceChildren(Object.assign(document.createElement("b"),{textContent:day?shown:title}),Object.assign(document.createElement("span"),{textContent:day?" · "+stamp:""}));
     }
     const gapVisible=gap&&!gap.hidden&&gap.dataset.routine==="false";
     if(gapVisible&&!verified&&label==="Checking"&&!b)action.setAttribute("aria-label","Data unavailable. Show details");

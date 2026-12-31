@@ -22,18 +22,22 @@ const host = "https://landmarks.example.org";
         await r.fulfill({ status:res.status, headers:Object.fromEntries(res.headers),
           body:Buffer.from(await res.arrayBuffer()) });
       });
-      const pages = ["Today", "Signals", "History", ...(role === "quant" ? ["Research"] : []), "More"];
+      const links = role === "client"
+        ? {today:"Today", why:"Why", past:"Past"}
+        : {today:"Home", signals:"Factors", "what-if":"What if", calendar:"History", more:"More"};
+      const pages=Object.values(links);
       for (const width of [390, 1440]) {
         await p.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        await p.goto(host + "/?mode=" + role + (role === "client" ? "&today=a" : "") + "#today");
+        await p.goto(host + "/?mode=" + role + "#today");
         const nav = p.getByRole("navigation", { name:"Market Regime HQ destinations" });
-        for (const name of [...pages.slice(1), "Today"]) {
+        for (const id of [...Object.keys(links).slice(1), "today"]) {
+          const name=links[id];
           const link = nav.getByRole("link", { name, exact:true });
           await link.focus();
           assert(await link.evaluate(el => el === document.activeElement));
           await p.keyboard.press("Enter");
-          await nav.locator('[data-page="' + name.toLowerCase() + '"][aria-current=page]').waitFor();
-          await p.locator("#reader h2").waitFor();
+          await nav.locator('[data-page="' + id + '"][aria-current=page]').waitFor();
+          await p.locator(role==="client" ? "#reader .gd" : "#reader h2").first().waitFor();
           assert.equal(await nav.getByRole("link").count(), pages.length);
           assert.equal(await nav.locator("[aria-current]").count(), 1);
           const tree = await nav.ariaSnapshot();
@@ -45,7 +49,7 @@ const host = "https://landmarks.example.org";
       await p.close();
     }
     assert.deepEqual(faults, []);
-    assert.equal(records.length, 18);
+    assert.equal(records.length, 16);
     fs.mkdirSync(".tmp/navigation", { recursive:true });
     fs.writeFileSync(".tmp/navigation/landmarks.json", JSON.stringify(records));
     console.log(records.length,"accessible destination name, keyboard and active-state checks passed");

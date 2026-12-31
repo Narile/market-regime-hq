@@ -27,13 +27,12 @@
   .hm circle { fill: none; stroke: var(--border-subtle); stroke-width: 14; }
   .hm circle.on { stroke: var(--accent-green); transform: rotate(-90deg); transform-origin: center; }
 
-  .hm-chart { margin-top: 26px; scroll-margin-top: 14px; }
+  .hm-chart { scroll-margin-top: 14px; }
   .hm-seg { display: inline-flex; background: var(--hm-tile); border-radius: 999px; padding: 4px; }
   #reader .hm-seg button { min-height: 44px; min-width: 48px; padding: 0 18px; border-radius: 999px; font-weight: 600; color: var(--text-muted); text-align: center; }
   #reader .hm-seg button[aria-pressed="true"] { background: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 3px #0004; }
   :root:is([data-theme="original"], [data-theme="obsidian-gold"]) #reader .hm-seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--text-primary) 20%, var(--bg-page)); }
-  .hm-read { min-height: 78px; margin: 16px 0 2px; }
-  .hm-read strong { font-size: 2.25rem; line-height: 1.1; letter-spacing: -.025em; font-weight: 700; }
+  .hm-read { min-height: 24px; margin: 2px 0 6px; }
   .hm-read p { color: var(--text-muted); }
   .hm-read b { font-weight: 600; margin-inline-end: .35em; }
   #homeChart { display: block; width: 100%; height: 250px; touch-action: pan-y; cursor: crosshair; }
@@ -63,7 +62,7 @@
   .hm-bar { height: 8px; border-radius: 9px; background: var(--hm-tile); overflow: hidden; margin: 12px 0 16px; } .hm-bar i { display: block; height: 100%; background: var(--accent-green); border-radius: 9px; }
   #reader .hm-main, .hm-sheet .hm-main { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 48px; padding: 8px 22px; border-radius: 999px; font-weight: 600; text-align: center; text-decoration: none; background: var(--text-primary); color: var(--bg-page); }
   .hm-grid { display: flex; flex-direction: column; gap: 30px; } .hm-grid > div { display: contents; }
-  .hm-hero { order: 1; } .hm-chart { order: 2; margin-top: 0; } .hm-tip { order: 3; } .hm-watch { order: 4; } .hm-plan { order: 5; } .hm-grid > div > section:not(.hm-chart):not(.hm-plan) { order: 6; }
+
 
   .hm-star { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; border-bottom: 1px solid var(--border-subtle); } #reader .hm-star .hm-row { border: 0; }
   #reader .hm-star > button:last-child { width: 48px; height: 48px; display: grid; place-content: center; place-items: center; color: var(--text-muted); }
@@ -151,32 +150,42 @@
   #closeDetails { padding:12px 0; font-size:.95rem; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; border-bottom:1px solid var(--border-subtle); }
   :root[data-layout] #closeDetails #continuity[data-routine="false"]:not([hidden]) { display:block !important; white-space:normal; }
   :root[data-layout] #closeDetails #continuity[data-routine="true"] {display:none !important}
-  #closeEvidence { color:var(--text-primary); text-decoration:underline; }
+  /* The plain reason already covers the routine archive note. */
+  :root[data-layout] #closeDetails[data-covered="true"] #continuity[data-routine]:not([hidden]) { display:none !important; }
+  #closeReasons { max-width:62ch; } #closeEvidence { color:var(--text-primary); text-decoration:underline; }
   #reader [data-view="home"] .hm-grid {gap:22px}
   #reader [data-view="home"] .hm-grid > div {gap:20px}
-  #reader [data-view="home"] .hm-grid .hm-group {order:2;margin:0}
-  #reader [data-view="home"] .hm-grid > div:first-child > section:not(.hm-group) {order:2}
-  #reader [data-view="home"] [data-secondary] {margin-top:26px;padding-top:18px;border-top:1px solid var(--border-subtle)}
+  #reader [data-view="home"] .hm-grid .hm-group {margin:0;padding:0}
+  #reader [data-view="home"] [data-secondary] {margin-top:30px}
+  #reader .hm-hero[data-unknown] strong { font-size:2.6rem; line-height:1.15; }
+  /* One row per test. The open row carries the chart. */
+  #reader button.hm-test { grid-template-columns:minmax(0,1fr) auto 18px; }
+  #reader .hm-test::after { content:""; grid-column:3; grid-row:1; width:8px; height:8px; border:solid var(--text-muted); border-width:0 2px 2px 0; transform:translate(3px,-2px) rotate(45deg); }
+  #reader .hm-test[aria-expanded="true"] { border-bottom:0; } #reader .hm-test[aria-expanded="true"]::after { transform:translate(3px,2px) rotate(225deg); }
+  #reader .hm-tests .hm-chart { border-bottom:1px solid var(--border-subtle); padding-bottom:10px; }
+  #reader .hm-read p { color:var(--text-muted); } #reader .hm-read p b { color:var(--text-primary); } #reader .hm-read p b[data-pass="true"] { color:var(--accent-green); } #reader .hm-read p b[data-pass="false"] { color:var(--accent-red); }
   #reader [data-view="home"] .hm-group .hm-row small:empty {display:none}
-  #reader [data-view="home"] .hm-group a.hm-row {padding-block:10px;min-height:46px}
-  #reader [data-view="home"] .hm-group a.hm-row span {color:var(--text-muted);font-size:.9rem}
-  #reader [data-view="home"] .hm-group a.hm-row span::after {content:" ›";color:var(--text-muted)}
   :root[data-layout] #reader .hm {font-family:inherit}
-  :root[data-layout][data-detail="macro"] #contextZone > :is(.group-heading,.pillar-bar,.signal-grid:not(#radar)), :root[data-layout][data-detail="macro"] #radar > :is(#move,#gate,#breadth) { display:none !important; }
 }
 @media screen and (max-width: 38rem) {
-  :root[data-layout] .dashboard-home .mast .view-picker button {font-size:.72rem !important;padding-inline:5px !important;}
-  :root[data-layout] .dashboard-home .mast .identity {gap:4px}
-  :root[data-layout] .dashboard-home .mast .identity h1 {font-size:clamp(13px,3.6vw,16px) !important}
-  #closeSummary { font-size:.78rem; }
-  #closeSummary span{display:none}
+  /* One header line on every phone. The full name stays for screen readers. */
+  :root[data-layout] body:not(.briefing) .dashboard-home > .mast { flex-wrap:wrap; } :root[data-layout] .dashboard-home .mast .identity { gap:6px; flex:1 0 auto; }
+  :root[data-layout] .dashboard-home .mast .identity h1 { font-size:0 !important; }
+  :root[data-layout] .dashboard-home .mast .identity h1::after { content:"HQ"; font-size:1.2rem; letter-spacing:-.01em; }
+  :root[data-layout] .dashboard-home .mast .view-picker button { font-size:.75rem !important; padding-inline:9px !important; }
+  #closeSummary { font-size:.8125rem; }
+  :root[data-layout] body:not(.briefing) .time-machine > .mast { flex-wrap:wrap; } :root[data-layout] .time-machine .history-model { order:3; flex:1 0 100%; }
 }
-@media screen and (max-width: 360px) {
-  :root[data-layout] .dashboard-home .mast .identity svg {display:none}
-  #closeSummary b{font-size:.7rem}
-  #closeSummary::before{width:5px;height:5px;margin-right:3px}
+@media screen and (max-width: 350px) { #closeSummary span { display:none; } }
+/* Leave room for Guide's longer close label while retaining full tap targets. */
+@media screen and (max-width: 414px) {
+  :root[data-layout] .dashboard-home .mast .view-picker button { padding-inline:4px !important; min-width:44px; }
 }
-@media screen and (max-width: 600px) {
-  :root[data-layout] .dashboard-home .mast:has(.identity h1) {flex-wrap:wrap;}
-  :root[data-layout] .dashboard-home .mast .identity {flex:1 0 auto}
+@media screen and (max-width: 389px) {
+  :root[data-layout][data-view-mode="client"] .dashboard-home .mast .identity svg { display:none; }
+}
+@media screen and (max-width: 366px) {
+  :root[data-layout] .dashboard-home .mast .identity svg { display:none; }
+  :root[data-layout] body:not(.briefing) .dashboard-home > .mast { gap:4px !important; }
+  #closeSummary::before { margin-right:3px; }
 }

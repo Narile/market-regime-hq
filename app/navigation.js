@@ -638,6 +638,26 @@
     if (announcement!==briefAnnouncement.textContent) briefAnnouncement.textContent=announcement;
   }
   shell.addEventListener("toggle",e=>{if(e.target.dataset.question)rememberBrief()},true);
+  // A past close, read in the same order as Home: target, the two tests, the
+  // market around them, then the full record. Read-only.
+  function pastClose(s, f, rows) {
+    const ui = hqParts, position = q(".ov-position"), state = q(".ov-state");
+    const read = (node, selector) => node.querySelector(selector)?.textContent.trim() || "";
+    const amount = position.querySelector(".ov-amount,.ov-no-position").textContent.trim(), share = /^(\d+)%/.exec(amount)?.[1];
+    const next = read(position, "[data-state=projection] > span:last-child"), pending = read(position, "[data-state=pending] > span:last-child");
+    const count = f.risks.length + f.more.length, level = read(state, ".ov-attention strong");
+    return '<div class="hm" data-view="past"><a class="hm-hero nav-position"' + (share ? "" : " data-unknown") + ' href="#today/position"><span><h2 tabindex="-1">' + esc(marketName(s)) + " equity target</h2><strong>" + esc(share ? share + "%" : amount || "Unknown") + "</strong><em>" +
+      esc(share ? (share === "0" ? "All in T-bills" : share === "100" ? "Fully invested" : 100 - share + "% in T-bills") + " at this close. Next decision " + ui.day(s.review) + "." : "No verified record for this close.") + '</em></span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41"/><circle class="on" cx="50" cy="50" r="41" stroke-dasharray="' + (share || 0) * 2.576 + ' 258"/></svg></a>' +
+      '<div class="hm-groups">' + ui.section("The two tests", rows.filter((r) => r.auth).map((r) => ui.row({ name: r.key === "count" ? "Trend" : r.key[0].toUpperCase() + r.key.slice(1), to: "signals/reading/" + r.key,
+        value: r.current == null ? "No data" : (r.current > 0 && r.key !== "count" ? "+" : "") + ui.words(boardValue(r, r.current)), basis: "Half the target", note: r.current == null ? "" : r.risk ? "Not passing" : "Passing", noteTone: r.risk ? "bad" : "good" })),
+        ui.facts([["If readings held to " + ui.day(s.review), ui.words(next)], ...(/^none$/i.test(pending) ? [] : [["Change pending", ui.words(pending)]])])) +
+      ui.section("The market that day", ui.row({ name: level || "Market attention", basis: [read(state, ".ov-regime"), "Doesn’t change the target"].filter(Boolean).join(". "), to: "signals/attention" }),
+        ui.row({ name: "What changed", basis: count ? count + (count === 1 ? " development" : " developments") : "No material changes", to: "signals/developments" }),
+        ui.row({ name: "Compare closes", basis: "This close against the one before", to: "history/compare" })) +
+      ui.section("The full record", ui.row({ name: "Factors", basis: "Each risk group at this close", to: "signals" }), ui.row({ name: "All readings", basis: rows.length + " readings", to: "signals/board" }),
+        ui.row({ name: "Threshold Radar", basis: "How close each reading was to its line", to: "signals/thresholds" }), ui.row({ name: "Decision details", basis: "What moved and what stayed the same", to: "today/workbench" }),
+        ui.row({ name: "Committee briefing", basis: "A dated summary to share", tool: "committee" })) + "</div></div>";
+  }
   function today(s, f, rows, compact = false) {
     const position = q(".ov-position"),
       state = q(".ov-state");
@@ -1160,7 +1180,8 @@
   function more(s, f) {
     return (
       heading("More") +
-      (archive ? "" : strip(s, f) ||
+      // The header already owns the close status on Home and Guide.
+      (archive || (typeof homeChosen === "function" && root.dataset.layout) ? "" : strip(s, f) ||
         '<div role="status" class="price-note more-pending">Checking the latest close…</div>') +
       '<div class="nav-columns"><div>' +
       (!archive && typeof homeChosen === "function" && homeChosen()
@@ -1389,7 +1410,7 @@
     if (!b) {
       if (archive) return "";
       if ($("workspace").hidden) return "";
-      if (home) return evidencePages.unavailable(page);
+      if (home || (guide && page === "today")) return evidencePages.unavailable(page);
       scene("overview", page === "today");
       scene("domains", page === "signals");
       scene("macroForecasts", piece === "macro");
@@ -1424,7 +1445,7 @@
     if (guide && page === "today" && ["why", "past"].includes(piece) && b.today?.crossing && b.today.plain)
       return piece === "why" ? guideView.why(b) : guideView.past(b);
     const origin = archive ? "history" : "today";
-    const daily = page === "signals" && piece && via === origin;
+    const daily = (page === "signals" || (home && page === "research")) && piece && via === origin;
     const viaGroup =
       piece === "domains" &&
       key &&
@@ -1449,19 +1470,21 @@
     const top =
       '<div class="nav-line">' +
       up +
-      (daily ? back("signals", home ? "Factors" : "Signals overview") : dateTag(s, f)) +
+      (daily && !home ? back("signals", "Signals overview") : dateTag(s, f)) +
       "</div>";
     if (!archive && !sim && page==="research" && piece==="early-warning")return top+earlyWarningView.page(s);
     if (!archive && !sim && page==="research" && piece==="independence")
       return top+independenceView.page(s);
     if (home && !sim) {
       const own = page === "research" && piece === "comparison" ? evidencePages.comparison(b)
+        : page === "research" && piece === "macro" ? evidencePages.macro(b)
         : page === "today" && piece === "position" && !s.shadow ? evidencePages.position(b)
         : page !== "signals" ? null
         : piece === "board" || (!piece && s.shadow) ? evidencePages.board(b, key, filter)
         : piece === "group" ? evidencePages.group(b, key)
         : piece === "domains" ? evidencePages.inputs(b, key)
         : piece === "capital" ? evidencePages.capital(b)
+        : piece === "macro" || piece === "context" ? evidencePages.macro(b)
         : piece === "thresholds" ? evidencePages.thresholds(b)
         : piece === "attention" ? evidencePages.attention(b) : null;
       if (own && page === "today") scene("positionRecord");
@@ -1499,12 +1522,6 @@
       }
       if (piece === "macro") {
         scene("macroForecasts");
-        if(home){
-          scene("contextZone");
-          root.dataset.detail="macro";
-          return top+heading("Macro forecasts")+evidencePages.decline(s)+
-            ($("macroForecasts").hidden ? note("Forecasts unavailable for this close.") : "");
-        }
         return top + heading("Macro readings");
       }
       if (piece === "compare" && !archive)
@@ -1626,7 +1643,7 @@
               : "Decision workbench",
         ) +
         (locked || $("workbench")?.hidden
-          ? note("Locked until the close is verified. No scenario is active.")
+          ? note(home ? "It opens when the full price check passes. Until then, this is what changed at the last close." : "Locked until the close is verified. No scenario is active.")
           : "")
       );
     }
@@ -1668,6 +1685,7 @@
     if (!archive && page==="today" && !piece && !sim && b.today && b.today.plain===clientView()) {
       try { return home ? homeView.panel(b) : guide ? guideView.panel(b) : dailyContext.radar(s,clientView()) + todayPanel(b); } catch { /* Preserve the native overview. */ }
     }
+    if (archive && root.dataset.layout === "home" && !clientView()) return thresholdRadar.watch(s,false)+thresholdRadar.historyNote(s)+pastClose(s, f, rows);
     return (archive?thresholdRadar.watch(s,clientView())+thresholdRadar.historyNote(s):"")+today(s, f, rows);
   }
   // A copied signal URL must identify the comparison if one was selected.

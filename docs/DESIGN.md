@@ -57,7 +57,17 @@ A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` wit
 
 **Show the last close, with its date.** For most of a trading day the context readings for today do not exist yet. Use `homeView.last(reading)` and say "Dec 24 close". "No data" is only for a reading with no recent close. Never list missing inputs in a warning. A dated value never becomes a pass or a fail for today.
 
-**Check three moments.** After a verified close, at 1 PM on a trading day, and when the prices fail to load. `npm run test:design` opens every page in the first two. `tests/intraday-fixture.cjs` supplies the second.
+**Check four moments.** After a verified close, at 1 PM on a trading day, the morning after a price check that did not finish, and when the prices fail to load. `npm run test:design` opens every page in the first three. `tests/intraday-fixture.cjs` and `tests/partial-fixture.cjs` supply the second and third.
+
+**Say the state of a close once.** The header owns it. Its label is one of Verified, Provisional, Pending, On hold or Halted, and it opens to say what is on screen, what went wrong and what happens next, in that order (`closeReason711`). A page may repeat "Provisional" only beside trend and credit. Never add a banner.
+
+**Show each reading once per page.** A reading held out of today's check keeps its row, with its date and "For reference" or "Sources differ". Don't list it again in a second section.
+
+**Home, in order.** The target. The two tests, where the open test carries its chart. The second opinion and market attention. Your risk factors. The plan. Explore comes last. A new feature gets one row in Explore, saying what the reader will find there, not a number without a name.
+
+**Links stay inside the app.** Use `ui.row({ to })` with a route such as `signals/capital`. A full address reloads everything and loses the way back. History, Stress Test and Files are the only separate documents.
+
+**Old panels don't belong on new pages.** Give a study one row, and let the row open the panel's own evidence. `evidencePages.macro` is the example.
 
 **History, Stress Test and Files are separate documents.** `app/records.css` gives them the same type, pills and rows. Style a new control there, not in `stress.css` or `replay.css`.
 
@@ -73,4 +83,4 @@ A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` wit
 
 `npm run design:check` compares the code with `evidence/design-parts.json`. It fails on new class names and on more uppercase, shadows, fixed colors or inline styles than are already on record. The record only shrinks. A new part needs the owner's approval, an entry in the table above, and then `node scripts/design-check.mjs --accept`.
 
-`npm run test:design` follows every link from New Home and opens each page in four themes. It checks sideways scrolling, titles, uppercase, contrast, tap targets, machine dates, codes and minus signs.
+`npm run test:design` follows every link from New Home and opens each page in four themes. It checks sideways scrolling, titles, uppercase, contrast, tap targets, machine dates, codes, minus signs, and labels that run together.

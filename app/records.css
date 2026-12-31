@@ -13,6 +13,8 @@
   /* The date in view, and the two controls that change it. */
   :root[data-layout="home"] .time-machine .replay-strip { background: none; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; box-shadow: none; padding: 12px 0; margin: 0; }
   :root[data-layout="home"] .time-machine .replay-strip > svg { display: none; }
+  :root[data-layout="home"] .time-machine .replay-strip .stamp, :root[data-layout="home"] .time-machine .replay-strip .stamp * { text-transform: none; letter-spacing: 0; }
+  :root[data-layout="home"] .time-machine #reader .hm > .hm-hero { padding: 14px 0 4px; } :root[data-layout="home"] .time-machine #reader .hm-hero strong { overflow-wrap: anywhere; }
   :root[data-layout="home"] .time-machine .replay-strip .stamp :is(strong, span) { color: var(--text-primary); font-size: 1rem; }
   :root[data-layout="home"] .time-machine .replay-strip .stamp .read-only { color: var(--text-muted); font-size: .875rem; }
   :root[data-layout="home"] .time-machine .replay-strip :is(button, a) { background: var(--rc-tile) !important; border: 0 !important; border-radius: 999px !important; min-height: 44px; padding: 0 16px; font-weight: 600; box-shadow: none; }

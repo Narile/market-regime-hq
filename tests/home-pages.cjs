@@ -166,7 +166,7 @@ const passed = [], done = (name) => { passed.push(name); console.log("ok", name)
     const flat = p.locator('#reader .hm-gauge[data-key="flat"]');
     assert.match(await flat.innerText(), /Below its line · Earlier close/);
     assert.equal(await flat.getAttribute("data-score"), "");
-    assert.equal(await flat.locator('.hm-track[data-empty="true"]').count(), 1);
+    assert.equal(await flat.locator(".hm-track").count(), 0, "no bar without a current distance");
     assert.equal(await p.locator('#reader [data-radar="preview"] [data-key="flat"]').count(), 0);
     await go(p, "today/what-if");
     assert.match(await text(p), /This works from a verified close.*If today’s readings hold Target after the next decision 50% equity/);

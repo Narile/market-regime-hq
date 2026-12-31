@@ -237,6 +237,18 @@ const homeView = (() => {
   }
 
   const warning = (b) => evidencePages.decline(b.s);
+  // On the decision day itself, say so. "before" or "after" today's close.
+  const due = (s) => {
+    const at = typeof bundle !== "undefined" && Date.parse(bundle?.serverTime), row = sessions[indexByDay.get(s.review)];
+    if (!at || !row || s.day === s.review || s.replay || sim || et(at / 1000).day !== s.review) return "";
+    return at < row[2] * 1000 ? "before" : "after";
+  };
+  // One row per test. The open one carries the chart, so each number shows once.
+  const testRow = (x, k) => {
+    const r = x[k === "t" ? "trend" : "credit"], s = now?.s || lastBoard?.s;
+    return '<button type="button" class="hm-row hm-test" data-hm="test" data-key="' + k + '" aria-expanded="' + (state.test === k) + '"><b>' + names[k] + "</b><span>" + show[k](r.now) +
+      '</span><small>Half the target</small><small data-pass="' + r.pass + '">' + (s && early(s) ? "Provisional · " : "") + (r.pass ? "Passing" : "Not passing") + "</small></button>";
+  };
   function panel(b) {
     const { s } = b, t = facts(b), x = t.crossing, known = Number.isFinite(x.equity);
     const next = label(s.review, { weekday: "long", month: "short", day: "numeric" });
@@ -248,17 +260,17 @@ const homeView = (() => {
         "The target stays in place while both sources are checked.":t.detail) + "</p>" +
         '<button type="button" class="hm-main" data-tool="eodStatus">Review the failed check</button></div>' : "";
     const share = known ? x.equity : null;
-    const hero = '<a class="hm-hero" id="home-target" href="#today/position"><span><h2 tabindex="-1">' +
+    const hero = '<a class="hm-hero"' + (known ? "" : " data-unknown") + ' id="home-target" href="#today/position"><span><h2 tabindex="-1">' +
       (t.blocked ? "Last verified equity target" : "Model equity target") + "</h2><strong>" + (known ? share + "%" : "Unknown") + "</strong><em>" +
       (x.pending ? esc(x.pending) + "." : known ? (share === 0 ? "All in T-bills." : share === 100 ? "Fully invested." : 100 - share + "% in T-bills.") : "No verified record.") +
-      " " + (t.blocked ? "Decided " + esc(t.decided) + "." : "Next decision " + esc(next) + ".") + "</em></span>" +
+      " " + (t.blocked ? "Decided " + esc(t.decided) + "." : { before: "The next decision is today, after the close.", after: "Today’s close decides. Its prices are being checked." }[due(s)] || "Next decision " + esc(next) + ".") + "</em></span>" +
       '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41"/><circle class="on" cx="50" cy="50" r="41" stroke-dasharray="' +
       ((share || 0) / 100) * 257.6 + ' 258"/></svg></a>';
     const chart = t.blocked ? "" :
-      '<section class="hm-chart" aria-label="The two tests">' + segment("test", [["c", "Credit"], ["t", "Trend"]], state.test, "Test") +
-      '<div class="hm-read" id="homeRead"></div><svg id="homeChart" role="slider" tabindex="0" aria-label="Daily closes. Use the left and right arrow keys to move" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"></svg>' +
+      '<div class="hm-chart"><div class="hm-read" id="homeRead"></div><svg id="homeChart" role="slider" tabindex="0" aria-label="Daily closes. Use the left and right arrow keys to move" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"></svg>' +
       '<div class="hm-tools">' + segment("span", [["1W", "1W", "One week"], ["1M", "1M", "One month"], ["3M", "3M", "Three months"], ["1Y", "1Y", "One year"]], state.span, "Range") +
-      '<button type="button" class="hm-link" data-hm="how">How it works</button></div></section>';
+      '<button type="button" class="hm-link" data-hm="how">How it works</button></div></div>';
+    const drivers = chart ? '<section class="hm-group hm-tests" aria-label="The two tests"><h3>The two tests</h3>' + testRow(x, "t") + (state.test === "t" ? chart : "") + testRow(x, "c") + (state.test === "c" ? chart : "") + "</section>" : "";
     const alt = bundle?.allocations?.extra_patient_me, other = alt?.activeEquityPct;
     const second = [0, 50, 100].includes(other)
       ? '<section><h3>Second opinion</h3><button type="button" class="hm-row" data-hm="second"><b>Low-Turnover model</b><span>' + other +
@@ -266,9 +278,9 @@ const homeView = (() => {
     const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
     const {target,links}=evidencePages.overview710(b);
-    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + target + second +
-      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + links + '</div></div>' +
-      '<div class="hm-grid" data-secondary><div>' + chart + '</div><div><div class="hm-watch">' + watch(b) + '</div>'+plan(b)+'</div></div></div>';
+    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + (drivers || target) + second +
+      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
+      '<div class="hm-grid" data-secondary><div>' + plan(b) + '</div><div>' + links + '</div></div></div>';
   }
 
   // The strongest dated fact earns the card. Quiet days show none.
@@ -292,7 +304,7 @@ const homeView = (() => {
   };
   function plan(b) {
     const { review } = b.s, mine = plans()[review] || {}, n = outcomes.filter(([id]) => mine[id]).length;
-    return '<section class="hm-plan"><h3>Before ' + label(review, { weekday: "long", month: "short", day: "numeric" }) + "</h3>" +
+    return '<section class="hm-plan"><h3>Before ' + (due(b.s) ? "today’s close" : label(review, { weekday: "long", month: "short", day: "numeric" })) + "</h3>" +
       '<p class="hm-soft">Decide now what you’ll do under each outcome.</p><div class="hm-bar" aria-hidden="true"><i style="width:' + n * 25 + '%"></i></div>' +
       '<button type="button" class="hm-main" data-hm="plan">' + (planClosed(review) ? "See your plan" : n === 4 ? "Review your plan" : n ? "Finish your plan, " + n + " of 4 done" : "Make a plan") + "</button></section>";
   }
@@ -389,9 +401,7 @@ const homeView = (() => {
       return '<a class="hm-row" href="#signals/reading/' + k + '"><b>' + names[id] + "</b><span>" + show[id](r.now) + "</span><small>Half the target</small><small data-pass=\"" + r.pass + '">' + (r.pass ? "Passing" : "Not passing") + "</small></a>";
     }).join("") + "</section>" : "";
     return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
-      '<p class="hm-soft">Star a factor to add it to Favorites on Home.</p>' +
-      (early(b.s) ? '<p class="hm-soft">' + (b.s.blocked ? "Today’s prices are on hold. " : "Today’s close isn’t verified yet. ") + 'A date marks each reading from an earlier close.</p>' : "") +
-      (missing ? '<p class="hm-soft">' + esc(missing) + "</p>" : "") + warning(b) +
+      '<p class="hm-soft">Star a factor to add it to Favorites on Home.' + (early(b.s) ? " A date marks any reading from an earlier close." : "") + "</p>" + (missing && (!early(b.s) || /^Checking/.test(missing)) ? '<p class="hm-soft">' + esc(missing) + "</p>" : "") + warning(b) +
       '<div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rows = [...list, ...Object.keys(factors).map((k) => studyRow(b, k)).filter(Boolean)].filter((r) => factors[r.key][0] === group);
@@ -451,7 +461,7 @@ const homeView = (() => {
     if (!points.length) { box.innerHTML = '<p class="hm-soft">Chart history is unavailable. Use the Time Machine.</p>'; return; }
     const first = points[0].day.slice(0, 7), last = now.s.day.slice(0, 7);
     state.month = state.month && state.month >= first && state.month <= last ? state.month : last;
-    if (!byDay.has(state.day)) state.day = now.s.day;
+    if (!byDay.has(state.day)) state.day = byDay.has(now.s.day) ? now.s.day : points.at(-1).day;
     const [y, m] = state.month.split("-").map(Number), shift = (n) => new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
     let cells = ["Mon", "Tue", "Wed", "Thu", "Fri"].map((d) => '<span class="hm-dow">' + d + "</span>").join("");
     const start = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
@@ -493,6 +503,8 @@ const homeView = (() => {
         if (out.points.length) series = { day: s.day, points: [...out.points] };
       } catch {}
       if (t && !t.blocked) out.points.push({ day: s.day, t: t.crossing.trend.now, c: t.crossing.credit.now });
+      // The confirmed close belongs in the calendar while the next is checked.
+      else if (t && typeof pendingEdition704 === "function" && pendingEdition704()?.day === s.day && Number.isFinite(s.r.trend_diff) && Number.isFinite(s.r.credit_bps)) out.points.push({ day: s.day, t: s.r.trend_diff, c: s.r.credit_bps });
       if (ready(t)) try {
         out.window = forwardWindow(forwardSeed, s.day === forwardSeed.day ? [] : await forward.captures(s), s.i);
         out.path = forwardRows(s, out.window, { spy: 0, credit: 0 });
@@ -518,7 +530,8 @@ const homeView = (() => {
     const x = facts(now).crossing[k === "t" ? "trend" : "credit"], v = p ? p[k] : x.now, ok = p ? passes[k](v) : x.pass;
     const size = number(Math.abs(v)).replace("+", "");
     const where = v === 0 ? "Exactly on the line" : k === "t" ? size + "% " + (v > 0 ? "above" : "below") + " its 200-day average" : size + " bps " + (v > 0 ? "over" : "short of") + " the line";
-    el.innerHTML = "<strong>" + show[k](v) + '</strong><p><b data-pass="' + ok + '">' + (ok ? "Passing" : "Not passing") + "</b> " + (p ? label(p.day, { weekday: "short", month: "short", day: "numeric", ...(p.day.slice(0, 4) !== now.s.day.slice(0, 4) ? { year: "numeric" } : {}) }) : where) + "</p>";
+    // The row above already gives today's number. A past day needs all three.
+    el.innerHTML = "<p>" + (p ? "<b>" + label(p.day, { weekday: "short", month: "short", day: "numeric", ...(p.day.slice(0, 4) !== now.s.day.slice(0, 4) ? { year: "numeric" } : {}) }) + "</b> <strong>" + show[k](v) + '</strong> <b data-pass="' + ok + '">' + (ok ? "Passing" : "Not passing") + "</b>" : where) + "</p>";
     const chart = $("homeChart");
     chart.setAttribute("aria-valuemax", Math.max(1, points.length - 1));
     chart.setAttribute("aria-valuenow", live ? Math.max(1, points.length - 1) : state.at);
@@ -619,7 +632,8 @@ const homeView = (() => {
     const { hm, key } = el.dataset;
     if (hm === "test" || hm === "span") {
       state[hm] = key; state.at = null;
-      for (const b of shell.querySelectorAll('[data-hm="' + hm + '"]')) b.setAttribute("aria-pressed", String(b.dataset.key === key));
+      for (const b of shell.querySelectorAll('[data-hm="' + hm + '"]')) b.setAttribute(hm === "test" ? "aria-expanded" : "aria-pressed", String(b.dataset.key === key));
+      if (hm === "test") el.after(shell.querySelector(".hm-chart"));
       draw();
     } else if (hm === "path") {
       shell.querySelector('[data-hm="test"][data-key="c"]').click();

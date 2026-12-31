@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const verified = require("./verified-close.cjs")();
-const midday = require("./intraday-fixture.cjs");
+const midday = require("./intraday-fixture.cjs"), partial = require("./partial-fixture.cjs");
 const themes = ["daylight", "original", "ft-paper", "obsidian-gold"];
 
 // Runs in the page. Returns the rules this screen breaks.
@@ -38,6 +38,15 @@ function audit() {
     const r = e.getBoundingClientRect(), line = parseFloat(getComputedStyle(e).fontSize) * 1.2;
     if (r.height > line * 3.6 || (r.width < 60 && e.innerText.trim().length > r.width / 5)) out.push("squeezes a name, " + name(e));
   }
+  // Labels in neighboring columns once ran together on a wide screen.
+  const block = (e) => { while (e.parentElement && getComputedStyle(e).display === "inline") e = e.parentElement; return e; };
+  const print = [...document.querySelectorAll("#reader .hm :is(.hm-row > *, h3), .nav-visible *")].filter((e) => seen(e) && e.innerText?.trim() && !e.closest("svg") && (e.closest(".hm") || !e.children.length))
+    .map((e) => { const r = document.createRange(); r.selectNodeContents(e); return [e, r.getBoundingClientRect()]; });
+  for (let i = 0; i < print.length; i++) for (let j = i + 1; j < print.length; j++) {
+    const [a, x] = print[i], [b, y] = print[j];
+    if (a.contains(b) || b.contains(a)) continue;
+    if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > -2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 6 && block(a) !== block(b)) out.push("runs together, " + name(a) + " and " + name(b));
+  }
   // Blank rows mean the last completed close was not used.
   const values = [...document.querySelectorAll("#reader .hm :is(.hm-row, .hm-fold > summary) > span")].filter(seen), blank = values.filter((e) => /^No data$/i.test(e.innerText.trim())).length;
   if (values.length > 7 && blank > values.length / 4) out.push("is mostly blank, " + blank + " of " + values.length + " readings");
@@ -53,26 +62,30 @@ if (require.main === module) (async () => {
   const browser = await chromium.launch({ executablePath: process.env.HQ_TEST_CHROMIUM });
   const wrong = [];
   try {
-    // Two ordinary moments: after the verified close, and 1 PM on a trading day.
-    for (const open of [false, true]) {
+    // Three ordinary moments: after the verified close, 1 PM on a trading day, and
+    // the morning after a full price check that did not finish.
+    for (const moment of ["verified", "midday", "partial"]) {
+    const open = moment === "midday", unfinished = moment === "partial";
     const p = await browser.newPage({ serviceWorkers: "block", reducedMotion: "reduce" });
     p.on("pageerror", (e) => faults.push(e.message));
-    await p.clock.setFixedTime(new Date(open ? midday.NOW : Date.now()));
+    await p.clock.setFixedTime(new Date(open ? midday.NOW : unfinished ? partial.NOW : Date.now()));
     await p.route("**/*", async (route) => {
       const u = new URL(route.request().url());
       if (u.origin !== "https://hq.test") return route.abort();
+      if (unfinished && ["/api/eod-cross-check", "/api/price-evidence"].includes(u.pathname)) return route.fulfill({ json: partial.evidence });
       if (u.pathname === "/api/eod-cross-check") return route.fulfill({ json: verified });
       if (open && u.pathname === "/api/market-context") return route.fulfill({ json: midday.studies });
       const res = await get(u.pathname + u.search, "quant");
       let body = Buffer.from(await res.arrayBuffer());
       if (open && u.pathname === "/api/regime-snapshot") return route.fulfill({ json: midday.preview(JSON.parse(body)) });
-      if (open && u.pathname === "/") body = midday.page(body.toString());
+      if (unfinished && u.pathname === "/api/regime-snapshot") return route.fulfill({ json: partial.edition(JSON.parse(body)) });
+      if ((open || unfinished) && u.pathname === "/") body = midday.page(body.toString());
       return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body });
     });
     const routes = ["today", "signals", "research", "more", "today/what-if", "today/calendar", "today/position", "signals/attention",
       // Older pages that only saved links open.
       "today/workbench", "signals/developments", "signals/backdrop", "signals/context", "signals/drivers", "signals/macro", "signals/board/detail", "signals/thresholds"];
-    for (const theme of open ? themes.slice(0, 2) : themes) {
+    for (const theme of open || unfinished ? themes.slice(0, 2) : themes) {
       await p.setViewportSize({ width: 390, height: 844 });
       await p.goto("https://hq.test/?mode=quant&today=home&theme=" + theme);
       await p.waitForLoadState("networkidle"); await p.waitForTimeout(300);
@@ -83,10 +96,25 @@ if (require.main === module) (async () => {
         // A reading opens over its page. It is checked separately below.
         for (const width of theme === themes[0] ? [390, 320, 1280] : [390]) {
           await p.setViewportSize({ width, height: 844 });
-          for (const x of await p.evaluate(audit)) wrong.push((open ? "midday " : "") + theme + " " + width + " #" + routes[i] + " " + x);
+          for (const x of await p.evaluate(audit)) wrong.push((moment === "verified" ? "" : moment + " ") + theme + " " + width + " #" + routes[i] + " " + x);
         }
         await p.setViewportSize({ width: 390, height: 844 });
       }
+    }
+    if (unfinished) {
+      // The header explains it once, in words. No page repeats it.
+      await p.goto("https://hq.test/?mode=quant&today=home"); await p.waitForLoadState("networkidle"); await p.waitForTimeout(300);
+      await p.click("#closeSummary");
+      assert.match(await p.innerText("#closeDetails"), /three funds that set the target match[\s\S]*missing prices for 12 of 12 funds from Yahoo[\s\S]*No new decision/);
+      assert.equal(await p.locator("#continuity").isVisible(), false, "the routine archive note stays out of the way");
+      // Explore opens inside the app and comes back to Home.
+      let loads = 0; p.on("request", (r) => { if (r.isNavigationRequest()) loads++; });
+      for (const name of ["Threshold Radar", "Independence", "Capital cycle", "Macro forecasts", "Scenario Sandbox"]) {
+        await p.click('#reader [data-secondary] .hm-row:has(b:text-is("' + name + '"))'); await p.waitForTimeout(150);
+        assert.match(await p.innerText("#reader .nav-back"), /Home/, name + " returns to Home");
+        await p.click("#reader .nav-back"); await p.locator("#home-target").waitFor();
+      }
+      assert.equal(loads, 0, "Explore never reloads the app");
     }
     if (open) assert(!/isn’t confirmed|aren’t confirmed/.test(await p.textContent("#reader")), "the midday preview is accepted");
     // Separate documents, opened from New Home.
@@ -97,8 +125,34 @@ if (require.main === module) (async () => {
       if (over > 1) wrong.push(page + " " + width + " scrolls sideways by " + over + "px");
       if (!await p.evaluate(() => [...document.styleSheets].some((x) => [...x.cssRules].some((r) => /--rc-tile/.test(r.cssText))))) wrong.push(page + " is missing app/records.css");
     }
-    console.log("Checked", routes.length, "pages", open ? "during the trading day" : "after the verified close");
+    console.log("Checked", routes.length, "pages", { verified: "after the verified close", midday: "during the trading day", partial: "after an unfinished check" }[moment]);
     await p.close();
+    }
+    // The evening a check fails, the last official close stays readable. The
+    // calendar once stopped with an error here.
+    {
+      const p = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
+      p.on("pageerror", (e) => faults.push(e.message));
+      await p.clock.setFixedTime(new Date(partial.HELD));
+      await p.route("**/*", async (route) => {
+        const u = new URL(route.request().url());
+        if (u.origin !== "https://hq.test") return route.abort();
+        if (["/api/eod-cross-check", "/api/price-evidence"].includes(u.pathname)) return route.fulfill({ json: verified });
+        const res = await get(u.pathname + u.search, "quant");
+        let body = Buffer.from(await res.arrayBuffer());
+        if (u.pathname === "/api/regime-snapshot") return route.fulfill({ json: partial.held(JSON.parse(body), verified) });
+        if (u.pathname === "/") body = midday.page(body.toString());
+        return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body });
+      });
+      await p.goto("https://hq.test/?mode=quant&today=home#today/calendar"); await p.waitForLoadState("networkidle"); await p.waitForTimeout(400);
+      assert.match(await p.innerText("#homeDay"), /Thursday, December 24[\s\S]*Tests passing\s+1 of 2/);
+      assert.match(await p.getAttribute("#closeSummary", "aria-label"), /New decisions paused/);
+      for (const hash of ["today", "signals/macro", "signals/thresholds"]) {
+        await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(150);
+        for (const x of await p.evaluate(audit)) if (!/mostly blank/.test(x)) wrong.push("held 390 #" + hash + " " + x);
+      }
+      await p.close();
+      console.log("Checked 4 pages on the evening a check failed");
     }
     assert.deepEqual(faults, []);
     assert.deepEqual(wrong, [], "These pages break docs/DESIGN.md");
