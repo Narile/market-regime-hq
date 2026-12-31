@@ -2,7 +2,7 @@
 // using one dated observation set. Never reuse a cached rank across revisions.
 async function independence7(env,day,now,summary,official=null){
   const db=env.DB,p=structuredClone(independenceSeed.panel),start=p.last;
-  const paired=independenceSeed.paired, tape=paired?structuredClone(paired.tape):null;
+  const paired=env.HQ_PAIRED_RESEARCH_DISABLED==="1"?null:independenceSeed.paired, tape=paired?structuredClone(paired.tape):null;
   const expected=official?.edition?day:sectorDay(now);
   if(day<start||!indexByDay.has(day)||!expected||day>expected)return null;
   const names=[...dimensions7,"vix_ratio","c06_cnt","iwm_spy"];
@@ -87,7 +87,7 @@ async function independence7(env,day,now,summary,official=null){
   const {results}=await db.prepare("SELECT market_date day,logged_at_utc AS at,json_extract(raw_features,'$.spy') spy,json_extract(frozen_forecasts,'$.as_of_et') origin,app_version AS versions,allocation_authority_pct weight FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date").bind(day).all();
   const journal=prospective7(sessions,results.map(x=>({...x,engine:x.versions?.split('/')[1]})),now,rules.gate);
   // Pair quality cannot promote a source or alter the existing matrix.
-  let pairEvidence=null;
+  let pairEvidence=env.HQ_PAIRED_RESEARCH_DISABLED==="1"?{disabled:true}:null;
   if(paired){
     const source=day===start?"archive":day!==expected?"unavailable":
       verified&&p.current?"verified":historical?"historical":"unavailable";

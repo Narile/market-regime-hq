@@ -186,7 +186,7 @@ async function report(db,now,env={}){
   if(legacy)head.original={day:legacy.day,reason:legacy.reason,issued:legacy.n};
   const {current:rows,coverage,issues}=await studyCoverage.report(db,i,
     env.HQ_EW_COUNTS_DISABLED!=='1',env.HQ_EW_CONFLICT_RECOVERY_DISABLED!=='1');
-  const macroCoverage=typeof ewMacroCoverage==='function'?await ewMacroCoverage(db,now).catch(()=>null):null;
+  const macroCoverage=env.HQ_MACRO_COVERAGE_DISABLED==='1'?{disabled:true}:typeof ewMacroCoverage==='function'?await ewMacroCoverage(db,now).catch(()=>null):null;
   const disputed=issues.some(x=>x.model_id===benchmark&&x.as_of_close_date===day);
   const comparison=typeof comparisonEW!=='undefined'&&!disputed?
     await comparisonEW.report(db,i,env).catch(()=>({status:'UNAVAILABLE',...veto})):null;

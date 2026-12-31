@@ -17,3 +17,6 @@ The early-warning report's macroCoverage object counts distinct eligible first c
 Run `node build.mjs` and `node tests/paired-overlap.test.mjs`. A synthetic sequence tests seven origins, including retry conflict and simultaneous failures. Two macro-only blocks among three otherwise eligible dates test the counting logic. They say nothing about the actual market or the prevalence of missing inputs. The narrower Fast shock wording describes the existing rounded mean of three historical ranks. Component values and the formula are unchanged.
 
 The analytics lead owns these additions. Restore the preceding reviewed application revision to remove them. There is no migration, backfill or change to registered studies.
+
+## Independent recovery
+Set HQ_PAIRED_RESEARCH_DISABLED=1 to suspend the new paired panel. HQ_MACRO_COVERAGE_DISABLED=1 suspends the read-only macro exclusion count. Neither switch changes input eligibility, close processing, forecasts or existing historical evidence. Re-enabling resumes reads without backfilling the journal.

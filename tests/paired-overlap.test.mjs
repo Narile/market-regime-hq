@@ -120,5 +120,12 @@ test("Sealed EW evidence counts macro blocks once, excludes mixed retries, keeps
   const html=ui.ew.render(out);
   for(const label of ["2 of 3","10-year Treasury history","Term premium unavailable","Rounded mean of three historical ranks","0–100 scale","One reading"])
     assert(html.includes(label),label);
+  h.env.HQ_MACRO_COVERAGE_DISABLED="1";
+  const off=await get();
+  assert.deepEqual(off.macroCoverage,{disabled:true});
+  assert.deepEqual(off.records,out.records);
+  assert.equal(h.db.prepare("SELECT total_changes() n").get().n,before);
+  assert(!ui.ew.render(off).includes("Term premium unavailable"));
+  assert.equal(ui.overlap.pairedView({pairEvidence:{disabled:true}}),"");
   t.diagnostic(JSON.stringify(v));
 });

@@ -111,6 +111,7 @@ const independenceView=(()=>{
     return list?.length?list.map(p=>names[p.a]+" and "+names[p.b]+" "+ui.number(p.rho)).join(" · "):"No complete comparison";
   }
   function pairedView(x) {
+    if(x?.pairEvidence?.disabled)return "";
     const report=x?.pairEvidence, archive=report?.archive??b.paired;
     const fmt=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
     const comparable=v=>Number.isFinite(v?.levels?.effective)&&Number.isFinite(v?.changes?.effective);
@@ -223,6 +224,7 @@ const independenceView=(()=>{
 
 // One sealed observation per date, independent of the number of models.
 function macroCoverageView(v) {
+  if(v?.disabled)return "";
   const ui=hqParts;
   if(!v||v.changes_the_share!==false||v.allocation_authority_pct!==0||
     v.alert_authority_pct!==0||v.confidence_change!==0||!Array.isArray(v.eligible)||
