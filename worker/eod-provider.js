@@ -57,6 +57,10 @@ async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat, met
     ];
   });
   log.push(...marks);
+  // A usable raw trend or adjusted return can contradict even when
+  // the decoder must reject the quote pair. Never promote partial bars.
+  if(meter&&coreSymbols.includes(symbol)&&meter.last(symbol)?.reason==="partial")
+    primary717.partialSignal(meter.last(symbol),r,now);
   const rows = decodePrices(payload, symbol);
   const today = i >= 0 && iso(r.timestamp[i]) === day ? marks.at(-1) : null;
   return { rows, today, endpoint };
@@ -98,7 +102,15 @@ async function eodCheck(env, now, ctx) {
     reused = [];
   const primary=await primary717.enabled(db,day);
   const frames={},secondary={};
-  const previous=primary&&slot===2?await cachedCheck(db,day,1):null;
+  let previous=primary&&slot===2?await cachedCheck(db,day,1):null;
+  if(primary&&slot===2&&!previous){
+    const rows=await db.prepare("SELECT detail FROM hq_leg_attempts WHERE day=? AND slot=1").bind(day).all();
+    if(rows.results.length){
+      previous=rows.results.map(x=>JSON.parse(x.detail).settlement_trace).find(Boolean);
+      ensure(previous?.day===day&&previous.slot===1&&Array.isArray(previous.signal_history)&&
+        instant(previous.checked_at)<now,"Unresolved first comparison");
+    }
+  }
   const meter=vendors91.tracker(db,day,slot,priorDay,now);
   let saved;
   async function firstBars() {

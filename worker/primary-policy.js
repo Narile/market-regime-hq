@@ -72,12 +72,49 @@ const primary717=(()=>{
   }
   // Retain both actual legs, including a missing secondary. Never create
   // synthetic Yahoo bars, or count a Tiingo-only check as dual evidence.
+  function partialSignal(leg,r,now){
+    const {symbol:k,day}=leg,i=indexByDay.get(day);
+    if(leg.last_bar!==day||r.timestamp.at(-1)>now)return;
+    const values=k==="SPY"?r.indicators?.quote?.[0]?.close:r.indicators?.adjclose?.[0]?.adjclose;
+    const series=new Map(r.timestamp.map((at,j)=>[iso(at),{close:values?.[j]}]));
+    if(!positive(series.get(day)?.close))return;
+    if(k==="SPY"){
+      try{leg.partial_input=verificationTrend(series,i)}catch{/* no complete trend */}
+    }else if(positive(series.get(dates[i-63])?.close)){
+      leg.partial_input={return_pct:roc(values.at(-1),series.get(dates[i-63]).close)};
+    }
+  }
+  function signals(q){
+    const observations=[];
+    for(const [provider,prints] of [[source,q.tiingoPrints],["Yahoo Finance",q.yahooPrints]]){
+      const usable=k=>checkedPrint(k,prints?.[k],q.day,q.checked_at,provider);
+      const point=k=>usable(k)?prints[k]:provider===source?null:q.partial_inputs?.[k];
+      const s=point("SPY"),h=point("HYG"),l=point("LQD");
+      const add=(signal,keys,inputs,complete)=>{
+        const trace=keys.map(symbol=>({symbol,...q.observation_trace?.[provider]?.[symbol]}));
+        observations.push({day:q.day,slot:q.slot,provider,checked_at:q.checked_at,trace,signal,inputs,complete});
+      };
+      if(positive(s?.spy)&&positive(s.sma)){
+        const ep=Number.isInteger(s.epPassCount)&&s.epPct===s.epPassCount*100/126;
+        add("trend",["SPY"],{spy:s.spy,sma:s.sma,...(ep?{epPct:s.epPct,epPassCount:s.epPassCount}:{})},
+          usable("SPY")||s.complete_raw===true);
+      }
+      if(Number.isFinite(h?.return_pct)&&Number.isFinite(l?.return_pct))
+        add("credit",["HYG","LQD"],{hyg:h.return_pct,lqd:l.return_pct},usable("HYG")&&usable("LQD"));
+    }
+    return observations;
+  }
   function classify(q,frames,secondary,meter,previous){
     q.policy=policy;
     q.tolerance_bps=15;
     q.tiingoPrints={};q.yahooPrints={};
     q.yahoo_missing=[];q.missing=[];q.pending=[];q.divergent=[];
     const {day,checked_at}=q;
+    const priorPass=previous?.day===day&&previous.slot<q.slot&&instant(previous.checked_at)<instant(checked_at)?previous:null;
+    q.evidence_version=2;
+    q.price_conflicts=[];
+    q.observation_trace={[source]:{}, "Yahoo Finance":{}};
+    q.partial_inputs={};
     const bad=new Set(["corporate_action","unit_mismatch","conflicting_quote"]);
     for(const x of q.checks){
       const k=x.symbol,a=frames[k],b=secondary[k],actual=a?.get(day),other=b?.get(day);
@@ -93,19 +130,48 @@ const primary717=(()=>{
       if(core&&y)try{
         const p=observedPrint(k,b,day,checked_at);
         if(checkedPrint(k,p,day,checked_at,"Yahoo Finance"))q.yahooPrints[k]=p;
+        else if(k==="SPY"&&p.spy===p.close&&positive(p.sma)&&p.epPassCount===null)
+          q.partial_inputs.SPY={spy:p.spy,sma:p.sma,complete_raw:true};
       }catch{/* A valid closing pair can still be checked without the Yahoo lookback. */}
       x.bps=t&&y?primaryDelta717(x):null;
-      const prior=previous?.day===day&&previous.checks?.find(z=>z.symbol===k);
-      // A provider outage cannot clear a previously observed disagreement.
-      const last=meter.last(k);
-      const partial=last?.current;
-      const conflict=t&&!y&&[partial?.raw,partial?.adjusted].some((v,i)=>positive(v)&&Math.abs(percentChange(v,x.primary[i]))*100>15);
-      x.divergent=!!(x.bps>15||bad.has(last?.reason)||conflict||(!y&&prior?.divergent));
+      const prior=priorPass?.checks?.find(z=>z.symbol===k);
+      const attempts=meter.attempts(k);
+      const last=attempts.at(-1);
+      if(core){
+        if(t){
+          const leg=meter.attempts(k,"Tiingo").at(-1);
+          q.observation_trace[source][k]={attempt:leg?.attempt??null,received_at:leg?.received_at??checked_at};
+        }
+        const leg=y?last:attempts.find(r=>r.partial_input);
+        if(leg){
+          q.observation_trace["Yahoo Finance"][k]={attempt:leg.attempt,received_at:leg.received_at};
+          if(!y&&leg.partial_input)q.partial_inputs[k]=leg.partial_input;
+        }
+      }
+      // Missing/partial data never supersede an earlier disagreement.
+      // Only a subsequently validated, same-symbol pair can settle it.
+      if(prior?.divergent){
+        const carried=priorPass.price_conflicts?.filter(z=>z.symbol===k&&!z.resolved_at);
+        q.price_conflicts.push(...(carried?.length?carried:[{day,symbol:k,provider:"Yahoo",slot:priorPass.slot,
+          received_at:priorPass.checked_at,reason:"prior_divergence"}]));
+      }
+      for(const r of attempts){
+        const fields=["raw","adjusted"].filter((key,j)=>t&&positive(r.current?.[key])&&
+          Math.abs(percentChange(r.current[key],x.primary[j]))*100>15);
+        if(fields.length||bad.has(r.reason))
+          q.price_conflicts.push({day,symbol:k,provider:r.provider,slot:q.slot,attempt:r.attempt,
+            received_at:r.received_at,fields,reason:bad.has(r.reason)?r.reason:"price_difference"});
+      }
+      const conflicts=q.price_conflicts.filter(z=>z.symbol===k);
+      if(t&&y&&x.bps<=15&&!bad.has(last?.reason))
+        for(const z of conflicts)if(z.slot<q.slot||z.attempt<last.attempt)z.resolved_at=checked_at;
+      x.divergent=!!(x.bps>15||conflicts.some(z=>!z.resolved_at));
       x.pending=core&&t&&y&&actual.div>0&&!reflects(b,day,actual.div)?[day]:
         (!y&&prior?.pending?.length?[day]:[]);
       if(x.divergent)q.divergent.push(k);
       if(x.pending.length)q.pending.push(k);
     }
+    q.signal_history=[...(priorPass?(priorPass.signal_history??signals(priorPass)):[]),...signals(q)];
     const measured=q.checks.filter(x=>coreSymbols.includes(x.symbol)&&x.bps!==null);
     q.max_core_bps=measured.length?Math.max(...measured.map(x=>x.bps)):null;
     q.state=q.missing.length?"single":q.divergent.length||q.pending.length?"warning":"verified";
@@ -139,22 +205,26 @@ const primary717=(()=>{
           priceIssues.push(k);
       }
     }
-    // A missing credit quote does not excuse a contrary trend observation
-    // (or vice versa). Test each independently reconstructible secondary leg.
-    const y=q.yahooPrints||{};
-    const usable=k=>checkedPrint(k,y[k],snap.day,q.checked_at,"Yahoo Finance");
-    const partial={};
-    if(usable("SPY"))Object.assign(partial,{spy:y.SPY.close,sma:y.SPY.sma,epPct:y.SPY.epPct,epPassCount:y.SPY.epPassCount});
-    if(usable("HYG")&&usable("LQD"))Object.assign(partial,{hyg:y.HYG.return_pct,lqd:y.LQD.return_pct});
-    for(const [name,v] of [[source,primary],["Yahoo Finance",secondary??(Object.keys(partial).length?partial:null)]]){
-      if(!v)continue;
+    // Re-evaluate the recorded observations against the actual locked
+    // prices. Never net opposite light changes or mix vendors or slots.
+    const outstanding=new Map(),history=q.evidence_version===2?q.signal_history:signals(q);
+    if(q.evidence_version===2)ensure(JSON.stringify(history.filter(r=>r.slot===q.slot))===JSON.stringify(signals(q)),
+      "Missing or inconsistent decision observations");
+    for(const r of history){
+      ensure(r.day===snap.day&&r.slot<=q.slot&&instant(r.checked_at)<=instant(q.checked_at),"Decision evidence chronology");
       for(const mode of modes){
-        const a=model(snap.inputs,mode),b=model({...snap.inputs,...v},mode);
-        if(a.trend!==b.trend||a.credit!==b.credit||a.projected_share_pct!==b.projected_share_pct)
-          changed.push(name+" "+mode);
+        if(r.signal==="trend"&&mode!=="base_me"&&!Number.isInteger(r.inputs.epPassCount))continue;
+        const a=model(snap.inputs,mode),b=model({...snap.inputs,...r.inputs},mode);
+        const key=r.provider+" "+mode+" "+r.signal;
+        if(a[r.signal]!==b[r.signal])outstanding.set(key,{...r,mode,reason:"signal_disagreement"});
+        else if(r.complete)outstanding.delete(key);
       }
     }
-    return {policy,original,yahoo:secondary?read({...snap.inputs,...secondary},"Yahoo Finance"):null,
+    for(const r of outstanding.values()){
+      const label=r.provider+" "+r.mode;
+      if(!changed.includes(label))changed.push(label);
+    }
+    return {policy,original,...(q.evidence_version===2?{signal_conflicts:[...outstanding.values()]}:{}),yahoo:secondary?read({...snap.inputs,...secondary},"Yahoo Finance"):null,
       tiingo:primary?read({...snap.inputs,...primary},source):null,changed,missing,priceIssues,
       checked_at:q.checked_at,recorded_at:stamp(now),status:missing.length?"incomplete":
         changed.length||priceIssues.length?"review":"verified"};
@@ -162,11 +232,13 @@ const primary717=(()=>{
   function proof(snap,q,now){
     return {policy,day:snap.day,slot:q.slot,checked_at:q.checked_at,locked:snap.diagnostics.tiingo_prints,
       tiingo:q.tiingoPrints,fresh_yahoo:q.yahooPrints,yahoo_missing:q.yahoo_missing,
+      ...(q.evidence_version===2?{evidence_version:2,signal_history:q.signal_history,price_conflicts:q.price_conflicts}:{}),
       decision_review:review(snap,q,now)};
   }
   function verify(snap,p,now){
     ensure(snapshotValid(snap)&&active(p)&&p.day===snap.day&&p.decision_review?.status==="verified"&&
-      instant(p.checked_at)<=now&&p.checked_at===p.decision_review.checked_at&&
+      !p.decision_review.changed?.length&&!p.decision_review.signal_conflicts?.length&&
+      !p.price_conflicts?.some(r=>!r.resolved_at)&&instant(p.checked_at)<=now&&p.checked_at===p.decision_review.checked_at&&
       JSON.stringify(p.locked)===JSON.stringify(snap.diagnostics.tiingo_prints)&&
       coreSymbols.every(k=>checkedPrint(k,p.tiingo?.[k],snap.day,p.checked_at,source)),"Invalid Tiingo evidence");
     return true;
@@ -224,5 +296,5 @@ const primary717=(()=>{
     b.feed_edition=q.yahoo_missing.length?"Tiingo EOD · Yahoo cross-check delayed":"Tiingo EOD · Yahoo within 15 bps";
     b.diagnostics.cross_check={...b.diagnostics.cross_check,confirmation_status:core.status,secondary_status:q.secondary_status};
   }
-  return {confirmation,present,active,tagged,enabled,observeClose,history,classify,review,proof,record,verify,snapshotValid,evidence,receiptMatches};
+  return {partialSignal,confirmation,present,active,tagged,enabled,observeClose,history,classify,review,proof,record,verify,snapshotValid,evidence,receiptMatches};
 })();

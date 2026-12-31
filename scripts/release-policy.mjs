@@ -41,7 +41,10 @@ export function verifyCore(spec, read = readFileSync) {
   safety["worker/validation.js"].after=primary.validation;
   assert.equal(sha(read("scripts/closing-policy.mjs")),primary.hooks);
   assert.equal(sha(closingPolicy(observeReceipts(read("worker/launch.js").toString()))),primary.launch);
-  assert.equal(sha(read("worker/primary-policy.js")),primary.policy);
+  const disputes=json("evidence/settlement102.json");
+  assert.equal(disputes["worker/primary-policy.js"].before,primary.policy);
+  for(const path of ["worker/primary-policy.js","worker/vendors91.js","worker/eod-provider.js"])
+    assert.equal(sha(read(path)),disputes[path].after,path+" unreviewed settlement evidence change");
   assert.equal(sha(read("drizzle/0039_primary_policy.sql")),primary.migration);
   const comparison = json("evidence/verification-v641.json");
   assert.deepEqual(Object.keys(comparison), ["worker/providers.js"]);

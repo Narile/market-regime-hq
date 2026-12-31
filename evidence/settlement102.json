@@ -1,0 +1,15 @@
+{
+  "worker/primary-policy.js": {
+    "before": "79614d8a73610a022b76c68393fcd7c69a7b4fd54486f50b9f92473097f5e5ea",
+    "after": "ad900b41ce121ab7cf4505e9f73b9ef1642c0d98059a3bb5b8ecca3c050b0166"
+  },
+  "worker/vendors91.js": {
+    "before": "feb640825bf0d82407d669f9ad3776899d563e1c54f62376b9b9528a3f89fc66",
+    "after": "103cf4d8f9073e7aaf4a83140510b6ecc837d58f1961dc9de7d3031338463eb4"
+  },
+  "worker/eod-provider.js": {
+    "before": "bc57588a247dab1a4617caa0cecb44548942b88bf07e2b5e462d571c6e0fe2cb",
+    "after": "657a5d133127ba5ca5d76c514ba003623efd64e480c96573d7443087f4b6c752"
+  },
+  "scope": "Persist and replay unresolved same-session evidence by source, signal and model. No change to engine, price tolerance, schedule or previously sealed decisions."
+}

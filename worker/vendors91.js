@@ -122,6 +122,12 @@ const vendors91=(()=>{
    }
    async function persist(q){
      if(!legs.length)return;
+     // If the isolate exits after this atomic batch but before the
+     // eod_checks update, the next slot can still replay its disputes.
+     if(q.evidence_version===2&&slot===1){
+       const {day,slot:pass,checked_at,checks,signal_history,price_conflicts}=q;
+       legs[0].settlement_trace={day,slot:pass,checked_at,checks,signal_history,price_conflicts};
+     }
      const batch=legs.map(r=>{
        const c=q.checks.find(c=>c.symbol===r.symbol);
        if(c?.divergent||c?.pending?.length){r.comparison_issue=c.divergent?'conflicting_quote':'corporate_action';r.reason||=r.comparison_issue;r.next='quarantine';}
@@ -135,7 +141,7 @@ const vendors91=(()=>{
      });
      await db.batch(batch);
    }
-   return {tiingo,yahoo,retry,last,persist};
+   return {tiingo,yahoo,retry,last,persist,attempts:(s,vendor='Yahoo')=>legs.filter(x=>x.provider===vendor&&x.symbol===s)};
  }
  return {tracker,flush,measured};
 })();
