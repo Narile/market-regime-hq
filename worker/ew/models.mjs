@@ -2,6 +2,17 @@
 // recent cohort priors are supplied study references, not fitted intercepts.
 export const horizonsEW=[[18,126],[17,126],[20,126],[15,63],[20,252]];
 export const targetEW=([loss,n])=>'SPY_DD_'+loss+'PCT_'+n+'S_FROM_5PCT_PRE_10PCT';
+// Use the full JSON decimal price as in SD-2. Never round to cents.
+function fractionEW(value){
+  const [mantissa,exp='0']=String(value).toLowerCase().split('e');
+  const [whole,fraction='']=mantissa.split('.');
+  const n=BigInt(whole+fraction),scale=fraction.length-Number(exp);
+  return scale<0?[n*10n**BigInt(-scale),1n]:[n,10n**BigInt(scale)];
+}
+function hitEW(close,peak,percent){
+  const [c,cd]=fractionEW(close),[p,pd]=fractionEW(peak);
+  return c*pd*100n<=p*cd*BigInt(100-percent);
+}
 export function anchorEW(rows,previous=null) {
   let peak=previous?.peak??null, high=previous?.high??null, start=previous?.start??null;
   // With prior state, the other 251 prices only test whether today sets
@@ -20,11 +31,11 @@ export function anchorEW(rows,previous=null) {
     if(i>=251&&rows.slice(i-251,i).every(([,q])=>q>0&&p>=q)){
       peak=p; high=d; start=null;
     }
-    if(peak&&p*100<=peak*95)start??=d;
+    if(peak&&hitEW(p,peak,5))start??=d;
   }
   const [day,close]=rows.at(-1)||[];
   return {peak,high,start,depth:peak?100*(peak-close)/peak:null,
-    trigger:!!peak&&start===day&&close*100>peak*90};
+    trigger:!!peak&&start===day&&!hitEW(close,peak,10)};
 }
 export function cohortEW(prices,rows,shares) {
   const intel=new Map(rows.map((r,i)=>[r.day,[r.inputs,shares[i]*100]]));
@@ -34,9 +45,9 @@ export function cohortEW(prices,rows,shares) {
     const [day,p,vix]=prices[i], pair=intel.get(day);
     // Advance one close. A lower rolling maximum is not a fresh peak.
     if(prices.slice(i-251,i).every(([,q])=>p>=q))a={peak:p,used:false};
-    if(!a||a.used||100*p>95*a.peak)continue;
+    if(!a||a.used||!hitEW(p,a.peak,5))continue;
     a.used=true;
-    if(!pair||100*p<=90*a.peak||![50,100].includes(pair[1]))continue;
+    if(!pair||hitEW(p,a.peak,10)||![50,100].includes(pair[1]))continue;
     const [x,share]=pair;
     const inputs=[x.core_trend,x.core_credit,x.trend_diff,+vix.toFixed(2),100*(a.peak-p)/a.peak,x.credit_spread];
     if(!inputs.every(Number.isFinite)||vix<=0)throw Error('Incomplete historical origin '+day);
@@ -45,7 +56,7 @@ export function cohortEW(prices,rows,shares) {
       for(let k=i+1;k<=i+n;k++){
         const close=prices[k][1];
         if(prices.slice(k-251,k).every(([,q])=>close>=q))return 0;
-        if(100*close<=(100-loss)*a.peak)return 1;
+        if(hitEW(close,a.peak,loss))return 1;
       }
       return 0;
     });
