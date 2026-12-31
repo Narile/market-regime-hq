@@ -59,7 +59,7 @@ function recordAvailability(live, comparison, candidate, verified, failed) {
 
   if (live.status === "rejected")
     messages.push(
-      "Market snapshot service unavailable. Yahoo prices could not be checked.",
+      "Market snapshot service unavailable. Price status unknown.",
     );
   else if (!candidate) messages.push("Market snapshot validation failed.");
   if (failed) messages.push(readerText(failed));

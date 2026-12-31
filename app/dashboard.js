@@ -363,7 +363,7 @@ function render() {
     if(coreRecovery7&&!hold){
       delay.hidden=false;
       delay.className="warning";
-      delay.textContent="Fail-Closed Halt · Waiting for both price sources to agree.";
+      delay.textContent="Fail-Closed Halt · Waiting for the required close checks.";
     }else{
     delay.className=hold?.hard?"warning":"warning caution";
     const official=pendingEdition704(),pending=official?.pending_session;
@@ -401,7 +401,7 @@ function render() {
   $("btnEP").disabled=!!bundle.quality?.shadow && !sim;
   $("epPolicy").title=$("btnEP").disabled?"Low-Turnover reading inconsistent. Comparison withheld.":"";
   const time=instant(bundle.serverTime);
-  const governingLine=decisionLine(bundle,now(),quarantineReason||(coreRecovery7?"a delayed Core close pending a two-source check":""),mode!=="base_me",!!sim);
+  const governingLine=decisionLine(bundle,now(),quarantineReason||(coreRecovery7?"a delayed Core close pending verification":""),mode!=="base_me",!!sim);
   current=viewOf(bundle,mode,time,sim);
   // Retain the original validation outcome. Translate technical field names only for display.
   current.status = governingLine.held
@@ -750,12 +750,16 @@ async function refresh(manual = false) {
       );
       if (q.earlier_check) return validateEarlierClose(q, day, now(), candidate);
       if (q.yahoo_reuse) {
+        // A pinned older edition can carry valid reuse evidence for its own
+        // session. It cannot verify a different session or diagnose its feed.
+        if(indexByDay.has(q.day)&&indexByDay.has(day)&&q.day<day)
+          check(false,"missing close confirmation for "+day+" (received evidence for "+q.day+")");
         const {observed_at, symbols,provider,compared_at} = q.yahoo_reuse;
         check(provider==="Yahoo Finance" && compared_at===q.checked_at,"Yahoo provenance");
         check(q.slot === 2 && instant(observed_at) < instant(q.checked_at) &&
           instant(observed_at) >= sessions[indexByDay.get(day)][2] + 900 &&
           Array.isArray(symbols) && symbols.length > 0 && symbols.every(k => twelve.includes(k)),
-          "Yahoo close cache");
+          "invalid timing or symbols in the Yahoo price record");
       }
       return validateComparison(q, day, now());
     },sectorOnly || (!!quotes?.missing?.length && quotes.missing.every(k=>sectorsExpected.includes(k))));

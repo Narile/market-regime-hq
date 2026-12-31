@@ -38,12 +38,41 @@ const dailyFeeds = (() => {
   }
   async function equities(env,symbol,day,get=fetch,independentOnly=false) {
     const start=calendar(symbol,day)[0],key=env.TIINGO_API_KEY?.trim();
+    // Strict window attempts only. Retain a category, never the response,
+    // request URL, token, error text, or any market prices. No extra request.
+    let reason=key?"transport":"unconfigured",http=null,raw;
     if(key)try{
       const r=await get("https://api.tiingo.com/tiingo/daily/"+symbol+"/prices?startDate="+start+"&endDate="+day,
         {headers:{Authorization:"Token "+key,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(4800)});
-      if(r.ok)return {source:"Tiingo EOD",bars:windowRows(symbol,day,await r.json(),true)};
-    }catch{ /* Yahoo must deliver the entire requested window independently. */ }
-    if(independentOnly)throw Error("Independent print unavailable");
+      http=Number.isInteger(r.status)?r.status:null;
+      reason="http";
+      if(r.ok){
+        reason="invalid_json";
+        raw=await r.json();
+        reason="invalid_window";
+        return {source:"Tiingo EOD",bars:windowRows(symbol,day,raw,true)};
+      }
+    }catch(e){
+      if(e?.name==="TimeoutError")reason="timeout";
+      else if(["ENOTFOUND","EAI_AGAIN"].includes(e?.cause?.code))reason="dns";
+    }
+    if(independentOnly){
+      try{
+        let through=null;
+        if(reason==="invalid_window"&&Array.isArray(raw)&&raw.length){
+          const days=raw.map(x=>typeof x?.date==="string"&&Number.isFinite(instant(x.date))?x.date.slice(0,10):null);
+          if(days.every(d=>indexByDay.has(d))){
+            through=days.reduce((a,b)=>a>b?a:b);
+            if(through<day)reason="ends_before_session";
+            else if(through>day)reason="future_session";
+            else if(new Set(days).size!==days.length)reason="duplicate_session";
+            else if(calendar(symbol,day).some(d=>!days.includes(d)))reason="history_gap";
+          }
+        }
+        console.warn(JSON.stringify({event:"tiingo_window_rejected",symbol,day,reason,http,through}));
+      }catch{} // Diagnostics never affect the rejection or alternate path.
+      throw Error("Independent print unavailable");
+    }
     // Optional licensed source. A split-only price cannot replace a
     // provider's total-return series, nor supply independent policy proof.
     const second=env.EODHD_API_KEY?.trim();

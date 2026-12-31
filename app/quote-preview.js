@@ -70,11 +70,13 @@ const ownerTape = (() => {
         note:(delayed?"Delayed · ":"")+at(ms),noteTone:delayed?"watch":""});
     }
     const closing=state.close;
-    function eod(k){
-      const x=closing?.prices?.[k];
-      const ok=closing?.day===done&&closing.feed_mode==="eod_comparison"&&closing.allocation_authority_pct===0&&
-        x?.day===done&&x?.symbol===k&&x?.source==="Tiingo EOD"&&Number.isFinite(x.close)&&x.close>0;
-      return ui.row(ok?{name:k,value:show(x.close,k),basis:"Tiingo close",note:ui.day(done)}:
+    const comparison=closing?.day===done&&closing?.feed_mode==="eod_comparison"&&closing.allocation_authority_pct===0;
+    function eod(k,source=closing,day=done){
+      const x=source?.prices?.[k];
+      const ok=comparison&&source?.day===day&&x?.day===day&&x.symbol===k&&x.source==="Tiingo EOD"&&
+        Number.isFinite(x.close)&&x.close>0;
+      if(source!==closing&&!ok)return "";
+      return ui.row(ok?{name:k,value:show(x.close,k),basis:"Tiingo close",note:ui.day(day)}:
         {name:k,value:"Unavailable",basis:"No complete Tiingo history"});
     }
     const drawPrice=k=>trading?intraday(state.funds,k):eod(k);
@@ -85,8 +87,20 @@ const ownerTape = (() => {
       return x?.day===done&&Number.isFinite(x.value)&&x.value>0?ui.row({name:x.symbol,value:show(x.value,x.symbol),
         basis:x.source+(x.symbol==="DGS10"?" · daily yield":""),note:ui.day(done)}):ui.row({name:k,value:"Unavailable"});
     });
+    const waiting=!trading&&session&&session[0]!==done;
     const status=trading?"Updates every 3 minutes. Indicative prices may differ from trades.":
-      "Closing prices for "+ui.day(done)+". Separate from the verified decision.";
+      waiting?"Closing prices pending for "+ui.day(session[0])+". Previous session · "+ui.day(done)+".":
+      "Closing prices for "+ui.day(done)+(closing?.price_status==="incomplete"?" · Core prices pending.":".")+
+      " Separate from the verified decision.";
+    let history="";
+    const prior=sessions[indexByDay.get(done)-1]?.[0];
+    if(!trading&&!waiting&&comparison&&prior&&closing.previous?.day===prior){
+      const rows=prices.map(k=>eod(k,closing.previous,prior));
+      const other=rows.slice(3).filter(Boolean);
+      if(rows.some(Boolean))history=ui.soft("Previous session · "+ui.day(prior)+". Historical prices only.")+
+        rows.slice(0,3).join("")+(other.length?ui.fold({key:"previousFunds",name:"Other prior closes",
+          value:String(other.length)},other.join("")):"");
+    }
     const caution=!trading&&closing?.day===done?({
       conflict:"The two providers differ by more than 15 bps. Check the close evidence.",
       incomplete:"Some Core prices are missing. The last verified decision still applies.",
@@ -96,7 +110,7 @@ const ownerTape = (() => {
       ui.fold({key:"fundQuotes",name:"Other funds",value:"15"},group.join(""))+
       ui.fold({key:"indexQuotes",name:"Rates and volatility",value:"3"},ix.join(""));
     box.innerHTML=(trading?estimate(current,session):"")+ui.soft(status+" No effect on the target.")+
-      (caution?ui.soft(caution):"")+preview;
+      (caution?ui.soft(caution):"")+preview+history;
     open?.();
     const button=document.getElementById("refreshQuotes");
     button.disabled=pending;

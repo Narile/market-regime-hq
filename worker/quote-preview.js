@@ -90,17 +90,26 @@ const preview716=(()=>{
   }
   async function endOfDay(env,clock){
     const db=env.DB,now=clock(),day=sectorDay(now);
+    const prior=dates[indexByDay.get(day)-1]??null;
     const [rows,locked,receipt,official]=await Promise.all([
-      db.prepare("SELECT symbol,through_day,source,bars,received FROM hq_feed_windows WHERE through_day=?").bind(day).all(),
+      db.prepare("SELECT symbol,through_day,source,bars,received FROM hq_feed_windows WHERE through_day IN (?,?)").bind(day,prior).all(),
       latest(db).catch(()=>null),observations91.attempt(db,day,now).catch(()=>null),
       official704.select(db,now).catch(()=>null)
     ]);
     const snap=locked?.day===day&&locked.locked?locked:null;
     const q=primary717.tagged(snap)?await cachedCheck(db,day,2):null;
     const match=snap?await close710.current(db,snap,now).catch(()=>null):null;
-    const windows=Object.fromEntries(rows.results.map(r=>[r.symbol,r]));
-    return inspectPrimaryClose({day,now,sessions,windows,provider:dailyFeeds,trend,creditCheck,percentChange,
+    const review=(date,evidence={})=>inspectPrimaryClose({day:date,now,sessions,provider:dailyFeeds,trend,creditCheck,percentChange,
+      windows:Object.fromEntries(rows.results.filter(r=>r.through_day===date).map(r=>[r.symbol,r])),...evidence});
+    const result=review(day,{
       yahoo:primary717.active(q)?q.yahooPrints:snap?.diagnostics?.yahoo_prints,coreMatch:match,fullReview:receipt,officialDay:receipt?.confirmation_status==="confirmed_tiingo_primary"?day:official?.day});
+    // Display only. Validate each session separately. The table holds one
+    // window per symbol, so historical coverage shrinks as new data arrives.
+    if(result.rejected.length&&indexByDay.get(prior)>=324&&rows.results.some(r=>r.through_day===prior)){
+      const {prices}=review(prior);
+      if(Object.keys(prices).length)result.previous={day:prior,prices};
+    }
+    return result;
   }
   // A FRED observation must be dated to the actual session. An unprinted
   // holiday, previous observation or late revision cannot replace a live quote.
