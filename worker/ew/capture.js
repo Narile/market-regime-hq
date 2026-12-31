@@ -127,6 +127,7 @@ async function trained(share){
 async function capture(db,i,clock,env){
   const day=dates[i],before=await streak(db,i-1),blocked=before<10||env.HQ_SD2_DISABLED==='1';
   await gaps(db,i,true);
+  const trial=await comparisonEW.begin(db,env).catch(()=>({error:true}));
   const results={},errors=[];
   let d,info,estimates;
   for(const id of models){
@@ -152,8 +153,9 @@ async function capture(db,i,clock,env){
         mode:m.mode,n:m.status==='FORECAST'?saved.input.issue?.n??1:0};
     }catch(e){errors.push(id);await receipt(db,id,day,null,'FAILED','CAPTURE_ERROR').catch(()=>{});}
   }
+  const comparison=await comparisonEW.collect(db,trial,i,env).catch(()=>({status:'UNAVAILABLE',...veto}));
   if(errors.length)throw Error('SHADOW_RETRY');
-  return {latest:results['sd-1'],receipts:results,consecutive:await streak(db,i)};
+  return {latest:results['sd-1'],receipts:results,comparison,consecutive:await streak(db,i)};
 }
 async function dispatch(env,clock,id,legacy){
   const db=env.DB;

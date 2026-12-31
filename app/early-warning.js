@@ -77,6 +77,45 @@ const earlyWarningView=(()=>{
         totals.length?ui.list(totals):"");
     });
   }
+  const modelNames={benchmark:"Simple benchmark",candidate:"Candidate",smoothed_rate:"Smoothed base rate",trend_distance:"Trend distance",continuous:"Three continuous inputs"};
+  const horizons=["18% in 126","17% in 126","20% in 126","15% in 63","20% in 252"];
+  const comparisonReasons={NO_PRICE_ANCHOR:"No verified price anchor",NO_TRIGGER:"No first crossing",DIRECT_JUMP_10:"Already down 10% at crossing",
+    TOO_FEW_MATURE:"Too few mature episodes",ONE_CLASS:"One outcome class",OUTSIDE_STRATUM:"Outside study exposure",
+    STALE_OR_DELAYED_INPUT:"Late or missing inputs",BEFORE_REGISTRATION:"Before registration",VERIFICATION_FAILED:"Source check failed"};
+  function conflicts(x){
+    if(x?.order===false)return "Order check paused.";
+    const reviews=Object.values(x?.order_review||{});
+    if(!reviews.length)return "Order check unavailable.";
+    const n=reviews.reduce((s,r)=>s+r.count,0),checks=reviews.reduce((s,r)=>s+r.checked.length,0);
+    return !checks?"No comparable probabilities.":n?n+" ordering "+(n===1?"conflict":"conflicts")+" in the original estimates. See Forecast comparison.":"No conflicts in "+checks+" available comparisons.";
+  }
+  function comparison(x){
+    if(!x)return "";
+    const obs=x.observation;
+    const label={AWAITING_OBSERVATION:"Awaiting observation",AWAITING_REGISTRATION:"Awaiting registration",
+      SOURCE_WITHHELD:"Source withheld",ISSUED:"Issued",ABSTAINED:"Abstained",DISABLED:"Collection paused"}[x.status]||"Unavailable";
+    const primary=x.evaluation?.raw?.[0];
+    const current=Object.entries(x.order_review||{}).filter(([,r])=>r.raw.some(Number.isFinite)).map(([m,r])=>
+      ui.fold({key:"ew-order-"+m,name:modelNames[m],value:r.count?r.count+(r.count===1?" conflict":" conflicts"):"Both estimates",
+        basis:r.checked.length+" comparisons",note:r.count?"Order conflict":"Checked"},
+        ui.list(horizons.map((h,k)=>h+" · "+pct(r.raw[k])+" original · "+pct(r.constrained[k])+" constrained")),
+        r.count?ui.list(r.violations.map(v=>v.replace(/(\d+)\/(\d+)/g,"$1% in $2 sessions").replace(" < "," below "))):""));
+    const scores=(a,label)=>!a?"":ui.fold({key:"ew-summary-"+label,name:label+" scores",value:a.tested+" matched",
+      basis:a.unique_events+" events · "+a.groups+" groups",note:a.pending+" pending"},
+      !a.tested?ui.soft("No matched mature outcomes yet."):Object.entries(a.scores).map(([m,s])=>
+        ui.row({name:modelNames[m],value:"Brier "+num(s.brier,4),basis:"Predicted "+pct(s.predicted)+" · observed "+pct(s.observed),
+          note:"Log loss "+num(s.logLoss,4)})));
+    return ui.section("Forecast comparison",
+      ui.fold({key:"ew-controls",name:"Five models",value:label,basis:"Full and half exposure stay separate",
+        note:obs?.issued?obs.share+"% sample":comparisonReasons[obs?.abstentions[0]]||"Research only"},
+        ui.soft("A lower error on the same completed episodes favors a model. Overlapping windows share evidence. No model changes the target."),
+        current,current.length?ui.soft("Each pair shows the original probability and a separate estimate adjusted to respect the order of the loss thresholds and horizons."): "",
+        obs?.issued&&x.order===false&&obs.raw?ui.list(Object.entries(obs.raw).map(([m,p])=>modelNames[m]+" · "+pct(p[0]))):"",
+        ui.soft("Primary comparison · 18% loss within 126 sessions at full exposure."),
+        primary?scores(primary,"Original"):ui.soft("No full-exposure comparison available yet."),
+        scores(x.evaluation?.constrained?.[0],"Constrained"),
+        primary?.support==="INSUFFICIENT_SUPPORT"?ui.soft("Too few independent outcomes to judge a winner."):""));
+  }
   function render(x){
     const t=x?.telemetry,a=t?.channel_1_escalation_prob,m=t?.record_meta,c=t?.context_state;
     const shown=m?.status==="FORECAST"&&m.verification_passed===true;
@@ -93,6 +132,7 @@ const earlyWarningView=(()=>{
       ui.row({name:"Historical base rates",value:"22.7% · 12.9%",basis:"2007–2026 · 1956–2026",note:"Study references"}),
       ui.row({name:"Simple benchmark",value:shown?pct(a.benchmark_prob_lights_sma200_vix):"Not estimated",basis:"Two signals, trend gap, spot VIX and drawdown"}),
       ui.row({name:"Candidate",value:shown?pct(a.candidate_prob):"Not estimated",basis:note,note:tier}),
+      shown?ui.soft(conflicts(x.comparison)):"",
       ui.row({name:"Effective positive episodes",value:[50,100].includes(c?.scheduled_equity_pct)?String(a.n_effective_positive_episodes):"No sample",basis:"Overlapping windows count once"}),
       ui.soft("Historical warning budget · 4 of 14 escalated to −18%. The other 10 did not. These counts describe the reference study."),
       ui.fold({key:"ew-method",name:"How to read this",value:"First 5% decline"},
@@ -119,7 +159,7 @@ const earlyWarningView=(()=>{
       x?.original?.reason==="LOCK_OR_VENDOR_DISAGREEMENT"?ui.soft("Dec 29 · The first study abstained after a source disagreement. The original entry is preserved."):"",
       x?.gaps?.length?ui.fold({key:"ew-gaps",name:"Preserved gaps",value:String(x.gaps.length)},ui.list(x.gaps.map(g=>ui.day(g.as_of_close_date)+" · "+(g.model_id==="sd-1"?"First study":g.model_id==="sd-2"?"Second study":"Escalation")))):"");
     return ui.page({view:"warning-study",title:"Early warning",intro:"Shadow ledger · 0% model weight. No alerts or changes to the target."},
-      ui.soft((x?.day?ui.day(x.day)+" close · ":"")+label),ui.columns(reference,speed+hedge),journal,ui.more(ui.link("Independence","research/independence")));
+      ui.soft((x?.day?ui.day(x.day)+" close · ":"")+label),ui.columns(reference,speed+hedge),comparison(x?.comparison),journal,ui.more(ui.link("Independence","research/independence")));
   }
   function page(s){
     const key=s.day+"|"+(s.as_of||"");
