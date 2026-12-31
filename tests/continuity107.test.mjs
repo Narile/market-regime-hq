@@ -75,3 +75,17 @@ test('Uncertain delivery reconciles only. Runner diagnostics reject unstructured
  const entry=observation({claimed:'fixture',receipt_at:'fixture',count:'fixture',status:'claimed'});
  assert(!JSON.stringify(entry).includes('fixture'));assert(entry.escalate);
 });
+test('Both public views distinguish a verified first receipt from final confirmation and a previous edition',()=>{
+ const js=read('app/dashboard.js','utf8');
+ const describe=Function("continuity91","hqParts",js.slice(js.indexOf('function closeReason711('),js.indexOf('function bindCloseSummary('))+';return closeReason711')(()=>true,{day:s=>s});
+ const r={day,job:'eod_verification',run_at:day+' 17:55:20.000 ET',policy:'tiingo_primary_15_v1',status:'verified',
+   matched:12,conflict:[],pending:[],tiingo_missing:[],yahoo_missing:[],confirmation_status:'pending',next:'20:15 ET'};
+ const show=(patch={},d=day)=>describe({day,vintage:{price_day:d,continuity:{latest:{...r,...patch},verified_through:'2026-12-29'}}}).join(' ');
+ for(const x of [{},{yahoo_missing:['SPY']}]){
+  const text=show(x);assert.match(text,/2026-12-31.*5:55 PM ET.*12 of 12.*pending.*8:15 PM ET.*previous allocation/);
+  assert.doesNotMatch(text,/showing 2026-12-29|did not finish/);
+ }
+ for(const x of [{status:'pending'},{matched:11},{conflict:['SPY']},{pending:['LQD']},{tiingo_missing:['HYG']},{day:prior},{run_at:null}])
+    assert(!show(x).includes('passed the first check'));
+ assert(!show({},prior).includes('passed the first check'));
+});

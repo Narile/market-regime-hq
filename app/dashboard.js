@@ -2239,6 +2239,15 @@ function closeReason711(b){
   if(r.confirmed)return [day+" prices passed their check. The research archive is still updating."];
   const matched=core?.status==="matched"&&core.day===b.day&&b.day===r.day,short=[...new Set([...(r.yahoo_missing||[]),...(r.tiingo_missing||[])])].length;
   const clock=/ (\d\d):(\d\d)/.exec(r.run_at||""),at=clock?" at "+(clock[1]%12||12)+":"+clock[2]+(clock[1]>11?" PM":" AM")+" ET":"";
+  // A first-pass Tiingo receipt is distinct from the final decision.
+  // An older research edition cannot date the prices currently displayed.
+  if(r.policy==="tiingo_primary_15_v1"&&r.job==="eod_verification"&&r.status==="verified"&&
+     r.matched===12&&r.day===b.day&&b.vintage.price_day===b.day&&r.run_at&&
+     !r.conflict?.length&&!r.pending?.length&&!r.tiingo_missing?.length&&r.confirmation_status==="pending"){
+    return [day+" prices passed the first check"+at+" · 12 of 12 funds verified.",
+      "The final decision is pending."+(r.next==="20:15 ET"?" Next check 8:15 PM ET.":""),
+      "The previous allocation remains in force."];
+  }
   const cause=!r.run_at?"The full check has not run yet.":short?"The full check"+at+" was missing prices for "+short+" of 12 funds from "+(r.yahoo_missing?.length&&r.tiingo_missing?.length?"its two sources":r.yahoo_missing?.length?"Yahoo":"Tiingo")+"."
     :r.conflict?.length?"At the full check"+at+", the two price sources disagreed on "+r.conflict.length+(r.conflict.length===1?" fund.":" funds."):"The full check"+at+" did not finish.";
   return [matched?"The three funds that set the target match in both price sources for "+day+"."
