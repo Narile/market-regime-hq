@@ -172,7 +172,7 @@ async function route(request, env, ctx, now, clock = () => now) {
   }
   if(p==="/api/research/early-warning"){
     if(!get)return send({error:"Read only."},405);
-    try{return send(await earlyWarning.report(db,now));}
+    try{return send(await earlyWarning.report(db,now,env));}
     catch{return send({status:"UNVERIFIED",allocation_authority_pct:0,changes_the_share:false},503);}
   }
   if (p === "/api/research/k3") return k3.handle(request,env,clock);

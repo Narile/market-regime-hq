@@ -20,6 +20,50 @@ const earlyWarningView=(()=>{
         if(request===key){loading=false;window.dispatchEvent(new Event("hq:warning-study"));}
       });
   }
+  const studyName=id=>id==="sd-1"?"First study":id==="sd-2"?"Second study":"Escalation";
+  const readable=r=>({
+    NO_CONTIGUOUS_ANCHOR:"Missing price anchor",NO_MATCHED_VIX:"Volatility check failed",
+    NO_ELIGIBLE_TARGET:"No eligible target",ALREADY_BREACHED:"Loss level already reached",
+    NO_MATURE_FIT:"No mature fit",INVALID_FIT:"Fit unavailable",CAPTURE_FAILED:"Record incomplete",
+    PRICE_OR_BENCHMARK_CONFLICT:"Price or benchmark conflict",DUAL_READER_DISABLED:"Research proof paused",
+    DUAL_RESEARCH_DELTA:"Research tolerance exceeded",DUAL_EXACT_SPY:"Index prices disagree"
+  })[r]||reasons[r]||(r?.startsWith("MISSING_")?"Missing model inputs":
+    r?.startsWith("HOLDING_")?"Holding unverified":r?"Close evidence incomplete":"");
+  function studyRows(x){
+    const coverage=x?.coverage;
+    const known=n=>n==null?"Unknown":String(n);
+    const flag=b=>b===true?"Yes":b===false?"No":"Unknown";
+    if(!coverage)return (x?.records||[]).map(r=>ui.row({name:studyName(r.model_id),
+      value:r.status==="FORECAST"?"Recorded":"Abstained",basis:reasons[r.abstention_reason]||"Post-close",
+      note:r.verification_passed?"Volatility checked":"Verification failed"}));
+    return coverage.totals.map((summary,i)=>{
+      const id=summary.model_id,r=coverage.latest.find(a=>a.model_id===id);
+      if(!r&&!summary.observations)return "";
+      const shadow=r?.mode==="SHADOW_VERIFY";
+      const roll=summary.checks;
+      const detail=r?[
+        ui.facts([["Spot VIX matched",flag(r.matched_vix)],["Macro inputs",flag(r.macro_coverage)],
+          ["Receipt stored",flag(r.durable_receipt)],["Read back",flag(r.readback)],
+          ["Close proof",flag(r.governing_close_proof)],["Holding proof",flag(r.holding_proof)],
+          ["Price available",flag(r.price_available)],["Price anchor",r.anchor_date?ui.day(r.anchor_date):flag(r.usable_anchor)],
+          ["Eligible",flag(r.eligible)],["Issued",known(r.issued)],["Shadow only",known(r.shadow_calculated)]]),
+        r.shadow_price_carried_from?ui.soft("Price continuity verified from "+ui.day(r.shadow_price_carried_from)+"."):"",
+        Object.keys(r.reason_counts).length?ui.list(Object.entries(r.reason_counts).map(([reason,count])=>readable(reason)+" · "+count)):"",
+      ]:[];
+      const totals=Object.entries(summary.reasons).map(([reason,count])=>readable(reason)+" · "+count);
+      return ui.fold({key:"ew-proof-"+i,name:studyName(id),
+        value:r&&r.usable!=null?r.usable+" of "+r.possible+" usable":"Unknown",
+        basis:r?readable(r.reason)||"Eligible close":"No record for this close",
+        note:r?shadow?"Shadow only":known(r.issued)+" issued":""},
+        ...detail,
+        ui.soft(ui.day(coverage.from)+" to "+ui.day(coverage.through)+" · "+summary.observations+" records"),
+        ui.facts([["Issued",known(summary.issued)],["Shadow only",known(summary.shadow_calculated)],
+          ["Matched volatility",known(roll.matched_vix.pass)],["Macro complete",known(roll.macro_coverage.pass)],
+          ["Close proof failed",known(roll.governing_close_proof.fail)],["Holding proof failed",known(roll.holding_proof.fail)],
+          ["Anchors available",known(roll.usable_anchor.pass)],["Eligible closes",known(roll.eligible.pass)]]),
+        totals.length?ui.list(totals):"");
+    });
+  }
   function render(x){
     const t=x?.telemetry,a=t?.channel_1_escalation_prob,m=t?.record_meta,c=t?.context_state;
     const shown=m?.status==="FORECAST"&&m.verification_passed===true;
@@ -45,14 +89,17 @@ const earlyWarningView=(()=>{
       ui.row({name:"Fast shock",value:Number.isFinite(fast?.percentile)?fast.percentile+" / 100":"Unavailable",basis:"One combined volatility reading",note:"Historical rank"}),
       ui.facts([["Spot VIX",num(fast?.vix_spot)],["20-day volatility",Number.isFinite(fast?.rv20)?num(fast.rv20)+"%":"Unavailable"],["VIX / 3-month VIX",num(fast?.vix_vix3m)]]),
       ui.row({name:"Slow erosion",value:c?.trend_light&&c.credit_light?[c.trend_light,c.credit_light].map(k=>k==="GREEN"?"Pass":"Fail").join(" · "):"Unavailable",basis:"Trend · Credit",note:"Close inputs"}),
+      typeof macroCoverageView==="function"?macroCoverageView(x?.macroCoverage):"",
       ui.soft("Prior-year curve inversion · "+["T10Y3M","T10Y2Y"].map((k,i)=>{
         const v=slow?.curve_12m_inv?.[k]?.inverted;
         return (i?"2-year":"3-month")+" "+(v===true?"yes":v===false?"no":"unknown");
       }).join(" · ")+". Context only."));
     const hedge=ui.section("Treasury cushion",ui.row({name:"Stocks and long bonds",value:known?ui.number(rho.value):"Unavailable",basis:"SPY and TLT · 63 daily returns",note:!known?"Unknown":rho.value>=.15?"Reduced cushion":"Below +0.15"}),
       ui.soft("A correlation of +0.15 or more flags a reduced cushion. It stays outside the probability model."));
-    const journal=ui.section("Daily checks",ui.row({name:"Second study",value:(x?.consecutive??"—")+" / 10",basis:"Consecutive clean sessions",note:"Verification gate"}),
-      (x?.records||[]).map((r,j)=>ui.row({name:r.model_id==="sd-1"?"First study":r.model_id==="sd-2"?"Second study":"Escalation",value:r.status==="FORECAST"?"Recorded":"Abstained",basis:reasons[r.abstention_reason]||"Post-close",note:r.verification_passed?"Read back":"Verification failed"})),
+    const journal=ui.section("Daily checks",
+      ui.row({name:"Verification progress",value:x?.consecutive==null?"Unknown":x.consecutive+" / 10",
+        basis:"Second study · consecutive clean sessions",note:"Separate from forecasts"}),
+      studyRows(x),
       x?.original?.reason==="LOCK_OR_VENDOR_DISAGREEMENT"?ui.soft("Dec 29 · The first study abstained after a source disagreement. The original entry is preserved."):"",
       x?.gaps?.length?ui.fold({key:"ew-gaps",name:"Preserved gaps",value:String(x.gaps.length)},ui.list(x.gaps.map(g=>ui.day(g.as_of_close_date)+" · "+(g.model_id==="sd-1"?"First study":g.model_id==="sd-2"?"Second study":"Escalation")))):"");
     return ui.page({view:"warning-study",title:"Early warning",intro:"Shadow ledger · 0% model weight. No alerts or changes to the target."},

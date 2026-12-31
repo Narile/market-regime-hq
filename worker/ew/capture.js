@@ -13,7 +13,7 @@ async function readProof(db,day,clock,id){
     share:shareValid(holding?.pct)?holding.pct:null};
   return {checked,holding,core,verified:!!checked.proof&&core.share!==null&&!holding.reason};
 }
-async function registered(db,id,i,clock,info,d,shadow){
+async function registered(db,id,i,clock,info,d,shadow,carryPrice){
   const adapter=ewPorts[id],sd2=id==='sd-2',day=dates[i],asset=adapter.asset;
   const reg=await adapter.read(db,asset.protocol.first,'PROTOCOL');
   assertEW(reg&&same(reg.revisions,asset.revisions),'REGISTRATION');
@@ -24,6 +24,9 @@ async function registered(db,id,i,clock,info,d,shadow){
   const tape=new Map([...asset.firstTape,reg.point,...rows.map(x=>({...JSON.parse(x.point),trend:x.trend,credit:x.credit}))].map(x=>[x.day,x]));
   const history=dates.slice(i-251,i).map(day=>tape.get(day)??{day,spy:null,adjusted:null});
   const prior=await adapter.read(db,dates[i-1],'ISSUE');
+  const carried=sd2&&carryPrice&&!prior&&!history.at(-1)?.anchors?.raw?
+    await studyCoverage.shadowPrice(db,i).catch(()=>null):null;
+  if(carried)history[history.length-1]=carried;
   const prev=history.at(-1),price=sd2?await adapter.priceAt(db,day,clock()):null;
   let reason=checked.reason||holding.reason||(!verified?'UNVERIFIED':null);
   const s=verified?await adapter.observe(db,day,checked,clock):null;
@@ -54,6 +57,7 @@ async function registered(db,id,i,clock,info,d,shadow){
     {day,pct:s.daily.projected_share_pct,effective_at:stamp(fillTime(day)),source:s.source}:null;
   return {registration:reg.digest,previous:prior?.digest??null,previous_status:prior?'RECORDED':'GAP_PRESERVED',
     next_open:stamp(sessions[i+1][1]),hypothetical_close:stamp(sessions[i+1][2]),price_at:stamp(sessions[i][2]),
+    ...(carried?{shadow_price_carried_from:carried.day,shadow_price_sha256:carried.digest}:{}),
     point,pair,fit:fit?.digest??null,features:f,forecasts,n,reason,source:s?.source??null,daily:s?.daily??null,
     decision_in_force:holding,pending,tracks:adapter.track(day,point,f,raw,holding,prior,!reason),
     inputs:{sectors:raw.sectors,ratio:raw.ratio,attention:raw.attention,spot_vix:d.spot_vix},
@@ -134,7 +138,7 @@ async function capture(db,i,clock,env){
         const source=id==='sd-2'?await readProof(db,day,clock,id).catch(()=>({verified:false,core:emptyCore()})):info;
         const shadow=id==='sd-2'&&blocked;
         let issue=null;
-        if(id!==benchmark)issue=await registered(db,id,i,clock,source,d,shadow).catch(()=>null);
+        if(id!==benchmark)issue=await registered(db,id,i,clock,source,d,shadow,env.HQ_SD2_ANCHOR_DISABLED!=='1').catch(()=>null);
         const c=info.core;
         const ready=info.verified&&pos(d.spot_vix)&&d.macro&&!d.macro.stale&&d.anchor?.trigger&&[50,100].includes(c.share);
         estimates??=escalationEW(seed.training,c.share,[+(c.trend==='GREEN'),+(c.credit==='GREEN'),c.dist,d.spot_vix,d.anchor?.depth,c.spread],ready,500,ready?await trained(c.share):null);
@@ -173,23 +177,16 @@ async function dispatch(env,clock,id,legacy){
   const result=await capture(db,i,clock,env);
   return {...head,state:result.latest.n?'CAPTURED':'ABSTAINED',...result};
 }
-async function report(db,now){
+async function report(db,now,env={}){
   const i=sessions.findLastIndex(([,open,close])=>close<=now),day=dates[i];
   const end=i+Number(day<first||sessions[i+1]?.[1]<=now);
   const head={...veto,schema_version:schema,engine_contract:contract,day,
     gaps:await gaps(db,end),consecutive:await streak(db,i),gate_required:10};
   const legacy=await ewPorts['sd-1'].read(db,'2026-12-29','ISSUE');
   if(legacy)head.original={day:legacy.day,reason:legacy.reason,issued:legacy.n};
-  const rows=[];
-  for(const id of models){
-    const row=await find(db,id,day);
-    if(!row)continue;
-    const r=await decode(row);
-    const checks=(await db.prepare('SELECT status,digest FROM hq_ew_check WHERE model_id=? AND day=? AND version=?').bind(id,day,schema).all()).results;
-    assertEW(checks.length===1&&checks[0].digest===r.digest&&checks[0].status===(r.data.record_meta.verification_passed?'VERIFIED':'FAILED'));
-    rows.push(r.data);
-  }
-  return {...head,records:rows.map(x=>x.record_meta),telemetry:rows.find(x=>x.record_meta.model_id===benchmark)??null,
+  const {current:rows,coverage}=await studyCoverage.report(db,i,env.HQ_EW_COUNTS_DISABLED!=='1');
+  const macroCoverage=typeof ewMacroCoverage==='function'?await ewMacroCoverage(db,now).catch(()=>null):null;
+  return {...head,coverage,macroCoverage,records:rows.map(x=>x.record_meta),telemetry:rows.find(x=>x.record_meta.model_id===benchmark)??null,
     status:rows.length===3?'RECORDED':end>i?'GAP_PRESERVED':'AWAITING_RUN'};
 }
 return {trained,dispatch,report,decode,streak,seal,packet,capture,contractBody,validateBody,premium,bond,hedge,clusterEW,anchorEW,escalationEW};

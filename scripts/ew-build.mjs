@@ -30,7 +30,7 @@ export function compileEW(history,rows,stress){
   const fits=Object.fromEntries([50,100].map(p=>[p,gzipSync(pack(compileFitsEW(training,p)),{level:9}).toString('base64')]));
   const seed={training,fits,percentiles,through:tape.at(-1)[0],digest:createHash('sha256').update(core).digest('hex')};
   return '\nconst earlyWarning=(()=>{\nconst seed='+JSON.stringify(seed)+';\n'+
-    ['models.mjs','lineage.js','journal.js','capture.js'].map(p=>read('worker/ew/'+p).replace(/^export /gm,'')).join('\n')+'\n})();\n';
+    ['models.mjs','lineage.js','journal.js','receipts.js','capture.js'].map(p=>read('worker/ew/'+p).replace(/^export /gm,'')).join('\n')+'\n})();\n';
 }
 
 // Capture the registered closures, never edit their revision inputs. Auth,
