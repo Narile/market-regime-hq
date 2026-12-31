@@ -127,6 +127,17 @@ const homeView = (() => {
   // the session that is normal. After the close it marks a real gap. The same
   // dated records feed Compare closes. Never fills a held or replayed reading.
   const older = new WeakMap(), ready7 = new WeakSet();
+  // Display-only evidence, deliberately kept out of r.current and every score.
+  function observation(s,key){
+    if(!s||s.replay||sim||typeof bundle==="undefined"||!bundle||bundle.offline||bundle.suspended||quarantineReason)return null;
+    const m=bundle.vintage?.continuity, r=m?.fields?.[key],e=r?.eligibility;
+    if(m?.session!==s.day||m.allocation_authority_pct!==0||!Number.isFinite(r?.value)||
+       r.verified_through!==r.period||!r.period||r.period>s.day||r.quality==="expired"||
+       e?.display!==true||e.scoring!==false||e.decision!==false||e.alert!==false||e.study!==false||
+       (r.available_at&&r.available_at.slice(0,10)>s.day))return null;
+    const note=r.adjustment_review?"Feed adjustment review":r.available_at?"Released "+r.available_at.slice(0,10):"Dated observation";
+    return {n:r.value,date:r.period,note,source:r.source,displayOnly:true};
+  }
   function prepare(b) {
     if (!b || ready7.has(b) || b.s.replay || sim) return;
     ready7.add(b);
@@ -146,6 +157,10 @@ const homeView = (() => {
     });
     for (const r of b.rows) {
       if (Number.isFinite(r.current)) continue;
+      const display=!r.auth&&observation(s,r.key);
+      if(display&&!["DISPUTED","QUARANTINED","STALE_HALTED"].includes(b.item?.eligibility?.rows?.[r.key]?.state)){
+        older.set(r,display);continue;
+      }
       const refused = [];
       for (const [day, read, gold, report] of columns) {
         if(day===closed&&hold?.day===closed&&(!report||r.auth||
@@ -199,7 +214,8 @@ const homeView = (() => {
       "</span><small>" + study.basis + "</small><small>" + esc(study.brief) + "</small></button>";
     const [, name, basis] = factors[r.key];
     const old = !Number.isFinite(r.current) && last(r), gap = now && !early(now.s);
-    const prior = old ? short(old.date) + (gap && old.date!==now.s.day ? ", missing today" : " close")
+    const flag=r.key==="dollar"&&observation(now?.s,r.key)?.note==="Feed adjustment review";
+    const prior = flag ? "Feed adjustment review" : old?.displayOnly ? old.note : old ? short(old.date) + (gap && old.date!==now.s.day ? ", missing today" : " close")
       : !Number.isFinite(r.current) ? (r.key === "premium" ? "Source unavailable" : "No recent close")
       : !Number.isFinite(r.then) ? "" : reading(r) === reading(r, r.then) ? "Unchanged" : "was " + reading(r, r.then);
     return '<button type="button" class="hm-row" data-hm="factor" data-key="' + r.key + '"><b>' + esc(name) +
@@ -346,7 +362,7 @@ const homeView = (() => {
       return;
     }
     const r = now.rows.find((r) => r.key === key), [, name, basis, meaning] = factors[key], old = !Number.isFinite(r.current) && last(r);
-    dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([...(old ? [[label(old.date) + " close", esc(reading(r, old.n))], [label(now.s.day), early(now.s) ? "After the close" : "Missing"]] : [[label(r.asOf || now.s.day), esc(reading(r))], ...(Number.isFinite(r.then) ? [["Prior close", esc(reading(r, r.then))]] : [])]), ["Measured", esc(basis)], ...(r.risk == null || !r.reference ? [] : [["Limit", esc(r.reference)]]), ["Sets the target?", "No"]]) +
+    dialog(name, '<div class="hm-sheet"><p>' + esc(meaning) + "</p>" + facet([...(old?.displayOnly ? [[label(old.date),esc(reading(r,old.n))],["Source",esc(old.source)],["Status",esc(old.note)]] : old ? [[label(old.date) + " close", esc(reading(r, old.n))], [label(now.s.day), early(now.s) ? "After the close" : "Missing"]] : [[label(r.asOf || now.s.day), esc(reading(r))], ...(Number.isFinite(r.then) ? [["Prior close", esc(reading(r, r.then))]] : [])]), ["Measured", esc(basis)], ...(r.risk == null || !r.reference ? [] : [["Limit", esc(r.reference)]]), ["Sets the target?", "No"]]) +
       (r.reason && !old ? '<p class="hm-soft">' + esc(hqParts.words(r.reason)) + "</p>" : "") + twins(key) + lineage7.sheet(key) + evidence("signals/reading/" + key, "Source and evidence") + "</div>");
   }
   function howSheet(test) {
@@ -652,6 +668,6 @@ const homeView = (() => {
     simulate();
   });
   // The router supplies open, so evidence returns to the page it came from.
-  const view = { panel, coverage, gaps, prepare, last, early, factorRow, reading, factor: (key) => Object.hasOwn(factors, key) ? factors[key] : null, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
+  const view = { panel, observation, coverage, gaps, prepare, last, early, factorRow, reading, factor: (key) => Object.hasOwn(factors, key) ? factors[key] : null, scenario, factors: factorsPage, whatIf: whatIfPage, calendar: calendarPage, mount, open: () => {} };
   return view;
 })();

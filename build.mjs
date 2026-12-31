@@ -199,7 +199,7 @@ const worker = [
   "decision-reference",
   "intelligence",
   "observational-rules","context67","context610","context610-feed",
-  "publications","coin-feed","daily-feeds","feed-repair","close710","atomic-close","macro-feeds",
+  "publications","coin-feed","daily-feeds","feed-repair","close710","review711","atomic-close","macro-feeds",
   "intelligence-feeds",
   "forecast-audit",
   "hedge-rules", "hedge-sources", "hedge-log",
@@ -723,6 +723,7 @@ const code =
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
   "const archive704="+read("seed/close704.json").trim()+";\n"+
+  "const reviewSeed711="+read("seed/review711.json").trim()+";\n"+
   "const repairSeed701="+read("seed/repair701.json").trim()+";\n"+
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+
   read("worker/capital.mjs").replace(/^export /gm,"")+"\n"+read("worker/capital-feed.js")+"\n"+

@@ -149,6 +149,12 @@ const thresholdRadar=(()=>{
         info=[proof.reason,info].filter(Boolean).join(' · ');
         if(proof.state==='DISPUTED'||proof.state==='QUARANTINED')historical=null;
       }
+      const observation=!own&&!flat&&!rare&&!stale&&!s.replay&&!sim&&typeof homeView!=="undefined"&&
+        !["DISPUTED","QUARANTINED","STALE_HALTED"].includes(proof?.state)&&homeView.observation?.(s,key);
+      if(observation&&(!values.every(finite)||historical||key==="privateMoney"||observation.note==="Feed adjustment review")){
+        historical={...observation,parts:[observation.n]};
+        stamp=observation.date;info=observation.note+" · "+observation.source;
+      }
       if(stale)historical=null;
       if(historical||stale||key==='privateMoney')values=values.map(()=>null);
       const m=threshold82(spec,values),score=m?.score;
@@ -204,6 +210,14 @@ const thresholdRadar=(()=>{
         row.status=dated?'Earlier release · Equity only':q.state+' · Equity only';
         row.stamp=q.period+' · Released '+q.released;
         row.description=extra[key]+' FRED reports corporate equity liabilities. This observation has no private-credit or allocation weight.';
+      }
+      if(historical?.displayOnly){
+        row.release=historical.note;
+        if(key==="privateMoney"){
+          row.output=fmt(historical.n,2)+"%";
+          row.status="Equity only";
+          row.description=extra[key]+" "+info+". No credit or allocation weight.";
+        }
       }
       list.push(row);
     }

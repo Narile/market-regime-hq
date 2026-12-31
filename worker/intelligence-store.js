@@ -33,6 +33,7 @@ async function captureIntelligence(
   observations,
   now,
   getFeeds = intelligenceFeeds,
+  reviewOnly = false,
 ) {
   const { DB: db } = env,
     day = snap.day,
@@ -203,6 +204,7 @@ async function captureIntelligence(
   if (!prior || prior.day !== dates[t - 1])
     record.prior_lights = record.prior_level = null;
 
+  if(reviewOnly)return {...record,reviewed_at:stamp(now)};
   // Store a separate knowledge receipt only for the authorized capture, never on GET.
   // A failed receipt isolates the new advisory projection. Settlement has already finished.
   if(typeof advisory88!=="undefined" && getFeeds===intelligenceFeeds){
@@ -274,7 +276,7 @@ async function evidenceClocks(db, row, revision) {
       inputs:{count:snap.inputs.epPassCount}};
   } catch { return detail; }
 }
-async function intelligenceRead(env, date, now = Date.now()/1000, official=false) {
+async function intelligenceRead(env, date, now = Date.now()/1000, official=false, review=null) {
   if (
     date !== null &&
     (!/^\d{4}-\d\d-\d\d$/.test(date) ||
@@ -284,7 +286,8 @@ async function intelligenceRead(env, date, now = Date.now()/1000, official=false
     return send({ error: "Invalid close date" }, 400);
   const db=env.DB??env;
   let row, revision;
-  if (date && date < initial.day) {
+  if(review&&review.record.day===date){row=review.record;revision=review.revision;}
+  else if (date && date < initial.day) {
     const rows = await archivedIntelligence();
     row = rows.findLast((r) => r.day <= date);
   } else {

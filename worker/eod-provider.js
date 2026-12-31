@@ -1,7 +1,7 @@
 // Capture raw ETF evidence *before* the primary decoder discards partial bars.
 // Only the two relevant dates and price fields are kept. Never persist URLs,
 // request headers, arbitrary vendor messages or authentication data.
-async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat, meter) {
+async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat, meter, alternateHost=false) {
   const range = symbol === "SPY" ? "4y" : sectorSymbols.includes(symbol) ? "2y" : "6mo";
   const query = repeat
     ? "period1=" +
@@ -9,7 +9,7 @@ async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat, met
       "&period2=" +
       (sessions[indexByDay.get(day)][2] + 3600)
     : "range=" + range;
-  const host = repeat ? "query2" : "query1";
+  const host = repeat||alternateHost ? "query2" : "query1";
   const url = (
     "https://" +
       host +
@@ -127,10 +127,12 @@ async function eodCheck(env, now, ctx) {
     async getEquityHistory(symbol, date) {
       if (date !== day) return super.getEquityHistory(symbol, date);
       const log = (observations[symbol] = []);
-      const read = (repeat) =>
-        closingYahooEvidence(symbol, day, priorDay, now, log, repeat, meter);
+      const read = (repeat,alternate=false) =>
+        closingYahooEvidence(symbol, day, priorDay, now, log, repeat, meter,alternate);
       let first=await read(false).catch(()=>null);
-      if(!first && await meter.retry(symbol))first=await read(false).catch(()=>null);
+      // A transport failure gets the same full history from the other Yahoo
+      // host within the existing retry budget, never a Tiingo stand-in.
+      if(!first && await meter.retry(symbol))first=await read(false,true).catch(()=>null);
       if(!first){unresolved.add(symbol);return new Map();}
       const {rows,today,endpoint}=first;
       const prior = rows.get(priorDay);

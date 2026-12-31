@@ -3,7 +3,7 @@
 const dailyFeeds = (() => {
   const tickers=[...twelve,"IWM","GLD","IEF","UUP","DBC","RSP"];
   const macro=["DFII10","T10YIE","T10Y2Y","T10Y3M","THREEFYTP10","TOTCI","DRTSCILM","NCBEILQ027S","DGS10","VIXCLS","DFF"];
-  const width=k=>k==="SPY"?325:["GLD","IEF","UUP","DBC","XLI","XLU"].includes(k)?127:
+  const width=k=>k==="SPY"?325:["GLD","IEF"].includes(k)?128:["UUP","DBC","XLI","XLU"].includes(k)?127:
     sectorSymbols.includes(k)?50:64;
   function calendar(symbol,day) {
     ensure(tickers.includes(symbol)&&indexByDay.has(day));
@@ -83,7 +83,8 @@ const dailyFeeds = (() => {
     const row=await db.prepare("SELECT source,bars,received FROM hq_feed_windows WHERE symbol=? AND through_day=?")
       .bind(symbol,day).first();
     if(row?.source!=="Tiingo EOD")return null;
-    const bars=JSON.parse(row.bars),period=calendar(symbol,day);
+    const bars=JSON.parse(row.bars),full=calendar(symbol,day);
+    const period=full.length===128&&bars.length===127?full.slice(1):full;
     ensure(bars.length===period.length && bars.every(([d,close,adj],i)=>d===period[i]&&positive(close)&&positive(adj)));
     return Object.assign(new Map(bars.map(([d,,adj])=>[d,adj])),{source:row.source,received:row.received});
   }
@@ -102,8 +103,14 @@ const dailyFeeds = (() => {
     const claim=await db.prepare("INSERT OR IGNORE INTO hq_feed_checks(day,slot,started) VALUES(?,?,?)")
       .bind(day,slot,now).run();
     if(!claim.meta.changes)return false;
-    const existing=(await db.prepare("SELECT symbol,source,through_day FROM hq_feed_windows WHERE through_day=?").bind(day).all()).results;
-    const done=new Set(existing.filter(q=>q.source==="Tiingo EOD").map(q=>q.symbol));
+    const existing=(await db.prepare("SELECT symbol,source,through_day,bars FROM hq_feed_windows WHERE through_day=?").bind(day).all()).results;
+    const done=new Set(existing.filter(q=>{
+      if(q.source!=="Tiingo EOD"||!tickers.includes(q.symbol))return false;
+      try{
+        const period=calendar(q.symbol,day),bars=JSON.parse(q.bars);
+        return bars.length===period.length&&bars.every(([d,c,a,cash,split],i)=>d===period[i]&&positive(c)&&positive(a)&&Number.isFinite(cash)&&cash>=0&&positive(split));
+      }catch{return false;}
+    }).map(q=>q.symbol));
     const summary={};
     const preferred=["IWM","SPY","IEF","GLD","DBC"];
     const queue=[...new Set([...preferred,...tickers])].filter(s=>!done.has(s));

@@ -67,7 +67,7 @@ function dollarWarning(proof, plain, detail = false) {
     ? " · Tiingo " + pct(proof.tiingo_distance_pct,3) + " vs. Yahoo " + pct(proof.yahoo_distance_pct,3) +
       ". The two sources differ on how far the dollar is from its average. A distribution can change earlier adjusted prices even when today's closes agree. This reading uses Tiingo."
     : "";
-  return '<span class="dollar-gap">' + esc("Dollar data differs by " + gap + explanation) + '</span>';
+  return '<span class="dollar-gap">' + esc("Feed adjustment review · Dollar data differs by " + gap + explanation) + '</span>';
 }
 function renderGrowth() {
   const tile = $("growth"),

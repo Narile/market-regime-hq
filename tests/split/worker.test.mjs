@@ -6,8 +6,8 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {adapter} from '../../sqlite.mjs';
 const code=readFileSync('dist/server/index.js','utf8');
-const source=code.slice(0,code.lastIndexOf("export default")).replace('return {schedule,read,remember};',
-  'return {schedule,read,remember,quarterly,assemble,forecasts,warningRow,columns,register,registration,append,find,issue,gap,deadline,mature,inputsBefore,monitor,STUDY,CONTEXT,reviewedSeed};');
+const source=code.slice(0,code.lastIndexOf("export default")).replace('return {schedule,read,remember',
+  'return {schedule,read,remember,quarterly,assemble,forecasts,warningRow,columns,register,registration,append,find,issue,gap,deadline,mature,inputsBefore,monitor,STUDY,CONTEXT,reviewedSeed');
 const {context81:c,sessions,dates,contextRules:rules,crossing610,verifiedDaily610,latest,publicFiles}=Function(source+';return {context81,sessions,dates,contextRules,crossing610,verifiedDaily610,latest:intelSeed.latest,publicFiles}')();
 const first="2027-01-04",k=dates.indexOf(first),ts=i=>sessions[i][1]+8.25*3600,at=i=>new Date(1000*ts(i)).toISOString();
 const clock=()=>ts(k),stamp=at(k),dbOf=()=>{

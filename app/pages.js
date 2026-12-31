@@ -26,7 +26,7 @@ const evidencePages = (() => {
   // Today's value, or the last completed close with its date.
   const dated = (r) => (r.current == null ? homeView.last(r) : null);
   const best = (r) => (dated(r) ? shown(r, dated(r).n) : shown(r));
-  const since = (r) => { const x = dated(r); return x ? ui.day(x.date) + (homeView.early(lastBoard.s) ? " close" : ", missing today") : ""; };
+  const since = (r) => { const x = dated(r); return x?.displayOnly ? x.note : x ? ui.day(x.date) + (homeView.early(lastBoard.s) ? " close" : ", missing today") : ""; };
 
   // Factors keep their own sheet everywhere. The rest open their reading.
   const plainRow = (r) => (homeView.factor(r.key) ? homeView.factorRow(r) : ui.row({
@@ -269,7 +269,7 @@ const evidencePages = (() => {
       const r=m.fields[key];
       if(!r||r.eligibility?.decision!==false||r.eligibility?.scoring!==false)return [];
       const ok=r.eligibility.display===true&&Number.isFinite(r.value)&&r.period<=m.session;
-      return [[name,ok?(r.quality==="expired"?"Last available ":r.quality==="archive"?"Archive ":r.quality==="latest_release"?"Latest release ":"")+r.period+" · "+r.value.toFixed(2)+unit+(r.available_at?" · Released "+r.available_at.slice(0,10):"")+(r.quality==="expired"?" · "+r.reason:""):r.reason||"No validated observation"]];
+      return [[name,ok?(r.quality==="expired"?"Last available ":r.quality==="archive"?"Archive ":r.quality==="latest_release"?"Latest release ":"")+r.period+" · "+r.value.toFixed(2)+unit+(r.available_at?" · Released "+r.available_at.slice(0,10):"")+(r.quality==="expired"||r.adjustment_review?" · "+r.reason:""):r.reason||"No validated observation"]];
     });
     return separate.length?ui.section("Separate observations",ui.soft(ui.day(m.session)+" · Indicative only. Excluded from decisions, distances and research."),ui.facts(separate)):"";
   }

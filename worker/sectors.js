@@ -45,9 +45,9 @@ function sectorResult(day, series) {
   };
 }
 // A dated display correction, never an overwrite of the original capture.
-function reviewedSector710(day){
-  if(typeof sectorReview710==="undefined"||day!==sectorReview710.day)return null;
-  const {dates:period,adjusted,source}=sectorReview710;
+function reviewedSector710(day, review=typeof sectorReview710==="undefined"?null:sectorReview710){
+  if(!review||day!==review.day)return null;
+  const {dates:period,adjusted,source}=review;
   const bars=Object.fromEntries(sectorSymbols.map(symbol=>[symbol,Object.assign(
     new Map(period.map((d,j)=>[d,{close:adjusted[symbol][j],adj:adjusted[symbol][j]}])),{source})]));
   return {...recount({...sectorResult(day,bars),source},day),basis:"adjusted_close",period:50};

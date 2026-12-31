@@ -70,7 +70,13 @@ async function intelligenceFeeds(
   };
   const [iwm,spy,ief,secondary,csv,term,GLD,DBC]=await Promise.all([
     ...["IWM","SPY","IEF"].map(k=>optional(()=>source(k==="SPY"?"SPY_ADJ":k,()=>provider.yahoo(k,day)))),
-    optional(()=>source("IWM_TIINGO",()=>provider.check(env.TIINGO_API_KEY,day))),
+    optional(async()=>{
+      if(env.DB&&env.TIINGO_API_KEY&&typeof dailyFeeds!=="undefined"){
+        const cache=await dailyFeeds.adjusted(env.DB,"IWM",day).catch(()=>null);
+        if(cache){stamps.IWM_TIINGO={received:cache.received,cached:true};return cache.get(day);}
+      }
+      return source("IWM_TIINGO",()=>provider.check(env.TIINGO_API_KEY,day));
+    }),
     optional(async()=>{
       const text=await source("DFII10",()=>provider.real(day,env.DB,env.FRED_API_KEY));
       if(text&&!stamps.DFII10?.cached&&typeof context81!=="undefined")context81.remember(env,day,text);

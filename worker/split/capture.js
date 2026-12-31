@@ -408,3 +408,26 @@ async function read(env,day,now,archive=false){
   }catch{report(day,'rank_history');}
   return data;
 }
+
+// Separate retrospective adapter. Never passes through the issuance or study paths.
+async function reconstruct711(env,seed,record,cached){
+  if(!contextOn(env)||!allowed('HQ_CONTEXT_DISPLAY_DISABLED',env))throw Error('Context paused');
+  const {day,at,sector}=seed,t=indexByDay.get(day),cal=dates.slice(0,t+1);
+  const items=await Promise.all(['DFII10','T10YIE','DGS10','DFF'].map(async name=>{
+    const v=await cached(name);
+    if(!v)return [name,[]];
+    return [name,contextRules.prints81(name,v.csv,v.received,await sealed([name,v.csv]),dates[t-65],dates[t-1])
+      .map(x=>({...x,availableAt:v.received,validatedAt:v.received}))];
+  }));
+  const rates=contextRules.rateTable(cal,Object.fromEntries(items));
+  const daily=dispersionDay610(sectorSymbols.map(k=>sector.adjusted[k].slice(-2)));
+  const history=new Map([[day,{spy:record.prints.spy,daily}]]);
+  const vol=await chartHistory(env.DB,'T11',day,true).catch(()=>[]);
+  const joint=record.prints.vix===vol.at(-1)?.[2]&&record.prints.move===vol.at(-1)?.[1]?
+    joint610(vol,day):absent610('No same-session pair');
+  if(Number.isFinite(joint.move))Object.assign(joint,jointRanks(vol,joint));
+  const data=assemble(day,history,priceTape(history,day),rates,at,joint,record.context67.gold);
+  if(allowed('HQ_CAPITAL_DISABLED',env))data.capital=await capital82.read(env.DB,day,Date.parse(at),true);
+  return {...data,as_of:at,rv_rank:record.inputs.rv20_pct,gold_source:'Tiingo EOD adjusted GLD close',
+    vintage:'Historical basis · reviewed after settlement'};
+}

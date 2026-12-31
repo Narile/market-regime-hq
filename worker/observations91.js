@@ -6,8 +6,8 @@ const observations91=(()=>{
  const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),n=>n.toString(16).padStart(2,'0')).join('');
  const ok=n=>Number.isFinite(n);
  function field(source,day,n,quality,reason,meta={}){
-   const visible=ok(n)&&!['conflict','missing','invalid'].includes(quality);
-   return {source,period:day,available_at:null,received_at:null,validated_at:null,verified_through:null,
+   const visible=!!day&&ok(n)&&!['conflict','missing','invalid'].includes(quality);
+   return {source,period:day,available_at:null,received_at:null,validated_at:null,verified_through:visible?day:null,eligible:visible,
     next_expected:'Next scheduled close',revision:null,...meta,value:visible?n:null,quality:visible?quality:quality==='conflict'?'conflict':'missing',
     reason:reason||(visible?'Dated observation only':'No eligible observation'),eligibility:eligible(visible)};
  }
@@ -77,10 +77,12 @@ const observations91=(()=>{
      const q=panel?.[name];
      const valid=q?.as_of_live===day&&!q.stale&&q.allocation_authority_pct===0&&row.started<=now;
      for(const [key,column] of Object.entries(keys)){
-       const dispute=panel?.verification?.divergent||key==='dollar'&&uupEvidence(panel?.verification,q?.metrics?.uup_dist_ma126_pct)?.uup_divergence_warning;
-       out[key]=field(source,day,valid?q.metrics?.[column]:null,dispute?'conflict':'indicative',
-         dispute?'Historical adjustments disagree':valid?'Independent panel, not a verified close':'No same-session panel',
-         {revision:row?.started??null,validated_at:stamp(now),next_expected:"Next scheduled close"});
+       const proof=key==='dollar'&&valid&&uupEvidence(panel?.verification,q.metrics?.[column]);
+       const review=proof?.uup_divergence_warning===true&&proof.dollar==='Tiingo';
+       const dispute=panel?.verification?.divergent;
+       out[key]=field(review?'Tiingo · UUP adjusted':source,day,valid?q.metrics?.[column]:null,dispute?'conflict':review?'adjustment_review':'indicative',
+         review&&!dispute?'Feed adjustment review':dispute?'Historical adjustments disagree':valid?'Independent panel, not a verified close':'No same-session panel',
+         {...(review&&!dispute?{adjustment_review:true,gap_bps:proof.uup_divergence_bps}:{}),revision:row?.started??null,validated_at:stamp(now),next_expected:"Next scheduled close"});
      }
    }
    const raw=await Promise.resolve().then(()=>db.prepare('SELECT payload FROM slope640 WHERE day=?').bind(day).first()).catch(()=>null);

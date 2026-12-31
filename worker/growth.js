@@ -219,7 +219,12 @@ async function growthReading(
     const [xli, xlu, yahoo, usd, proof] = await Promise.all([
       ...growthSymbols.map((k) => sources.yahoo(k, day).catch(() => null)),
       claim
-        ? sources.tiingo(env.TIINGO_API_KEY, day).catch(() => null)
+        ? (async()=>{
+            const tape=typeof dailyFeeds==="undefined"?null:await dailyFeeds.adjusted(db,"UUP",day).catch(()=>null);
+            // A first bootstrap still needs the longer month-end archive.
+            return tape&&saved.growth_dollar_quad?.last_12_month_ends?.length===12?tape:
+              sources.tiingo(env.TIINGO_API_KEY, day).catch(()=>null);
+          })()
         : dollar,
       cachedCheck(db, day, 2).catch(() => null),
     ]);

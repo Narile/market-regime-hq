@@ -27,7 +27,8 @@ test("2027 forecasts preserve the first print and append both outcomes only at e
         days[0],
       );
       assert.equal(JSON.parse(first.raw_features).spy, 100);
-      assert.match(first.app_version, /7\.1\.0.*4\.6\.5/);
+      const {uiVersion, releaseVersion}=JSON.parse(readFileSync("seed/spec.json"));
+      assert.equal(first.app_version, [uiVersion,"v4.6.5",releaseVersion].join("/"));
       assert.equal(JSON.parse(first.data_vintage).SPY.as_of, days[0]);
       assert.equal(
         JSON.parse(first.frozen_forecasts).allocation_authority_pct,

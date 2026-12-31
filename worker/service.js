@@ -212,6 +212,11 @@ async function route(request, env, ctx, now, clock = () => now) {
   if(officialRequest&&!(url.searchParams.get('view')==='intraday'&&['snapshot','regime-snapshot'].includes(sectorKey))){
     try{
       edition=await official704.select(db,now,url.searchParams.get('edition'));
+      if(typeof reviewSeed711!=='undefined'&&edition&&!url.searchParams.has('edition')&&edition.day<sectorDay(now)&&
+         ['growth-dollar','market-context','independence','intelligence-snapshot','sector-breadth'].includes(sectorKey)){
+        const reviewed=await review711.report(env,sectorKey,now).catch(()=>null);
+        if(reviewed)return send(reviewed);
+      }
       // Unpinned readers can see a complete newer secondary module even
       // while another one is unavailable. A pinned historical view never moves.
       if(edition&&!url.searchParams.has('edition')&&edition.day<sectorDay(now)&&
@@ -409,7 +414,7 @@ async function route(request, env, ctx, now, clock = () => now) {
       )
       .all();
     return send(
-      { ...ledgerView(report), latest_month_end_status:(await closingLabels(db,now))(lastME(now)), displayCorrections: notes.results },
+      { ...ledgerView(report), ...(typeof reviewSeed711!=="undefined"?await review711.exceptions(db,report,now).catch(()=>({})):{}), latest_month_end_status:(await closingLabels(db,now))(lastME(now)), displayCorrections: notes.results },
       report.verified ? 200 : 409,
     );
   }
@@ -548,6 +553,8 @@ async function route(request, env, ctx, now, clock = () => now) {
       try{s.vintage.continuity=await observations91.manifest(env,now,edition,s);}
       catch{s.vintage.continuity={allocation_authority_pct:0,reason:'Observation monitor unavailable'};}
     }
+    if(s.vintage?.core?.status==='matched'&&s.vintage.core.day===s.day)
+      s.feed_edition="Yahoo Finance + Tiingo · Core closes";
     const response=send(s);
     if(edition)response.headers.set('X-HQ-Edition',edition.id);
     if(s.vintage?.core)response.headers.set('X-HQ-Price-Session',s.vintage.core.day);

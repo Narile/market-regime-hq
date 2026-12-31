@@ -76,5 +76,5 @@ export function compileSplit(sessions){
   const files=['journal','study','capture'].map(x=>raw('worker/split/'+x+'.js')).join('\n');
   return '\nconst contextRules='+rulesSource()+';\nconst context81=(()=>{\n'+six+
     '\nconst model='+isolate(['forecast'],'quarter,fitQuarter,scoreShadow')+
-    ';\nconst registration='+JSON.stringify(asset)+';\n'+files+'\nreturn {schedule,read,remember};})();\n';
+    ';\nconst registration='+JSON.stringify(asset)+';\n'+files+'\nreturn {schedule,read,remember,reconstruct711};})();\n';
 }

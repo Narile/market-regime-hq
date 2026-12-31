@@ -245,7 +245,10 @@ async function triangleReading(
       );
     const [yahoo, tiingo] = await Promise.all([
       load((k) => sources.yahoo(k, day)),
-      claim ? load((k) => sources.tiingo(env.TIINGO_API_KEY, day, k)) : null,
+      claim ? load(async k=>{
+        const tape=typeof dailyFeeds==="undefined"?null:await dailyFeeds.adjusted(db,k,day).catch(()=>null);
+        return tape?.size>=128&&g?.last_12_month_ends?.length===12?tape:sources.tiingo(env.TIINGO_API_KEY,day,k);
+      }) : null,
     ]);
     const lag = Math.max(
       ...[...Object.values(yahoo), ...Object.values(tiingo ?? {})]

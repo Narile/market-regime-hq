@@ -19,6 +19,9 @@ async function independence7(env,day,now,summary,official=null){
       "json_extract(record,'$.proof88') AS proof88,json_extract(record,'$.disputed') AS disputed,"+
       names.map(k=>"json_extract(record,'$.inputs."+k+"') AS "+k).join(",")+
       " FROM intelligence_daily WHERE day>? AND day<=? ORDER BY day LIMIT 400").bind(p.last,day).all();
+    const review=official?.reviewedRow;
+    if(!results.length&&review?.day===day&&!review.disputed&&review.reviewed_at&&p.last===dates[indexByDay.get(day)-1])
+      results.push({...review.inputs,day,dateKey:day,spy:review.prints.spy,revision:official.edition});
     if(!results.length)return null;
     for(const r of results){
       if(!indexByDay.has(r.day)||r.day<=p.last||r.day>day)return null;
@@ -45,6 +48,8 @@ async function independence7(env,day,now,summary,official=null){
   const elapsed=from?indexByDay.get(expected)-indexByDay.get(from)+1:0;
   const archive=day===start&&day===expected;
   const available=verified&&p.current&&Number.isFinite(metrics.window.effective);
+  const historical=!tracked&&!reason&&day===expected&&p.current&&rank.n===63&&
+    ["full","calm","drawdown","window"].every(k=>Number.isFinite(metrics[k].effective)&&Number.isFinite(metrics[k].entropy));
   if(!available){
     reason=reason||(day!==expected?"Missing expected close":!tracked?"Historical evidence only":!sameDay?"Close verification pending":
       !p.current?"Incomplete dated inputs":rank.n<63?"Fewer than 63 matched closes":"Constant column or invalid matrix");
@@ -55,7 +60,7 @@ async function independence7(env,day,now,summary,official=null){
       const v=overlapWindow7(matched.slice(n-63,n),dimensions7).effective;
       if(Number.isFinite(v)){previous={through:end,effective:v};break;}
     }
-    if(!archive){
+    if(!archive&&!historical){
       metrics.window.effective=metrics.window.entropy=null;
       if(!verified)for(const k of ["full","calm","drawdown"])metrics[k].effective=metrics[k].entropy=null;
     }
@@ -67,8 +72,8 @@ async function independence7(env,day,now,summary,official=null){
     dateBasis:"NYSE sessions",priorStatus:previous?"historical":null,
     excluded:Math.max(0,elapsed-rank.n),rejected:history.filter(d=>d>=from).length,
     missed:Math.max(0,elapsed-rank.n-history.filter(d=>d>=from).length),
-    columns:dimensions7,largest:available||archive?rank.largest:[],reason,
-    status:available?"verified":archive?"archive":day<expected?"historical":"unavailable",
+    columns:dimensions7,largest:available||archive||historical?rank.largest:[],reason,
+    status:available?"verified":archive?"archive":historical||day<expected?"historical":"unavailable",
     prior:previous};
   const j=verified&&!blocked.has("joint")&&context.joint?.allocation_authority_pct===0?context.joint.state:null;
   const l=verified&&!blocked.has("TOTCI")&&context.capital?.TOTCI;
@@ -79,5 +84,5 @@ async function independence7(env,day,now,summary,official=null){
     available?metrics.window.effective:null,rules.limit,missing);
   const {results}=await db.prepare("SELECT market_date day,logged_at_utc AS at,json_extract(raw_features,'$.spy') spy,json_extract(frozen_forecasts,'$.as_of_et') origin,app_version AS versions,allocation_authority_pct weight FROM intelligence_shadow_log WHERE market_date<=? ORDER BY market_date").bind(day).all();
   const journal=prospective7(sessions,results.map(x=>({...x,engine:x.versions?.split('/')[1]})),now,rules.gate);
-  return {matchedWindow,metrics,matrix,journal,verified,allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
+  return {matchedWindow,basis:historical?"Historical basis":null,metrics,matrix,journal,verified,allocation_authority_pct:0,alert_authority_pct:0,confidence_change:0,changes_the_share:false};
 }

@@ -35,6 +35,16 @@ const independenceView=(()=>{
     }
     return last7;
   }
+  function historyBasis(s){
+    if(!s||s.replay||sim||!bundle||bundle.offline||bundle.suspended||quarantineReason)return null;
+    const day=intelligenceClose(bundle);
+    if(!day)return null;
+    const x=study(latestIntel?.as_of_et===day?latestIntel:bundle);
+    if(x?.verified!==false||x.basis!=="Historical basis"||x.metrics?.through!==day||
+       x.matchedWindow?.through!==day||x.matchedWindow?.complete!==63||
+       x.changes_the_share!==false||x.allocation_authority_pct!==0||x.alert_authority_pct!==0||x.confidence_change!==0)return null;
+    return ["full","calm","drawdown","window"].every(k=>Number.isFinite(x.metrics[k]?.effective)&&Number.isFinite(x.metrics[k]?.entropy))?x:null;
+  }
   function recent(s){
     if(!s||s.replay||s.blocked||sim||!bundle)return null;
     const day=intelligenceClose(bundle),item=day&&latestIntel?.as_of_et===day?latestIntel:null;
@@ -99,7 +109,7 @@ const independenceView=(()=>{
   }
   function comparison(x){
     const a=b.reference,m=x?.metrics,fmt=d=>ui.day(d,{month:"short",day:"numeric",year:"numeric"});
-    const w=x?.matchedWindow, current=w?.status==="verified"?m?.window?.effective:null;
+    const w=x?.matchedWindow, current=w?.status==="verified"||x?.basis==="Historical basis"?m?.window?.effective:null;
     const details=w||(forReport&&forReport===latestIntel?last7?.matchedWindow:null);
     const previous=details?.prior??{through:a.referenceEnd,effective:a.archivedEight};
     const span=w?fmt(w.from)+" to "+fmt(w.through):"";
@@ -158,9 +168,9 @@ const independenceView=(()=>{
       }),ui.soft("Unavailable histories, including private issuance and a complete capital cycle, are excluded. No warning earns decision authority."));
   }
   function page(s){
-    const x=recent(s),j=x?.journal;
+    const x=recent(s),h=!x&&historyBasis(s),j=x?.journal||h?.journal;
     return ui.page({view:"independence",title:"Independence",intro:"Which warnings describe the same shock, and which add information?"},
-      primary(x),comparison(x),x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
+      h?ui.soft("Historical basis · "+ui.day(h.metrics.through)+" · Reconstructed closes. No live confirmation."):primary(x),comparison(x||h),h?ranks(h):"",x?ui.columns(ui.section("What the close tells us",evidence(x)),ranks(x)):"",x?matrix(x):"",
       ui.section("Stress and recovery",ui.fold({name:"Stress tests",key:"stress-comparisons",basis:"Compare each warning on the same dates",value:" "},benchmark()),
         ui.fold({name:"Recovery checks",key:"recovery",value:" "},ui.soft("From a drawdown of at least 10%, how often was the index higher 21 sessions later? Each check uses only what was known at the close, without a future low."),
           b.recovery.map((r,i)=>ui.row({name:["Sector participation rises","Trend returns","Credit returns"][i],value:r.n<15?"Limited sample":r.higher+" of "+r.n,basis:r.n+" observations"})),
@@ -173,7 +183,10 @@ const independenceView=(()=>{
   }
   return {page,glance,summary(s){
     const x=recent(s);
-    if(!x)return loading7?"Checking":"Awaiting evidence";
+    if(!x){
+      const h=historyBasis(s);
+      return h?pretty(h.metrics.window.effective)+" · Historical basis":loading7?"Checking":"Awaiting evidence";
+    }
     return x.matchedWindow?.status==="verified"&&Number.isFinite(x.metrics?.window?.effective)
       ? pretty(x.metrics.window.effective)+" effective" : x.matrix.stress+" of 4 stressed";
   }};
