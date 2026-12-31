@@ -125,7 +125,7 @@ async function streak(db,i){
   const records=await db.prepare(`SELECT e.*,v.checked_at FROM hq_ew e JOIN hq_ew_check v
     ON e.model_id=v.model_id AND e.as_of_close_date=v.day AND e.schema_version=v.version
     WHERE e.model_id='sd-2' AND e.schema_version=? AND e.as_of_close_date BETWEEN ? AND ?
-    AND v.digest=e.digest AND v.status='VERIFIED' AND v.checked_at<e.next_session_open_utc
+    AND v.digest=e.digest AND v.status='VERIFIED' AND v.checked_at>=e.persisted_at AND v.checked_at<e.next_session_open_utc
     AND NOT EXISTS (SELECT 1 FROM hq_ew_check c WHERE c.model_id=e.model_id AND c.version=e.schema_version AND c.day=e.as_of_close_date AND c.status!='VERIFIED')
     ORDER BY e.as_of_close_date DESC`).bind(schema,dates[i-9],dates[i]).all();
   let count=0;

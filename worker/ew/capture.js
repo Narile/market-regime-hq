@@ -184,9 +184,13 @@ async function report(db,now,env={}){
     gaps:await gaps(db,end),consecutive:await streak(db,i),gate_required:10};
   const legacy=await ewPorts['sd-1'].read(db,'2026-12-29','ISSUE');
   if(legacy)head.original={day:legacy.day,reason:legacy.reason,issued:legacy.n};
-  const {current:rows,coverage}=await studyCoverage.report(db,i,env.HQ_EW_COUNTS_DISABLED!=='1');
+  const {current:rows,coverage,issues}=await studyCoverage.report(db,i,
+    env.HQ_EW_COUNTS_DISABLED!=='1',env.HQ_EW_CONFLICT_RECOVERY_DISABLED!=='1');
   const macroCoverage=typeof ewMacroCoverage==='function'?await ewMacroCoverage(db,now).catch(()=>null):null;
-  return {...head,coverage,macroCoverage,records:rows.map(x=>x.record_meta),telemetry:rows.find(x=>x.record_meta.model_id===benchmark)??null,
-    status:rows.length===3?'RECORDED':end>i?'GAP_PRESERVED':'AWAITING_RUN'};
+  const disputed=issues.some(x=>x.model_id===benchmark&&x.as_of_close_date===day);
+  const comparison=typeof comparisonEW!=='undefined'&&!disputed?
+    await comparisonEW.report(db,i,env).catch(()=>({status:'UNAVAILABLE',...veto})):null;
+  return {...head,coverage,macroCoverage,comparison,issues,records:rows.map(x=>x.record_meta),telemetry:rows.find(x=>x.record_meta.model_id===benchmark)??null,
+    status:issues.length?'PARTIAL':rows.length===3?'RECORDED':end>i?'GAP_PRESERVED':'AWAITING_RUN'};
 }
 return {trained,dispatch,report,decode,streak,seal,packet,capture,contractBody,validateBody,premium,bond,hedge,clusterEW,anchorEW,escalationEW};

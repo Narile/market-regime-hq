@@ -130,7 +130,7 @@ async function diagnostic(db,day,clock,env){
   let anchor=null;
   if(match){
     const prev=await find(db,benchmark,dates[i-1]);
-    const a=prev?(await decode(prev)).input.data.anchor:null;
+    const a=prev?await studyCoverage.verifiedEntry(db,prev).then(x=>x.input.data.anchor).catch(()=>null):null;
     // A previously sealed impossible start is never edited or carried.
     // Use the ordinary cold start, which needs a provable 252-session high.
     const carry=a?.peak&&a.high&&a.high<day&&

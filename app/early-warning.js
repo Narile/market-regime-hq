@@ -11,7 +11,14 @@ const earlyWarningView=(()=>{
     loading=true;
     loaded=null;
     fetch("/api/research/early-warning",{cache:"no-store",signal:hqDeadline(12000)})
-      .then(r=>r.ok?r.json():null).then(x=>{
+      .then(async r=>{
+        if(r.ok)return r.json();
+        if(r.status===503){
+          const failure=await r.json();
+          if(request===key&&failure.status==="UNVERIFIED")loaded={fault:failure.fault||"STORE_UNAVAILABLE"};
+        }
+        return null;
+      }).then(x=>{
         if(request!==key||x?.schema_version!=="hq-ew-v1.0.0"||x.allocation_authority_pct!==0||
           x.changes_the_share!==false||x.engine_contract?.overlay_live_weight!==0)return;
         if(x.telemetry&&x.telemetry.record_meta?.as_of_close_date!==x.day)return;
@@ -29,6 +36,12 @@ const earlyWarningView=(()=>{
     DUAL_RESEARCH_DELTA:"Research tolerance exceeded",DUAL_EXACT_SPY:"Index prices disagree"
   })[r]||reasons[r]||(r?.startsWith("MISSING_")?"Missing model inputs":
     r?.startsWith("HOLDING_")?"Holding unverified":r?"Close evidence incomplete":"");
+  const faultText=key=>({
+    RETRY_CONFLICT:"Conflicting receipts after retry",MISSING_VERIFICATION:"Missing verification",
+    RECEIPT_MISMATCH:"Receipt mismatch",CORRUPT_RECORD:"Record failed validation",
+    LATE_WRITE:"Outside the recording window",MISSING_RECORD:"Missing record",
+    WRITE_FAILED:"Write failed",STORE_UNAVAILABLE:"Ledger unavailable"
+  })[key]||"Check unavailable";
   function studyRows(x){
     const coverage=x?.coverage;
     const known=n=>n==null?"Unknown":String(n);
@@ -71,7 +84,8 @@ const earlyWarningView=(()=>{
     const rho=c?.stocks_bonds_corr_63d,known=Number.isFinite(rho?.value);
     const tier=shown&&a.confidence_tier!=="LOW_POWER_EXPLORATORY"?"Exploratory":"Low power · exploratory";
     const gap=x?.status==="GAP_PRESERVED";
-    const label=!x?(loading?"Reading the ledger…":"Ledger unavailable"):!m?(gap?"No timely record":"Awaiting the post-close run"):
+    const withheld=x?.issues?.find(r=>r.model_id==="ew_bench_lights_sma200_vix"&&r.as_of_close_date===x.day);
+    const label=x?.fault?faultText(x.fault):withheld?"Escalation estimate withheld":!x?(loading?"Reading the ledger…":"Ledger unavailable"):!m?(gap?"No timely record":"Awaiting the post-close run"):
       shown?c.scheduled_equity_pct+"% equity sample":m.abstention_reason==="INSUFFICIENT_SAMPLE"&&!c.first_crossing?
       "No qualifying first crossing":reasons[m.abstention_reason]||"No estimate";
     const note=shown?"95% interval "+pct(a.ci_95[0])+" to "+pct(a.ci_95[1]):"No interval";
@@ -99,6 +113,8 @@ const earlyWarningView=(()=>{
     const journal=ui.section("Daily checks",
       ui.row({name:"Verification progress",value:x?.consecutive==null?"Unknown":x.consecutive+" / 10",
         basis:"Second study · consecutive clean sessions",note:"Separate from forecasts"}),
+      x?.issues?.length?ui.list(x.issues.map(r=>studyName(r.model_id)+" · "+ui.day(r.as_of_close_date)+
+        " · "+faultText(r.status)+". Estimates withheld.")):"",
       studyRows(x),
       x?.original?.reason==="LOCK_OR_VENDOR_DISAGREEMENT"?ui.soft("Dec 29 · The first study abstained after a source disagreement. The original entry is preserved."):"",
       x?.gaps?.length?ui.fold({key:"ew-gaps",name:"Preserved gaps",value:String(x.gaps.length)},ui.list(x.gaps.map(g=>ui.day(g.as_of_close_date)+" · "+(g.model_id==="sd-1"?"First study":g.model_id==="sd-2"?"Second study":"Escalation")))):"");
