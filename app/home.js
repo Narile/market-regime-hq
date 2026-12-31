@@ -279,7 +279,7 @@ const homeView = (() => {
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
     const {target,links}=evidencePages.overview710(b);
     return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + (drivers || target) + second +
-      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
+      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + (typeof ownerTape==="undefined"?"":ownerTape.panel()) + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
       '<div class="hm-grid" data-secondary><div>' + plan(b) + '</div><div>' + links + '</div></div></div>';
   }
 
@@ -622,6 +622,7 @@ const homeView = (() => {
     if (!b || !root.querySelector(".hm")) { now = null; return; }
     now = b;
     bind(root.querySelector("#homeChart"));
+    if(typeof ownerTape!=="undefined")ownerTape.mount();
     paint();
     if (facts(b)) load(b).then(() => { if (now === b || now?.s.id === b.s.id) paint(); });
   }

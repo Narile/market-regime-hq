@@ -151,6 +151,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = ["/today","/signals/thresholds","/signals/independence","/signals/capital","/signals/macro","/sandbox"].includes(url.pathname) ? "/" : url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p==="/api/market-tape")return preview716.handle(request,env,clock);
   if(p==="/api/admin/refresh")return close710.handle(request,env,now,clock);
   if(p==="/api/provider-health"||p==="/feed-health"){
     if(get){
@@ -381,7 +382,9 @@ async function route(request, env, ctx, now, clock = () => now) {
     );
   }
   if (get && Object.hasOwn(publicFiles, p)) {
-    const [type, data, binary] = publicFiles[p];
+    const [type, content, binary] = publicFiles[p];
+    const signed=p==="/"&&quoteViewer(request,env);
+    const data=signed?content.replace('<html lang="en">','<html lang="en" data-quote-viewer>'):content;
     // Safari may read the install link from the original HTML before JS runs.
     const mode = url.searchParams.get("mode"), today = url.searchParams.get("today");
     const install = p !== "/" ? null : mode === "quant" && today === "home" ? "/new-home.webmanifest"
@@ -399,7 +402,7 @@ async function route(request, env, ctx, now, clock = () => now) {
           ...safeHeaders,
           "Content-Type": type,
           "Cache-Control":
-            p.startsWith("/assets/") || p.startsWith("/_expo/")
+            signed ? "private, no-store" : p.startsWith("/assets/") || p.startsWith("/_expo/")
               ? "public, max-age=31536000, immutable"
               : "no-cache",
         },

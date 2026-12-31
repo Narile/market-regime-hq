@@ -1,0 +1,91 @@
+// Same signed-in owner as the existing on-site verification console.
+// The public dashboard is never a raw price distribution endpoint.
+function quoteViewer(request,env) {
+  const email=request.headers.get("oai-authenticated-user-email");
+  return !!email&&email.toLowerCase()===env.HQ_FEEDBACK_OWNER?.toLowerCase();
+}
+const preview716=(()=>{
+  const config=clock=>makeMarketTape({sessions,tickers:dailyFeeds.tickers,get:vendors91.measured,clock});
+  // One batch per three minutes across pages and Worker instances. The
+  // previous result is aged on every read, including concurrent requests.
+  async function live(env,group,clock) {
+    const now=Math.floor(clock()),tape=config(clock),session=tape.openAt(now);
+    if(!["funds","indices"].includes(group))throw Error("Unknown preview");
+    if(!session)return tape.view([],group);
+    const db=env.DB,day=session[0];
+    const reserve=await db.prepare(
+      "INSERT INTO hq_quote_preview(scope,day,requested,quotes) VALUES(?,?,?,'[]') "+
+      "ON CONFLICT(scope) DO UPDATE SET day=excluded.day,requested=excluded.requested,"+
+      "quotes=CASE WHEN day=excluded.day THEN quotes ELSE '[]' END "+
+      "WHERE excluded.requested>=requested+180 AND excluded.day>=day"
+    ).bind(group,day,now).run();
+    if(reserve.meta.changes){
+      let rows=[];
+      if(group==="indices") rows=await tape.indexQuotes();
+      else {
+        const usage=await db.prepare("SELECT SUM(requests) n FROM hq_vendor_usage WHERE vendor='Tiingo' AND hour>=?")
+          .bind(stamp(now-3600).slice(0,13)).first();
+        // Leave room for independently scheduled calls, even near the close.
+        const key=(usage?.n??0)<42?env.TIINGO_API_KEY:null;
+        rows=await tape.readFunds(key);
+      }
+      const seen=tape.view(rows,group);
+      if(seen.day===day)await db.prepare("UPDATE hq_quote_preview SET quotes=? WHERE scope=? AND day=? AND requested=?")
+        .bind(JSON.stringify(seen.quotes),group,day,now).run();
+      return seen;
+    }
+    const cached=await db.prepare("SELECT quotes,requested FROM hq_quote_preview WHERE scope=? AND day=?").bind(group,day).first();
+    return tape.view(cached?.requested<=clock()?JSON.parse(cached.quotes):[],group);
+  }
+  async function endOfDay(env,clock){
+    const db=env.DB,now=clock(),day=sectorDay(now);
+    const [rows,locked,receipt,official]=await Promise.all([
+      db.prepare("SELECT symbol,through_day,source,bars,received FROM hq_feed_windows WHERE through_day=?").bind(day).all(),
+      latest(db).catch(()=>null),observations91.attempt(db,day,now).catch(()=>null),
+      official704.select(db,now).catch(()=>null)
+    ]);
+    const snap=locked?.day===day&&locked.locked?locked:null;
+    const match=snap?await close710.current(db,snap,now).catch(()=>null):null;
+    const windows=Object.fromEntries(rows.results.map(r=>[r.symbol,r]));
+    return inspectPrimaryClose({day,now,sessions,windows,provider:dailyFeeds,trend,creditCheck,percentChange,
+      yahoo:snap?.diagnostics?.yahoo_prints,coreMatch:match,fullReview:receipt,officialDay:official?.day});
+  }
+  // A FRED observation must be dated to the actual session. An unprinted
+  // holiday, previous observation or late revision cannot replace a live quote.
+  async function indexClose(env,clock){
+    const now=clock(),day=sectorDay(now),db=env.DB;
+    const tape=config(clock);
+    const snap=await latest(db).catch(()=>null);
+    const fields={"^TNX":"y10","^VIX":"vix","^MOVE":"move"};
+    const backup={"^VIX":"VIXCLS","^TNX":"DGS10"};
+    return {day,feed_mode:"eod_context",allocation_authority_pct:0,changes_the_share:false,
+      readings:await Promise.all(Object.keys(fields).map(async k=>{
+        const diag=snap?.diagnostics;
+        const y=snap?.locked&&snap.day===day&&diag?.price_dates?.[k]===day?
+          {day,symbol:k,value:snap.inputs[fields[k]],source:diag.sources[k],
+            at:k==="^TNX"?instant(diag.tnx_at):instant(diag.observedAt?.[k])}:null;
+        const series=backup[k];
+        let b=null;
+        if(series)try{
+          const r=await db.prepare("SELECT * FROM hq_observation_cache WHERE series=?").bind(series).first();
+          if(r?.through_day===day&&publications701.validate(series,r.csv)?.last===day){
+            const line=r.csv.split(/\r?\n/).find(l=>l.startsWith(day+","));
+            b={series,day,value:Number(line.split(",")[1]),received:r.received};
+          }
+        }catch{/* Independent context is optional. */}
+        return {requested:k,observation:tape.dailyIndex(k,day,y,b)};
+      }))};
+  }
+  async function handle(request,env,clock){
+    if(!quoteViewer(request,env))return send({error:"Owner sign-in required."},403);
+    const {search}=new URL(request.url);
+    if(request.method!=="GET")return send({error:"Read only."},405);
+    if(!["","?indices","?close","?index-close"].includes(search))return send({error:"Unknown view."},400);
+    try{
+      if(search==="?close")return send(await endOfDay(env,clock));
+      if(search==="?index-close")return send(await indexClose(env,clock));
+      return send(await live(env,search==="?indices"?"indices":"funds",clock));
+    }catch{return send({feed_mode:"unavailable",changes_the_share:false,allocation_authority_pct:0},503);}
+  }
+  return {live,endOfDay,indexClose,handle};
+})();

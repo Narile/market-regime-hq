@@ -209,7 +209,7 @@ const worker = [
   "replay",
   "stress",
   "disagreement",
-  "feed-report","service",
+  "feed-report","quote-preview","service",
 ]
   .map((s) => s==="context610"?compileSplit(sessions)+read("worker/context610.js"):s==="launch"?observeReceipts(read("worker/launch.js")):s==="reconcile"?etfModule(read("worker/reconcile.js")):s==="intelligence"?intelRules:read("worker/" + s + ".js"))
   .join("\n");
@@ -322,7 +322,7 @@ const pageScript =
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
   radarSource + read("app/parts.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
-  "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
+  "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
@@ -732,6 +732,8 @@ const code =
   compileK3() +
   bindEW(compileSevere(),compileSD2()) +
   compileEW(intelPrices,intelRows,JSON.parse(stress)) +
+  read("worker/tiingo-tape.mjs").replace(/^export /gm,"")+"\n"+
+  read("worker/tiingo-review.mjs").replace(/^export /gm,"")+"\n"+
   worker;
 mkdirSync("dist/server", { recursive: true });
 mkdirSync("dist/.openai", { recursive: true });
