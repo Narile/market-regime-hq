@@ -127,24 +127,90 @@ const issuerURLs = {
   HYG: "https://www.ishares.com/us/products/239565/ishares-iboxx-high-yield-corporate-bond-etf",
   LQD: "https://www.ishares.com/us/products/239566/ishares-iboxx-investment-grade-corporate-bond-etf",
 };
-async function issuerDates(sym) {
-  const markup = await (await fetchVendor(issuerURLs[sym])).text();
-  const text = markup
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/g, " ")
-    .replace(/\s+/g, " ");
+// iShares, page 2, first table. Recheck and pin with scripts/check-issuer-calendar.mjs.
+// The data range and review lifetime are separate. A longer PDF never extends review.
+const issuerCalendars = (() => {
+  const required = [
+    "2026-02-02","2026-03-02","2026-04-01","2026-05-01","2026-06-01","2026-07-01",
+    "2026-08-03","2026-09-01","2026-10-01","2026-11-02","2026-12-01","2026-12-18",
+    "2027-02-01","2027-03-01","2027-04-01","2027-05-03","2027-06-01","2027-07-01",
+    "2027-08-02","2027-09-01","2027-10-01","2027-11-01","2027-12-01","2027-12-17",
+    "2028-02-01","2028-03-01","2028-04-03","2028-05-01","2028-06-01","2028-07-03",
+  ];
+  const bondFund = symbol => Object.freeze({
+    symbol, fund: issuerURLs[symbol], version: "iShares-2026-12-17-p2.1",
+    source: "https://www.ishares.com/us/literature/shareholder-letters/isharesandblackrocketfsdistributionschedule.pdf",
+    sha256: "2ad567d66de87b4b715f6e6d50bf3df8b6a3126f04b066e5257e9067ed6a68db",
+    retrievedAt: "2026-12-31T20:10:02Z",
+    validFrom: required[0], validThrough: required.at(-1),
+    warnFrom: "2027-11-01", reviewThrough: "2027-12-31",
+    required: Object.freeze([...required]),
+    contingent: Object.freeze(["2026-12-30","2027-12-30"]),
+  });
+  return Object.freeze({HYG: bondFund("HYG"), LQD: bondFund("LQD")});
+})();
+
+function issuerWindow(symbol, day, start, calendar = issuerCalendars[symbol]) {
+  ensure(calendar?.symbol === symbol && start >= calendar.validFrom &&
+    day > start && day <= calendar.validThrough && day <= calendar.reviewThrough,
+    symbol + " issuer calendar expired or outside coverage");
+  const inWindow = d => start < d && d <= day;
+  return {
+    required: calendar.required.filter(inWindow),
+    contingent: calendar.contingent.filter(inWindow),
+    nextDue: calendar.required.find(d => d > day) ?? null,
+    expiryWarning: day >= calendar.warnFrom,
+  };
+}
+
+function issuerDate(raw) {
+  const [mon, d, y] = raw.replace(",", "").split(" ");
+  const month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(mon) / 3 + 1;
+  const day = y + "-" + String(month).padStart(2, "0") + "-" + d.padStart(2, "0");
+  ensure(indexByDay.has(day), "Invalid issuer date");
+  return day;
+}
+
+function parseIssuerDates(sym, markup, requirePage = false) {
+  let text = markup.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ")
+    .replace(/\s+/g, " ").trim();
   const events = {};
-  for (const m of text.matchAll(
-    /[A-Z][a-z]{2} \d{1,2}, \d{4} ([A-Z][a-z]{2} \d{1,2}, \d{4}) [A-Z][a-z]{2} \d{1,2}, \d{4} \$([\d.]+)/g,
-  )) {
-    const [mon, d, y] = m[1].replace(",", "").split(" ");
-    const month = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(mon) / 3 + 1;
-    events[
-      y + "-" + String(month).padStart(2, "0") + "-" + d.padStart(2, "0")
-    ] = Number(m[2]);
+  // The live fund page supplies identity, its latest NAV date and a paginated
+  // event count. Reject partial rows instead of silently dropping a payment.
+  if (requirePage || markup.includes("<")) {
+    const title = markup.match(/<title>([^<]*)<\/title>/i)?.[1]?.trim();
+    const nav = text.match(/NAV as of ([A-Z][a-z]{2} \d{1,2}, \d{4})\b/);
+    const table = text.match(/Record Date Ex-Date Payable Date Total Distribution Income ST Cap Gains LT Cap Gains Return of Capital (.*?) 1 to (\d+) of \d+\b/);
+    ensure(title?.endsWith("| " + sym) && nav && table && Number(table[2]) > 0,
+      sym + " issuer page unverified");
+    text = table[1];
+    // Metadata must never become a dividend in checks that iterate ex-dates.
+    Object.defineProperties(events, {
+      navDay: {value: issuerDate(nav[1])},
+      rowCount: {value: Number(table[2])},
+    });
   }
-  ensure(Object.keys(events).length > 0, sym + " issuer dates unavailable");
+  const row = /([A-Z][a-z]{2} \d{1,2}, \d{4}) ([A-Z][a-z]{2} \d{1,2}, \d{4}) ([A-Z][a-z]{2} \d{1,2}, \d{4}) \$(\d+(?:\.\d+)?)(?: \$\d+(?:\.\d+)?){0,4}(?= |$)/g;
+  const rest = text.replace(row, (_, recordDate, exDate, payDate, total) => {
+    const day = issuerDate(exDate), amount = Number(total);
+    ensure(!Object.hasOwn(events, day) && Number.isFinite(amount) && amount > 0,
+      sym + " invalid or duplicate distribution");
+    events[day] = amount;
+    return "";
+  });
+  const count = Object.keys(events).length;
+  ensure(!rest.trim() && count && (events.rowCount ?? count) === count,
+    sym + " issuer dates unavailable or incomplete");
   return events;
+}
+
+async function issuerDates(sym) {
+  const response = await fetchVendor(issuerURLs[sym]);
+  if (response.url) {
+    const url = new URL(response.url);
+    ensure(url.origin + url.pathname === issuerURLs[sym], sym + " unexpected issuer");
+  }
+  return parseIssuerDates(sym, await response.text(), !!response.url);
 }
 async function alternate(sym, day) {
   const i = indexByDay.get(day);

@@ -73,23 +73,40 @@ function trend(rows, i) {
 }
 function auditCredit(symbol, rows, i, events) {
   const record = creditCheck(rows, i);
-  const day = dates[i],
-    month = day.slice(0, 7);
+  const day = dates[i];
+  for (const d of dates.slice(i - 63, i + 1)) {
+    const x = rows.get(d);
+    ensure((x.split === undefined || x.split === 1) &&
+      (x.splitFactor === undefined || x.splitFactor === 1), "Unsupported bond split");
+  }
+  ensure(events && typeof events === "object", symbol + " issuer evidence unavailable");
+  if (events.navDay !== undefined)
+    ensure(events.navDay >= dates[i - 1] && events.navDay <= day,
+      symbol + " issuer page stale or ahead of close");
   const ex = Object.keys(events).filter((d) => dates[i - 63] < d && d <= day);
   // Compare each declared payment, including the second December ex-date.
   ensure(
     ex.length &&
       ex.every(
-        (d) =>
+        (d) => Number.isFinite(events[d]) && events[d] > 0 &&
           Math.abs(record.distributions[d]?.amount - events[d]) <= 0.000501,
       ) &&
       Object.keys(record.distributions).every((d) => ex.includes(d)),
     symbol + " ex-date mismatch",
   );
-  ensure(
-    ex.some((d) => d.startsWith(month)),
-    symbol + " current-month dividend unverified",
-  );
+  // First new session after calendar verification. Preserve the in-flight
+  // Dec 31 close and its retries under their original admission contract.
+  if (day < "2027-01-04") {
+    ensure(ex.some(d => d.startsWith(day.slice(0, 7))),
+      symbol + " current-month dividend unverified");
+  } else {
+    const plan = issuerWindow(symbol, day, dates[i - 63]);
+    if (plan.expiryWarning) console.warn(symbol + " issuer calendar renewal due");
+    ensure(plan.required.length && plan.required.every(d => ex.includes(d)),
+      symbol + " scheduled dividend missing");
+    ensure(ex.every(d => plan.required.includes(d) || plan.contingent.includes(d)),
+      symbol + " unexplained ex-date");
+  }
   return record;
 }
 // Build each average on its own publication calendar before joining on NYSE dates.

@@ -1,0 +1,12 @@
+{
+  "baseline": "1ca90849476c126acb9807a6a31f67f2206950ec",
+  "worker/providers.js": {
+    "before": "6c5e665dbb8c31e78b27fd83df8d30d75a82abf67b3cfe4b03fc94b6265c2edb",
+    "after": "7a6f7822ff770b0f2c5a1fbc6d05df18de0528de1a5b4bb7799dfae15715d7bd"
+  },
+  "worker/market.js": {
+    "before": "2f0e00cd78f394a5b875a4da33ca1f34c880e372379ae745dc918848f5fe88f3",
+    "after": "647ce8d6137cdf0dbc82c3ae9597c6bd737c0d792ee5d7a09e4f3b17865a3c75"
+  },
+  "evidence/issuer-calendar-source.json": "63b540940b9f6d89b03458cac4a307f9f4f7925dc40367e5474364f6397365c9"
+}

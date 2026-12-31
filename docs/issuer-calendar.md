@@ -1,0 +1,14 @@
+# HYG and LQD distribution control
+
+The feed lead pins the iShares schedule and separate fund records outside the close jobs. The December 17, 2026 edition, page 2, first table, has two regular December dates and an optional excise event. The Dec 31 capture found Nov 2, Dec 1 and Dec 18 ex-dates for both funds within the 63-session return interval. No Dec 30 event was listed. Jan 29 is the declaration for Feb 1. The native series must still show every observed distribution and match its amount and adjustment.
+
+Calendar enforcement starts at the first session following retrieval, Jan 4, 2027. Dec 31 settlement and its retries retain the pre-existing current-month and matched payments policy. That legacy predicate alone cannot detect a payment omitted by both sources. The January window checks every required date, including both regular December dates, even if both sources omit one. It accepts a contingent event only when both report it. Fund pages require a matching identity, a complete distributions table and NAV dated to the current or immediately previous NYSE session. A pending intraday estimate has no effect on quotes.
+
+## Review and expiry
+
+The pinned schedule covers ex-dates from Feb 2, 2026 through July 3, 2028. Renew within one year of review, by Dec 31, 2027. The Worker warns starting Nov 1 and holds on either expired review or insufficient calendar coverage. Review sooner when the issuer posts a revision or the distribution gate detects a discrepancy.
+
+1. In a private evidence directory, download the PDF at the source in worker/providers.js as calendar, plus the two linked HTML product pages as HYG and LQD. Record each retrieval time in UTC in a companion file named with the .timestamp suffix. Do this on an exchange session. Retain captures separately from deployable sources.
+2. Run `node scripts/check-issuer-calendar.mjs CAPTURE_DIR --candidate` with Poppler installed. Compare page 2 and both actual fund disclosures independently. Confirm identity, regular vs conditional classification, declaration, ex-date, payment, coverage and next due date. If the format or horizon changes, inspect and port the parser before accepting any replacement. This tool never updates the running calendar.
+3. Update calendar version, digest, coverage, review deadline, warning, per-fund rows and the dated source evidence in a reviewed operational delta. Retain the previous hashes. Run `node scripts/check-issuer-calendar.mjs CAPTURE_DIR` to verify the exact capture, then build and run tests/issuer-calendar.test.mjs and tests/issuer-rollover.test.mjs and all release gates.
+4. Roll back only the application revision if necessary. Preserve all prior jobs, settings, policy, receipts and sealed decisions. A rollback to the previous monthly check may hold ordinary January observations pending a fix.

@@ -50,6 +50,12 @@ export function verifyCore(spec, read = readFileSync) {
   assert.deepEqual(Object.keys(comparison), ["worker/providers.js"]);
   Object.assign(safety, comparison);
   approved.push("worker/providers.js");
+  const issuer = json("evidence/issuer-calendar-guard.json");
+  assert.equal(issuer["worker/providers.js"].before, comparison["worker/providers.js"].after);
+  safety["worker/providers.js"].after = issuer["worker/providers.js"].after;
+  assert.equal(sha(read("worker/market.js")), issuer["worker/market.js"].after);
+  const source = "evidence/issuer-calendar-source.json";
+  assert.equal(sha(read(source)), issuer[source]);
   for (const [file, digest] of Object.entries(lock.files)) {
     const guard = approved.includes(file) && safety[file];
     if (guard)
