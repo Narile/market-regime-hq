@@ -1,4 +1,5 @@
 import {closingPolicy} from "./scripts/closing-policy.mjs";
+import {bindDualEvidence} from "./scripts/dual-evidence.mjs";
 import {compileEW,bindEW} from "./scripts/ew-build.mjs";
 import {compileSplit,observeReceipts} from "./scripts/split-build.mjs";
 import {compileSD2} from './scripts/sd2-seed.mjs';
@@ -730,8 +731,8 @@ const code =
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+
   read("worker/capital.mjs").replace(/^export /gm,"")+"\n"+read("worker/capital-feed.js")+"\n"+
   compileSix(sessions) +
-  compileK3() +
-  bindEW(compileSevere(),compileSD2()) +
+  bindDualEvidence(compileK3(),
+    bindEW(compileSevere(),compileSD2())) +
   compileEW(intelPrices,intelRows,JSON.parse(stress)) +
   read("worker/tiingo-tape.mjs").replace(/^export /gm,"")+"\n"+
   read("worker/tiingo-review.mjs").replace(/^export /gm,"")+"\n"+

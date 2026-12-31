@@ -1,0 +1,17 @@
+{
+  "id": "dual-proof-v1",
+  "registered_at_utc": "2026-12-31T20:17:49+00:00",
+  "effective_session": "2026-12-31",
+  "policy": "tiingo_primary_15_v1",
+  "allocation_authority_pct": 0,
+  "legs": "K3, SD-1 and SD-2 require twelve fresh final pairs and exact locked SPY. Only the separate SD-2 price series may use a verified SPY pair without full decision approval. Core research tolerance remains 10 bps.",
+  "preserves": "Unmodified registered estimators, legacy records, inputs, target definitions and study-specific gates. No retroactive issuance.",
+  "sources": {
+    "scripts/dual-evidence.mjs": "b807346d573d5883ab1f68928c846979e8f61d8a66e654545c345ce557ea3b4c",
+    "worker/dual-evidence.js": "f94b70191790335d1fae0d2424c51758fc0ed508895ad71b862bcadf6c54aff7",
+    "worker/k3/inputs.js": "88f99f8eca9f53e9aa12deee8413c9a1afac6788013abaa5c3ae423109a11fbf",
+    "worker/k3/journal.js": "61db61626c256fa81bc4f6854f6bf5d940bdd593320060223b470edc7899e661",
+    "worker/severe/proof.js": "05f9abb9fc84b95cc812292a67e671b9ef5c27857179ceb6e4b903b1a95fe16e",
+    "worker/sd2/proof.js": "cc08009e63b476f48971eca389025bfa8b055abb816afa3f3784f96ef7a461d9"
+  }
+}
