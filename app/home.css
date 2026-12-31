@@ -189,3 +189,5 @@
   :root[data-layout] body:not(.briefing) .dashboard-home > .mast { gap:4px !important; }
   #closeSummary::before { margin-right:3px; }
 }
+
+@media print { #ownerQuotes { display: none !important; } }

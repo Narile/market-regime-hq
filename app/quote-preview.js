@@ -7,35 +7,66 @@ const ownerTape = (() => {
   const etTime=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"});
   const at=t=>etTime.format(t)+" ET";
   const show=(p,k)=>(k==="^TNX"||k==="DGS10")?p.toFixed(3)+"%":(k.startsWith("^")||k==="VIXCLS"?"":"$")+p.toFixed(2);
-  let state={},pending=false,refreshAt=0,timer,expires,generation=0;
+  let state={},pending=false,refreshAt=0,timer,expires,generation=0,phase="",revoked=false;
   const root=()=>document.getElementById("ownerQuotes");
-  function panel(){
-    if(!allowed||sim)return "";
-    return '<section class="hm-group" aria-label="Market preview" id="ownerQuotes">'+
+  const signIn='<a class="hm-link" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fmode%3Dquant%26today%3Dhome">Owner sign-in for intraday prices</a>';
+  function panel(blocked){
+    if(sim)return "";
+    if(!allowed)return signIn;
+    return '<section class="hm-group" aria-label="Market preview" id="ownerQuotes" data-hold="'+!!blocked+'">'+
       '<div class="hm-head"><h3>Market preview</h3><button class="hm-link" type="button" id="refreshQuotes">Refresh</button></div>'+
       '<div id="quoteBoard"></div></section>';
+  }
+  const period=t=>{
+    const s=sessions.findLast(r=>r[1]*1000<=t);
+    const trading=!!s&&t<s[2]*1000;
+    const done=sessions.findLast(r=>(r[2]+900)*1000<=t)?.[0];
+    return {s,trading,done,key:trading?"open"+s[0]:"closed"+done};
+  };
+  // A projection is usable only for exactly the three quotes still on screen.
+  function estimate(valid,session){
+    if(root().dataset.hold==="true")return ui.soft("Estimate on hold while the close is checked.");
+    const v=state.projection,x=v?.estimate;
+    const same=prices.slice(0,3).every(k=>{
+      const q=valid.get(k),all=Array.isArray(v?.quotes)?v.quotes.filter(r=>r?.symbol===k):[];
+      return q&&all.length===1&&["source","price","kind","intraday_as_of"].every(f=>all[0][f]===q[f]);
+    });
+    if(!same||v?.day!==session[0]||v.feed_mode!=="intraday_preview"||v.official_close!==false||
+       v.through!==sessions[indexByDay.get(session[0])-1]?.[0]||v.quotes.length!==3||
+       !Number.isFinite(x?.trend_pct)||!Number.isFinite(x.credit_bps)||x.trend!==(x.trend_pct>=0)||
+       x.credit!==(x.credit_bps>0)||x.if_held_pct!==50*(Number(x.trend)+Number(x.credit))){
+      return ui.soft(pending?"Checking the intraday estimate…":({
+        history:"Estimate unavailable. Prior closing history is incomplete.",
+        distributions:"Estimate unavailable. Distribution checks are incomplete."
+      })[v?.reason]||"Estimate unavailable. Three matching fresh quotes are required.");
+    }
+    return ui.facts([["If prices held at review",x.if_held_pct+"% equity"],
+      ["Trend vs. 200-day avg",ui.number(x.trend_pct)+"%",x.trend?"good":"watch"],
+      ["Credit spread",ui.number(x.credit_bps,1)+" bps",x.credit?"good":"watch"]]);
   }
   function draw(){
     const box=document.getElementById("quoteBoard");
     if(!box||!allowed)return;
-    const t=Date.now(),session=sessions.findLast(r=>r[1]*1000<=t);
-    const trading=session&&t<session[2]*1000;
+    const t=Date.now(),{s:session,trading,done}=period(t),current=new Map();
+    root().querySelector("h3").textContent=trading?"Intraday prices":"Closing prices";
+    if(revoked){box.innerHTML=signIn;document.getElementById("refreshQuotes").hidden=true;return;}
     const open=ui.keepOpen(box);
     let next=trading?session[2]*1000:Infinity;
     function intraday(data,k){
       const matches=Array.isArray(data?.quotes)?data.quotes.filter(q=>q?.symbol===k):[];
       const q=matches.length===1?matches[0]:null,ms=Date.parse(q?.intraday_as_of);
-      const valid=trading&&data?.day===session[0]&&data?.allocation_authority_pct===0&&
+      const valid=trading&&(data?.feed_mode==="intraday_live"||indices.includes(k)&&data?.feed_mode==="intraday_delayed")&&
+        data?.day===session[0]&&data?.allocation_authority_pct===0&&
         data?.changes_the_share===false&&Number.isFinite(q?.price)&&q.price>0&&
-        ["Tiingo IEX","Yahoo Finance"].includes(q.source)&&ms>=session[1]*1000&&ms<=t;
+        (q.source==="Yahoo Finance"&&q.kind==="quote"||q.source==="Tiingo IEX"&&
+          prices.includes(k)&&["indicative","trade"].includes(q.kind))&&ms>=session[1]*1000&&ms<=t;
       const delayed=valid&&t-ms>=300000;
       if(!valid||delayed&&!indices.includes(k))return ui.row({name:k,value:"Unavailable",basis:"No current quote"});
-      if(!delayed)next=Math.min(next,ms+300000);
+      if(!delayed){next=Math.min(next,ms+300000);current.set(k,q);}
       return ui.row({name:k,value:show(q.price,k),basis:q.source+(q.kind==="indicative"?" · indicative":""),
         note:(delayed?"Delayed · ":"")+at(ms),noteTone:delayed?"watch":""});
     }
     const closing=state.close;
-    const done=sessions.findLast(r=>(r[2]+900)*1000<=t)?.[0];
     function eod(k){
       const x=closing?.prices?.[k];
       const ok=closing?.day===done&&closing.feed_mode==="eod_comparison"&&closing.allocation_authority_pct===0&&
@@ -51,7 +82,7 @@ const ownerTape = (() => {
       return x?.day===done&&Number.isFinite(x.value)&&x.value>0?ui.row({name:x.symbol,value:show(x.value,x.symbol),
         basis:x.source+(x.symbol==="DGS10"?" · daily yield":""),note:ui.day(done)}):ui.row({name:k,value:"Unavailable"});
     });
-    const status=trading?"Intraday only. Indicative prices can differ from executed trades.":
+    const status=trading?"Updates every 3 minutes. Indicative prices may differ from trades.":
       "Closing prices for "+ui.day(done)+". Separate from the verified decision.";
     const caution=!trading&&closing?.day===done?({
       conflict:"The two providers differ by more than 15 bps. Check the close evidence.",
@@ -61,7 +92,8 @@ const ownerTape = (() => {
     const preview=prices.slice(0,3).map(drawPrice).join("")+
       ui.fold({key:"fundQuotes",name:"Other funds",value:"15"},group.join(""))+
       ui.fold({key:"indexQuotes",name:"Rates and volatility",value:"3"},ix.join(""));
-    box.innerHTML=ui.soft(status+" No effect on the target.")+(caution?ui.soft(caution):"")+preview;
+    box.innerHTML=(trading?estimate(current,session):"")+ui.soft(status+" No effect on the target.")+
+      (caution?ui.soft(caution):"")+preview;
     open?.();
     const button=document.getElementById("refreshQuotes");
     button.disabled=pending;
@@ -69,39 +101,70 @@ const ownerTape = (() => {
     clearTimeout(expires);
     if(Number.isFinite(next))expires=setTimeout(()=>draw(),Math.max(20,next-t+5));
   }
+  const enabled=()=>allowed&&!revoked&&!document.hidden&&document.documentElement.dataset.layout==="home"&&!sim;
+  function reset(){
+    generation++;pending=false;state={};refreshAt=0;phase="";
+    clearTimeout(expires);
+  }
   async function update(force=false){
-    if(!root()||!allowed||document.hidden||sim)return;
-    if(pending||(!force&&Date.now()<refreshAt))return;
+    if(!enabled())return;
+    const t=Date.now(),{trading,key}=period(t);
+    if(phase!==key){reset();phase=key;draw();}
+    if(pending||(!force&&t<refreshAt))return;
     pending=true;
     const id=++generation;
-    const t=Date.now(),s=sessions.findLast(r=>r[1]*1000<=t),live=s&&t<s[2]*1000;
-    const requests=live?[["funds",""],["indices","?indices"]]:[["close","?close"],["indices","?index-close"]];
     refreshAt=t+180000;draw();
-    await Promise.all(requests.map(async([key,suffix])=>{
+    async function load(name,suffix){
       try{
-        const response=await fetch("/api/market-tape"+suffix,{cache:"no-store",signal:AbortSignal.timeout(24000)});
-        if(!response.ok)throw Error();
-        const result=await response.json();
-        if(result?.allocation_authority_pct!==0||result.changes_the_share!==false)throw Error();
+        const res=await fetch("/api/market-tape"+suffix,{cache:"no-store",signal:hqDeadline(24000)});
         if(id!==generation)return;
-        state[key]=result;
-      }catch{if(id!==generation)return;state[key]=null;}
+        if(res.status===403){reset();revoked=true;draw();return;}
+        if(!res.ok)throw Error();
+        const data=await res.json();
+        if(id!==generation||key!==period(Date.now()).key)return;
+        if(data?.allocation_authority_pct!==0||data.changes_the_share!==false)throw Error();
+        state[name]=data;
+        if(trading&&name!=="projection"){
+          const expiresAt=Date.parse(data.refresh_after_utc);
+          // Joining another tab's cache halfway through a lease must not
+          // postpone its renewal for another full three minutes.
+          if(Number.isFinite(expiresAt))refreshAt=Math.min(refreshAt,Math.max(t+5000,expiresAt));
+          if(name==="funds"&&!data.quotes?.length)refreshAt=Math.min(refreshAt,t+15000);
+        }
+      }catch{
+        if(id!==generation)return;
+        state[name]=null;
+        if(trading&&name!=="projection")refreshAt=Math.min(refreshAt,t+15000);
+      }
+      if(name==="funds"&&!state.funds)state.projection=null;
       draw();
-    }));
+      if(name==="funds"&&state.funds?.feed_mode==="intraday_live"&&enabled()&&root()?.dataset.hold!=="true")
+        await load("projection","?projection");
+    }
+    await Promise.all(trading?[load("funds",""),load("indices","?indices")]:
+      [load("close","?close"),load("indices","?index-close")]);
     if(id===generation){pending=false;draw();}
   }
   function mount(){
     if(!allowed)return;
-    clearInterval(timer);
-    if(!root())return;
-    document.getElementById("refreshQuotes").onclick=()=>update(true);
-    draw();void update();
-    timer=setInterval(()=>{if(!root())clearInterval(timer);else void update();},15000);
+    if(root()){
+      document.getElementById("refreshQuotes").onclick=()=>update(true);
+      draw();
+    }
+    // Keep the private tape fresh across Quant navigation independently of
+    // panel lifetime. Neither routing nor re-rendering restarts the clock.
+    if(!timer)timer=setInterval(()=>void update(),5000);
+    void update();
   }
   if(allowed){
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden)void update(true)});
-    window.addEventListener("pagehide",()=>{generation++;pending=false;state={};refreshAt=0;draw()});
-    window.addEventListener("pageshow",e=>{if(e.persisted)void update(true)});
+    const resume=()=>{draw();void update(true);};
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden)resume();
+      else if(pending){generation++;pending=false;refreshAt=0;}
+    });
+    window.addEventListener("online",resume);
+    window.addEventListener("pagehide",()=>{reset();draw();});
+    window.addEventListener("pageshow",e=>{if(e.persisted)resume();});
   }
-  return {mount,panel};
+  return {allowed,mount,panel};
 })();

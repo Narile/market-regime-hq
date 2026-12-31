@@ -270,7 +270,7 @@ const homeView = (() => {
       '<div class="hm-chart"><div class="hm-read" id="homeRead"></div><svg id="homeChart" role="slider" tabindex="0" aria-label="Daily closes. Use the left and right arrow keys to move" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"></svg>' +
       '<div class="hm-tools">' + segment("span", [["1W", "1W", "One week"], ["1M", "1M", "One month"], ["3M", "3M", "Three months"], ["1Y", "1Y", "One year"]], state.span, "Range") +
       '<button type="button" class="hm-link" data-hm="how">How it works</button></div></div>';
-    const drivers = chart ? '<section class="hm-group hm-tests" aria-label="The two tests"><h3>The two tests</h3>' + testRow(x, "t") + (state.test === "t" ? chart : "") + testRow(x, "c") + (state.test === "c" ? chart : "") + "</section>" : "";
+    const drivers = chart ? '<section class="hm-group hm-tests" aria-label="The two tests"><h3>The two tests' + (typeof ownerTape!=="undefined" && ownerTape.allowed && !sim ? " · "+esc(label(s.day))+" close" : "") + '</h3>' + testRow(x, "t") + (state.test === "t" ? chart : "") + testRow(x, "c") + (state.test === "c" ? chart : "") + "</section>" : "";
     const alt = bundle?.allocations?.extra_patient_me, other = alt?.activeEquityPct;
     const second = [0, 50, 100].includes(other)
       ? '<section><h3>Second opinion</h3><button type="button" class="hm-row" data-hm="second"><b>Low-Turnover model</b><span>' + other +
@@ -278,8 +278,8 @@ const homeView = (() => {
     const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
     const {target,links}=evidencePages.overview710(b);
-    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + (drivers || target) + second +
-      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + (typeof ownerTape==="undefined"?"":ownerTape.panel()) + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
+    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + (typeof ownerTape==="undefined"?"":ownerTape.panel(t.blocked)) + (drivers || target) + second +
+      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
       '<div class="hm-grid" data-secondary><div>' + plan(b) + '</div><div>' + links + '</div></div></div>';
   }
 

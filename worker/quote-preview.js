@@ -32,10 +32,61 @@ const preview716=(()=>{
       const seen=tape.view(rows,group);
       if(seen.day===day)await db.prepare("UPDATE hq_quote_preview SET quotes=? WHERE scope=? AND day=? AND requested=?")
         .bind(JSON.stringify(seen.quotes),group,day,now).run();
-      return seen;
+      return {...seen,refresh_after_utc:stamp(now+180)};
     }
     const cached=await db.prepare("SELECT quotes,requested FROM hq_quote_preview WHERE scope=? AND day=?").bind(group,day).first();
-    return tape.view(cached?.requested<=clock()?JSON.parse(cached.quotes):[],group);
+    return {...tape.view(cached?.requested<=clock()?JSON.parse(cached.quotes):[],group),
+      refresh_after_utc:cached?stamp(cached.requested+180):null};
+  }
+  // Run separately so issuer latency can never block prices. This route has
+  // no market job, order, alert, decision or persistence path. It can read
+  // only the current three private quotes and the previous session's windows.
+  let calendarMemo;
+  async function declarations(day,now){
+    if(calendarMemo?.day===day&&now>=calendarMemo.at&&now-calendarMemo.at<1800)return calendarMemo.events;
+    const [HYG,LQD]=await Promise.all(["HYG","LQD"].map(issuerDates));
+    calendarMemo={day,at:now,events:{HYG,LQD}};
+    return calendarMemo.events;
+  }
+  async function projection(env,clock){
+    const now=clock(),tape=config(clock),session=tape.openAt(now);
+    const day=session?.[0]??null,i=indexByDay.get(day),prior=dates[i-1];
+    const empty={day,feed_mode:"intraday_preview",official_close:false,changes_the_share:false,
+      allocation_authority_pct:0,alert_authority_pct:0,estimate:null};
+    if(!session||!(i>=325))return {...empty,reason:"outside_session"};
+    const cached=await env.DB.prepare("SELECT requested,quotes FROM hq_quote_preview WHERE scope='funds' AND day=?").bind(day).first();
+    const rows=cached?.requested<=now?JSON.parse(cached.quotes):[];
+    const core=()=>tape.view(rows).quotes.filter(q=>coreSymbols.includes(q.symbol));
+    const quotes=core();
+    if(quotes.length!==3)return {...empty,reason:"quotes"};
+    const windows=await env.DB.prepare("SELECT symbol,bars,source,received FROM hq_feed_windows "+
+      "WHERE through_day=? AND symbol IN ('SPY','HYG','LQD')").bind(prior).all();
+    let frames;
+    try{
+      frames=Object.fromEntries(coreSymbols.map(k=>{
+        const x=windows.results.find(r=>r.symbol===k);
+        ensure(x?.source==="Tiingo EOD"&&instant(x.received)>=sessions[i-1][2]&&instant(x.received)<=now);
+        return [k,primary717.history(k,prior,JSON.parse(x.bars))];
+      }));
+    }catch{return {...empty,reason:"history"};}
+    const price=k=>quotes.find(r=>r.symbol===k).price;
+    frames.SPY.set(day,{close:price("SPY")});
+    const inputs=trend(frames.SPY,i);
+    try{
+      const events=await declarations(day,now);
+      for(const k of ["HYG","LQD"]){
+        const frame=frames[k],prev=frame.get(prior),close=price(k),div=events[k][day]??0;
+        // Chain today's issuer cash distribution into the prior adjusted
+        // total-return series. Never use a raw 63-day price difference.
+        ensure(Number.isFinite(div)&&div>=0);
+        frame.set(day,{close,div,adj:prev.adj*((close+div)/prev.close)});
+        inputs[k.toLowerCase()]=auditCredit(k,frame,i,events[k]).adjusted_pct;
+      }
+    }catch{return {...empty,reason:"distributions"};}
+    if(core().length!==3)return {...empty,reason:"quotes"};
+    const m=model(inputs,"base_me",day,{});
+    return {...empty,quotes,through:prior,estimate:{trend_pct:m.trend_diff,credit_bps:m.credit_bps,
+      trend:m.trend,credit:m.credit,if_held_pct:m.projected_share_pct}};
   }
   async function endOfDay(env,clock){
     const db=env.DB,now=clock(),day=sectorDay(now);
@@ -81,8 +132,9 @@ const preview716=(()=>{
     if(!quoteViewer(request,env))return send({error:"Owner sign-in required."},403);
     const {search}=new URL(request.url);
     if(request.method!=="GET")return send({error:"Read only."},405);
-    if(!["","?indices","?close","?index-close"].includes(search))return send({error:"Unknown view."},400);
+    if(!["","?indices","?close","?index-close","?projection"].includes(search))return send({error:"Unknown view."},400);
     try{
+      if(search==="?projection")return send(await projection(env,clock));
       if(search==="?close")return send(await endOfDay(env,clock));
       if(search==="?index-close")return send(await indexClose(env,clock));
       return send(await live(env,search==="?indices"?"indices":"funds",clock));

@@ -102,6 +102,7 @@ const guideView = (() => {
       (known && drop[thresholdRadar.state(b.s).state] ? '<p class="gd-fine">' + drop[thresholdRadar.state(b.s).state] + " That doesn’t change the answer.</p>" : "") +
       (list.length ? "<div><h3>Why</h3>" + list.map((c) => '<a class="gd-row" href="#today/why" data-gd="check" data-key="' + c.id + '"><b>' + c.name + "</b><small>" + c.short + "</small>" + tag(c.pass) + icon("M9 5l7 7-7 7") + "</a>").join("") +
         (!v.change && count !== v.held ? '<p class="gd-fine">These move every day. The answer only changes at the end of the month, so the two can differ.</p>' : "") + "</div>" : "") +
+      (typeof ownerTape!=="undefined"&&ownerTape.allowed?'<p class="gd-fine"><a href="/?mode=quant&amp;today=home">Intraday prices in Quant</a></p>':"") +
       '<p class="gd-fine">A fixed rule gives this answer. It doesn’t know you or your finances. <a href="#more">Settings and print view</a></p></section></div></div>';
   }
   function whyPage(b) {
