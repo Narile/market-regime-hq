@@ -131,7 +131,11 @@ async function diagnostic(db,day,clock,env){
   if(match){
     const prev=await find(db,benchmark,dates[i-1]);
     const a=prev?(await decode(prev)).input.data.anchor:null;
-    anchor=anchorEW(a?.peak?raw.slice(-252):raw,a);
+    // A previously sealed impossible start is never edited or carried.
+    // Use the ordinary cold start, which needs a provable 252-session high.
+    const carry=a?.peak&&a.high&&a.high<day&&
+      (a.start==null||(a.high<a.start&&a.start<day))?a:null;
+    anchor=anchorEW(carry?raw.slice(-252):raw,carry);
     if(anchor.peak===null)anchor=null;
     if(anchor?.high===day&&prices.spy.source==='Tiingo EOD'){
       try{

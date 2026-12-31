@@ -4,7 +4,17 @@ export const horizonsEW=[[18,126],[17,126],[20,126],[15,63],[20,252]];
 export const targetEW=([loss,n])=>'SPY_DD_'+loss+'PCT_'+n+'S_FROM_5PCT_PRE_10PCT';
 export function anchorEW(rows,previous=null) {
   let peak=previous?.peak??null, high=previous?.high??null, start=previous?.start??null;
-  for(let i=0;i<rows.length;i++){
+  // With prior state, the other 251 prices only test whether today sets
+  // a new high. They must never consume today's first-crossing trigger.
+  const incremental=!!previous?.peak;
+  if(incremental){
+    const day=rows.at(-1)?.[0];
+    if(rows.length!==252||!day||!high||high>=day||!(Number.isFinite(peak)&&peak>0)||
+       (start!=null&&(start<=high||start>=day))||
+       !rows.every(([d,p],i)=>d&&(!i||d>rows[i-1][0])&&Number.isFinite(p)&&p>0))
+      return {peak:null,high:null,start:null,depth:null,trigger:false};
+  }
+  for(let i=incremental?rows.length-1:0;i<rows.length;i++){
     const [d,p]=rows[i];
     if(!(Number.isFinite(p)&&p>0)){peak=high=start=null;continue;}
     if(i>=251&&rows.slice(i-251,i).every(([,q])=>q>0&&p>=q)){

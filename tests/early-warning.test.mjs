@@ -143,3 +143,40 @@ test('Frozen block coefficients match a direct 500-draw refit without online mod
  assert.equal(ports['sd-1'].asset.revisions.code,'569f2df6ab88a8e741223c71eace2fc8f3a7edfab5eb4e8b8312419eca1dab7b');
  assert.equal(ports['sd-2'].asset.revisions.code,'d1078f962cc56d7e51d26f671667a3cdab4d9aacc2ab04660ee1f1d79e2cb8a6');
 });
+
+test('Daily carry cannot spend a new crossing on a price before the high',()=>{
+  const series=Array.from({length:251},(_,i)=>['d'+String(i).padStart(3,'0'),80]);
+  let prev=w.anchorEW([...series,['d251',100]]);
+  series.push(['d251',100]);
+  for(const [price,trigger] of [[95,true],[96,false],[94,false],[100,false],[90,false],[95,false],[101,false],[95,true]]){
+    const day='d'+series.length;
+    series.push([day,price]);
+    prev=w.anchorEW(series.slice(-252),prev);
+    assert.equal(prev.trigger,trigger,day);
+    assert.deepEqual(prev,w.anchorEW(series));
+    if(prev.start)assert(prev.high<prev.start&&prev.start<=day);
+  }
+  const bad={...prev,start:'d001'};
+  assert.equal(w.anchorEW(series.slice(-252),bad).peak,null);
+  assert.equal(w.anchorEW(series.slice(-251),prev).peak,null);
+  const invalid=series.slice(-251).concat([['d260',99]]);
+  invalid[30]=[invalid[30][0],null];
+  assert.equal(w.anchorEW(invalid,prev).peak,null);
+});
+
+test('Daily carry and fixed cohort select identical first crossing dates',()=>{
+  const bars=read('evidence/six/prices.csv').trim().split(/\r?\n/).slice(1)
+    .map(line=>{const [day,spy]=line.split(',');return [day,+spy];});
+  const first=JSON.parse(read('seed/intelligence-65.json')).rows[0].day;
+  const observed=[];
+  let a=null;
+  for(let i=324;i<bars.length;i++){
+    a=w.anchorEW(bars.slice(i-(a?.peak?251:324),i+1),a);
+    const day=bars[i][0];
+    if(day<first)continue;
+    if(a.start)assert(a.high<a.start&&a.start<=day,day);
+    if(a.trigger)observed.push(day);
+  }
+  assert.equal(observed.length,28);
+  assert.deepEqual(observed,seed.training.map(row=>row.day));
+});
