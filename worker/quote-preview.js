@@ -8,18 +8,18 @@ const preview716=(()=>{
   const config=clock=>makeMarketTape({sessions,tickers:dailyFeeds.tickers,get:vendors91.measured,clock});
   // One batch per three minutes across pages and Worker instances. The
   // previous result is aged on every read, including concurrent requests.
-  async function live(env,group,clock) {
+  async function live(env,group,clock,readOnly=false) {
     const now=Math.floor(clock()),tape=config(clock),session=tape.openAt(now);
     if(!["funds","indices"].includes(group))throw Error("Unknown preview");
     if(!session)return tape.view([],group);
     const db=env.DB,day=session[0];
-    const reserve=await db.prepare(
+    const reserve=readOnly?null:await db.prepare(
       "INSERT INTO hq_quote_preview(scope,day,requested,quotes) VALUES(?,?,?,'[]') "+
       "ON CONFLICT(scope) DO UPDATE SET day=excluded.day,requested=excluded.requested,"+
       "quotes=CASE WHEN day=excluded.day THEN quotes ELSE '[]' END "+
       "WHERE excluded.requested>=requested+180 AND excluded.day>=day"
     ).bind(group,day,now).run();
-    if(reserve.meta.changes){
+    if(reserve?.meta.changes){
       let rows=[];
       if(group==="indices") rows=await tape.indexQuotes();
       else {
@@ -137,7 +137,7 @@ const preview716=(()=>{
       if(search==="?projection")return send(await projection(env,clock));
       if(search==="?close")return send(await endOfDay(env,clock));
       if(search==="?index-close")return send(await indexClose(env,clock));
-      return send(await live(env,search==="?indices"?"indices":"funds",clock));
+      return send(await live(env,search==="?indices"?"indices":"funds",clock,request.headers.get("X-HQ-Cache-Only")==="1"));
     }catch{return send({feed_mode:"unavailable",changes_the_share:false,allocation_authority_pct:0},503);}
   }
   return {live,endOfDay,indexClose,handle};

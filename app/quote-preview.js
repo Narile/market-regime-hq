@@ -8,6 +8,7 @@ const ownerTape = (() => {
   const at=t=>etTime.format(t)+" ET";
   const show=(p,k)=>(k==="^TNX"||k==="DGS10")?p.toFixed(3)+"%":(k.startsWith("^")||k==="VIXCLS"?"":"$")+p.toFixed(2);
   let state={},pending=false,refreshAt=0,timer,expires,generation=0,phase="",revoked=false;
+  let detached=false,recheck,remaining=0,sequence=0;
   const root=()=>document.getElementById("ownerQuotes");
   const signIn='<a class="hm-link" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fmode%3Dquant%26today%3Dhome">Owner sign-in for intraday prices</a>';
   function panel(blocked){
@@ -51,6 +52,7 @@ const ownerTape = (() => {
     root().querySelector("h3").textContent=trading?"Intraday prices":"Closing prices";
     if(revoked){box.innerHTML=signIn;document.getElementById("refreshQuotes").hidden=true;return;}
     const open=ui.keepOpen(box);
+    let coreExpiry=Infinity;
     let next=trading?session[2]*1000:Infinity;
     function intraday(data,k){
       const matches=Array.isArray(data?.quotes)?data.quotes.filter(q=>q?.symbol===k):[];
@@ -62,6 +64,7 @@ const ownerTape = (() => {
           prices.includes(k)&&["indicative","trade"].includes(q.kind))&&ms>=session[1]*1000&&ms<=t;
       const delayed=valid&&t-ms>=300000;
       if(!valid||delayed&&!indices.includes(k))return ui.row({name:k,value:"Unavailable",basis:"No current quote"});
+      if(!delayed&&prices.slice(0,3).includes(k))coreExpiry=Math.min(coreExpiry,ms+300000);
       if(!delayed){next=Math.min(next,ms+300000);current.set(k,q);}
       return ui.row({name:k,value:show(q.price,k),basis:q.source+(q.kind==="indicative"?" · indicative":""),
         note:(delayed?"Delayed · ":"")+at(ms),noteTone:delayed?"watch":""});
@@ -99,11 +102,58 @@ const ownerTape = (() => {
     button.disabled=pending;
     button.textContent=pending?"Checking…":"Refresh";
     clearTimeout(expires);
-    if(Number.isFinite(next))expires=setTimeout(()=>draw(),Math.max(20,next-t+5));
+    if(Number.isFinite(next))expires=setTimeout(()=>{
+      draw();
+      if(next===coreExpiry)queueCheck(500);
+    },Math.max(20,next-t+5));
   }
-  const enabled=()=>allowed&&!revoked&&!document.hidden&&document.documentElement.dataset.layout==="home"&&!sim;
+  // A renewal in a different tab may still be in flight. These reads are
+  // cache-only, including if a sleeping tab wakes after the reservation.
+  function cancelCheck(){
+    clearTimeout(recheck);recheck=undefined;remaining=0;sequence++;
+  }
+  function queueCheck(delay){
+    if(recheck!==undefined||!remaining||!enabled()||!root()||
+       !period(Date.now()).trading||Date.now()+delay>=refreshAt)return;
+    const id=generation;
+    recheck=setTimeout(async()=>{
+      recheck=undefined;
+      if(id!==generation||!enabled()||!root()||Date.now()>=refreshAt||!period(Date.now()).trading)return;
+      remaining--;
+      const seq=++sequence;
+      const current=()=>seq===sequence&&id===generation&&enabled()&&root()&&period(Date.now()).trading;
+      const get=async suffix=>{
+        const res=await fetch("/api/market-tape"+suffix,{cache:"no-store",
+          headers:{"X-HQ-Cache-Only":"1"},signal:hqDeadline(4000)});
+        if(!current())return;
+        if(res.status===403||res.status===401){reset();revoked=true;draw();return;}
+        if(!res.ok)throw Error();
+        const data=await res.json();
+        if(data?.allocation_authority_pct!==0||data.changes_the_share!==false)throw Error();
+        return data;
+      };
+      try{
+        const data=await get("");
+        if(!current())return;
+        if(data?.feed_mode==="intraday_live"&&Array.isArray(data.quotes)){
+          state.funds=data;state.projection=null;draw();
+          const fresh=prices.slice(0,3).every(k=>data.quotes.filter(q=>q?.symbol===k&&
+            Date.now()-Date.parse(q.intraday_as_of)<300000).length===1);
+          if(fresh){
+            if(root()?.dataset.hold!=="true"){
+              const projection=await get("?projection");
+              if(current()){state.projection=projection;draw();}
+            }
+            return;
+          }
+        }
+      }catch{/* next bounded read or the normal three-minute refresh */}
+      if(current())queueCheck(5000);
+    },delay);
+  }
+  const enabled=()=>allowed&&!revoked&&!detached&&(typeof navigator==="undefined"||navigator.onLine!==false)&&!document.hidden&&document.documentElement.dataset.layout==="home"&&!sim;
   function reset(){
-    generation++;pending=false;state={};refreshAt=0;phase="";
+    cancelCheck();generation++;pending=false;state={};refreshAt=0;phase="";
     clearTimeout(expires);
   }
   async function update(force=false){
@@ -111,14 +161,14 @@ const ownerTape = (() => {
     const t=Date.now(),{trading,key}=period(t);
     if(phase!==key){reset();phase=key;draw();}
     if(pending||(!force&&t<refreshAt))return;
-    pending=true;
+    cancelCheck();remaining=trading?3:0;pending=true;
     const id=++generation;
     refreshAt=t+180000;draw();
     async function load(name,suffix){
       try{
         const res=await fetch("/api/market-tape"+suffix,{cache:"no-store",signal:hqDeadline(24000)});
         if(id!==generation)return;
-        if(res.status===403){reset();revoked=true;draw();return;}
+        if(res.status===403||res.status===401){reset();revoked=true;draw();return;}
         if(!res.ok)throw Error();
         const data=await res.json();
         if(id!==generation||key!==period(Date.now()).key)return;
@@ -157,14 +207,16 @@ const ownerTape = (() => {
     void update();
   }
   if(allowed){
-    const resume=()=>{draw();void update(true);};
+    const resume=()=>{if(!detached){draw();void update(true);}};
+    const suspend=()=>{cancelCheck();generation++;pending=false;refreshAt=0;};
     document.addEventListener("visibilitychange",()=>{
       if(!document.hidden)resume();
-      else if(pending){generation++;pending=false;refreshAt=0;}
+      else suspend();
     });
     window.addEventListener("online",resume);
-    window.addEventListener("pagehide",()=>{reset();draw();});
-    window.addEventListener("pageshow",e=>{if(e.persisted)resume();});
+    window.addEventListener("offline",suspend);
+    window.addEventListener("pagehide",()=>{detached=true;reset();draw();});
+    window.addEventListener("pageshow",e=>{if(e.persisted){detached=false;resume();}});
   }
   return {allowed,mount,panel};
 })();
