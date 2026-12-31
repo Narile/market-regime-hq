@@ -189,6 +189,18 @@ async function route(request, env, ctx, now, clock = () => now) {
   const panel67={"/api/smallcap-breadth":"small","/api/dollar-gold-quad":"metal","/api/btc-liquidity":"coin"}[p];
   const sectorKey=p.slice(5),officialRequest=get&&p.startsWith('/api/')&&!(sectorKey==='intelligence-snapshot'&&url.searchParams.has('date'))&&
     (panel67||official704.panels.has(sectorKey)||sectorKey==='eod-cross-check'||['snapshot','regime-snapshot'].includes(sectorKey));
+  if(get&&p==='/api/observation-status'){
+    try{return send(await observations91.manifest(env,now,await official704.select(db,now)));}
+    catch{return send({allocation_authority_pct:0,error:'Dated evidence unavailable'},503);}
+  }
+  if(get&&p==='/api/price-evidence'){
+    const day=url.searchParams.get('day');
+    if(!indexByDay.has(day)||day>sectorDay(now))return send({error:'Unknown close'},404);
+    const item=await cachedCheck(db,day,2);
+    if(item?.day!==day||!item?.checked_at)return send({day,state:'single'});
+    const q=await publishedCheck(env,now);
+    return send(q.day===day?q:{day,state:'single'});
+  }
   let edition=null;
   if(officialRequest&&!(url.searchParams.get('view')==='intraday'&&['snapshot','regime-snapshot'].includes(sectorKey))){
     try{
@@ -198,6 +210,7 @@ async function route(request, env, ctx, now, clock = () => now) {
         const item=await official704.report(env,edition,sectorKey,now);
         if(!item)throw Error('Incomplete report');
         const reply=send(item);
+        reply.headers.set('X-HQ-Observation-Session',sectorDay(now));
         reply.headers.set('X-HQ-Edition',edition.id);
         return reply;
       }
@@ -276,24 +289,29 @@ async function route(request, env, ctx, now, clock = () => now) {
       if(url.search || await request.text())return send({error:"Empty job request required"},400);
       return send(await capturePreClose(env,now,clock,name));
     }
-    const result=await delivery90.deliverOnce(env, now, ctx, clock, name);
-    if(result.duplicate)return send(result);
+    const pending=[];
+    const observer=ctx?.waitUntil?{waitUntil(p){pending.push(p);ctx.waitUntil(p);}}:ctx;
+    const result=await delivery90.deliverOnce(env, now, observer, clock, name);
+    if(result.duplicate||!result.receipt)return send(result);
     // Keep the market-data cache detached from settlement and its evidence.
     if(ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)){
       if(name.endsWith("_verification"))
-        ctx.waitUntil(dailyFeeds.capture(env,now).catch(()=>console.warn("Daily feed cache unavailable")));
-      else ctx.waitUntil(liquidityReading(db,now,coinLoader(env,now)).catch(()=>null));
+        observer.waitUntil(dailyFeeds.capture(env,now).catch(()=>console.warn("Daily feed cache unavailable")));
+      else observer.waitUntil(liquidityReading(db,now,coinLoader(env,now)).catch(()=>null));
     }
     // Isolated side cache. No additional jobs, receipt changes or core writes.
     // Verified EOD replay publishes these same four readings once.
     const replaying=name.endsWith("_verification") && result.receipt.status==="verified" &&
       result.receipt.market_date>initial.day;
     if(!replaying && ctx?.waitUntil && ["verified","pending","review"].includes(result.receipt.status)) {
-      ctx.waitUntil(growthReading(env,now).catch(()=>null));
-      ctx.waitUntil(slopeReading(env,now).catch(()=>null));
-      ctx.waitUntil(curveReading(env,now).catch(()=>null));
-      ctx.waitUntil(triangleReading(env,now).catch(()=>null));
+      observer.waitUntil(growthReading(env,now).catch(()=>null));
+      observer.waitUntil(slopeReading(env,now).catch(()=>null));
+      observer.waitUntil(curveReading(env,now).catch(()=>null));
+      observer.waitUntil(triangleReading(env,now).catch(()=>null));
     }
+    if(ctx?.waitUntil&&['pending','review','verified'].includes(result.receipt?.status))
+      ctx.waitUntil(Promise.allSettled(pending).then(()=>observations91.capture(env,result.receipt.market_date,Math.floor(clock())))
+        .catch(()=>console.warn('Observation capture incomplete')));
     return send(result);
   }
   if (get && p === "/files/verification.json" && publicFiles[p]) {
@@ -511,6 +529,11 @@ async function route(request, env, ctx, now, clock = () => now) {
         !!env.HQ_FEEDBACK_OWNER &&
         request.headers.get("oai-authenticated-user-email")?.toLowerCase() ===
           env.HQ_FEEDBACK_OWNER.toLowerCase();
+    if(edition){
+      // Ancillary errors cannot withhold a separately valid governing response.
+      try{s.vintage.continuity=await observations91.manifest(env,now,edition,s);}
+      catch{s.vintage.continuity={allocation_authority_pct:0,reason:'Observation monitor unavailable'};}
+    }
     const response=send(s);
     if(edition)response.headers.set('X-HQ-Edition',edition.id);
     return response;
@@ -739,16 +762,19 @@ async function route(request, env, ctx, now, clock = () => now) {
 }
 export default {
   async fetch(req, env, ctx) {
+    const work=[];
     try {
       return await route(
         req,
         env,
-        ctx,
+        {waitUntil(p){work.push(p);ctx.waitUntil(p);}},
         Math.floor(Date.now() / 1000),
         () => Date.now() / 1000,
       );
     } catch {
       return send({ error: "Service temporarily unavailable" }, 503);
+    } finally {
+      ctx?.waitUntil?.(Promise.allSettled(work).then(()=>vendors91.flush(new URL(req.url).pathname.startsWith("/api/research/")?null:env.DB)).catch(()=>console.warn("Metering unavailable")));
     }
   },
 };

@@ -54,7 +54,15 @@ const thresholdRadar=(()=>{
   }
   function rows(b,x,plain){
     const s=b.s,day=s.day,confirmed=valid(s),map=new Map(b.rows.map(z=>[z.key,z]));
-    const watch=watch82(x,indexByDay);
+    // Only a date-bound verified edition can supply a held reading. No fallback from an offline, quarantined or simulated screen.
+    const dated=!s.replay&&!sim&&s.blocked&&typeof pendingEdition704==='function'&&
+      (pendingEdition704()?.day===day||typeof bundle!=='undefined'&&bundle?.locked&&!bundle.offline&&!bundle.suspended&&
+        !quarantineReason&&bundle.vintage?.official?.day===day&&validatedClose?.day===day&&
+        validatedClose.state==='verified'&&bundle.vintage.official.checked_at===validatedClose.checked_at);
+    const item=dated&&[b.item,...(Array.isArray(b.reports)?b.reports:[])].find(z=>z?.as_of_et===day);
+    const history=item&&savedColumn(day,item,s.shadow,null);
+    if(dated)x=dailyContext.datedOnly(s);
+    const watch=watch82(dated?null:x,indexByDay);
     // New Home shows the last completed close, with its date, wherever this
     // session has no reading yet. A held or simulated session shows nothing.
     const fill=home()&&!s.blocked&&!s.replay&&!sim,early=fill&&!confirmed;
@@ -70,7 +78,7 @@ const thresholdRadar=(()=>{
       if(key==='trend')values=[s.r.trend_diff];
       if(key==='credit')values=[s.r.credit_bps];
       if(comparison)values=[s.i.epPassCount];
-      if(flat)values=[s.replay||plain?x?.flat:flatResult?.id===s.id?flatResult.value:null];
+      if(flat)values=[s.replay||plain?x?.flat:flatResult&&flatResult.id===s.id?flatResult.value:null];
       if(key==='percentile')values=[x?.rv_rank];
       if(key==='joint'){
         values=[x?.joint?.vix_rank,x?.joint?.move_rank];
@@ -85,7 +93,9 @@ const thresholdRadar=(()=>{
         values=[t?.real_bps,t?.breakeven_bps];stamp=t?.real_date||'';
       }
       if(group===7){
-        const a=slow(x,key,day);values=[a?.value];state=a?.state||'';
+        const a=slow(x,key,day);values=[a?.value];
+        const raw=x?.capital?.[key];
+        if(dated&&a&&raw?.history_only&&!raw.disputed&&raw.series===key&&finite(raw.value)&&!a.state?.startsWith('Stale'))values=[raw.value];state=a?.state||'';
         stale=stale||state.startsWith('Stale');stamp=a?.released?'As of '+a.released:'';
         if(a)info=[a.reason,a.period&&a.released?'Observation '+a.period+' · Released '+a.released:''].filter(Boolean).join(' · ')+
           (key==='TOTCI'&&finite(a.yoy)&&finite(a.peak)?' · Annual growth '+fmt(a.yoy)+'% · Prior peak '+fmt(a.peak)+'%':'');
@@ -108,6 +118,16 @@ const thresholdRadar=(()=>{
         stamp=date;
       }
       const own=key==='trend'||key==='credit'||comparison;
+      if(dated&&!flat&&!rare&&!stale&&!['DISPUTED','QUARANTINED','STALE_HALTED'].includes(proof?.state)){
+        const z=history&&Object.hasOwn(closeStudies,key)?history(reading||{key}):null;
+        const held=own||group===7||['percentile','dispersion','joint','tightening'].includes(key)?values:
+          z&&finite(z.n)?[z.n]:[];
+        if(held.length&&held.every(finite)&&key!=='dollar'&&(!proof||proof.eligible===true||own)){
+          stamp=stamp||z?.date||day;
+          historical={date:stamp,n:held[0],parts:held};
+        }
+        if(!historical&&!info)info=key==='dollar'?'Adjusted history must agree across providers.':proof?.reason||'No validated observation for this date.';
+      }
       if(early){
         const last=reading&&!own&&!finite(reading.current)&&homeView.last(reading);
         if(last&&!stale&&finite(last.n)&&last.date<day){historical=last;stamp=last.date;}
@@ -144,18 +164,45 @@ const thresholdRadar=(()=>{
       const title=spec.label.replace(/ \(Hidden Unless.*$/,'').replace('RV20','20 days');
       const row={key,spec,historical,route,proof,provisional:early,group,core,comparison,flat,rare,reading,stamp,info,values,m,status,color,output,title,
         description:''};
-      row.description=detail(row,plain);
+      if(dated&&!historical&&!m){
+        row.unavailable=flat?'On hold':key==='dollar'?'Under review':stale?'Expired':'Unavailable';
+        row.status=row.output=row.unavailable;
+        row.description=flat?'Projection suspended until close verification succeeds.':info||'No validated observation for this period.';
+      }
+      if(historical?.parts){
+        row.output=historical.parts.map((v,k)=>pretty(v,spec.leg1?[spec.leg1,spec.leg2][k]:spec,plain)).join(' / ');
+        row.description='Dated reading only. Excluded from current distances, decisions and studies. '+info;
+      }else if(!row.unavailable)row.description=detail(row,plain);
+      if(key==='privateMoney'){
+        row.title='Corporate equity liabilities';
+        row.description='No validated annual change for this period. No credit or allocation weight.';
+        row.output='Annual change unavailable';
+        row.equityOnly=true;
+      }
+      if(group===7&&key!=='privateMoney'){
+        const slowRow=x?.capital?.[key];
+        if(slowRow?.period&&slowRow.period<=slowRow.released&&slowRow.released<=day&&slowRow.allocation_authority_pct===0){
+          if(stale&&finite(slowRow.value)){
+            row.output=pretty(slowRow.value,spec,plain);
+            row.historical={date:slowRow.period,n:slowRow.value};
+            row.description='Outside release cadence. For reference only. '+info;
+          }
+          row.stamp=slowRow.period+' · Released '+slowRow.released;
+          row.release=stale?'Last available':historical&&slowRow.history_only?'Archived release':row.m||historical?'Latest release':'Unavailable';
+        }
+      }
       // Separate, non-scoring observation. Never use this as a credit series.
       const q=x?.capital?.privateMoney;
-      if(key==='privateMoney'&&confirmed&&!s.blocked&&!s.replay&&!sim&&x?.day===day&&
+      if(key==='privateMoney'&&(confirmed&&!s.blocked||dated)&&!s.replay&&!sim&&x?.day===day&&
          q?.measure==='corporate_equity_liabilities'&&q.series==='NCBEILQ027S'&&
          q.credit_eligible===false&&q.allocation_authority_pct===0&&finite(q.yoy)&&
          q.period<q.released&&q.released<=day&&q.age>=0&&q.age<=105&&['Elevated','Clear'].includes(q.state)){
+        delete row.unavailable;
         row.equityOnly=true;
         row.title='Corporate equity liabilities';
         row.output=fmt(q.yoy,2)+'%';
-        row.status=q.state+' · Equity only';
-        row.stamp='Quarter starting '+q.period;
+        row.status=dated?'Earlier release · Equity only':q.state+' · Equity only';
+        row.stamp=q.period+' · Released '+q.released;
         row.description=extra[key]+' FRED reports corporate equity liabilities. This observation has no private-credit or allocation weight.';
       }
       list.push(row);
@@ -177,7 +224,7 @@ const thresholdRadar=(()=>{
   }
   const byDistance=(a,b)=>(a.m?.distance??2)-(b.m?.distance??2)||(a.key<b.key?-1:a.key>b.key?1:0);
   const scale='<div class="tr-axis" aria-hidden="true"><span>Calm</span><span>Halfway</span><span>Threshold</span><span>Beyond</span></div>';
-  const link=()=>'<a class="tr-link" href="#signals/thresholds"><span>'+ovIcon("threshold",19)+'Threshold Radar</span><span>View all 31 thresholds →</span></a>';
+  const link=()=>'<a class="tr-link" href="#signals/thresholds"><span>'+ovIcon("threshold",19)+'Threshold Radar</span><span>View all thresholds →</span></a>';
   // New Home draws the same rows in its own parts. See evidencePages.radar.
   // A watch lasts 21 sessions, so it also shows while the next one trades.
   const state=s=>watch82(s.replay?now(s):dailyContext.latest(s),indexByDay);
@@ -199,7 +246,7 @@ const thresholdRadar=(()=>{
     const visible=showAll?pinned:pinned.filter(z=>z.core);
     const section=(label,zz)=>zz.length?'<h4>'+esc(label)+'</h4>'+zz.map(z=>renderRow(z)).join(''):'';
     if(closest){
-      html+=section("Distance to line · Only the two 50% tests govern",[...visible,...context].sort(byDistance));
+      html+=section("Distance to line · Only the two 50% tests govern",[...visible,...context].filter(z=>z.m).sort(byDistance))+section("Unranked",[...visible,...context].filter(z=>!z.m));
     }else{
       html+=section(labels[0],visible.filter(z=>z.core))+'<div class="tr-divider">Observational · 0% allocation weight</div>'+
         section("Comparison & outlook",visible.filter(z=>!z.core));

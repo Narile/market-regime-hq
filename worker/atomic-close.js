@@ -125,8 +125,22 @@ const official704=(()=>{
   }
   async function project(db,b,e,now){
     const {day}=e;
-    if(day>b.lastLocked||modes.some(k=>b.decisions[k].decision_date_et>day||b.decisions[k].pending?.day>day))
-      check(false,'Later governing decision requires separate close evidence');
+    check(day<=b.lastLocked,'Official edition newer than the policy clock');
+    // gatePresentation has already reconciled pending evidence. Never project an
+    // old input row across a newer decision, or delay an authorized T+1 transition.
+    const policyAhead=modes.some(k=>b.decisions[k].decision_date_et>day||b.decisions[k].pending?.day>day);
+    if(policyAhead||b.lastLocked>day&&b.locked){
+      const tip=await db.prepare(revisionSQL).bind(b.lastLocked).first();
+      const current=tip&&await cert(db,{day:b.lastLocked,revision:tip.audit_id,seal:tip.row_sha256},now);
+      if(policyAhead||current){
+        const result=b.locked?b:await official701(db,b,now);
+        check(result.day===b.lastLocked,'Governing session mismatch');
+        result.vintage={...result.vintage,official:{id:e.id,day,pending_session:e.pending,checked_at:e.q.checked_at},
+          price_day:result.day,verified:current?result.day:day};
+        if(!current)result.issues=[...new Set([...result.issues,'Current price verification incomplete'])];
+        return result;
+      }
+    }
     const row=await db.prepare("SELECT snapshot,write_timestamp_utc AS written FROM book45 WHERE mode='base_me' AND reading_date_et=? ORDER BY row_id DESC LIMIT 1").bind(day).first();
     check(!!row,'Missing official record');
     const snap=currentPayload(JSON.parse(row.snapshot));

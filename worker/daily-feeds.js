@@ -73,6 +73,15 @@ const dailyFeeds = (() => {
   async function capture(env,now,{probe=false}={}){
     const db=env.DB,day=sectorDay(now),slot=checkSlot(day,now);
     if(!slot||!env.TIINGO_API_KEY?.trim())return false;
+    // The optional research cache cannot consume a closing reservation or
+    // circumvent the comparison's provider cooldown, even on another isolate.
+    const denied=await db.prepare("SELECT detail FROM hq_leg_attempts WHERE day=? AND provider='Tiingo' AND slot<=? AND (json_extract(detail,'$.http') IN (401,403,429) OR json_extract(detail,'$.quota_remaining')=0)").bind(day,slot).all();
+    if(denied.results.some(r=>{
+      const x=JSON.parse(r.detail);
+      if(x.http===401||x.http===403)return true;
+      const retry=x.retry_after_seconds;
+      return (x.slot===slot&&!Number.isFinite(retry))||Date.parse(x.received_at)+1000*retry>now*1000;
+    }))return false;
     const claim=await db.prepare("INSERT OR IGNORE INTO hq_feed_checks(day,slot,started) VALUES(?,?,?)")
       .bind(day,slot,now).run();
     if(!claim.meta.changes)return false;
@@ -83,10 +92,18 @@ const dailyFeeds = (() => {
     const queue=[...new Set([...preferred,...tickers])].filter(s=>!done.has(s));
     const tasks=new Map();
     pending.set(db,tasks);
+    let limited=false;
+    const bounded=async(url,opts)=>{
+      if(new URL(url).hostname!=="api.tiingo.com")return fetch(url,opts);
+      if(limited)throw Error("Daily history budget unavailable");
+      const response=await fetch(url,opts);
+      if([401,403,429].includes(response.status)||response.headers?.get("x-ratelimit-remaining")==="0")limited=true;
+      return response;
+    };
     const work=async()=>{
       while(queue.length){
         const k=queue.shift();
-        const promise=equities(env,k,day).then(data=>storeWindow(db,k,day,data));
+        const promise=equities(env,k,day,bounded).then(data=>storeWindow(db,k,day,data));
         tasks.set(k,{day,promise});
         try{await promise;}catch{summary[k]="unavailable";}
         finally{tasks.delete(k);}
@@ -125,6 +142,7 @@ const dailyFeeds = (() => {
         return {source:"Yahoo Finance",through:day};
       }),
       watch("BTC-USD",async()=>{
+        if(limited)throw Error("Budget unavailable");
         const v=await liquidityReading(db,now,coinLoader(env,now));
         ensure(v?.as_of_btc_utc);
         return {source:v.source,through:v.as_of_btc_utc};

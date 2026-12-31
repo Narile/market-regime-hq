@@ -309,11 +309,11 @@ function todayFacts(s, f, item, ctx) {
           : verified
             ? "Verified close"
             : "Provisional close";
-  const priceNote = incomplete
+  const priceNote = typeof continuity91==="function"&&continuity91(b)|| (incomplete
     ? date(close) + " recheck incomplete"
     : checked && check.state === "verified"
       ? date(close) + " price check passed"
-      : (close ? date(close) + " " : "") + "price verification incomplete";
+      : (close ? date(close) + " " : "") + "price verification incomplete");
   const issue =
     ctx.problem ||
     (b.offline

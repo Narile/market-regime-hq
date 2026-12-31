@@ -27,7 +27,7 @@ test("2027 forecasts preserve the first print and append both outcomes only at e
         days[0],
       );
       assert.equal(JSON.parse(first.raw_features).spy, 100);
-      assert.match(first.app_version, /7\.0\.5.*4\.6\.5/);
+      assert.match(first.app_version, /7\.0\.6.*4\.6\.5/);
       assert.equal(JSON.parse(first.data_vintage).SPY.as_of, days[0]);
       assert.equal(
         JSON.parse(first.frozen_forecasts).allocation_authority_pct,

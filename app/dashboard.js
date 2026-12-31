@@ -355,7 +355,11 @@ function render() {
     }else{
     delay.className=hold?.hard?"warning":"warning caution";
     const official=pendingEdition704(),pending=official?.pending_session;
-    if(pending&&!hold?.hard){
+    const incident=continuity91(bundle);
+    if(incident){
+      delay.hidden=false;
+      delay.textContent=incident;
+    }else if(pending&&!hold?.hard){
       delay.hidden=false;
       delay.textContent="Verified Close: "+briefDate(official.day,false)+" · Pending "+briefDate(pending,false)+" Dual-Feed Lock";
     }else delay.textContent=hold?.text||"";
@@ -545,6 +549,8 @@ function sectorTable(b) {
   );
 }
 function closeURL704(path,source=bundle){
+  if(path==="eod-cross-check"&&source?.vintage?.price_day===source?.day&&source?.day)
+    return "price-evidence?day="+encodeURIComponent(source.day);
   const id=source?.vintage?.official?.id;
   return id&&id.split('.')[0]===source.day ? path+'?edition='+encodeURIComponent(id):path;
 }
@@ -576,6 +582,7 @@ async function api(path, post) {
     throw Error("Unavailable");
   }
   const primary = [
+    "price-evidence",
     "sector-breadth",
     "eod-cross-check",
     "regime-snapshot",
@@ -944,11 +951,11 @@ $("sheet").addEventListener("click", (e) => {
 });
 $("copy").onclick = async () => {
   if (!current) return;
-  const text =
+  const text = (!sim && continuity91(bundle)?continuity91(bundle)+"\n":"") + (
     !sim && (activeBrief?.disputed || activeBrief?.blocked)
       ? committeeText(activeBrief)
       : deskSummary() +
-        (sim || !activeBrief ? "" : "\n\n" + committeeText(activeBrief));
+        (sim || !activeBrief ? "" : "\n\n" + committeeText(activeBrief)));
   try {
     await navigator.clipboard.writeText(text);
     note("Summary copied");

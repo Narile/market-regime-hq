@@ -189,7 +189,7 @@ const worker = [
   "curve-rules",
   "curve",
   "history",
-  "reconcile", "eod-provider", "eod-continuity", "delivery",
+  "reconcile", "eod-provider", "eod-continuity", "delivery", "observations91", "vendors91",
   "operations",
   "integrity",
   "audit",

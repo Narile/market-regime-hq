@@ -196,19 +196,19 @@ const evidencePages = (() => {
   // A projection from an earlier close is described, never passed or failed.
   const past = (z) => !!z.stamp && (z.core || z.flat);
   const lineTone = (z) => (!z.m || past(z) ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
-  const emptyGauge = z => z.equityOnly ? z.status : z.status === "Stale — Halted" ? z.status : "No data";
+  const emptyGauge = z => z.unavailable || (z.equityOnly ? z.status : z.status === "Stale — Halted" ? z.status : "No data");
   // Preserve the earlier projection's relation to zero without restoring a live gauge.
-  const priorNote = z => !z.flat ? "Earlier close" :
-    (z.historical.n < 0 ? "Below its line" : z.historical.n > 0 ? "Above its line" : "At its line") + " · Earlier close";
+  const priorNote = z => z.release || (!z.flat ? "Earlier close" :
+    (z.historical.n < 0 ? "Below its line" : z.historical.n > 0 ? "Above its line" : "At its line") + " · Earlier close");
   const lineState = (z) => (z.historical ? priorNote(z) : !z.m ? emptyGauge(z) : past(z) ? (z.status === "Fail" ? "Below its line" : "Above its line") : { Fail: "Not passing", Pass: "Passing", Beyond: "Past the line", "At line": "At the line", Near: "Near the line", Calm: "Clear" }[z.status] || z.status);
   const plainOf = (n) => ui.words(String(+n.toFixed(1)));
   const lineValue = (z) => (z.equityOnly || z.historical ? ui.words(z.output) : !z.m ? emptyGauge(z) : z.key === "joint" ? z.values.map(plainOf).join(" and ") : z.key === "tightening" ? z.values.map(plainOf).join(" and ") + " bps"
     : ui.words(z.output).replace(/ \/ (\d+)$/, " of $1"));
   // Use the watchlist's units and precision for the same dated observation.
   // The sheet retains the full threshold precision and distance.
-  const gaugeValue = (z) => z.historical && z.reading && homeView.factor(z.key) ? shown(z.reading,z.historical.n) : z.m && z.stamp && z.reading && homeView.factor(z.key) && z.values.length === 1
+  const gaugeValue = (z) => z.historical && !z.historical.parts && z.reading && homeView.factor(z.key) ? shown(z.reading,z.historical.n) : z.m && z.stamp && z.reading && homeView.factor(z.key) && z.values.length === 1
     ? shown(z.reading, z.values[0]) : lineValue(z);
-  const gauge = (z) => ui.gauge({ key: z.key, name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && (z.m || z.historical) ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.historical ? priorNote(z) : z.m ? (z.provisional ? "Provisional · " : "") + lineState(z) : "", tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
+  const gauge = (z) => ui.gauge({ key: z.key, omitTrack: !!(z.unavailable||z.historical?.parts||z.equityOnly||z.release), name: lineName(z)[0], value: gaugeValue(z), basis: lineName(z)[1] + (z.stamp && (z.m || z.historical || z.equityOnly) ? ", " + ui.words(z.stamp.replace(/^As of /, "")).replace(" ", "\u00a0") + (z.key === "btc" ? " UTC bar" : "") : ""), note: z.release || (z.historical ? priorNote(z) : z.m ? (z.provisional ? "Provisional · " : "") + lineState(z) : z.equityOnly ? z.status : ""), tone: lineTone(z), at: z.m?.score, other: z.m?.tick });
   const near = (a, b) => (a.m?.distance ?? 2) - (b.m?.distance ?? 2) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
   const sections = ["", "Volatility", "Breadth", "Rates", "Inflation", "Liquidity", "Diversifiers", "Slow economy", "Decline watch"];
   // Presentation only. Related readings compete for one preview slot. The full
@@ -237,7 +237,8 @@ const evidencePages = (() => {
       nearest.map(gauge).join("") + ui.link("See all thresholds", "signals/thresholds"));
     return box('<div class="hm-sets" role="group" aria-label="Order">' + [["group", "By group", !closest], ["near", "Closest first", closest]].map(([key, text, on]) =>
       '<button type="button" data-sort82="' + key + '" aria-pressed="' + on + '">' + text + "</button>").join("") + "</div>" +
-      (closest ? ui.section("Closest first", [...rows].sort(near).map(gauge)) : ui.columns(ui.section("Sets the target", core.map(gauge)), ...sections.slice(1).map((name, i) => {
+      ui.soft(rows.length+" readings · "+core.length+" allocation drivers · "+(rows.length-core.length)+" context and comparisons") +
+      (closest ? ui.section("Closest first", rows.some(z=>z.m)?rows.filter(z=>z.m).sort(near).map(gauge):ui.soft("No current distances to rank."))+ui.section("Unranked",rows.filter(z=>!z.m).map(gauge)) : ui.columns(ui.section("Sets the target", core.map(gauge)), ...sections.slice(1).map((name, i) => {
         const set = context.filter((z) => z.group === i + 1);
         return set.length && ui.section(name, set.map(gauge));
       }), ui.section(outlook.some((z) => z.flat) ? "Projection and comparison" : "Comparison", outlook.map(gauge)))) +
@@ -246,7 +247,7 @@ const evidencePages = (() => {
   function thresholds(b) {
     const e = b.s.replay ? null : dailyContext.read(b.s)?.escalation;
     const checked = e?.crossing && ["skipped_20", "not_flagged"].includes(e.result) ? ui.soft("The 10% drop check on " + ui.day(e.asOf) + (e.skipped || e.result === "skipped_20" ? " was skipped, because the first drop was already 20%." : " found no warning.")) : "";
-    return ui.page({ view: "thresholds", title: "Threshold Radar", intro: "How close each reading is to its line. Trend and credit set the target. Everything else is context." }, lens(b.s), decline(b.s), checked, thresholdRadar.board(b));
+    return ui.page({ view: "thresholds", title: "Threshold Radar", intro: "How close each reading is to its line. Trend and credit set the target. Everything else is context." }, lens(b.s), decline(b.s), checked, thresholdRadar.board(b), separateReadings(b.s));
   }
   function radarRow(z, day) {
     const [name, basis] = lineName(z);
@@ -256,6 +257,22 @@ const evidencePages = (() => {
   }
   const radarSheet = (rows) => '<div class="hm-sheet">' + ui.section("Real yields and the slow economy", rows.map(gauge)) + "</div>";
   // Two closes side by side. The router reads both columns from the dated records.
+  function separateReadings(s) {
+    const m=!s.replay&&!sim&&bundle?.vintage?.continuity;
+    if(!m||!m.fields||m.allocation_authority_pct!==0||!indexByDay.has(m.session)||m.session<=m.verified_through)return "";
+    const labels={slope:["Yield spread"," bps"],volatilityCurve:["Volatility curve","×"],cyclicals:["Cyclicals","%"],dollar:["Dollar","%"],
+      spy_gld:["Stocks and gold",""],spy_ief:["Stocks and bonds",""],ief_gld:["Bonds and gold",""],
+      gold:["Gold","%"],small:["Small caps","%"],sectors:["Sectors"," of 9"],premium:["Term premium"," bps"],
+      percentile:["Realized volatility"," / 100"],dispersion:["Sector dispersion"," / 100"],weak:["Weak days","%"],
+      privateMoney:["Corporate equity liabilities","%"],DRTSCILM:["Banks tightening loans","%"],TOTCI:["Loan growth"," points below peak"]};
+    const separate=Object.entries(labels).flatMap(([key,[name,unit]])=>{
+      const r=m.fields[key];
+      if(!r||r.eligibility?.decision!==false||r.eligibility?.scoring!==false)return [];
+      const ok=r.eligibility.display===true&&Number.isFinite(r.value)&&r.period<=m.session;
+      return [[name,ok?(r.quality==="expired"?"Last available ":r.quality==="archive"?"Archive ":r.quality==="latest_release"?"Latest release ":"")+r.period+" · "+r.value.toFixed(2)+unit+(r.available_at?" · Released "+r.available_at.slice(0,10):"")+(r.quality==="expired"?" · "+r.reason:""):r.reason||"No validated observation"]];
+    });
+    return separate.length?ui.section("Separate observations",ui.soft(ui.day(m.session)+" · Indicative only. Excluded from decisions, distances and research."),ui.facts(separate)):"";
+  }
   function compare({ s, f }, { left, right, preview, intraday, rows }) {
     const end = (d, live) => ui.day(d) + (live ? " so far" : "");
     const cell = (x, r) => (x.n == null ? { "": "No data", Missing: "No data", Withheld: "On hold", "Awaiting close": "After the close", Late: "Too old", Conflict: "In dispute" }[x.state] ?? x.state : shown(r, x.n));
@@ -265,7 +282,7 @@ const evidencePages = (() => {
       ui.facts([[end(left), was.n == null ? "No data" : boardValue(r, was.n)], [end(right, preview), now.n == null ? cell(now, r) : boardValue(r, now.n)],
         ...(was.n == null || now.n == null ? [] : [["Change", boardValue(r, now.n - was.n, true)]]), ["Source", r.source + ", " + r.period],
         ...(now.n != null && now.state === "Late" ? [["Age", "Over two minutes old"]] : []), ...(now.n != null && /^\d{4}-\d\d-\d\d$/.test(now.date || "") && now.date !== right ? [["Released with data for", ui.day(now.date)]] : [])]), ui.more(ui.link("Open reading", "signals/reading/" + r.key)));
-    return ui.page({ view: "compare", title: "Compare closes", intro: end(left) + " against " + end(right, preview) + "." }, lens(s),
+    return ui.page({ view: "compare", title: "Compare closes", intro: end(left) + " against " + end(right, preview) + "." }, lens(s), separateReadings(s),
       intraday ? ui.choices("Comparison period", [["Last two closes", "signals/compare", !preview], ["Today so far", "signals/compare/preview", preview]]) : "",
       preview ? ui.soft("Today’s prices can still change. Most context readings arrive after the close.") : "",
       ui.columns(f.domains.map((d) => { const set = rows.filter(({ r }) => r.domain === d.id); return set.length && ui.section(title(d), set.map(line)); })));

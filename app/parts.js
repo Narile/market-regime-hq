@@ -56,8 +56,8 @@ const hqParts = (() => {
     // A reading and how near it is to its line. at: 0 calm, 1 the line, 1.5 the end.
     // other: the second input of a paired test. The key opens its detail.
     gauge: ({ key, at, other, tone, note, ...x }) => '<button type="button" class="hm-row hm-gauge tr-line" data-radar-info="' + esc(key) + '" data-key="' + esc(key) + '" data-score="' + (at ?? "") + '">' +
-      cells({ ...x, note, noteTone: tone === "near" ? "" : tone }) + '<span class="hm-track"' + (Number.isFinite(at) ? tint(tone) : ' data-empty="true"') + ' aria-hidden="true">' +
-      (Number.isFinite(at) ? '<i style="width:' + (100 * at) / 1.5 + '%"></i>' : "") + (Number.isFinite(other) ? '<u style="--at:' + (100 * other) / 1.5 + '%"></u>' : "") + "</span></button>",
+      cells({ ...x, note, noteTone: tone === "near" ? "" : tone }) + (Number.isFinite(at)?'<span class="hm-track"'+tint(tone)+' aria-hidden="true"><i style="width:' + (100 * at) / 1.5 + '%"></i>' +
+      (Number.isFinite(other) ? '<u style="--at:' + (100 * other) / 1.5 + '%"></u>' : "") + "</span>":x.omitTrack?"":'<span class="hm-track" data-empty="true" aria-hidden="true"></span>')+"</button>",
     // The same row, opening in place. Give it a key that never changes.
     fold: (x, ...html) => '<details class="hm-fold" data-fold="' + esc(x.key) + '"><summary class="hm-row">' + cells(x) + "</summary><div>" + join(html) + "</div></details>",
     facts: (rows) => '<dl class="hm-facts">' + rows.map(([k, v, tone]) => "<div><dt>" + esc(k) + "</dt><dd" + tint(tone) + ">" + esc(v) + "</dd></div>").join("") + "</dl>",

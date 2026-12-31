@@ -2,7 +2,7 @@
 // identical module in tests. No changes to the verification code or rules.
 export function etfModule(source) {
   return `
-function etfModuleWith(YahooProvider, provenanceHook) {
+function etfModuleWith(YahooProvider, provenanceHook, fetch = (...args)=>globalThis.fetch(...args)) {
 ${source}
   // Decorate the return value before the existing single conditional write.
   // The frozen comparator, quota claims and verification rules stay identical.

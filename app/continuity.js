@@ -2,6 +2,21 @@
 // establish a vendor outage. Never use these display facts to lift a hold.
 let lastMatch = null,
   availability = [];
+// Operational status only. A previous price match cannot certify today's attempt.
+function continuity91(b){
+  const m=b?.vintage?.continuity,r=m?.latest;
+  if(!r||m.allocation_authority_pct!==0||!indexByDay.has(r.day)||r.day!==m.session||
+     r.day<b.day||!r.run_at&&r.day<=m.verified_through||!indexByDay.has(m.verified_through)||m.verified_through>r.day)return '';
+  if(r.confirmed&&r.day===m.verified_through)return '';
+  const day=d=>new Date(d+"T12:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+  const matched=Number.isInteger(r.matched)&&r.matched>=0&&r.matched<=12?r.matched+' of 12 matched':'No completed comparison';
+  const reason=[r.yahoo_missing?.length?'Yahoo missing '+r.yahoo_missing.length:'',
+    r.tiingo_missing?.length?'Tiingo missing '+r.tiingo_missing.length:'',
+    r.conflict?.length?'Prices disagree':'',r.pending?.length?'Distribution review':''].filter(Boolean).join(', ');
+  return 'Last verified '+day(m.verified_through)+' · '+day(r.day)+' check '+(r.confirmed?'complete':'incomplete')+' · '+matched+
+    (r.confirmed?' · Context pending':(reason?' · '+reason:'')+' · New decisions paused'+
+      (r.next==='Escalated'?' · Escalated':r.next?' · Next '+r.next:''));
+}
 function recordAvailability(live, comparison, candidate, verified, failed) {
   const messages = [];
   // Attribution is descriptive only. A rejected comparison never supplies
@@ -116,8 +131,9 @@ function continuityPanel(cold, held) {
   }
   const plain = clientView();
   // The label and every archive link must identify the same dated close.
-  const evidenceDay = !cold && !held && bundle?.locked && activeBrief?.agree
-    ? activeBrief.day : spec.baseline_snapshot_date;
+  const prior=!cold&&typeof pendingEdition704==="function"&&pendingEdition704();
+  const evidenceDay = prior?.day||(!cold && !held && bundle?.locked && activeBrief?.agree
+    ? activeBrief.day : spec.baseline_snapshot_date);
   const link = (key, name) =>
     '<a href="' + datedEvidence(key, plain, evidenceDay) + '">' + name + (calm ? "</a>" : " ↗</a>");
   const calm = ["home", "guide"].includes(document.documentElement.dataset.layout);

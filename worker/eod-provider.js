@@ -1,7 +1,7 @@
 // Capture raw ETF evidence *before* the primary decoder discards partial bars.
 // Only the two relevant dates and price fields are kept. Never persist URLs,
 // request headers, arbitrary vendor messages or authentication data.
-async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat) {
+async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat, meter) {
   const range = symbol === "SPY" ? "4y" : sectorSymbols.includes(symbol) ? "2y" : "6mo";
   const query = repeat
     ? "period1=" +
@@ -10,15 +10,16 @@ async function closingYahooEvidence(symbol, day, priorDay, now, log, repeat) {
       (sessions[indexByDay.get(day)][2] + 3600)
     : "range=" + range;
   const host = repeat ? "query2" : "query1";
-  const res = await fetchVendor(
+  const url = (
     "https://" +
       host +
       ".finance.yahoo.com/v8/finance/chart/" +
       encodeURIComponent(symbol) +
       "?" +
       query +
-      "&interval=1d&includeAdjustedClose=true&events=div%2Csplits",
+      "&interval=1d&includeAdjustedClose=true&events=div%2Csplits"
   );
+  const res = meter ? await meter.yahoo(url,symbol) : await fetchVendor(url);
   const payload = await res.json();
   const r = payload.chart.result[0];
   ensure(r.meta.symbol === symbol);
@@ -95,6 +96,7 @@ async function eodCheck(env, now, ctx) {
     yahooPrints = {},
     unresolved = new Set(),
     reused = [];
+  const meter=vendors91.tracker(db,day,slot,priorDay,now);
   let saved;
   async function firstBars() {
     const first = await cachedCheck(db, day, 1);
@@ -126,8 +128,11 @@ async function eodCheck(env, now, ctx) {
       if (date !== day) return super.getEquityHistory(symbol, date);
       const log = (observations[symbol] = []);
       const read = (repeat) =>
-        closingYahooEvidence(symbol, day, priorDay, now, log, repeat);
-      const { rows, today, endpoint } = await read(false);
+        closingYahooEvidence(symbol, day, priorDay, now, log, repeat, meter);
+      let first=await read(false).catch(()=>null);
+      if(!first && await meter.retry(symbol))first=await read(false).catch(()=>null);
+      if(!first){unresolved.add(symbol);return new Map();}
+      const {rows,today,endpoint}=first;
       const prior = rows.get(priorDay);
       const withhold = () => {
         unresolved.add(symbol);
@@ -146,31 +151,30 @@ async function eodCheck(env, now, ctx) {
         }
         return rows;
       };
-      if (!today) return withhold();
-      if (today.status === "complete") {
-        if (slot === 1 && valid(prior, priorDay))
-          observed[symbol] = [prior, rows.get(day)];
+      const ready=()=>{
+        if(slot===1&&valid(prior,priorDay))observed[symbol]=[prior,rows.get(day)];
         return fresh();
+      };
+      if(today?.status==='complete')return ready();
+      // An empty date is not a blank print. Only a new same-provider bar may
+      // fill an absent date. Compare yesterday before using a short response.
+      if(!valid(prior,priorDay)||endpoint!=='query1')return withhold();
+      const actions=meter.last(symbol)?.action_vintage?.dividends;
+      while(await meter.retry(symbol)){
+        const attempt=await read(true).catch(()=>null);
+        if(!attempt)continue;
+        const previous=attempt.rows.get(priorDay);
+        if(!valid(previous,priorDay)||previous.close!==prior.close||previous.adj!==prior.adj||
+           JSON.stringify(actions)!==JSON.stringify(meter.last(symbol)?.action_vintage?.dividends)){
+          meter.last(symbol).reason='conflicting_quote';return withhold();
+        }
+        if(today&&today.status!=='blank'||attempt.today?.status==='incomplete')return withhold();
+        if(attempt.today?.status==='complete'){
+          rows.set(day,attempt.rows.get(day));return ready();
+        }
+        if(today?.status==='blank'&&attempt.today?.status==='blank'&&slot===2)break;
       }
-      // No saved price can stand in for an actual revision. A partial
-      // observation is evidence, even when the other endpoint is blank.
-      if (slot !== 2 || !valid(prior, priorDay) || endpoint !== "query1")
-        return withhold();
-      const attempt = await read(true).catch(() => null);
-      const previous = attempt?.rows.get(priorDay);
-      if (
-        !attempt?.today ||
-        !previous ||
-        previous.close !== prior.close ||
-        previous.adj !== prior.adj ||
-        today.status !== "blank"
-      )
-        return withhold();
-      if (attempt.today.status === "complete") {
-        rows.set(day, attempt.rows.get(day));
-        return fresh();
-      }
-      if (attempt.today.status !== "blank") return withhold();
+      if(slot!==2||today?.status!=='blank'||meter.last(symbol)?.reason!=='blank'||meter.last(symbol)?.venue!=='query2')return withhold();
       saved ??= firstBars().catch(() => null);
       const pair = (await saved)?.bars?.[symbol];
       if (
@@ -196,7 +200,7 @@ async function eodCheck(env, now, ctx) {
       )
         unresolved.add(symbol);
     q.yahoo_unresolved = [...unresolved].sort();
-    if (q.slot !== 2) return q;
+    if (q.slot !== 2){await meter.persist(q);return q;}
     const observed_at = reused.length ? (await saved).at : q.checked_at;
     const lineage = {
       provider: "Yahoo Finance",
@@ -206,9 +210,10 @@ async function eodCheck(env, now, ctx) {
     };
     q.yahoo_lineage = lineage;
     if (reused.length) q.yahoo_reuse = lineage;
+    await meter.persist(q);
     return q;
   }
-  const result = await etfModuleWith(ClosingYahoo, attachSource).eodCheck(
+  const result = await etfModuleWith(ClosingYahoo, attachSource, meter.tiingo).eodCheck(
     env,
     now,
     ctx,

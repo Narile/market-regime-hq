@@ -226,7 +226,8 @@ const homeView = (() => {
     const next = label(s.review, { weekday: "long", month: "short", day: "numeric" });
     const status = '<button type="button" class="hm-status" data-tool="eodStatus" data-ok="' + (ready(t) && !t.exception) + '"><span>' +
       esc(label(s.day, { weekday: "long", month: "short", day: "numeric" })) + "</span><b>" + esc(t.stamp) + "</b></button>";
-    const stop = t.blocked
+    const report=typeof continuity91==="function"&&typeof bundle!=="undefined"&&!s.replay&&!sim&&continuity91(bundle);
+    const stop = t.blocked&&!report
       ? '<div class="hm-stop" role="alert"><b>New decisions are on hold.</b><p>' + esc(typeof pendingEdition704==="function"&&pendingEdition704()&&t.detail?.includes("a delayed close")?
         "The target stays in place while both sources are checked.":t.detail) + "</p>" +
         '<button type="button" class="hm-main" data-tool="eodStatus">Review the failed check</button></div>' : "";

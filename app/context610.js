@@ -110,5 +110,5 @@ const dailyContext = (() => {
   function radar(s,plain=clientView()){
     return thresholdRadar.watch(s,plain);
   }
-  return {refresh,read,latest,missing,study,tiles,radar,applicable,checking:s=>pending===s?.day};
+  return {datedOnly:s=>applicable(s)&&report?.day===s.day?report:null,refresh,read,latest,missing,study,tiles,radar,applicable,checking:s=>pending===s?.day};
 })();
