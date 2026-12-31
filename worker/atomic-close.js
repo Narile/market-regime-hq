@@ -28,10 +28,10 @@ const official704=(()=>{
     if(p['sector-breadth']?.day!==day||!tri.verification?.checked)return false;
     const proof=uupEvidence(g.verification,items[0].metrics.uup_dist_ma126_pct);
     if(!proof?.checked||!Number.isFinite(proof.uup_divergence_bps))return false;
-    // The named migration anchor is an already settled historical close,
-    // with its original UUP warning visible. It can never enter the writer.
-    return legacy||(proof.yahoo_field==='indicators.adjclose[0].adjclose'&&proof.tiingo_field==='adjClose'&&
-      proof.uup_divergence_bps<50);
+    // UUP history is observational. Its distribution disagreement stays in
+    // the response and never vetoes an otherwise verified daily edition.
+    // Preserve same-session spot checks and require native adjusted fields.
+    return legacy||(proof.yahoo_field==='indicators.adjclose[0].adjclose'&&proof.tiingo_field==='adjClose');
   }
   function complete(day,c,i,m){
     return c?.day===day&&!!c.as_of&&c.changes_the_share===false&&c.allocation_authority_pct===0&&

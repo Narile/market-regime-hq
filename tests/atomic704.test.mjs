@@ -37,7 +37,7 @@ test('A staged outage retries once per slot with no public control or settlement
   assert.deepEqual(counts(),baseline);
 });
 
-test('Any stale panel or unverified adjusted history blocks publication, including the real Dec 29 UUP exception',()=>{
+test('Keep UUP provenance, same-session and stale-panel checks independent of the historical spread',()=>{
   const {day,panels}=archive;
   assert.equal(a.checkPanels(day,panels,true),true);
   assert.equal(a.checkPanels(day,panels),false);
@@ -46,7 +46,15 @@ test('Any stale panel or unverified adjusted history blocks publication, includi
   g.growth_dollar_quad.metrics.uup_dist_ma126_pct=1;
   Object.assign(g.verification,{tiingo_field:'adjClose',yahoo_field:'indicators.adjclose[0].adjclose',
     yahoo_distance_pct:1.5,uup_divergence_bps:0,uup_divergence_warning:false});
-  assert.equal(a.checkPanels(day,sample),false);
+  assert.equal(a.checkPanels(day,sample),true);
+  const stale=structuredClone(sample);
+  stale['growth-dollar'].growth_dollar_quad.as_of_live='2026-12-28';
+  assert.equal(a.checkPanels(day,stale),false);
+  for(const invalid of [{yahoo_field:'close'},{tiingo_field:'close'},{yahoo_distance_pct:null},{dollar:'Yahoo Finance'}]){
+    const bad=structuredClone(sample);
+    Object.assign(bad['growth-dollar'].verification,invalid);
+    assert.equal(a.checkPanels(day,bad),false);
+  }
   g.verification.yahoo_distance_pct=1.499;
   assert.equal(a.checkPanels(day,sample),true);
   for(const [k,field] of [['corr-triangle','corr_triangle'],['vix-curve-radar','vix_curve_radar'],['yield-curve','yield_curve']]){
@@ -55,6 +63,19 @@ test('Any stale panel or unverified adjusted history blocks publication, includi
   }
   g.verification.checked=false;
   assert.equal(a.checkPanels(day,sample),false);
+});
+
+test('A checked dollar history disagreement remains visible and cannot block other panels',async()=>{
+  const e=structuredClone(archive),g=e.panels['growth-dollar'];
+  Object.assign(g.verification,{tiingo_field:'adjClose',yahoo_field:'indicators.adjclose[0].adjclose',
+    uup_divergence_bps:0,uup_divergence_warning:false});
+  assert.equal(a.checkPanels(e.day,e.panels),true);
+  const response=await a.report({},e,'growth-dollar',tick('21:45'));
+  assert.equal(response.verification.uup_divergence_warning,true);
+  assert.equal(response.verification.uup_divergence_bps.toFixed(2),'236.57');
+  assert.equal(response.verification.threshold_bps,150);
+  assert.equal(response.growth_dollar_quad.allocation_authority_pct,0);
+  assert.equal(response.as_of_live,e.day);
 });
 
 test('An early or corrected Yahoo quote cannot qualify the price snapshot even with a vendor check',()=>{
