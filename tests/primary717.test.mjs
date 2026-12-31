@@ -1,0 +1,137 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {setup,sessions,ts} from "./helpers.mjs";
+const read=p=>readFileSync(p,"utf8");
+const source=read("dist/server/index.js").split("export default {")[0];
+const app=Function(source+";return {route,delivery90,seedClose,decisionsAt,latest,verifyLedger,officialBook,validateComparison,correctionDetails,primary717,assessReading,recordOf,validateInputs,validateSnapshot,checkObservation}")();
+const day="2026-12-31", ix=sessions.findIndex(s=>s[0]===day), end=sessions[ix][2];
+const at=[end+900,end+6300,end+15300],effective=sessions[ix+1][2];
+const stamp=t=>new Date(t*1000).toISOString();
+function bars(symbol,opts={}){
+  const k=symbol,credit=k==="HYG"||k==="LQD",paid="2026-12-01";
+  return sessions.slice(ix-324,ix+1).map(([date,time])=>{
+    const close=date===day?(k==="SPY"?opts.spy??100:k==="HYG"?opts.hyg??101:100):k==="SPY"?97:100;
+    const adj=credit&&date<paid?99:close;
+    return {date:date+"T00:00:00.000Z",ticker:k,close,adjClose:adj,divCash:credit&&date===paid?1:0,splitFactor:1,time};
+  });
+}
+async function exercise(t,opts={}){
+  const h=setup(),{db,env,ctx}=h;
+  db.exec(read("drizzle/0039_primary_policy.sql"));
+  await app.seedClose(env.DB,ts("2026-12-26T19:00:00Z"));
+  env.TIINGO_API_KEY="fixture";
+  const calls=[],results=[];
+  let slot=0;
+  t.after(()=>db.close());
+  t.mock.method(globalThis,"fetch",async url=>{
+    const u=new URL(url),host=u.hostname;
+    if(host==="www.ishares.com")return new Response("Dec 4, 2026 Dec 1, 2026 Dec 1, 2026 $1.00");
+    if(host==="api.tiingo.com"&&u.pathname.startsWith("/tiingo/daily/")){
+      const k=u.pathname.split("/")[3];
+      calls.push([k,slot]);
+      const data=bars(k,opts).filter(r=>r.date.slice(0,10)>=u.searchParams.get("startDate"));
+      if(opts.missing===k||opts.skipInitial&&slot===0)data.pop();
+      if(opts.split===k)data.at(-1).splitFactor=2;
+      if(opts.cash===k)data.find(r=>r.divCash).divCash=0;
+      if(opts.revised&&slot===2&&k==="SPY")data.at(-1).close=data.at(-1).adjClose=90;
+      return Response.json(data);
+    }
+    if(host.endsWith("finance.yahoo.com")){
+      const k=decodeURIComponent(u.pathname.split("/").at(-1)),missing=opts.yahoo??"none";
+      if(k.startsWith("^")||missing==="none"||missing===k||opts.lateOutage&&slot===2)return new Response(null,{status:missing===k?404:429});
+      const data=bars(k,opts);
+      if(k==="SPY"){
+        const mark=opts.marks?.[slot]??opts.mark??data.at(-1).close;
+        data.at(-1).close=data.at(-1).adjClose=mark;
+      }
+      const r={meta:{symbol:k,currency:"USD"},timestamp:data.map(x=>x.time),events:{dividends:data.filter(x=>x.divCash).map(x=>({amount:x.divCash,date:x.time}))},
+        indicators:{quote:[{close:data.map(x=>x.close)}],adjclose:[{adjclose:data.map(x=>x.adjClose)}]}};
+      return Response.json({chart:{result:[r]}});
+    }
+    return new Response(null,{status:503});
+  });
+  const jobs=["eod_close","eod_verification","correction_verification"];
+  for(slot=0;slot<=2;slot++){
+    const tick=at[slot];
+    const run=await app.delivery90.deliverOnce(env,tick,ctx,()=>tick,jobs[slot]);
+    await Promise.allSettled(h.pending);
+    results.push(run);
+    if(slot<2)assert.equal((await app.decisionsAt(env.DB,tick+1)).base_me.pending,undefined);
+  }
+  const report=await app.verifyLedger(env.DB);
+  assert(report.verified);
+  const view=async(path,clock=at[2]+5)=>app.route(h.req('/api/'+path),env,ctx,clock,()=>clock);
+  const q=JSON.parse(db.prepare("SELECT payload FROM eod_checks WHERE slot=2 AND day=?").get(day)?.payload??"null");
+  const accepted=(await app.officialBook(env.DB,at[2]+5)).accepted.has(day);
+  const pending=(await app.decisionsAt(env.DB,effective-1)).base_me;
+  const after=await app.decisionsAt(env.DB,effective);
+  if(process.env.DEBUG_PRIMARY)console.log(JSON.stringify({results:results.map(x=>[x.receipt?.status,x.fault,x.decision_status,x.settlement,x.day]),accepted,q:[q?.state,q?.missing,q?.divergent],info:db.prepare('select problem from sync45').get(),pending}));
+  return {...h,view,results,accepted,report,pending,after,q,calls};
+}
+test("Scheduled Tiingo close under total Yahoo 429, no index prices, paired seals and T+1 close",async t=>{
+  const x=await exercise(t);
+  assert.equal(x.results[2].receipt.status,"verified");
+  assert(x.accepted);
+  assert.equal(x.pending.share_in_force_pct,0);
+  assert.equal(x.pending.pending.share,100);
+  assert.equal(x.pending.pending.at,effective);
+  assert.equal(x.after.base_me.share_in_force_pct,100);
+  assert.equal(x.after.extra_patient_me.share_in_force_pct,100);
+  assert.equal(x.report.latestGoverning.primary_vendor,"Tiingo EOD");
+  assert.equal(x.q.yahoo_missing.length,12);
+  assert.equal(x.q.max_core_bps,null);
+  assert(x.q.checks.every(z=>!z.yahooSource&&z.bps===null));
+  const before=x.calls.length;
+  const duplicate=await app.delivery90.deliverOnce(x.env,at[2]+300,x.ctx,()=>at[2]+300,"correction_verification");
+  assert(duplicate.duplicate);assert.equal(x.calls.length,before);
+});
+test("Same official price session and truthful secondary status across live consumers",async t=>{
+  const x=await exercise(t);
+  for(const path of ["regime-snapshot","snapshot","eod-cross-check","price-evidence?day="+day,"observation-status"]){
+    const r=await x.view(path),s=await r.json();
+    assert.equal(r.status,200,path+" "+JSON.stringify(s).slice(0,180));
+    if(path.endsWith("snapshot")){
+      app.assessReading(s,at[2]+5);
+      assert.equal(s.day,day);
+      assert.equal(s.vintage.official.day,day);
+      assert.equal(s.vintage.core.status,"confirmed_tiingo_primary");
+      assert.equal(s.vintage.continuity.verified_through,day);
+      assert.match(s.feed_edition,/Tiingo EOD · Yahoo cross-check delayed/);
+      assert.equal(s.decisions.base_me.pending.share,100);
+      assert.equal(s.activeEquityPct,0);
+    }else if(path==="observation-status"){
+      assert.equal(s.latest.confirmed,true);assert.equal(s.latest.matched,0);
+      assert.equal(s.verified_through,day);assert.equal(s.latest.next,null);
+    }else{
+      assert.equal(s.day,day);assert.equal(s.confirmation_status,"confirmed_tiingo_primary");
+      assert.equal(s.secondary_status,"delayed");assert.equal(s.max_core_bps,null);
+    }
+  }
+});
+for(const [name,opts,ok] of [
+  ["inclusive 15 bps",{yahoo:"all",mark:100.15},true],
+  ["strictly beyond 15 bps",{yahoo:"all",mark:100.15001},false],
+  ["partial Yahoo missing HYG",{yahoo:"HYG"},true],
+  ["first pass discrepancy resolves at correction",{yahoo:"all",marks:{1:100.16,2:100.14}},true],
+  ["Yahoo outage cannot erase an earlier conflict",{yahoo:"all",mark:100.16,lateOutage:true},false],
+  ["one 429 limits the remaining Yahoo batch",{yahoo:"all",lateOutage:true},true],
+  ["no primary SPY",{missing:"SPY",yahoo:"all"},false],
+  ["no primary sector",{missing:"XLE",yahoo:"all"},false],
+  ["Tiingo revised direction",{revised:true},false],
+  ["Tiingo initial late recovery",{skipInitial:true},true],
+  ["unsafe split",{split:"SPY"},false],
+  ["missing distribution",{cash:"HYG"},false]
+])test(name,async t=>{
+  const x=await exercise(t,opts);
+  assert.equal(x.accepted,ok);
+  assert.equal(x.pending.pending?.share,ok?100:undefined);
+  assert.equal(x.after.base_me.share_in_force_pct,ok?100:0);
+  assert.equal(x.after.extra_patient_me.share_in_force_pct,ok?100:50);
+  if(ok){
+    assert.equal(x.results[2].receipt.status,"verified");
+    assert.equal(x.q.secondary_status,opts.yahoo==="all"&&!opts.lateOutage?"matched":"delayed");
+    if(opts.mark)assert.equal(x.q.max_core_bps,15);
+    if(opts.yahoo==="HYG")assert.deepEqual(x.q.yahoo_missing,["HYG"]);
+  }else assert.notEqual(x.results[2].receipt?.status,"verified");
+});

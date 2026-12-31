@@ -112,7 +112,9 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
       : d.next_decision_date_et;
   const due = pending ? dates[indexByDay.get(pending.day) + 1] : nextClose;
   const agree =
-    !blocked && settled && feed?.state === "verified" && feed.day === day;
+    !blocked && settled && feed?.state === "verified" && feed.day === day &&
+    (feed.policy!=="tiingo_primary_15_v1"||feed.confirmation_status==="confirmed_tiingo_primary"&&
+      b?.vintage?.core?.checked_at===feed.checked_at);
   const calendar = b?.daily.calendarDate ?? day;
   const asOf = b?.as_of ?? v.proof?.asOf ?? null;
   const obs = settled
@@ -178,7 +180,7 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
     : [...v.warnings];
   if (warning) warnings.unshift(warning);
   if (!replay && correctionNotice) warnings.push(correctionNotice);
-  if (!replay && !agree) warnings.push("Dual-feed verification incomplete");
+  if (!replay && !agree) warnings.push(feed?.policy?"Closing verification incomplete":"Dual-feed verification incomplete");
   if (r.score == null) warnings.push("Context unavailable");
   if (!replay && (b.offline || v.health.stale))
     warnings.push(
@@ -274,6 +276,7 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
     asOf,
     lockedAt: b?.lockedAt ?? v.proof?.settled,
     checked: ts ?? v.proof?.checked,
+    primaryFeed:feed?.policy==="tiingo_primary_15_v1"&&day===feed.day?feed:null,
     max: feed?.day === day ? feed.max_core_bps : (v.proof?.max ?? null),
     calendarOnly: !!change,
     settlement: b?.allocations?.[mode]?.evidence?.active,
@@ -549,9 +552,9 @@ function openProof(s, key, trigger, plain) {
     block("h3", "Source record");
     block(
       "p",
-      "Yahoo capture · " +
+      (s.primaryFeed?"Tiingo capture · ":"Yahoo capture · ") +
         eastern(s.asOf) +
-        "\nTiingo check · " +
+        (s.primaryFeed?"\n"+primaryMessage717(s.primaryFeed)+" · ":"\nTiingo check · ") +
         eastern(s.checked) +
         ((s.agree || s.replay) && Number.isFinite(s.max) && !plain
           ? "\nMaximum close difference · " + s.max.toFixed(4) + " bps"
@@ -570,7 +573,7 @@ function openProof(s, key, trigger, plain) {
     body.innerHTML=plainDetail(s,k);
     if(s.old)block("p","Corrected reading · Earlier preview "+s.old.projection+"% stocks.");
     block("h3","Sources");
-    block("p",s.replay?"Historical market data. Earlier values can reflect later corrections.":"Yahoo Finance · "+eastern(s.asOf)+" · Tiingo check · "+(s.agree?eastern(s.checked):"Not confirmed"));
+    block("p",s.replay?"Historical market data. Earlier values can reflect later corrections.":s.primaryFeed?primaryMessage717(s.primaryFeed)+" · "+eastern(s.asOf):"Yahoo Finance · "+eastern(s.asOf)+" · Tiingo check · "+(s.agree?eastern(s.checked):"Not confirmed"));
     block("small","Model "+spec.engineVersion);
   }
   const close = () => {

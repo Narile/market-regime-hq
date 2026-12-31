@@ -1,3 +1,4 @@
+import {closingPolicy} from "../scripts/closing-policy.mjs";
 import {etfModule} from "../scripts/etf-module.mjs";
 import { prepareBaseline } from "../baseline.mjs";
 import { adapter } from "../sqlite.mjs";
@@ -51,10 +52,10 @@ const api = Function(
     "observation-pack",
   "replay",
     "stress",
-    "quote-preview",
+    "primary-policy","quote-preview",
     "service",
   ]
-    .map((k) => k==="reconcile" ? etfModule(read("worker/reconcile.js")) : read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))
+    .map((k) => k==="launch"?closingPolicy(read("worker/launch.js")):k==="reconcile" ? etfModule(read("worker/reconcile.js")) : read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))
     .join("\n")
     .split("export default")[0] +
     read("worker/tiingo-tape.mjs").replace(/^export /gm,"")+"\n"+

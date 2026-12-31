@@ -152,6 +152,7 @@ function comparisonCheck(primary, secondary) {
     ? "verified" : "discrepancy";
 }
 function comparisonEvidenceStatus(primary, proof) {
+  if(proof.policy==="tiingo_primary_15_v1")return comparisonCheck(primary,proof.tiingo?.SPY);
   const yahoo = proof.yahoo?.SPY;
   if (!yahoo || yahoo.epPassCount !== primary.epPassCount ||
       yahoo.epPct !== primary.epPct) return "unavailable";

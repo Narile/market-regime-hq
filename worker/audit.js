@@ -184,6 +184,16 @@ function provenance(check, day, now) {
       check = null;
     }
   }
+  if(primary717.active(check)){
+    validateComparison(check,day,now);
+    const q=check,valid=q.state==="verified";
+    return {vendors:q.yahoo_missing.length===12?"tiingo":"tiingo+yahoo",indexVendor:"yahoo",
+      crossCheckStatus:valid?"verified":q.missing.length?"primary-incomplete":"divergence",
+      maxCrossCheckBps:q.max_core_bps,exDivSyncStatus:q.pending.length?"pending":q.yahoo_missing.length?"primary-only":"in-sync",
+      maxAllEtfBps:q.yahoo_missing.length||!valid?null:Math.max(...q.checks.map(x=>x.bps)),checkedAt:q.checked_at,
+      etfChecks:JSON.stringify(q.checks),etfExceptions:JSON.stringify({missing:q.missing,divergent:q.divergent,
+        pending:q.pending,yahoo_missing:q.yahoo_missing,secondary_status:q.secondary_status,policy:q.policy})};
+  }
   const quotes = check?.checks || [];
   const complete =
     quotes.length === 12 &&
@@ -442,7 +452,7 @@ async function settleLedger(env, now, day, check, clock = () => now) {
   let correction = null,
     disputed = false;
   if (
-    (locked.diagnostics.yahoo_prints || isME(day)) &&
+    (locked.diagnostics.yahoo_prints || primary717.tagged(locked) || isME(day)) &&
     check?.slot > (locked.diagnostics.near_tie_quotes?.slot ?? 0) &&
     (!isME(day) || now < fillTime(day))
   ) {
@@ -453,7 +463,7 @@ async function settleLedger(env, now, day, check, clock = () => now) {
       if (e.code === "POLARITY") {
         correction = e.details.near_tie_quotes;
         disputed = true;
-      } else if (isME(day)) {
+      } else if (isME(day) || primary717.tagged(locked)) {
         // An evidence or storage error can never create a verified seal.
         throw e;
       }
@@ -718,10 +728,17 @@ async function verifyLedger(db, allowInitial = false) {
   return result();
 }
 async function settlementRun(env, now, ctx, clock) {
+  // Authenticate and reserve the normal vendor slot first. When Tiingo was
+  // late at close+15, reuse this very batch to construct the first valid lock.
+  let acquired;
+  if(env[verificationRun]&&await primary717.enabled(env.DB,sectorDay(now))){
+    env={...env,primaryFrames:{}};
+    acquired=await eodCheck(env,now,ctx);
+  }
   const status = await marketStatus(env, now, clock),
     day = sectorDay(now);
   if (ledgerSlot(day, now) && status.session === day) {
-    const check = await eodCheck(env, now, ctx);
+    const check = acquired??await eodCheck(env, now, ctx);
     status.etfCheck = {
       state: check.state,
       slot: check.slot,
@@ -736,7 +753,7 @@ async function settlementRun(env, now, ctx, clock) {
         .first();
       if (held)
         try {
-          await recordTie(env.DB, JSON.parse(held.snapshot), check, now);
+          if(!primary717.active(check))await recordTie(env.DB, JSON.parse(held.snapshot), check, now);
         } catch (e) {
           status.fault =
             e.code === "POLARITY"

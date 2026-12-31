@@ -131,6 +131,10 @@ const official704=(()=>{
     const policyAhead=modes.some(k=>b.decisions[k].decision_date_et>day||b.decisions[k].pending?.day>day);
     if(b.lastLocked>day){
       const result=b.locked?b:await official701(db,b,now);
+      if(primary717.tagged(result)&&result.day===b.lastLocked&&!result.hold){
+        const q=await cachedCheck(db,result.day,2);
+        if(await primary717.confirmation(db,q,now))return result;
+      }
       const proof=await close710.current(db,result,now).catch(()=>null);
       if(proof&&result.day===b.lastLocked&&!result.hold){
         result.vintage={...result.vintage,price_day:result.day,core:proof,

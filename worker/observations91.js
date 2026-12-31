@@ -48,18 +48,20 @@ const observations91=(()=>{
    output.matrix=(matrix?.families||Array(7).fill(null)).map((v,j)=>field('Family '+(j+1),day,typeof v==='boolean'?Number(v):null,'dated',typeof v==='boolean'?null:'Family input missing',{validated_at:at}));
    return output;
  }
- async function attempt(db,day,now){
+ async function attempt(db,day,now,policy){
    const r=await db.prepare("SELECT job_name,run_at_et,status,symbols_verified FROM receipts465 WHERE market_date=? AND job_name IN ('eod_verification','correction_verification') ORDER BY id DESC LIMIT 1").bind(day).first();
    const q=await cachedCheck(db,day,2);
    const current=q?.day===day?q:null;
-   const confirmed=r?.status==='verified'&&r.symbols_verified===12&&current?.state==='verified'&&
+   const proof=primary717.active(current)?(policy?.vintage?.core?.status==="confirmed_tiingo_primary"&&policy.day===day?policy.vintage.core:await primary717.confirmation(db,current,now)):null;
+   const confirmed=(!primary717.active(current)||!!proof)&&r?.status==='verified'&&r.symbols_verified===12&&current?.state==='verified'&&
      (r.job_name==='correction_verification'?2:1)===current.slot;
    const end=r?.job_name==='correction_verification'&&r.status!=='outside_window';
    const clock=et(now).day===day?eodClock.format(new Date(now*1000)):'23:59';
    const next=confirmed&&end?null:end||clock>='21:30'?'Escalated':
      clock<'17:45'?'17:45 ET':!r&&clock<'17:50'?'17:50 ET watchdog':clock<'20:15'?'20:15 ET':clock<'20:20'?'20:20 ET recovery':'Escalated';
    return {day,job:r?.job_name??null,run_at:r?.run_at_et??null,status:r?.status??'awaiting receipt',
-     matched:r&&r.status!=='outside_window'?r.symbols_verified:null,confirmed,checked_at:current?.checked_at??null,
+     ...(primary717.active(current)?{...primary717.evidence(current),confirmation_status:proof?.status??"pending"}:{}),
+     matched:primary717.active(current)?current.checks.filter(x=>x.bps!==null&&!x.divergent&&!x.pending.length).length:r&&r.status!=='outside_window'?r.symbols_verified:null,confirmed,checked_at:current?.checked_at??null,
      yahoo_missing:current?.checks?.filter(x=>x.yahooDate!==day).map(x=>x.symbol)??[],
      tiingo_missing:current?.checks?.filter(x=>x.tiingoDate!==day).map(x=>x.symbol)??[],
      conflict:current?.divergent||[],pending:current?.pending||[],next};
@@ -94,7 +96,7 @@ const observations91=(()=>{
  }
  async function manifest(env,now,e,policy){
    const db=env.DB,day=sectorDay(now),cut=stamp(now);
-   const [latest,external,saved]=await Promise.all([attempt(db,day,now),indicative(db,day,now),
+   const [latest,external,saved]=await Promise.all([attempt(db,day,now,policy),indicative(db,day,now),
      db.prepare("SELECT revision,body FROM hq_field_manifest WHERE day=? AND recorded<=? ORDER BY recorded DESC,rowid DESC LIMIT 1").bind(day,cut).first()]);
    const base=saved&&await hash(saved.body)===saved.revision?JSON.parse(saved.body):null;
    const support=base&&base.day===day?base.fields:{};
@@ -114,7 +116,7 @@ const observations91=(()=>{
    // Preserve field-level origin when a supplemental observation arrives.
    const signature=JSON.stringify([day,base?saved.revision:null,e?.id,latest,support,external],(k,v)=>k==='validated_at'?undefined:v);
    return {...veto,session:day,revision:await hash(signature),saved_revision:base?saved.revision:null,display_edition:e?.id??null,
-     verified_through:e?.day??null,latest,policy:status,fields:{...support,...external},eligibility:eligible(true)};
+     verified_through:latest.confirmed&&primary717.active(latest)?day:e?.day??null,latest,policy:status,fields:{...support,...external},eligibility:eligible(true)};
  }
  async function capture(env,day,now){
    if(day!==sectorDay(now))return;

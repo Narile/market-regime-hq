@@ -102,6 +102,9 @@ function badgeCount(info) {
 }
 function clientFeedText() {
   const verified=eod?.state==="verified"&&eod.day===bundle?.day&&!current?.withheld;
+  if(usesPrimary717(eod))return para("Tiingo provides the closing prices. Yahoo checks them when available.")+
+    head("Market close",shortDate(eod.day),verified&&confirmedPrimary717(eod)?"green":"amber")+
+    para(eodLabel(eod))+closeNote()+para("Interest rates and measures of market nervousness each come from one source.");
   return para("Yahoo Finance reports prices. Tiingo checks them against a second source.")+
     (verified?head("Market close",shortDate(eod.day)+" · Checked","green")+
     para("Prices for the same day were within the allowed limits. The largest difference among the three funds used for the stock target was "+plainNum(eod.max_core_bps/100,7)+"."):

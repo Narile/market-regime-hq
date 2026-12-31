@@ -206,6 +206,10 @@ async function route(request, env, ctx, now, clock = () => now) {
     const item=await cachedCheck(db,day,2);
     if(item?.day!==day||!item?.checked_at)return send({day,state:'single'});
     const q=await publishedCheck(env,now);
+    if(primary717.active(q)&&q.day===day){
+      const proof=await primary717.confirmation(db,q,now);
+      return send({...q,confirmation_status:proof?.status??"pending"});
+    }
     // A failed all-ETF attempt is still available verbatim in the audit.
     // Partial pricing is never presented as a verified 12-symbol comparison.
     if(q.day===day&&q.state==='single'&&q.missing?.length&&!q.quarantine&&
@@ -217,6 +221,13 @@ async function route(request, env, ctx, now, clock = () => now) {
   let edition=null;
   if(officialRequest&&!(url.searchParams.get('view')==='intraday'&&['snapshot','regime-snapshot'].includes(sectorKey))){
     try{
+      if(sectorKey==="eod-cross-check"&&!url.searchParams.has("edition")&&sectorDay(now)>="2026-12-31"){
+        const q=await publishedCheck(env,now);
+        if(primary717.active(q)){
+          const proof=await primary717.confirmation(db,q,now);
+          return send({...q,confirmation_status:proof?.status??"pending"});
+        }
+      }
       edition=await official704.select(db,now,url.searchParams.get('edition'));
       if(typeof reviewSeed711!=='undefined'&&edition&&!url.searchParams.has('edition')&&edition.day<sectorDay(now)&&
          ['growth-dollar','market-context','independence','intelligence-snapshot','sector-breadth'].includes(sectorKey)){
@@ -556,7 +567,8 @@ async function route(request, env, ctx, now, clock = () => now) {
         !!env.HQ_FEEDBACK_OWNER &&
         request.headers.get("oai-authenticated-user-email")?.toLowerCase() ===
           env.HQ_FEEDBACK_OWNER.toLowerCase();
-    if(edition){
+    if(primary717.tagged(s))await primary717.present(db,s,edition,now);
+    if(edition||primary717.tagged(s)){
       // Ancillary errors cannot withhold a separately valid governing response.
       try{s.vintage.continuity=await observations91.manifest(env,now,edition,s);}
       catch{s.vintage.continuity={allocation_authority_pct:0,reason:'Observation monitor unavailable'};}

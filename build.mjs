@@ -1,3 +1,4 @@
+import {closingPolicy} from "./scripts/closing-policy.mjs";
 import {compileEW,bindEW} from "./scripts/ew-build.mjs";
 import {compileSplit,observeReceipts} from "./scripts/split-build.mjs";
 import {compileSD2} from './scripts/sd2-seed.mjs';
@@ -209,9 +210,9 @@ const worker = [
   "replay",
   "stress",
   "disagreement",
-  "feed-report","quote-preview","service",
+  "feed-report","primary-policy","quote-preview","service",
 ]
-  .map((s) => s==="context610"?compileSplit(sessions)+read("worker/context610.js"):s==="launch"?observeReceipts(read("worker/launch.js")):s==="reconcile"?etfModule(read("worker/reconcile.js")):s==="intelligence"?intelRules:read("worker/" + s + ".js"))
+  .map((s) => s==="context610"?compileSplit(sessions)+read("worker/context610.js"):s==="launch"?closingPolicy(observeReceipts(read("worker/launch.js"))):s==="reconcile"?etfModule(read("worker/reconcile.js")):s==="intelligence"?intelRules:read("worker/" + s + ".js"))
   .join("\n");
 const shared = read("worker/model.js") + "\n" + read("worker/validation.js") + "\n" + read("worker/quality.js") + "\n" + read("worker/status.js");
 const { startingDecisions, simulation, replayRadar } = Function(

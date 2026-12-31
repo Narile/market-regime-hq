@@ -96,6 +96,9 @@ async function eodCheck(env, now, ctx) {
     yahooPrints = {},
     unresolved = new Set(),
     reused = [];
+  const primary=await primary717.enabled(db,day);
+  const frames={},secondary={};
+  const previous=primary&&slot===2?await cachedCheck(db,day,1):null;
   const meter=vendors91.tracker(db,day,slot,priorDay,now);
   let saved;
   async function firstBars() {
@@ -123,6 +126,26 @@ async function eodCheck(env, now, ctx) {
     positive(bar.adj) &&
     instant(bar.bar_at) <= now &&
     bar.bar_at.slice(0, 10) === date;
+  // Use the same response for the primary history and the dated check.
+  // Validate the whole native adjustment window, including issuer actions.
+  async function tiingo(url,opts){
+    const r=await meter.tiingo(url,opts);
+    const rows=await r.json();
+    const k=new URL(url).pathname.split("/")[3];
+    const dates=rows.map(v=>v.date.slice(0,10));
+    ensure(rows.every((v,i)=>indexByDay.has(dates[i])&&Number.isFinite(instant(v.date))&&
+      (!v.ticker||v.ticker.toUpperCase()===k)&&positive(v.close)&&positive(v.adjClose)&&
+      Number.isFinite(v.divCash)&&v.divCash>=0&&v.splitFactor===1&&(!i||dates[i]>dates[i-1])));
+    const bars=rows.map((v,j)=>[dates[j],v.close,v.adjClose,v.divCash,v.splitFactor]);
+    if(coreSymbols.includes(k)){
+      frames[k]=primary717.history(k,day,bars.slice(-dailyFeeds.calendar(k,day).length));
+    }else{
+      const v=rows.at(-1);
+      ensure(dates.at(-1)===day);
+      frames[k]=new Map([[day,{close:v.close,adj:v.adjClose,div:v.divCash}]]);
+    }
+    return {status:200,json:async()=>rows};
+  }
   class ClosingYahoo extends YahooProvider {
     async getEquityHistory(symbol, date) {
       if (date !== day) return super.getEquityHistory(symbol, date);
@@ -144,6 +167,7 @@ async function eodCheck(env, now, ctx) {
       // Build the decision inputs from this request's entire history. A
       // reused ETF quote is never eligible as a fresh decision observation.
       const fresh = () => {
+        if(primary)secondary[symbol]=rows;
         if (coreSymbols.includes(symbol)) {
           try {
             yahooPrints[symbol] = observedPrint(symbol, rows, day, stamp(now));
@@ -177,6 +201,7 @@ async function eodCheck(env, now, ctx) {
         if(today?.status==='blank'&&attempt.today?.status==='blank'&&slot===2)break;
       }
       if(slot!==2||today?.status!=='blank'||meter.last(symbol)?.reason!=='blank'||meter.last(symbol)?.venue!=='query2')return withhold();
+      if(primary)return withhold();
       saved ??= firstBars().catch(() => null);
       const pair = (await saved)?.bars?.[symbol];
       if (
@@ -202,11 +227,15 @@ async function eodCheck(env, now, ctx) {
       )
         unresolved.add(symbol);
     q.yahoo_unresolved = [...unresolved].sort();
+    if(primary){
+      primary717.classify(q,frames,secondary,meter,previous);
+      if(env.primaryFrames)Object.assign(env.primaryFrames,frames);
+    }
     if (q.slot !== 2){await meter.persist(q);return q;}
     const observed_at = reused.length ? (await saved).at : q.checked_at;
     const lineage = {
       provider: "Yahoo Finance",
-      observed_at,
+      observed_at:primary&&q.yahoo_missing.length===12?null:observed_at,
       compared_at: q.checked_at,
       symbols: reused.slice().sort(),
     };
@@ -215,7 +244,7 @@ async function eodCheck(env, now, ctx) {
     await meter.persist(q);
     return q;
   }
-  const result = await etfModuleWith(ClosingYahoo, attachSource, meter.tiingo).eodCheck(
+  const result = await etfModuleWith(ClosingYahoo, attachSource, primary?tiingo:meter.tiingo).eodCheck(
     env,
     now,
     ctx,

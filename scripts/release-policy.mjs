@@ -1,5 +1,7 @@
 // Local QA only. Nothing here is imported by the dashboard or the worker.
 import assert from "node:assert/strict";
+import {closingPolicy} from "./closing-policy.mjs";
+import {observeReceipts} from "./split-build.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 
@@ -34,6 +36,13 @@ export function verifyCore(spec, read = readFileSync) {
   assert.equal(gate.before, safety["worker/ledger.js"].after);
   safety["worker/ledger.js"].after=gate.after;
   assert.equal(sha(read("worker/launch.js")),gate.proof);
+  const primary=json("evidence/tiingo-primary717.json");
+  assert.equal(primary.previousValidation,safety["worker/validation.js"].after);
+  safety["worker/validation.js"].after=primary.validation;
+  assert.equal(sha(read("scripts/closing-policy.mjs")),primary.hooks);
+  assert.equal(sha(closingPolicy(observeReceipts(read("worker/launch.js").toString()))),primary.launch);
+  assert.equal(sha(read("worker/primary-policy.js")),primary.policy);
+  assert.equal(sha(read("drizzle/0039_primary_policy.sql")),primary.migration);
   const comparison = json("evidence/verification-v641.json");
   assert.deepEqual(Object.keys(comparison), ["worker/providers.js"]);
   Object.assign(safety, comparison);

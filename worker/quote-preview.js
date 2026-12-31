@@ -45,10 +45,11 @@ const preview716=(()=>{
       official704.select(db,now).catch(()=>null)
     ]);
     const snap=locked?.day===day&&locked.locked?locked:null;
+    const q=primary717.tagged(snap)?await cachedCheck(db,day,2):null;
     const match=snap?await close710.current(db,snap,now).catch(()=>null):null;
     const windows=Object.fromEntries(rows.results.map(r=>[r.symbol,r]));
     return inspectPrimaryClose({day,now,sessions,windows,provider:dailyFeeds,trend,creditCheck,percentChange,
-      yahoo:snap?.diagnostics?.yahoo_prints,coreMatch:match,fullReview:receipt,officialDay:official?.day});
+      yahoo:primary717.active(q)?q.yahooPrints:snap?.diagnostics?.yahoo_prints,coreMatch:match,fullReview:receipt,officialDay:receipt?.confirmation_status==="confirmed_tiingo_primary"?day:official?.day});
   }
   // A FRED observation must be dated to the actual session. An unprinted
   // holiday, previous observation or late revision cannot replace a live quote.

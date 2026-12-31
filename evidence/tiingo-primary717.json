@@ -1,0 +1,9 @@
+{
+  "owner_policy": "2026-12-31, Tiingo primary for new allocations. Yahoo secondary at 15 bps. No change to calculations or existing settlement records.",
+  "previousValidation": "5894bb842b938fa26c98a88ad5524110952cc598036ea38f0eedde3db4616ceb",
+  "validation": "39089901898285d301f40590a3e96119db9d434bf258b576e6b98bfb41cd98ae",
+  "hooks": "1f8f3f753ecf6cd343c9e4c17ab72cb4ac6ddb20f55b266c43d8c6306025c682",
+  "launch": "e85c46ba337f875ed65d430cf296302ecaa52be369bb00fdbe8f5fcb09183c94",
+  "policy": "79614d8a73610a022b76c68393fcd7c69a7b4fd54486f50b9f92473097f5e5ea",
+  "migration": "32a9e7f7d7188e8fb9af75b2d905fd33c6df2053ad8ec9f63568c1603aa86d85"
+}

@@ -301,6 +301,8 @@ function resilientQuotes(env) {
   return provider;
 }
 async function observe(env, day, now, prior, locked, manual = false) {
+  if(locked&&await primary717.enabled(env.DB,day))
+    return primary717.observeClose(env,day,now,prior,manual);
   const [frames, events] = await Promise.all([
     quotes(day, now, resilientQuotes(env)),
     Promise.all(

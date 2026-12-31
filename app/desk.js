@@ -161,7 +161,7 @@ function renderDesk(v) {
     sim ? "Simulation · No orders" : modeText(),
     policyName(mode),
     $("marketDay").textContent,
-    eod?.yahoo_reuse || eod?.yahoo_provenance_unknown ? eodLabel(eod) : eod?.state === "verified"
+    usesPrimary717(eod) || eod?.yahoo_reuse || eod?.yahoo_provenance_unknown ? eodLabel(eod) : eod?.state === "verified"
       ? "SPY, HYG and LQD verified by Yahoo and Tiingo"
       : "Yahoo Finance · " + $("eodStatus").textContent,
     "VIX, MOVE and 10Y single-source",

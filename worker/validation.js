@@ -254,6 +254,7 @@ function validateInputs(s, d, day, faults=sideFaults(s,d), shadow=false) {
       "observedAt",
       "cross_check",
       "yahoo_prints",
+      "tiingo_prints",
       "near_tie_quotes",
     ],
     "diagnostic fields",
@@ -276,9 +277,23 @@ function validateInputs(s, d, day, faults=sideFaults(s,d), shadow=false) {
     "Extra-Patient pass count",
   );
   if(!faults.includes("10Y")) check(Number.isFinite(s.t65) && s.t65 >= 0 && s.t65 <= 100, "10Y range");
+  const primary=d.cross_check?.policy==="tiingo_primary_15_v1";
+  const vendor=primary?"Tiingo EOD":"Yahoo Finance";
+  if(primary){
+    const prints=d.tiingo_prints;
+    check(day>="2026-12-31"&&d.cross_check.primary===vendor&&d.cross_check.tolerance_bps===15&&
+      !d.yahoo_prints&&coreSymbols.every(k=>{
+        const p=prints?.[k];
+        return p?.day===day&&p.source===vendor&&p.symbol===k&&positive(p.close)&&positive(p.adjClose)&&
+          p.bar_at?.slice(0,10)===day&&instant(p.bar_at)<=instant(p.observed_at)&&
+          instant(p.observed_at)>=sessions[indexByDay.get(day)][2]+900&&
+          (k==="SPY"?p.close===s.spy&&p.sma===s.sma&&p.epPassCount===s.epPassCount:
+            p.adjClose===d.credit[k]?.end_adj&&p.start_adj===d.credit[k]?.start_adj&&p.return_pct===s[k.toLowerCase()]);
+      }),"Tiingo primary price lineage");
+  }else check(!d.tiingo_prints&&!d.cross_check?.policy,"Unexpected closing policy");
   for (const k of coreSymbols)
     check(
-      d?.sources?.[k] === "Yahoo Finance" && d.price_dates?.[k] === day,
+      d?.sources?.[k] === vendor && d.price_dates?.[k] === day,
       k + " source or session",
     );
   for (const k of ["HYG", "LQD"]) {
@@ -297,7 +312,7 @@ function validateInputs(s, d, day, faults=sideFaults(s,d), shadow=false) {
       k + " credit fields",
     );
     check(
-      c?.source === "Yahoo Finance" &&
+      c?.source === vendor &&
         positive(c.start_adj) &&
         positive(c.end_adj),
       k + " adjusted price",
@@ -700,6 +715,8 @@ function validateComparison(data, day, now) {
       ].includes(data.state),
     "ETF comparison session",
   );
+  if(data.policy==="tiingo_primary_15_v1")return validatePrimary717(data,day,now);
+  check(!data.policy,"Unknown closing policy");
   for (const k of ["missing", "pending", "divergent"])
     check(
       data[k] === undefined ||
@@ -779,4 +796,52 @@ function thresholdDispute(primary, secondary) {
     if (delta > 5) return { label, delta };
   }
   return null;
+}
+
+// A missing Yahoo price is neither zero basis points nor proof of agreement.
+// Keep sameSession() dual-source only for the registered research studies.
+function primaryDelta717(q){
+  return Math.max(...q.primary.map((v,j)=>Math.abs(percentChange(q.secondary[j],v))*100));
+}
+function primaryRow717(x,day){
+  return x?.day===day&&x.status===200&&x.tiingoDate===day&&x.tiingoSource==="Tiingo EOD"&&
+    Array.isArray(x.primary)&&x.primary.length===2&&x.primary.every(positive);
+}
+function validatePrimary717(data,day,now){
+  const timestamp=instant(data.checked_at);
+  const pair=(p,v)=>p?.close===v[0]&&p.adjClose===v[1];
+  check(day>="2026-12-31"&&data.tolerance_bps===15&&[1,2].includes(data.slot)&&
+    timestamp>=sessions[indexByDay.get(day)][2]+900&&timestamp<=now+60&&
+    data.checks?.length===12&&Array.isArray(data.checks),"Tiingo closing evidence");
+  const missing=[],divergent=[],pending=[],secondary=[],measured=[];
+  for(const k of twelve){
+    const x=data.checks.find(v=>v?.symbol===k);
+    check(x?.day===day&&typeof x.divergent==="boolean"&&Array.isArray(x.pending)&&
+      x.pending.every(d=>indexByDay.has(d)&&d<=day),k+" comparison");
+    const complete=primaryRow717(x,day);
+    if(!complete)missing.push(k);
+    if(x.secondary===null){
+      check(x.yahooDate===null&&x.yahooSource===null&&x.bps===null&&!data.yahooPrints?.[k],k+" missing secondary");
+      secondary.push(k);
+    }else{
+      check(x.yahooDate===day&&x.yahooSource==="Yahoo Finance"&&Array.isArray(x.secondary)&&
+        x.secondary.length===2&&x.secondary.every(positive),k+" Yahoo price or date");
+      check(x.bps===(complete?primaryDelta717(x):null)&&(!(x.bps>15)||x.divergent),k+" delta");
+      if(data.yahooPrints?.[k])check(pair(data.yahooPrints[k],x.secondary),k+" Yahoo print");
+      if(complete&&coreSymbols.includes(k))measured.push(x.bps);
+    }
+    if(complete&&coreSymbols.includes(k)){
+      const p=data.tiingoPrints?.[k];
+      check(pair(p,x.primary)&&p.source==="Tiingo EOD"&&p.day===day&&p.symbol===k&&p.observed_at===data.checked_at,k+" Tiingo print");
+    }
+    if(x.divergent)divergent.push(k);
+    if(x.pending.length)pending.push(k);
+  }
+  const conflict=divergent.length||pending.length;
+  for(const [k,v] of Object.entries({missing,divergent,pending,yahoo_missing:secondary,yahoo_unresolved:secondary}))
+    check(JSON.stringify(v)===JSON.stringify(data[k]),k+" evidence");
+  check(data.max_core_bps===(measured.length?Math.max(...measured):null)&&
+    data.secondary_status===(conflict?"review":secondary.length?"delayed":"matched")&&
+    data.state===(missing.length?"single":conflict?"warning":"verified"),"Closing policy result");
+  return data;
 }

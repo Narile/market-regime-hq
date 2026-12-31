@@ -65,9 +65,18 @@ function decisionReviewRows(review) {
     (review.changed.length ? row("Changed", review.changed.join(", ")) : "") +
     (review.checked_at ? row("Comparison", prettyTime(review.checked_at)) : "");
 }
+function usesPrimary717(q){return q?.policy==="tiingo_primary_15_v1";}
+function confirmedPrimary717(q){return usesPrimary717(q)&&q.state==="verified"&&q.confirmation_status==="confirmed_tiingo_primary";}
+function primaryMessage717(q){
+  if(q.missing?.length)return "Tiingo close incomplete · "+q.missing.join(", ");
+  if(q.state==="warning")return "Tiingo close on hold · Check price or distribution differences";
+  if(!confirmedPrimary717(q))return "Tiingo close · Final verification pending";
+  return q.yahoo_missing.length?"Yahoo cross-check delayed — confirmed via Tiingo primary":"Tiingo close confirmed · Yahoo within 15 bps";
+}
 function eodLabel(data) {
   if (bundle?.hold?.details?.decision_review && data?.day === bundle.hold.day)
     return "Decision on hold · Vendor review required";
+  if(usesPrimary717(data))return primaryMessage717(data);
   if(data?.state==="verified" && (data.yahoo_reuse||data.yahoo_provenance_unknown))
     return (data.yahoo_reuse?"Matched · Earlier Yahoo observations":"Matched · Yahoo observation time unknown")+" · max "+feedBps(data.max_core_bps);
   switch (data?.state) {
@@ -101,7 +110,7 @@ function renderEod(brief) {
   el.dataset.sourceLabel =
     eodLabel(eod) + (verified ? " · " + eod.day + " EOD" : "");
   el.textContent = verified
-    ? eod.yahoo_reuse || eod.yahoo_provenance_unknown ? "Verified close" : "Feeds Healthy"
+    ? usesPrimary717(eod) ? confirmedPrimary717(eod)?"Tiingo confirmed":"Checking" : eod.yahoo_reuse || eod.yahoo_provenance_unknown ? "Verified close" : "Feeds Healthy"
     : eod?.earlier_check && bundle?.locked
       ? "Saved close"
     : eod?.state === "checking"
@@ -136,7 +145,7 @@ function renderEod(brief) {
 }
 $("eodStatus").onclick = showVerification;
 function feedScope() {
-  const scope = eod?.yahoo_provenance_unknown ? "Yahoo observation time unknown" : eod?.yahoo_reuse ? "Includes saved Yahoo prices" :
+  const scope = usesPrimary717(eod) ? "Tiingo primary · Yahoo secondary within 15 bps when available" : eod?.yahoo_provenance_unknown ? "Yahoo observation time unknown" : eod?.yahoo_reuse ? "Includes saved Yahoo prices" :
     eod?.state === "verified"
       ? "Latest closes dual-verified: SPY, HYG, LQD"
       : "Dual verification unavailable";
@@ -153,6 +162,8 @@ function policyName(m) {
   return m === "base_me" ? "Month-End Model" : "Low-Turnover Model";
 }
 function closeNote() {
+  if(usesPrimary717(eod))return eod.yahoo_missing.length?
+    para("Yahoo prices unavailable for "+eod.yahoo_missing.join(", ")+". No difference is calculated for a missing price."):"";
   if (eod?.earlier_check) return para(
     "All 12 funds matched at " + prettyTime(eod.earlier_check.checked_at) +
     " on " + eod.day + ". Yahoo returned missing prices on the later check. Tiingo’s three Core prices still match the saved Yahoo close. The full recheck remains incomplete.");
@@ -178,7 +189,7 @@ function eodDetails() {
     (eod?.checks
       ? "<details><summary>Adjusted close differences · 12 ETFs</summary>" +
         para(
-          "Absolute difference from Tiingo. Verify Core differences above 10 bps and sector differences above 25 bps.",
+          usesPrimary717(eod)?"Largest absolute difference from Tiingo across raw and adjusted prices. More than 15 bps requires review.": "Absolute difference from Tiingo. Verify Core differences above 10 bps and sector differences above 25 bps.",
         ) +
         eod.checks
           .map((c) =>
@@ -302,6 +313,7 @@ function coreSource() {
   if (sim) return "SIMULATOR — INVENTED INPUTS";
   if (current.health.stale)
     return "Last verified input set · " + current.inputs.day;
+  if(usesPrimary717(eod)&&eod.day===bundle.day)return primaryMessage717(eod)+" · iShares ex-dates checked";
   return eod?.state === "verified" && eod.day === bundle.day
     ? "Yahoo + Tiingo · Adjusted closes · iShares ex-dates verified"
     : bundle.diagnostics.sources.HYG +
@@ -405,9 +417,16 @@ function render() {
     const near = bundle.daily.nearTies;
     if(isME(bundle.day)&&(near[mode]||near.credit))current.warnings.push("NEAR-TIE · VERIFY QUOTE");
   }
+  // A sealed price decision is distinct from single-source index coverage.
+  // Keep side faults visible and never certify any missing observation.
+  const priceOnly=confirmedPrimary717(eod)&&
+    bundle.vintage?.core?.status==="confirmed_tiingo_primary"&&
+    bundle.vintage.core.checked_at===eod.checked_at&&bundle.vintage.core.day===eod.day&&
+    bundle.staleSeries.every(x=>["10Y","VIX","MOVE","^VIX","^MOVE","^TNX"].includes(x.ticker))&&
+    (bundle.quality?.faults||[]).every(x=>["10Y","MOVE","VIX"].includes(x));
   if (
     eod?.state === "verified" &&
-    (bundle.staleSeries.length || bundle.quality?.faults.length ||
+    ((!priceOnly&&(bundle.staleSeries.length || bundle.quality?.faults.length)) ||
       bundle.hold || governingLine.waiting ||
       bundle.issues.length ||
       breadthFromCache ||
@@ -1253,6 +1272,7 @@ async function verifyHeader() {
       bundle.issues.length || bundle.staleSeries.length || bundle.quality?.faults.length))
     return false;
   const pill = preview ? eodLabel(evidence) : $("eodStatus").dataset.sourceLabel;
+  const primary=confirmedPrimary717(evidence)&&pill.startsWith(primaryMessage717(evidence));
   const dual = pill.startsWith("Dual-Feed Verified (Yahoo + Tiingo)") || pill.startsWith("Matched · ");
   const warning = pill.startsWith("Yahoo + Tiingo · Check required");
   const single =
@@ -1260,7 +1280,7 @@ async function verifyHeader() {
     pill.startsWith("Tiingo key not configured");
   // Compare the validated live engine and the sealed CSV, independent of UI releases.
   return (
-    (dual || warning || single) &&
+    (dual || warning || single || primary) &&
     !$("eodStatus").hidden &&
     last.reading_date_et === evidence?.day &&
     !bundle.offline &&
@@ -1270,10 +1290,12 @@ async function verifyHeader() {
     last.version === seal.latest.version &&
     last.mode === "base_me" &&
     last.row_sha256 === seal.latest.row_sha256 &&
-    last.vendors === (single ? "yahoo" : "yahoo+tiingo") &&
+    (!primary || last.checkedAt===evidence.checked_at&&
+      (evidence.max_core_bps===null?last.maxCrossCheckBps==="":Number(last.maxCrossCheckBps)===evidence.max_core_bps)) &&
+    last.vendors === (primary?(evidence.yahoo_missing.length===12?"tiingo":"tiingo+yahoo"):single ? "yahoo" : "yahoo+tiingo") &&
     last.indexVendor === "yahoo" &&
     last.crossCheckStatus ===
-      (dual ? "verified" : warning ? "divergence" : "1-feed-degraded") &&
+      (dual || primary ? "verified" : warning ? "divergence" : "1-feed-degraded") &&
     (!dual ||
       (last.maxCrossCheckBps !== "" &&
         pill.includes("max " + feedBps(Number(last.maxCrossCheckBps)))))
@@ -1394,7 +1416,7 @@ const modelScope =
 const taxes =
   "Historical backtests are pre-tax. Historical after-tax return gap vs. SPY: 1.2%–2.4%/yr (primarily cash drag; taxes add under 1.0%/yr).";
 const tieNote =
-  "At month-end, a gap within ±15 bps of zero requires both Yahoo and Tiingo prints. A disagreement on pass or fail suspends confirmation.";
+  "Tiingo sets the close. A missing Yahoo price does not block it. A price difference above 15 bps or a conflicting signal suspends confirmation.";
 function executionNotes(d, h) {
   if(current?.status?.held || current?.status?.unchanged || current?.status?.waiting)
     return para(current.status.message);
@@ -1522,7 +1544,7 @@ function inspection(key) {
           para(
             sim
               ? "Source · Scenario inputs."
-              : "Source · Yahoo Finance SPY prices. " + eodLabel(eod) + ".",
+              : "Source · "+bundle.diagnostics.sources.SPY+" SPY prices. " + eodLabel(eod) + ".",
           ),
         authority: para(weight),
         run: para(tieNote),
@@ -1550,7 +1572,7 @@ function inspection(key) {
               )
             : "") +
           para(
-            "Live returns include dividends. Yahoo Finance provides adjusted closes, Tiingo cross-checks them and iShares supplies ex-dates.",
+            "Returns include dividends. "+bundle.diagnostics.sources.HYG+" supplies the adjusted closes and iShares supplies ex-dates.",
           ) +
           '<p class="detail" id="feedLine">' +
           esc(observed) +
@@ -1981,7 +2003,7 @@ $("settings").onclick = () => {
       '<div id="settingsFeed">' +
       eodDetails() +
       "</div>" +
-      row("Near-tie quotes", "Yahoo Finance + Tiingo EOD") +
+      row("Near-tie quotes", usesPrimary717(eod)?"Tiingo EOD · Yahoo if available":"Yahoo Finance + Tiingo EOD") +
       row("Independent check", "Nasdaq prices + iShares distributions") +
       row("^TNX · " + fmt(bundle.inputs.y10, 3) + "%", bundle.quality?.rate?"Unavailable":prettyTime(d.tnx_at)) +
       row("HYG / LQD", "Adjusted closes · iShares checks") +
@@ -2231,7 +2253,8 @@ function bindCloseSummary(){
     const t=lastBoard?.today, b=bundle, incident=continuity91(b);
     const notices=fields.filter(x=>!x.hidden&&x.textContent.trim()&&x.dataset.said!=="true");
     const hard=coreRecovery7, held=!!(hard||incident||quarantineReason||t?.blocked||b?.hold||b?.stale||b?.offline||b?.suspended);
-    const verified=!held&&t?.phase==="verified"&&!t.exception;
+    const primaryClose=confirmedPrimary717(eod)&&eod.day===b?.day&&b?.vintage?.core?.checked_at===eod.checked_at;
+    const verified=!held&&t?.phase==="verified"&&(!t.exception||primaryClose);
     const day=b?.day, pending=b?.vintage?.official?.pending_session;
     const date=day?hqParts.day(day):"";
     const time=b&&instant(b.serverTime);
@@ -2246,6 +2269,10 @@ function bindCloseSummary(){
     const plain=!hard&&!quarantineReason&&closeReason711(b);
     details.dataset.covered=String(!!plain&&/^Data availability · Full Yahoo \/ Tiingo agreement not established\.(Last verified|$)/.test(gap?.querySelector(".gap-notice")?.textContent.trim()||""));
     const text=plain?[...new Set([...plain,...notices.filter(x=>!["coreDelay","overviewAlert","decisionLine","clockNote"].includes(x.id)&&!/^Delayed · \d+h since capture/.test(x.textContent.trim())).map(x=>hqParts.words(x.textContent.trim()))])]:[...new Set([incident,quarantineReason,t?.detail, ...notices.map(x=>x.textContent.trim())].filter(v=>typeof v==="string"&&v.trim()))];
+    if(primaryClose){
+      if(b.quality?.faults.length)text.unshift("Unavailable market context · "+b.quality.faults.join(", "));
+      if(eod.yahoo_missing.length)text.unshift(primaryMessage717(eod));
+    }
     action.dataset.ok=String(verified&&!settling);
     const prefix=hard?"New decisions halted":label==="Provisional"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
     action.setAttribute("aria-label",prefix+" "+stamp+". Show close details");

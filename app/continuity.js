@@ -25,7 +25,7 @@ function recordAvailability(live, comparison, candidate, verified, failed) {
   // Attribution is descriptive only. A rejected comparison never supplies
   // prices or permission to trade, even if its failure can be localized.
   const raw = comparison.status === "fulfilled" ? comparison.value : null;
-  if (raw?.day === closingSession()) {
+  if (raw?.day === closingSession() && raw?.policy!=="tiingo_primary_15_v1") {
     const withheld = twelve.filter(k => Array.isArray(raw.yahoo_unresolved) && raw.yahoo_unresolved.includes(k));
     if (withheld.length)
       messages.push("Yahoo recheck unresolved for " + withheld.join(", ") + ". Earlier prices cannot verify this close.");
