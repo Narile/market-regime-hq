@@ -608,7 +608,7 @@
         paragraph("Shared inputs can move several measures together. They do not provide independent confirmation.")+
         goTo("attention","signals/attention","Market attention")+
         goTo("groups","signals","Seven signal groups")+goTo("overlap","signals/domains","Shared inputs")+
-        (plain?"":goTo("board","signals/board","All 25 readings")+goTo("research","research","Research tools")),t.critical)+
+        (plain?"":goTo("board","signals/board","All 24 readings")+goTo("research","research","Research tools")),t.critical)+
       '</div></div></section>';
   }
   const briefStates=new Map();
@@ -1318,6 +1318,7 @@
         "/signals/macro":"signals/macro","/signals/capital":"signals/capital","/sandbox":"research/sandbox"})[location.pathname];
       if(route)return route;
     }
+    if (path==="signals/reading/score" || path==="audit") return archive ? "signals/thresholds" : "signals/crossings";
     if (!path) return archive ? "history" : "today";
     if (path === "macroForecasts" && clientView()) return "signals/macro";
     if (Object.hasOwn(legacy, path)) return legacy[path];
@@ -1472,6 +1473,8 @@
       up +
       (daily && !home ? back("signals", "Signals overview") : dateTag(s, f)) +
       "</div>";
+    if (!archive && !sim && page==="signals" && piece==="crossings")
+      return (guide?'<div class="nav-line">'+back("today","Today")+"</div>":top)+attentionFeed.page(b,key);
     if (!archive && !sim && page==="research" && piece==="early-warning")return top+earlyWarningView.page(s);
     if (!archive && !sim && page==="research" && piece==="independence")
       return top+independenceView.page(s);
@@ -1807,6 +1810,7 @@
       return;
     }
     if (!archive && $("sheet").open) paintIssues(b);
+    if (!archive) attentionFeed.update(b);
     let html = renderPage(page, piece, key, filter, b);
     // Independent owner prices remain reachable when the decision is withheld.
     if(!archive&&page==="today"&&!piece&&!sim&&typeof ownerTape!=="undefined"&&ownerTape.allowed&&
@@ -1979,6 +1983,7 @@
   };
   if (!archive && typeof homeView !== "undefined") homeView.open = guideView.open = (path) => go(path);
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  if (!archive) window.addEventListener("storage",e=>{if(e.key===attentionFeed.storageKey)draw();});
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
   if(!archive) window.addEventListener("hq:warning-study",()=>{if(currentPath==="research/early-warning")draw();});
@@ -2032,6 +2037,14 @@
         return;
       const button = e.target.closest("a,button");
       if (!button) return;
+      if (!archive && button.dataset.ack) {
+        e.preventDefault();
+        attentionFeed.acknowledge(button.dataset.ack);
+        draw();
+        const next=shell.querySelector("[data-ack], [data-fold=attention-feed] summary, [data-view=crossings] h2");
+        next?.focus({preventScroll:true});
+        return;
+      }
       if (button.matches("#destinations a")) {
         const dest = button.dataset.page;
         if (

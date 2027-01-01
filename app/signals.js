@@ -176,7 +176,6 @@ function signalRows(s, v, item, prior, ctx) {
   const inputs = {
     trend: "SPY",
     count: "SPY",
-    score: "Primary signals and context",
     cycle: "US election calendar",
     credit: "HYG / LQD",
     sectors: "9 sector ETFs",
@@ -403,19 +402,6 @@ function signalRows(s, v, item, prior, ctx) {
       true,
     );
   add(
-    "score",
-    "trend",
-    "audit",
-    "Context score",
-    guarded ? null : t.score,
-    prevCore?.result.score ?? old?.score,
-    " / 100",
-    0,
-    "Descriptive tier",
-    null,
-    guarded ? "" : t.tier,
-  );
-  add(
     "cycle",
     "trend",
     "calendar",
@@ -514,7 +500,7 @@ function signalRows(s, v, item, prior, ctx) {
     b.move_gap,
     " pts",
     2,
-    "Stress at +15",
+    "Stress study at +15 · Feed at +10",
     (x) => x >= 15,
     "MOVE vs. 756-day avg",
   );
@@ -607,7 +593,7 @@ function signalRows(s, v, item, prior, ctx) {
     b.premium,
     " bps",
     1,
-    "Pressure ≥35",
+    "Pressure study ≥35 · Feed ≥50",
     (x) => x >= 35,
     "126 sessions",
   );

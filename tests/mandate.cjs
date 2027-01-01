@@ -145,7 +145,7 @@ async function run() {
         } else assert.match(txt("receipt"), /SHA-256 verified/);
         $("dismiss").click();
       }
-      assert.equal(d.querySelectorAll("#diff tbody tr").length, 4);
+      assert.equal(d.querySelectorAll("#diff tbody tr").length, 3);
       assert.match(txt("diff"), /Chart.*Dec 23/);
       assert.match(txt("breadth"), /UNAVAILABLE/);
       assert.equal(txt("sifValue"), "0%");
@@ -183,7 +183,7 @@ async function run() {
           }
           if (plain) {assert.match(txt("livingText"),/0% stocks/);assert.doesNotMatch(txt("livingText"), /bp|DMA|T11|C06/);}
           const buttons = d.querySelectorAll("[data-proof]");
-          assert.equal(buttons.length, 5);
+          assert.equal(buttons.length, 4);
           for (const btn of buttons) {
             btn.click();
             const dlg = d.querySelector(".proof-sheet");

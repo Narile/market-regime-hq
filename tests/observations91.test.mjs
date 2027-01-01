@@ -1,3 +1,4 @@
+import {attentionLines,attentionLevel} from '../app/crossing-state.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -84,12 +85,12 @@ test('F09 active pending and effective policy clocks survive older edition and h
 test('F10 F16 current rankings never include held observations or obsolete private-credit lines',()=>{
  const cfg=JSON.parse(readFileSync('seed/thresholds.json'));
  const dates=sessions.map(r=>r[0]),index=new Map(dates.map((d,i)=>[d,i]));
- const radar=Function('radarConfig','threshold82','watch82','document','sim','indexByDay','dates','monthEnds','homeChosen','homeView','pendingEdition704','dailyContext','closeStudies','savedColumn',
+ const radar=Function('attentionLines','attentionLevel','radarConfig','threshold82','watch82','document','sim','indexByDay','dates','monthEnds','homeChosen','homeView','pendingEdition704','dailyContext','closeStudies','savedColumn',
   readFileSync('app/thresholds.js','utf8').replace('return {keys,board','return {rows,keys,board')+';return thresholdRadar')(
-  {rows:cfg.threshold_radar_indicators,colors:{}},threshold82,watch82,{addEventListener(){}},false,index,dates,['2026-12-31'],()=>true,{last:()=>null},()=>({day}),{datedOnly:()=>null},{cycle:[]},()=>()=>({n:10,state:'',date:day}));
+  attentionLines,attentionLevel,{rows:cfg.threshold_radar_indicators,colors:{}},threshold82,watch82,{addEventListener(){}},false,index,dates,['2026-12-31'],()=>true,{last:()=>null},()=>({day}),{datedOnly:()=>null},{cycle:[]},()=>()=>({n:10,state:'',date:day}));
  const rows=radar.keys.map(key=>({key,current:null,asOf:day,evidence:{eligible:true}}));
  const z=radar.rows({s:{day,blocked:true,settled:true,agree:true,r:{trend_diff:1,credit_bps:1},i:{epPassCount:36}},item:{as_of_et:day},rows},null,false);
- assert.equal(z.length,33);assert.equal(z.filter(x=>!x.core).length,31);assert(z.every(x=>!x.m));assert.equal(z.find(x=>x.key==='cycle').historical.n,10);
+ assert(!z.some(x=>x.key==='score'));assert.equal(z.length,32);assert.equal(z.filter(x=>!x.core).length,30);assert(z.every(x=>!x.m));assert.equal(z.find(x=>x.key==='cycle').historical.n,10);
  const q=z.find(x=>x.key==='privateMoney');assert.equal(q.title,'Corporate equity liabilities');assert.doesNotMatch(q.description+q.output,/75|issuance/i);
 });
 test('F11 remove individual prerequisites, keep valid independent readings and unchanged certified gate',()=>{

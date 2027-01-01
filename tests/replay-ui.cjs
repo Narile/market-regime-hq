@@ -70,7 +70,7 @@ async function run() {
     assert(text("asOf").includes("Nov 20, 2026"));
     assert.equal(text("sifValue"), "50%");
     assert.equal(text("projectedPct"), "0%");
-    assert.equal(d.querySelectorAll("[data-proof]").length, 5);
+    assert.equal(d.querySelectorAll("[data-proof]").length, 4);
     assert(!d.querySelector("#caseTab"));
     for (const theme of ["original", "ft-paper", "obsidian-gold", "daylight"]) {
       d.documentElement.dataset.theme = theme;
@@ -103,7 +103,7 @@ async function run() {
       d.title,
       "Historical Snapshot · " +
         $("asOfDate").value +
-        " · Market Regime HQ · v7.1.8",
+        " · Market Regime HQ · v7.1.9",
     );
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
@@ -167,7 +167,7 @@ async function run() {
     jump("2010-10-11");
     assert(
       text("gate").includes("Data unavailable") &&
-        text("audit").includes("Data unavailable"),
+        !$("audit"),
     );
     jump("2026-11-11");
     assert.equal($("move").dataset.state, "UNAVAILABLE");
@@ -175,7 +175,8 @@ async function run() {
     jump("2026-12-24");
     assert.equal(text("sifValue"), "0%");
     assert.equal(text("projectedPct"), "50%");
-    assert(text("audit").includes("59 AMBER"));
+    assert(!$("audit"));
+    assert.doesNotMatch(text("dashboard"), /Context score|Overall Market Mood/i);
     assert(text("move").includes("53d"));
     assert(text("gate").includes("5.032%"));
     assert(text("breadth").includes("3 of 9"));
@@ -198,7 +199,7 @@ async function run() {
         d.querySelectorAll("footer .release > span"),
         (el) => el.textContent,
       ),
-      ["UI v7.1.8", "Engine v4.6.5"],
+      ["UI v7.1.9", "Engine v4.6.5"],
     );
     checkDrivers(d, true, false);
     jump("2026-11-04");
@@ -262,7 +263,6 @@ async function run() {
     for (const id of [
       "trend",
       "credit",
-      "audit",
       "calendar",
       "gate",
       "move",
@@ -291,7 +291,7 @@ async function run() {
     console.log(
       width,
       mode,
-      "· navigation, date snap, allocation, gaps, 8 charts × 5 ranges and 4 observational drawers, shared link, four themes and a single file fetch passed",
+      "· navigation, date snap, allocation, gaps, 7 charts × 5 ranges and 4 observational drawers, shared link, four themes and a single file fetch passed",
     );
     await pause();
     dom.window.close();

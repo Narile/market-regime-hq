@@ -6,7 +6,7 @@ const evidencePages = (() => {
   const ui = hqParts;
   const own = {
     trend: ["Trend", "S&P 500 against its 200-session average"], credit: ["Credit", "High-yield against investment-grade bonds"],
-    score: ["Context score", "A summary of the other readings"], cycle: ["Election cycle", "Where this year falls in the four-year cycle"],
+    cycle: ["Election cycle", "Where this year falls in the four-year cycle"],
     physical: ["Physical inflation", "Gold over 126 sessions"], count: ["Trend", "Closes above the 200-session average"],
   };
   const series = {
@@ -197,7 +197,7 @@ const evidencePages = (() => {
   const lineName = (z) => (lines[z.key] || homeView.factor(z.key)?.slice(1) || own[z.key] || [z.title, ""]);
   // A projection from an earlier close is described, never passed or failed.
   const past = (z) => !!z.stamp && (z.core || z.flat);
-  const lineTone = (z) => (!z.m || past(z) ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
+  const lineTone = (z) => (!z.m || past(z) ? "" : z.core || z.flat || z.comparison ? (z.status === "Fail" ? "bad" : "good") : z.attention != null ? ["","near","watch"][z.attention] : z.m.score >= 1 ? "watch" : z.m.score >= 0.8 ? "near" : "");
   const emptyGauge = z => z.unavailable || (z.equityOnly ? z.status : z.status === "Stale — Halted" ? z.status : "No data");
   // Preserve the earlier projection's relation to zero without restoring a live gauge.
   const priorNote = z => (z.release && aside(z.release)) || (!z.flat ? "Earlier close" :
@@ -248,7 +248,7 @@ const evidencePages = (() => {
   function thresholds(b) {
     const e = b.s.replay ? null : dailyContext.read(b.s)?.escalation;
     const checked = e?.crossing && ["skipped_20", "not_flagged"].includes(e.result) ? ui.soft("The 10% drop check on " + ui.day(e.asOf) + (e.skipped || e.result === "skipped_20" ? " was skipped, because the first drop was already 20%." : " found no warning.")) : "";
-    return ui.page({ view: "thresholds", title: "Threshold Radar", intro: "How close each reading is to its line. Trend and credit set the target. Everything else is context." }, lens(b.s), decline(b.s), checked, thresholdRadar.board(b), separateReadings(b.s));
+    return ui.page({ view: "thresholds", title: "Threshold Radar", intro: "How close each reading is to its line. Trend and credit set the target. Everything else is context." }, lens(b.s), decline(b.s), checked, b.s.replay || b.s.shadow ? "" : attentionFeed.pill(attentionFeed.inspect(b)), thresholdRadar.board(b), separateReadings(b.s));
   }
   function radarRow(z, day) {
     const [name, basis] = lineName(z);
@@ -334,7 +334,7 @@ const evidencePages = (() => {
   function capital(b) {
     const rows=thresholdRadar.snapshot(b).filter(z=>z.group===7);
     return ui.page({view:"capital", title:"Capital cycle",intro:"Business lending, credit standards and corporate equity liabilities."},
-      ui.section("Latest releases",rows.map(gauge)),ui.soft("Corporate equity liabilities measure equity financing. They carry no private credit signal. All three readings are context only."),
+      b.s.replay || b.s.shadow ? "" : attentionFeed.cycle(attentionFeed.inspect(b,rows)),ui.section("Latest releases",rows.map(gauge)),ui.soft("Corporate equity liabilities measure equity financing. They carry no private credit signal. All three readings are context only."),
       ui.more(ui.link("See all thresholds","signals/thresholds")));
   }
   function overview710(b) {

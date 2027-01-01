@@ -44,7 +44,7 @@ function contextLinks(){
   const menu=$("contextMap");
   if (!menu) return;
   const rows=[
-    ["Overview",["marketBackdrop","audit","calendar"]],
+    ["Overview",["marketBackdrop","calendar"]],
     ["Volatility & rates",["move","gate","curve","slope"]],
     ["Participation & diversification",["breadth","smallcap","growth","triangle"]],
     ["Economic conditions",["macro10","macro11","macro12","macro13"]]

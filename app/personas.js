@@ -55,15 +55,6 @@ function meaning(key) {
           ? "The positive gap passes the credit test."
           : "The gap must be positive to pass.")
       );
-    case "score":
-      return (
-        count +
-        " The score is " +
-        r.score +
-        " out of 100, in the " +
-        r.tier.toLowerCase() +
-        " band. This number is separate from the percentage invested in stocks."
-      );
     case "move":
       if (r.move_status.endsWith("MISSING"))
         return "One of the volatility readings is missing. A new observation window cannot start.";
@@ -104,7 +95,7 @@ function meaning(key) {
       );
     case "calendar":
       return r.t18
-        ? "September keeps the score at the bottom of its band without changing the allocation."
+        ? "September is seasonal context only."
         : r.t62
           ? "The first six months of the third presidential year add the full 15 calendar points."
           : "The ordinary calendar setting contributes 10 of 15 points.";
@@ -125,7 +116,6 @@ function overviewContent(key, item) {
     share: h.withdraw ? "Unavailable" : d.share_in_force_pct + "% equity",
     trend: trends(s, r),
     credit: spreads(r),
-    score: r.score + " / 100",
     calendar: r.calPts + " / 15",
     move: "VIX " + fmt(s.vix, 1) + " · MOVE " + fmt(s.move, 1),
     gate: sim ? boardNumber("yieldRange", s.t65, 1) + "% of range" : fmt(s.y10, 3) + "%",

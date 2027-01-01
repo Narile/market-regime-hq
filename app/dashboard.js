@@ -484,10 +484,10 @@ function render() {
   paintLiveIntel();
   $("decisionEra").textContent = decisionEra(v.decision.decision_date_et);
   $("pendingEra").textContent = decisionEra(!sim && v.decision.pending?.day);
-  if(!sim) for(const [id,missing] of [["move",bundle.quality?.vol],["gate",bundle.quality?.rate],["audit",r.score==null],["breadth",!breadth]]){
+  if(!sim) for(const [id,missing] of [["move",bundle.quality?.vol],["gate",bundle.quality?.rate],["breadth",!breadth]]){
     const el=$(id);
     if(missing){
-      if(!clientView())el.innerHTML=signalCard(id==="audit"?"Context Score":signalNames[id],badge("UNAVAILABLE","inactive"),"Current reading unavailable");
+      if(!clientView())el.innerHTML=signalCard(signalNames[id],badge("UNAVAILABLE","inactive"),"Current reading unavailable");
       el.dataset.state="UNAVAILABLE";
     }else if(id!=="move")delete el.dataset.state;
   }
@@ -1000,32 +1000,6 @@ $("copy").onclick = async () => {
     $("copyArea").select();
   }
 };
-// Both score readouts show the same terms returned by the engine.
-function scoreEquation(r) {
-  return (
-    r.floor +
-    " + round(" +
-    r.rawCtx +
-    " ÷ 30 × " +
-    r.span +
-    ") = <b>" +
-    r.score +
-    "/100</b>"
-  );
-}
-function scoreBreakdown(r) {
-  return (
-    row("Projected Core lights", r.lights + " of 2") +
-    row("Tier", r.tier + " · " + r.range.join("–")) +
-    row("Tier floor", r.floor) +
-    row("ET calendar", r.calPts + " / 15") +
-    row("10Y rates", r.ratePts + " / 15") +
-    row("Applied context", r.rawCtx + " / 30") +
-    '<div class="notice">' +
-    scoreEquation(r) +
-    "</div>"
-  );
-}
 const definitions = [
   ["date", "ET date", "date"],
   ["spy", "SPY ($)"],
@@ -1326,7 +1300,7 @@ $("qa").onclick = async () => {
   const checks = fixture.map((x) => {
     const r = simulation(x, fallback.inputs).result;
     return [
-      x.id + " · " + r.score,
+      x.id + " · " + r.projected_share_pct + "% projected",
       r.score === x.expected_score &&
         r.tier === x.expected_tier &&
         r.projected_share_pct === x.expected_projected_pct,
@@ -1523,7 +1497,7 @@ function inspection(key) {
           ),
         authority: para(
           authority +
-            " Trend and credit each carry 50%. The context score, calendar and radar carry 0%.",
+            " Trend and credit each carry 50%. The calendar and radar carry 0%.",
         ),
         run: executionNotes(d, h),
       };
@@ -1590,46 +1564,13 @@ function inspection(key) {
         run: para(tieNote + " Check any ex-dividend warning before acting."),
         chart: "CORE_CREDIT",
       };
-    case "score":
-      return {
-        title: "Score breakdown",
-        chart: ep ? "SCORE_EP" : "SCORE",
-        measure:
-          head(
-            "Context Score (0–100)",
-            r.score + "/100 · " + r.tier,
-            r.tier.toLowerCase(),
-          ) +
-          para(
-            "The two lights set the tier. Calendar and rates determine the score within that tier.",
-          ) +
-          scoreBreakdown(r),
-        calculation:
-          para(
-            "Score = tier floor + round(applied context ÷ 30 × tier span).",
-          ) +
-          para("Zero lights gives 0–34, one gives 35–64 and two give 67–100.") +
-          para(calendar) +
-          para(rates) +
-          para(
-            sim
-              ? "Source · Scenario inputs."
-              : "Sources · Core readings, the ET calendar and same-day Yahoo ^TNX.",
-          ),
-        authority: para(
-          "0% allocation weight. The score is not a percentage of stock. The radar adds zero points.",
-        ),
-        run: para(
-          "The score has zero independent voting weight. The two allocation signals set the floor. Context adjusts the score within that tier.",
-        ),
-      };
     case "calendar":
       return {
         title: "Calendar",
         chart: "CALENDAR",
         measure:
           para(
-            "The Eastern date sets the seasonal contribution to the context score.",
+            "The Eastern date sets the seasonal window.",
           ) +
           row(dateSource, date + " ET") +
           row("Calendar points", r.calPts + "/15") +
@@ -1641,7 +1582,7 @@ function inspection(key) {
             "The calendar follows America/New_York. Year 3 switches off at midnight ET on July 1.",
           ),
         authority: para(
-          "0% allocation weight. September moves the score to the floor of its current tier and leaves both Core lights unchanged.",
+          "0% allocation weight. September leaves both Core lights unchanged.",
         ),
         run: para(
           "Check the date when comparing readings. A calendar change alone never calls for a trade.",
@@ -1770,8 +1711,7 @@ function inspection(key) {
             "Preview hypothetical readings alongside the last confirmed share.",
           ) +
           row("Inputs", sim ? "Invented scenario" : "Live preview") +
-          row("Projected equity", !sim && activeBrief?.blocked ? "Unavailable" : r.projected_share_pct + "%") +
-          row("Context score", r.score + " / 100"),
+          row("Projected equity", !sim && activeBrief?.blocked ? "Unavailable" : r.projected_share_pct + "%"),
         calculation:
           para(
             "Scenarios start from the displayed data or a V1–V6 preset. Equity = 50% × passing lights. " +
@@ -1795,9 +1735,9 @@ function inspectionContent(key) {
   if (key==="curve")return curveInspection();
   if (key==="triangle")return triangleInspection();
   if (key==="growth")return growthInspection();
-  if(!sim && (key==="score" && current.result.score==null ||
+  if(!sim && (
       key==="gate" && bundle.quality?.rate || key==="move" && bundle.quality?.vol))
-    return {title: key==="score"?"Context Score":signalNames[key],
+    return {title: signalNames[key],
       html:para("Reading unavailable for this close. The two allocation signals are independent of this panel.")};
   const detail = inspection(key);
   if (key !== "sim") return personaCard(key, detail);

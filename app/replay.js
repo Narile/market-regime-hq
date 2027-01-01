@@ -45,14 +45,12 @@ const labels = {
   share: "Equity allocation",
   trend: "Equity Trend",
   credit: "Credit Spread",
-  score: "Context Score",
   calendar: "Calendar Seasonality",
   move: "Volatility Divergence",
   gate: "10-Year Rate Stress",
   breadth: "Sector Breadth",
 };
 const icons = {
-  audit: "M3 18a9 9 0 1 1 18 0M12 15l5-6M4 18h16",
   move: "M2 12h5l3-9 4 18 3-9h5",
   gate: "M3 17 10 10l4 4 7-9M14 5h7v7",
   breadth: "M3 20h18M5 16V9m5 7V4m5 12v-5m5 5V7",
@@ -223,11 +221,6 @@ function changesAtClose() {
       ? ["trend", view.inputs.epPassCount - prior.inputs.epPassCount, "d"]
       : ["trend", r.trend_diff - p.trend_diff, "pp"],
     ["credit", r.credit_bps - p.credit_bps, "bps"],
-    [
-      "score",
-      r.score == null || p.score == null ? null : r.score - p.score,
-      "pts",
-    ],
   ];
   $("diff").innerHTML = rows
     .map(([key, n, unit]) => {
@@ -269,19 +262,6 @@ function contextCards() {
       esc(status == null ? unavailable : line) +
       "</span>";
   };
-  cell(
-    "audit",
-    "score",
-    hasRate ? r.score + " " + r.tier : null,
-    c
-      ? {
-          AMBER: "Mixed conditions",
-          RED: "Unfavorable conditions",
-          GREEN: "Favorable conditions",
-        }[r.tier]
-      : scoreAttribution(r),
-    hasRate ? r.tier.toLowerCase() : "sky",
-  );
   cell(
     "calendar",
     "calendar",
@@ -372,20 +352,6 @@ function explain(key) {
         precise(s.lqd, 3, true) +
         "%. Both returns include reinvested distributions over 63 trading sessions. A positive spread passes. · "+(ep()?"50% comparison · 0% live.":"50% weight."),
     ],
-    score: [
-      hasRate ? r.score + " / 100 · " + r.tier : unavailable,
-      hasRate
-        ? "Tier floor " +
-          r.floor +
-          " + round(" +
-          r.rawCtx +
-          " ÷ 30 × " +
-          r.span +
-          ") = " +
-          r.score +
-          ". The score has no independent allocation vote."
-        : "The rate window is incomplete.",
-    ],
     calendar: [
       dateText(view.day) +
         " · Presidential year " +
@@ -455,7 +421,6 @@ function inspect(key) {
   const chart = {
     trend: ep() ? "EP" : "CORE_TREND",
     credit: "CORE_CREDIT",
-    score: ep() ? "SCORE_EP" : "SCORE",
     calendar: "CALENDAR",
     move: "T11",
     gate: "T65",

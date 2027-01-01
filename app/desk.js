@@ -264,30 +264,6 @@ function renderDesk(v) {
     ? "Effective at " + dayTime(next[0]) + " · Assumes execution"
     : "";
   for (const k of ["trend", "credit"]) renderDriver(k, v);
-  $("audit").innerHTML =
-    r.score == null
-      ? signalCard(
-          "Context Score",
-          badge("UNAVAILABLE", "amber"),
-          "Missing context · Core unchanged",
-        )
-      : signalCard(
-          "Context Score (0–100)",
-          '<span class="pill ' +
-            r.tier.toLowerCase() +
-            '"><strong id="scoreVal">' +
-            r.score +
-            "</strong> " +
-            esc(r.tier) +
-            "</span>",
-          clientView()
-            ? {
-                RED: "Unfavorable market conditions",
-                AMBER: "Mixed market conditions",
-                GREEN: "Favorable market conditions",
-              }[r.tier]
-            : scoreAttribution(r),
-        );
   const year = Number(v.date.slice(0, 4)) % 4 || 4;
   $("calendar").innerHTML = signalCard(
     signalNames.calendar,
@@ -330,7 +306,6 @@ function decorateContext(v) {
       "Scenario · 1 of 9 above average",
     );
   for (const [id, icon] of Object.entries({
-    audit: "M3 18a9 9 0 1 1 18 0M12 15l5-6M4 18h16",
     move: "M2 12h5l3-9 4 18 3-9h5",
     gate: "M3 17 10 10l4 4 7-9M14 5h7v7",
     breadth: "M3 20h18M5 16V9m5 7V4m5 12v-5m5 5V7",
@@ -396,9 +371,6 @@ function deskSummary() {
           "% / LQD " +
           precise(s.lqd, 4, true) +
           "% total return"),
-    "Context Score (0–100) · " +
-      (r.score==null ? "Unavailable" : r.score+" "+r.tier) +
-      " · 0% allocation weight",
     "Next review " +
       d.next_decision_date_et +
       " · " +
@@ -662,9 +634,6 @@ function worked(key) {
         "%) × 100 = " +
         precise(r.credit_bps, 6, true) +
         " bps. Zero fails.",
-    score:
-      scoreEquation(r).replace(/<\/?b>/g, "") +
-      " · Red 0–34, Amber 35–64, Green 67–100. The scale skips 65 and 66.",
     share: !sim && activeBrief?.blocked ? "Projection unavailable until verification completes." :
       "Equity Trend " +
       (r.trend ? "50" : "0") +
@@ -701,7 +670,7 @@ function worked(key) {
       v.date +
       " · " +
       r.calPts +
-      " of 15 calendar points. September forces the score to the tier floor.",
+      " of 15 calendar points.",
   };
   let text = statements[key] || "";
   if (["trend", "credit"].includes(key)) {
@@ -750,7 +719,7 @@ function showWhy() {
       row("Decision record", decisionEra(d.decision_date_et)) +
       row("Next review", d.next_decision_date_et) +
       para(
-        "Only a verified month-end decision can schedule a target. The new model target takes effect at the following session’s close, assuming execution. Changes in the context score have no authority over it.",
+        "Only a verified month-end decision can schedule a target. The new model target takes effect at the following session’s close, assuming execution. Context readings carry no allocation weight.",
       ) +
       worked("share") +
       worked("trend") +

@@ -56,7 +56,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       mockCurve,
       mockGrowth,
       mockSector;
-    const dom = new JSDOM(html, {
+    // Assert numerical parity inside the isolated fixture without rendering the retired composite.
+    const dom = new JSDOM(html.replace("function deskSummary() {","window.testScore=()=>current.result.score; function deskSummary() {"), {
       url: "https://hq.example.org/?today=a", // Guide has its own suite: tests/guide.cjs
       runScripts: "dangerously",
       pretendToBeVisual: true,
@@ -133,7 +134,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal(text("sifDecided"), "Nov 30");
     assert.equal(text("decisionEra"), "Reconstructed Backtest");
     assert.match(text("move"), /Active Hold \(Day 11 of 63\) · Started 2026-12-10/);
-    assert.match(text("audit"), /35-pt tier floor \+ 24 contextual pts = 59 · No independent allocation vote/);
+    assert.equal($("audit"),null);
+    assert.doesNotMatch(d.body.innerText || text("dashboard"),/Context score|Overall Market Mood/i);
     assert.equal(text("sifNext"), "Dec 31");
     assert.equal($("sifDecided").dateTime, "2026-11-30");
     assert.equal($("sifNext").dateTime, "2026-12-31");
@@ -155,7 +157,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert($(id).closest("footer"));
     assert.equal(
       d.querySelector(".release").textContent,
-      "UI v7.1.8Engine v4.6.5",
+      "UI v7.1.9Engine v4.6.5",
     );
     assert.equal(
       [...d.querySelectorAll("button")].filter(
@@ -166,7 +168,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert($("sim").hidden);
     assert.equal($("simToggle").getAttribute("aria-expanded"), "false");
     assert($("sifValue").compareDocumentPosition($("projSummary")) & 4);
-    assert.equal(text("scoreVal"), "59");
+    assert.equal(String(win.testScore()), "59");
     assert.equal($("copy").nextElementSibling, $("committee"));
     assert($("simToggle").querySelector("svg.dock-icon + svg"));
     for (const label of ["Exit print view", "Print view"]) {
@@ -300,8 +302,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.equal(d.querySelectorAll(".tile .weight").length, 0);
     const cards = Array.from(d.querySelectorAll("button[data-inspect]"));
-    assert.equal(cards.length, 13);
-    assert.equal(d.querySelectorAll(".context-zone .tile").length, 10);
+    assert.equal(cards.length, 12);
+    assert.equal(d.querySelectorAll(".context-zone .tile").length, 9);
     assert.match(text("growth"),/Growth vs. DollarQ4.*−10\.42%.*\+5\.33%.*Q4 · 2026-11-30.*2026-12-24/);
     for (const button of cards) {
       if (button.id !== "simHelp")
@@ -426,7 +428,6 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
           gate: ["Causal RV20", "None"],
           breadth: ["3 of 9", "Observational"],
           calendar: ["10 / 15", "Concentrated"],
-          audit: ["59 / 100", "35 + round(25 ÷ 30 × 29) = 59/100"],
         };
         for (const fact of facts[button.id])
           assert(
@@ -486,11 +487,6 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
           text("dialogBody"),
           /OFF \(Arms Jan 1, 2027\).*SeptemberOFF/,
         );
-      if (button.id === "audit")
-        assert.match(
-          text("dialogBody"),
-          /35 \+ round\(25 ÷ 30 × 29\) = 59\/100/,
-        );
       if (button.id === "breadth") {
         assert.match(text("dialogBody"), /9 legacy SPDRs/);
         assert.match(text("dialogBody"), /0 pts/);
@@ -525,7 +521,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.equal(new URL(win.location.href).searchParams.get("mode"), view);
     };
     assert.equal(d.documentElement.dataset.viewMode, "quant");
-    const beforeMode = ["sifValue", "projectedPct", "scoreVal"].map(text);
+    const beforeMode = ["sifValue", "projectedPct"].map(text);
     const advisorTrend = $("trend").innerHTML;
     await click("trend");
     assert.equal($("researchPanel").hidden, false);
@@ -539,11 +535,11 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await toggleView("client");
     assert.equal(
       d.querySelector("footer .release").textContent,
-      "UI v7.1.8Engine v4.6.5",
+      "UI v7.1.9Engine v4.6.5",
     );
     checkDrivers(d, true, false);
     assert.deepEqual(
-      ["sifValue", "projectedPct", "scoreVal"].map(text),
+      ["sifValue", "projectedPct"].map(text),
       beforeMode,
     );
     assert.ok(
@@ -559,7 +555,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.match(text("move"), /Active Hold \(Day 11 of 63\) · Started 2026-12-10/);
     assert.match(text("growth"), /Cooling Growth · Tighter Dollar/);
     assert.doesNotMatch(text("growth"), /CA266|XLI|XLU|UUP|Q[1-4]|Sharpe/);
-    assert.match(text("audit"), /Overall Market MoodMixed/);
+    assert.equal($("audit"),null);
+    assert.doesNotMatch(d.body.innerText || text("dashboard"),/Context score|Overall Market Mood/i);
     assert.match(text("gate"), /10-year interest rate/);
     assert.equal($("traceSeal"), null);
     assert.doesNotMatch(d.querySelector("main").textContent, labCodes);
@@ -608,7 +605,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     assert.equal($("trend").innerHTML, advisorTrend);
     checkLabTags();
     assert.deepEqual(
-      ["sifValue", "projectedPct", "scoreVal"].map(text),
+      ["sifValue", "projectedPct"].map(text),
       beforeMode,
     );
     assert.ok(text("credit").includes("HYG − 0.42 × LQD · 63 sessions"));
@@ -623,7 +620,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     await click("dismiss");
     await click("simToggle");
-    assert.equal(d.title.endsWith("v7.1.8"), true);
+    assert.equal(d.title.endsWith("v7.1.9"), true);
     assert.equal(
       $("eodStatus").dataset.sourceLabel,
       "Tiingo key not configured — single-feed mode",
@@ -720,7 +717,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       await click("sync");
       assert.match(text("decisionLine"),/No change pending/,panel+" "+text("decisionLine"));
       assert.equal(text("sifValue"),"0%");
-      if(panel==="btnEP")assert($(panel).disabled);
+      if(panel==="audit")assert.equal(win.testScore(),null);
+      else if(panel==="btnEP")assert($(panel).disabled);
       else assert.match(text(panel),/unavailable/i,panel);
       assert.equal(win.localStorage.getItem(key),saved);
     }
@@ -932,7 +930,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     await click("copy");
     assert.match(clip, /EX-DIV SYNC PENDING/);
     assert.match(text("sifValue"), /^0%$/);
-    assert.equal(text("scoreVal"), "59");
+    assert.equal(String(win.testScore()), "59");
     mockEod = { day: verified.day, state: "single" };
     await click("sync");
     assert.equal(text("eodStatus"), "Unverified");
@@ -1025,7 +1023,6 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       "trend",
       "credit",
       "move",
-      "audit",
       "gate",
     ]) {
       await click(name);
@@ -1051,7 +1048,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       }
       if (name === "settings")
         assert($("dialogBody").querySelector('a[href="/api/ledger.csv"]'));
-      if (["audit", "move", "credit"].includes(name)) {
+      if (["move", "credit"].includes(name)) {
         d.dispatchEvent(
           new win.KeyboardEvent("keydown", {
             key: "Escape",
@@ -1066,7 +1063,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     for (const button of d.querySelectorAll("[data-preset]")) {
       button.click();
       await wait();
-      assert.equal(Number(text("scoreVal")), [59, 64, 100, 78, 67, 11][n++]);
+      assert.equal(Number(String(win.testScore())), [59, 64, 100, 78, 67, 11][n++]);
       assert.match(text("breadth"), /Observed · 3 of 9/);
       assert.match(text("breadth"), /3 of 9 sectors > 50-day adjusted avg/);
       if (n === 2) {
@@ -1083,13 +1080,8 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
         await click("dismiss");
       }
       assert.match(text("warnings"), /SIMULATOR — INVENTED INPUTS/);
-      await click("audit");
-      assert.equal(
-        $("researchPanel").querySelectorAll(".study-kpi")[2].querySelector("dd")
-          .textContent,
-        text("scoreVal") + " / 100",
-      );
-      await click("dismiss");
+      assert.equal($("scoreVal"),null);
+      assert.doesNotMatch(text("dashboard"),/Context score|Overall Market Mood/i);
       assert.doesNotMatch(d.querySelector("main").textContent, ban);
       checkLabTags();
       assert(!text("projectionNote").startsWith("Effective"));
@@ -1097,12 +1089,12 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
       assert.doesNotMatch(clip, ban);
       assert.match(clip, /^SIMULATION/);
     }
-    const scenarioBefore = text("scoreVal");
+    const scenarioBefore = String(win.testScore());
     await click("simToggle");
     assert($("sim").hidden);
     assert.match(text("warnings"), /SIMULATOR/);
     await click("simToggle");
-    assert.equal(text("scoreVal"), scenarioBefore);
+    assert.equal(String(win.testScore()), scenarioBefore);
     $("qa").dispatchEvent(
       new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
@@ -1119,7 +1111,7 @@ const wait = () => new Promise((done) => setTimeout(done, 45));
     );
     assert.match(clip, /Prior model target · 0%/);
     await click("exitSim");
-    assert.equal(text("scoreVal"), "59");
+    assert.equal(String(win.testScore()), "59");
     assert.equal(db.prepare("SELECT COUNT(*) n FROM book45").get().n, 2);
     const sample = { trend_diff: 0.08, credit_spread: -0.2, epPct: 60 };
     db.prepare(

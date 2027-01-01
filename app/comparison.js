@@ -239,7 +239,6 @@ function showHistory() {
               "Volatility divergence",
               readerText(x.t11_state ?? "Unavailable"),
             ) +
-            row("Context Score (0–100)", x.score_secondary == null ? "Unavailable" : x.score_secondary + " points") +
             row("ETF comparison", x.crossCheckStatus || "Unavailable") +
             (x.month_end_verification ? row("Month-end decision",x.month_end_verification) : "")) +
         (before
@@ -331,7 +330,6 @@ function showHistory() {
         ],
         ["Credit spread (bps)", 3, "bps", [["Zero", () => 0]]],
         ["Recorded equity target", 4, "%", []],
-        ["Context Score (0–100)", 5, "count", []],
         ["Calendar points", 6, "count", []],
       ];
       mountHistory($("synchronized"), "SYNC", sets, prev?.day);

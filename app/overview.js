@@ -38,7 +38,6 @@ const ovNames = {
   breadth: ["Sector breadth", "Participation by sector"],
   smallcap: ["Small-cap breadth", "Small companies"],
   calendar: ["Election cycle", "Election cycle"],
-  audit: ["Context score", "Market mood"],
   growth: ["Growth & dollar", "Growth and the dollar"],
   triangle: ["Correlation analysis", "Stocks, bonds and gold"],
   move: ["Volatility stress", "Stocks and bonds"],
@@ -196,7 +195,7 @@ function ovDomains(s, v, item, earlier, plain, context) {
       s.shadow
         ? "The comparison switches at 26 qualifying closes out of 126."
         : "A close below the 200-day average fails this signal. Equality passes.",
-      ["trend", "calendar", "audit"],
+      ["trend", "calendar"],
       "Trend and volatility both use stock prices.",
     ],
     [

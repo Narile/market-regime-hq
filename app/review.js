@@ -92,7 +92,6 @@ function applyExperience(s, plain) {
       "trend",
       "credit",
       "gate",
-      "audit",
       "move",
       "calendar",
       "breadth",

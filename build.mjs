@@ -79,7 +79,7 @@ const radarSource=(()=>{
   if(!read("app/pages.js").includes("const previewFamily = "+JSON.stringify(families)+";"))throw Error("Preview mapping changed");
   const colors=config.threshold_radar_visual_spec.colors;
   return "const radarConfig="+JSON.stringify({rows,colors,routes:advisoryRoutes})+";\n"+
-    read("app/threshold-math.mjs").replace(/^export /gm,"")+"\n"+read("app/thresholds.js")+"\n";
+    read("app/crossing-state.mjs").replace(/^export /gm,"")+"\n"+read("app/threshold-math.mjs").replace(/^export /gm,"")+"\n"+read("app/thresholds.js")+"\n";
 })();
 const originalCss = read("app/dashboard.css");
 const css = originalCss + "\n" + read("app/themes.css");
@@ -324,7 +324,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  radarSource + read("app/parts.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
+  radarSource + read("app/parts.js") + "\n" + read("app/attention.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
   "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,paired:independenceSeed.paired.archive,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +

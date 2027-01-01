@@ -77,7 +77,8 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         await page.evaluate(() => document.fonts.ready);
         if(path==="/") {
           await page.locator("#growth .signal-data b").first().waitFor({state:"attached"});
-          assert.equal(await page.locator(".context-zone .tile").count(),10);
+          assert.equal(await page.locator(".context-zone .tile").count(),9);
+          assert.equal(await page.locator("[data-inspect=score]").count(),0);
           assert.match(await page.locator("#growth").innerText(),view==="quant"?/Q4/:/Cooling Growth · Tighter Dollar/i);
         }
         if(path!=="/stress-test")await page.locator("#intelligence .intel-badge").waitFor({state:"attached"});
@@ -149,7 +150,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
         );
         assert.equal(await dock.locator("a").count(),view==="quant"?5:4);
         assert.equal(await dock.locator("[aria-current]").count(),1);
-        assert.match(await page.locator(".release").textContent(), /UI v7\.1\.8\s*Engine v4\.6\.5/);
+        assert.match(await page.locator(".release").textContent(), /UI v7\.1\.9\s*Engine v4\.6\.5/);
         assert.equal(await page.locator("#living #committee").count(), 0);
         if (view === "client") {
           assert.equal(
@@ -559,7 +560,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           }
           for(const day of ["2006-06-30","2008-10-15","2020-03-23","2022-06-30","2026-12-24"]){
             await visit("signals/context");await keyDate(day);
-            assert.equal(await page.locator(".context-zone .tile:visible").count(),day.startsWith("2006")?4:10);
+            assert.equal(await page.locator(".context-zone .tile:visible").count(),day.startsWith("2006")?4:9);
             await visit("today/position");
             for (const selector of ["#hero",".projection","#living"])
               assert.equal(await page.locator(selector).isVisible(),!day.startsWith("2006"),selector+" "+day);
@@ -621,7 +622,7 @@ test("Rendered dock, memo, view boundaries and print layout", async (t) => {
           await page.waitForFunction(() =>
             document.title.includes("2026-12-23"),
           );
-          assert.match(await page.title(), /Market Regime HQ · v7\.1\.8$/);
+          assert.match(await page.title(), /Market Regime HQ · v7\.1\.9$/);
           await page.locator("#returnLive").click();
           await page.locator("#reader h2").waitFor();
           assert.equal(new URL(page.url()).pathname, "/");

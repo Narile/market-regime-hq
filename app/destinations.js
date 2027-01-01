@@ -72,7 +72,8 @@
           '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
           d +
           '"/></svg>' +
-          name +
+          name + (home && id==="today" && Number(stamp.dataset.crossings)>0 ?
+            '<b aria-label="'+Number(stamp.dataset.crossings)+' fresh crossings">'+Number(stamp.dataset.crossings)+'</b>' : "") +
           "</a>"
         );
       })
@@ -84,7 +85,7 @@
   }
   new MutationObserver(mount).observe(stamp, {
     attributes: true,
-    attributeFilter: ["data-tab", "data-page", "data-theme", "data-view-mode", "data-layout"],
+    attributeFilter: ["data-tab", "data-page", "data-theme", "data-view-mode", "data-layout", "data-crossings"],
   });
   mount();
   window.addEventListener("pageshow", mount);

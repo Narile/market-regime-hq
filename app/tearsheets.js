@@ -196,7 +196,7 @@ function tearSheetData(key) {
           ["Status", "Context Only"],
         ],
         caption: "Presidential cycle · Calendar points",
-        headings: ["Calendar window", "Score contribution"],
+        headings: ["Calendar window", "Seasonal context"],
         rows: [
           ["Current window", r.calPts + " / 15"],
           ["Year 3, January through June", "15 / 15"],
@@ -207,28 +207,6 @@ function tearSheetData(key) {
           "Over 98 years, the September exit finished " +
           research.calendar.septemberEdge +
           " ahead of holding before trading costs. Year 3 gains were concentrated in a few cycles. Calendar effects carry 0% allocation weight.",
-      };
-    case "score":
-      return {
-        kpis: [
-          ["Live Weight", "0%"],
-          ["Formula", "Piecewise Tier"],
-          ["Current", r.score + " / 100", r.tier],
-          ["Status", "Climate Gauge"],
-        ],
-        caption: sim
-          ? "Scenario score · " + r.tier
-          : "Score reconciliation · " + r.tier,
-        headings: ["Score component", "Current value"],
-        rows: [
-          ["Tier floor", r.floor],
-          ["Applied context", r.rawCtx + " / 30"],
-          ["Tier width", r.span],
-          ["Context score", r.score + "/100"],
-        ],
-        equation: scoreEquation(r),
-        verdict:
-          "The score summarizes market conditions within the tier set by the two primary signals. It has 0% weight and never changes portfolio allocation.",
       };
   }
 }

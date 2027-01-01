@@ -181,7 +181,6 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
   if (warning) warnings.unshift(warning);
   if (!replay && correctionNotice) warnings.push(correctionNotice);
   if (!replay && !agree) warnings.push(feed?.policy?"Closing verification incomplete":"Dual-feed verification incomplete");
-  if (r.score == null) warnings.push("Context unavailable");
   if (!replay && (b.offline || v.health.stale))
     warnings.push(
       (b.offline ? "Cached" : "Delayed") +
@@ -283,8 +282,6 @@ function snapshotBrief(v, b, feed, time, correctionNotice = "") {
   });
 }
 function committeeText(s, plain = false) {
-  const context =
-    s.r.score == null ? "Unavailable" : plain ? s.r.tier : s.r.score + "/100";
   const lines = [
     "Market Regime HQ · " +
       (s.replay ? "Historical replay" : plain ? "Client briefing" : "Committee briefing"),
@@ -322,10 +319,7 @@ function committeeText(s, plain = false) {
       driverText(s, "trend", plain) +
       " · Credit " +
       driverText(s, "credit", plain),
-    "Observational context (Zero Authority) · " +
-      context +
-      " · Calendar " +
-      s.calendar,
+    "Observational context (Zero Authority) · Calendar " + s.calendar,
     "Warnings / caveats · " +
       [
         ...s.warnings.map((x) =>
@@ -424,23 +418,6 @@ function evidenceText(s, key, plain) {
           " bps · " +
           (r.credit ? "Pass" : "Fail"),
       plain ? (s.shadow ? "Comparison only" : "Half of the model") : authority,
-    ],
-    context: [
-      "Observational context",
-      r.score == null
-        ? "Unavailable"
-        : plain
-          ? "Seasonal and rate conditions describe the market backdrop."
-          : r.floor +
-            " + round(" +
-            r.rawCtx +
-            " ÷ 30 × " +
-            r.span +
-            ") = " +
-            r.score +
-            "/100",
-      "Calendar as of " + briefDate(s.calendar),
-      "Zero Allocation Authority",
     ],
     review: [
       "Next eligible decision",
@@ -567,7 +544,7 @@ function openProof(s, key, trigger, plain) {
     );
   }
   if(plain){
-    const k=({target:"share",context:"score"})[key]||key;
+    const k=({target:"share"})[key]||key;
     modal.querySelector("h2").textContent=plainNames[k];
     modal.querySelector("header strong").textContent=plainShare(s)+" · "+briefDate(s.day);
     body.innerHTML=plainDetail(s,k);
@@ -650,17 +627,6 @@ function renderLiving(s, plain) {
       driverText(s, "trend", plain),
     ],
     [" and credit ", "credit", driverText(s, "credit", plain)],
-    [
-      ". Context ",
-      "context",
-      s.r.score == null
-        ? "Unavailable"
-        : plain
-          ? { AMBER: "mixed", RED: "unfavorable", GREEN: "favorable" }[s.r.tier]
-          : s.r.score +
-            "/100" +
-            (s.prev?.score === s.r.score ? " (unchanged)" : ""),
-    ],
     [". Next review ", "review", briefDate(s.review)],
   ];
   // Keep button identity across polling so close always restores focus.

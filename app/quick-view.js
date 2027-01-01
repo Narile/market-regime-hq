@@ -174,7 +174,7 @@ const referenceReports = {
     headings: ["Rule", "Finding"],
     rows: [
       ["Standalone September exit", research.calendar.septemberEdge + " ahead of holding"],
-      ["September in the model", "Context score falls to its tier floor"],
+      ["September in the model", "Calendar context only"],
       ["Core allocation", "Trend and credit retain full authority"],
     ],
     weight: "0% · Seasonal context",
@@ -191,31 +191,6 @@ function referenceFor(key) {
       weight: "100% · Two equal Core legs",
       verdict:
         "Trend and credit each determine half of the model allocation. The live ETF study compares month-end execution with daily trading and a median across 21 decision dates.",
-    };
-  }
-  if (key === "score") {
-    const r = current.result;
-    return {
-      title: "Context Score · Allocation and Tier Reference",
-      horizon: (sim ? "Scenario" : "Reading") + " · " + current.inputs.day,
-      convention: "Descriptive score · No standalone trades",
-      kpis: [
-        ["Core signals", r.lights + " of 2"],
-        ["Tier", r.tier],
-        ["Context points", r.rawCtx + " / 30"],
-        ["Allocation weight", "0%"],
-      ],
-      caption: "How the score relates to Core",
-      headings: ["Measure", "Reading"],
-      rows: [
-        ["Core projection", !sim && activeBrief?.blocked ? "Unavailable" : r.projected_share_pct + "% equities"],
-        ["Tier floor", String(r.floor)],
-        ["Context adjustment", "+" + r.bonus],
-        ["Context score", r.score + " / 100"],
-      ],
-      weight: "0% · Market context",
-      verdict:
-        "The two signals set the tier. Calendar and rate conditions move the score inside that tier. The score has no independent trading rule or return series.",
     };
   }
   return referenceReports[key];

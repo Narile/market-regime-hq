@@ -54,17 +54,6 @@ const historyPanels = {
   C06: [["Sectors above average", 1, "count", [["Washout ≤ 1", () => 1]]]],
   CALENDAR: [["Calendar points", 1, "count", [["Neutral · 10", () => 10]]]],
 };
-historyPanels.SCORE = historyPanels.SCORE_EP = [
-  [
-    "Context score",
-    1,
-    "count",
-    [
-      ["Amber · 35", () => 35],
-      ["Green · 67", () => 67],
-    ],
-  ],
-];
 const tickDay = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
   month: "short",

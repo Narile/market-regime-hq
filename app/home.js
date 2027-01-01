@@ -277,9 +277,9 @@ const homeView = (() => {
         "%</span><small>For comparison only</small><small>" + (known && other !== share ? "Differs from yours" : "Agrees") + "</small></button></section>" : "";
     const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
-    const {target,links}=evidencePages.overview710(b);
-    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + (typeof ownerTape==="undefined"?"":ownerTape.panel(t.blocked)) + (drivers || target) + second +
-      '</div><div>' + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
+    const {target,links}=evidencePages.overview710(b), feed=attentionFeed.inspect(b);
+    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + attentionFeed.drawer(feed) + (typeof ownerTape==="undefined"?"":ownerTape.panel(t.blocked)) + (drivers || target) + second +
+      '</div><div>' + attentionFeed.pill(feed) + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
       '<div class="hm-grid" data-secondary><div>' + plan(b) + '</div><div>' + links + '</div></div></div>';
   }
 
@@ -401,13 +401,13 @@ const homeView = (() => {
       return '<a class="hm-row" href="#signals/reading/' + k + '"><b>' + names[id] + "</b><span>" + show[id](r.now) + "</span><small>Half the target</small><small data-pass=\"" + r.pass + '">' + (r.pass ? "Passing" : "Not passing") + "</small></a>";
     }).join("") + "</section>" : "";
     return '<div class="hm" data-view="factors"><h2 tabindex="-1">Factors</h2>' +
-      '<p class="hm-soft">Star a factor to add it to Favorites on Home.' + (early(b.s) ? " A date marks any reading from an earlier close." : "") + "</p>" + (missing && (!early(b.s) || /^Checking/.test(missing)) ? '<p class="hm-soft">' + esc(missing) + "</p>" : "") + warning(b) +
+      '<p class="hm-soft">Star a factor to add it to Favorites on Home.' + (early(b.s) ? " A date marks any reading from an earlier close." : "") + "</p>" + (missing && (!early(b.s) || /^Checking/.test(missing)) ? '<p class="hm-soft">' + esc(missing) + "</p>" : "") + warning(b) + attentionFeed.pill(attentionFeed.inspect(b)) +
       '<div class="hm-groups">' + core +
       [...new Set(Object.values(factors).map((f) => f[0]))].map((group) => {
         const rows = [...list, ...Object.keys(factors).map((k) => studyRow(b, k)).filter(Boolean)].filter((r) => factors[r.key][0] === group);
         return rows.length ? '<section class="hm-group"><h3>' + (group==="Bonds"?"Rates":group) + "</h3>" + rows.map((r) => '<div class="hm-star">' + factorRow(r) + '<button type="button" data-hm="star" data-key="' + r.key +
           '" aria-pressed="' + mine.includes(r.key) + '" aria-label="' + esc(factors[r.key][1]) + ' in Favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg></button></div>').join("") + "</section>" : "";
-      }).join("") + '</div><nav class="hm-more" aria-label="More evidence"><a class="hm-link" href="#signals/thresholds">Threshold Radar</a><a class="hm-link" href="#signals/board">All 25 readings</a><a class="hm-link" href="#signals/compare">Compare closes</a><a class="hm-link" href="#signals/attention">Market attention</a><a class="hm-link" href="#signals/domains">Shared inputs</a></nav></div>';
+      }).join("") + '</div><nav class="hm-more" aria-label="More evidence"><a class="hm-link" href="#signals/thresholds">Threshold Radar</a><a class="hm-link" href="#signals/board">All 24 readings</a><a class="hm-link" href="#signals/compare">Compare closes</a><a class="hm-link" href="#signals/attention">Market attention</a><a class="hm-link" href="#signals/domains">Shared inputs</a></nav></div>';
   }
 
   const presets = [["Flat", 0, 0], ["Stocks up 1%", 1, 0], ["Stocks down 2%", -2, 0], ["Credit up 10 bps", 0, 10], ["Both improve", 1, 10]];

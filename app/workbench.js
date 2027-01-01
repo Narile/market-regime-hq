@@ -57,27 +57,8 @@ function diffTable(s) {
       (v) => (s.shadow ? v + " / 126" : delta(v, "%")),
     ],
     ["Credit", p?.credit, current.credit_bps, (v) => delta(v, " bps")],
-    ["Context", p?.score, current.score, (v) => v + "/100"],
     ["Projection", p?.projection, s.projection, (v) => v + "%"],
   ];
-  // A chart-only prior has neither a sealed projection nor a rate field.
-  // Attribute a rollover only if both lights match and the calendar alone
-  // explains the prior score within today's tier. Never fill the missing target.
-  const calendarChange = () => {
-    if (current.calPts === p.cal) return false;
-    if (!p.archive)
-      return (
-        p.rate === current.ratePts &&
-        p.projection === current.projected_share_pct
-      );
-    const trend = s.shadow ? p.count >= 26 : p.trend >= 0;
-    if (trend !== current.trend || p.credit > 0 !== current.credit)
-      return false;
-    const priorPoints = p.cal === 0 ? 0 : p.cal + current.ratePts;
-    return (
-      p.score === current.floor + Math.round((priorPoints / 30) * current.span)
-    );
-  };
   const cause = (key, a, b) =>
     a == null || b == null
       ? "Unavailable"
@@ -85,14 +66,12 @@ function diffTable(s) {
         ? "Unchanged"
         : s.old && !s.calendarOnly
           ? "Data correction"
-          : key === "Context" && calendarChange()
-            ? "Calendar rollover"
-            : "Market move";
+          : "Market move";
   const stamp = p
     ? p.archive
       ? "Chart · " + briefDate(p.day, false)
       : s.calendarOnly
-        ? "Calendar · " + briefDate(s.calendar, false)
+        ? "Calendar rollover · " + briefDate(s.calendar, false)
         : s.old
           ? "Correction · v" + (s.serial - 1) + " → v" + s.serial
           : briefDate(p.day, false) + " → " + briefDate(s.day, false)

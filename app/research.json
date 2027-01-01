@@ -94,15 +94,8 @@
     "title": "Calendar Seasonality",
     "septemberEdge": "+1.2 to +1.4 pp/yr",
     "definition": "The calendar shows whether the current date falls in a part of the presidential cycle where stocks have historically behaved differently.",
-    "rule": "The first half of the third presidential year earns 15 calendar points. Most dates earn 10. In September the score stays at the bottom of its current band.",
+    "rule": "The first half of the third presidential year earns 15 calendar points. Most dates earn 10. September earns no calendar points.",
     "history": "A small number of presidential cycles accounted for much of the stronger historical performance in Year 3.",
-    "governance": "The evidence fell short of the protocol’s standard for changing an allocation. The calendar can move the score only within the band set by the two primary signals."
-  },
-  "score": {
-    "title": "Context Score (0–100)",
-    "definition": "The score summarizes market conditions on a scale of 0 to 100. The color shows how many primary signals pass.",
-    "rule": "The two signals choose the score band. Calendar and Treasury readings determine where the score sits inside that band. A higher score within the same band leaves the stock allocation unchanged.",
-    "history": "The score summarizes the two signals and market conditions. The research summary provides no separate return estimate for trading on the score.",
-    "governance": "The score describes conditions. Only the two primary signals determine the stock allocation."
+    "governance": "The evidence fell short of the protocol’s standard for changing an allocation. Calendar effects have no allocation authority."
   }
 }

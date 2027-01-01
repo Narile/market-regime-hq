@@ -26,8 +26,8 @@ const thresholdRadar=(()=>{
     joint:'Each index must close strictly above its own prior 756-print 80th percentile. This and Volatility Stress share inputs and count as one evidence family.',
     dispersion:'Sample spread of nine adjusted sector returns, averaged over 21 sessions. The reference is the preceding 252 averages. The daily tile uses the selected close.',
     tightening:'Matched 10-year real yields and breakevens over 63 sessions, lagged one trading session. Both changes must cross their lines.',
-    TOTCI:'Weekly business loans. Annual growth compared with the highest annual growth of the prior 52 weeks. A drop of at least 1.5 percentage points marks rollover. Zero or negative annual growth means contraction.',
-    DRTSCILM:'Quarterly survey of banks tightening loans to large and middle-market firms. More than 10% indicates tightening. At least 40% indicates severe tightening.',
+    TOTCI:'Weekly business loans. Annual growth compared with the highest annual growth of the prior 52 weeks. The feed watches a 2.5 percentage point decline and marks 5 points as active.',
+    DRTSCILM:'Quarterly survey of banks tightening loans to large and middle-market firms. More than 10% is near the line. At least 20% is active.',
     privateMoney:'The value of corporate equity liabilities is compared with the same quarter a year ago. Growth of 8.5% or more is elevated. Prices can move the figure even without new issuance.',
     decline:'A first decline of at least 10% from the fixed closing high consumes the check. A tied or new 252-session high rearms it. A first loss of 20% or more skips escalation.',
   };
@@ -67,8 +67,12 @@ const thresholdRadar=(()=>{
     // session has no reading yet. A held or simulated session shows nothing.
     const fill=home()&&!s.blocked&&!s.replay&&!sim,early=fill&&!confirmed;
     const list=[];
-    for (const [j,spec] of radarConfig.rows.entries()){
-      const key=keys[j],group=+spec.section[0],reading=map.get(key),core=spec.weight>0;
+    for (const [j,original] of radarConfig.rows.entries()){
+      const key=keys[j];
+      if(key==='score')continue; // Retain the source index and protected dependency map.
+      const line=attentionLines[key];
+      const spec=line?{...original,trigger:key==='TOTCI'?-line[2]:line[2],severe:key==='TOTCI'?-10:original.severe}:original;
+      const group=+spec.section[0],reading=map.get(key),core=spec.weight>0;
       const comparison=key==='count',flat=key==='flat',rare=key==='decline';
       if(flat&&!inWindow(s))continue;
       if(rare&&watch.state==='HIDDEN')continue;
@@ -160,15 +164,17 @@ const thresholdRadar=(()=>{
       const m=threshold82(spec,values),score=m?.score;
       const n=values[0];
       const fail=key==='trend'?n<0:key==='count'?n<26:n<=0;
+      const attention=attentionLevel(key,n);
       const color=!m?'transparent':core?fail?palette.governing_fail:palette.governing_pass:
         flat?fail?palette.governing_projection_fail:palette.governing_pass:
+        attention!=null?[palette.context_calm,palette.context_approaching,palette.context_breached][attention]:
         score>=1?palette.context_breached:score>=.8?palette.context_approaching:palette.context_calm;
       const status=historical?'Earlier close':!m?stale?'Stale — Halted':'No verified data':
         core||flat||comparison?fail?'Fail':'Pass':rare?watch.state==='TRIGGERED'?'Triggered':'Near':
-        state|| (score===1?'At line':score>1?'Beyond':score>=.8?'Near':'Calm');
+        attention!=null?['Calm','Near','Active'][attention]:state|| (score===1?'At line':score>1?'Beyond':score>=.8?'Near':'Calm');
       const output=historical?pretty(historical.n,spec,plain):m?values.map((n,i)=>pretty(n,spec.leg1?[spec.leg1,spec.leg2][i]:spec,plain)).join(' / '):status;
       const title=spec.label.replace(/ \(Hidden Unless.*$/,'').replace('RV20','20 days');
-      const row={key,spec,historical,route,proof,provisional:early,group,core,comparison,flat,rare,reading,stamp,info,values,m,status,color,output,title,
+      const row={key,attention,spec,historical,route,proof,provisional:early,group,core,comparison,flat,rare,reading,stamp,info,values,m,status,color,output,title,
         description:''};
       if(dated&&!historical&&!m){
         row.unavailable=flat?'On hold':key==='dollar'?'Under review':stale?'Expired':'Unavailable';
@@ -207,6 +213,7 @@ const thresholdRadar=(()=>{
         row.equityOnly=true;
         row.title='Corporate equity liabilities';
         row.output=fmt(q.yoy,2)+'%';
+        row.cycleElevated=q.state==='Elevated';
         row.status=dated?'Earlier release · Equity only':q.state+' · Equity only';
         row.stamp=q.period+' · Released '+q.released;
         row.description=extra[key]+' FRED reports corporate equity liabilities. This observation has no private-credit or allocation weight.';
