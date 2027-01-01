@@ -234,6 +234,7 @@ const guideView = (() => {
       '<section class="gd-plan"><h3>This month’s plan</h3><b class="gd-answer">' + (v.change ? turn : head) + '</b><p class="gd-lead">' +
       (v.change ? "The new answer starts " + day(sessions[indexByDay.get(v.change.day) + 1][0]) + ". Until then it stays at " + v.held + "% stocks." : v.t.blocked && known ? "This is the last confirmed answer." : sub) + "</p>" + (!v.t.blocked && known && !v.change && lights(v) * 50 !== v.held ? '<p class="gd-fine">The weather has changed since this plan was set. The plan waits for the end of the month.</p>' : "") + money(v.share) + (urgent ? "" : next) +
       (known && drop[thresholdRadar.state(b.s).state] ? '<p class="gd-fine">' + drop[thresholdRadar.state(b.s).state] + " That doesn’t change the answer.</p>" : "") +
+      (b.rows && !v.t.blocked ? '<a class="gd-link" href="#signals/regime">Market stress radar</a>' : "") +
       (b.rows && !v.t.blocked ? '<a class="gd-link" href="#signals/crossings">Attention feed · ' + esc(attentionFeed.inspect(b).counter) + '</a>' : "") +
       (typeof ownerTape!=="undefined"&&ownerTape.allowed?'<p class="gd-fine"><a href="/?mode=quant&amp;today=home">See live prices in Quant</a></p>':"") +
       '<p class="gd-fine">A fixed rule sets the plan once, at the end of each month. The weather can change any day. <a href="#more">Settings and print view</a></p></section></div></div></div>';

@@ -128,7 +128,7 @@ const attentionFeed = (() => {
       key?ui.link("Attention feed",path):ui.section(label(d),body(d)),
       ui.columns(list),key?"":cycle(d),
       ui.soft("Three consecutive calm closes reset a crossing. These observations have no extra allocation weight."),
-      ui.more(ui.link("Factors","signals"),ui.link("Threshold Radar","signals/thresholds")));
+      ui.more(ui.link("Market stress radar","signals/regime"),ui.link("Factors","signals"),ui.link("Threshold Radar","signals/thresholds")));
   }
   function update(b) {
     const data = b && !b.s.replay && !b.s.shadow && !sim ? inspect(b) : null;

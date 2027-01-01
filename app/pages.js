@@ -348,6 +348,7 @@ const evidencePages = (() => {
     const macro=b.item?.as_of_et===b.s.day&&!b.s.blocked?b.item?.macro?.tile10:null;
     const value=macro?.halted===false&&Number.isFinite(macro.d_tp126)?"Term premium "+ui.number(macro.d_tp126*100,0)+" bps in 126 sessions":"Growth, rates and money";
     const links=ui.section("Explore",
+      !sim&&!b.s.replay&&!b.s.shadow?link("signals/regime","Market stress radar","Short-term shocks, washouts and Treasury risk"):"",
       link("signals/thresholds","Threshold Radar",nearby?lineName(nearby)[0]+" is nearest its line":rows.length+" readings"),
       !sim&&!clientView()?link("research/early-warning","Early warning","When a small drop becomes a big one"):"",
       link("research/independence","Independence",independenceView.summary(b.s)),

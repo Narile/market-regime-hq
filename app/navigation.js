@@ -1473,6 +1473,8 @@
       up +
       (daily && !home ? back("signals", "Signals overview") : dateTag(s, f)) +
       "</div>";
+    if (!archive && !sim && page==="signals" && piece==="regime")
+      return (guide?'<div class="nav-line">'+back("today","Today")+"</div>":top)+regimeView720.page(b);
     if (!archive && !sim && page==="signals" && piece==="crossings")
       return (guide?'<div class="nav-line">'+back("today","Today")+"</div>":top)+attentionFeed.page(b,key);
     if (!archive && !sim && page==="research" && piece==="early-warning")return top+earlyWarningView.page(s);
@@ -1886,6 +1888,7 @@
       for (const el of [shell, ...document.querySelectorAll(".nav-visible")]) if (!el.querySelector(".hm")) hqParts.tidy(el);
     }
     if (!archive && typeof guideView !== "undefined") guideView.mount(shell, b);
+    if (!archive && typeof regimeView720 !== "undefined") regimeView720.mount(shell,b);
     if (b) {
       entered = currentPath;
       if (archive) {

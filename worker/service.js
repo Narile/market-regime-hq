@@ -151,6 +151,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = ["/today","/signals/thresholds","/signals/independence","/signals/capital","/signals/macro","/sandbox"].includes(url.pathname) ? "/" : url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p===regimeInputs720.path)return regimeInputs720.handle(request,env,now);
   if(p==="/api/market-tape")return preview716.handle(request,env,clock);
   if(p==="/api/admin/refresh")return close710.handle(request,env,now,clock);
   if(p==="/api/provider-health"||p==="/feed-health"){
