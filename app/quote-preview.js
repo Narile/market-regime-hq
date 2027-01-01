@@ -199,17 +199,23 @@ const ownerTape = (() => {
   }
   const enabled=()=>allowed&&!revoked&&!detached&&(typeof navigator==="undefined"||navigator.onLine!==false)&&!document.hidden&&document.documentElement.dataset.layout==="home"&&!sim;
   function reset(){
-    cancelCheck();generation++;pending=false;state={};refreshAt=0;phase="";
+    cancelCheck();generation++;pending=false;skipped=false;state={};refreshAt=0;phase="";
     clearTimeout(expires);
   }
   async function update(force=false){
     if(!enabled())return;
     const t=Date.now(),{trading,key}=period(t);
     if(phase!==key){reset();phase=key;draw();}
-    if(pending||(!force&&t<refreshAt))return;
-    cancelCheck();remaining=trading?3:0;pending=true;
+    if(pending)return;
+    // A verification hold may clear while the same quotes are still fresh.
+    // Only fetch their missing estimate. Keep the original renewal deadline.
+    const resumeEstimate=!force&&t<refreshAt&&trading&&skipped&&root()&&
+      root().dataset.hold!=="true"&&state.funds?.feed_mode==="intraday_live";
+    if(!resumeEstimate&&!force&&t<refreshAt)return;
+    cancelCheck();remaining=trading?3:0;pending=true;skipped=false;
     const id=++generation;
-    refreshAt=t+180000;draw();
+    if(!resumeEstimate)refreshAt=t+180000;
+    draw();
     async function load(name,suffix){
       try{
         const res=await fetch("/api/market-tape"+suffix,{cache:"no-store",signal:hqDeadline(24000)});
@@ -239,18 +245,20 @@ const ownerTape = (() => {
         if(!skipped)await load("projection","?projection");
       }
     }
-    await Promise.all(trading?[load("funds",""),load("indices","?indices")]:
+    if(resumeEstimate)await load("projection","?projection");
+    else await Promise.all(trading?[load("funds",""),load("indices","?indices")]:
       [load("close","?close"),load("indices","?index-close")]);
     // The page can open on hold and clear a moment later. Ask then.
-    if(id===generation&&trading&&!state.projection&&state.funds?.feed_mode==="intraday_live"&&enabled()&&root()&&root().dataset.hold!=="true"&&skipped)
+    if(id===generation&&trading&&!state.projection&&state.funds?.feed_mode==="intraday_live"&&enabled()&&root()&&root().dataset.hold!=="true"&&skipped){
+      skipped=false;
       await load("projection","?projection");
+    }
     if(id===generation){pending=false;draw();}
   }
   function mount(){
     if(!allowed)return;
     if(root()){
       root().onclick=e=>{if(e.target.closest("#refreshQuotes"))void update(true);};
-      if(skipped&&!pending&&root().dataset.hold!=="true"){skipped=false;refreshAt=0;}
       draw();
     }
     // Keep the private tape fresh across Quant navigation independently of

@@ -153,7 +153,7 @@
   /* The plain reason already covers the routine archive note. */
   :root[data-layout] #closeDetails[data-covered="true"] #continuity[data-routine]:not([hidden]) { display:none !important; }
   #closeReasons { max-width:62ch; } #closeEvidence { color:var(--text-primary); text-decoration:underline; }
-  #reader [data-view="home"] .hm-grid {gap:22px}
+  #reader [data-view="home"] .hm-grid {gap:clamp(14px,calc(4vw - 2px),22px)}
   #reader [data-view="home"] .hm-grid > div {gap:20px}
   #reader [data-view="home"] .hm-grid .hm-group {margin:0;padding:0}
   #reader [data-view="home"] [data-secondary] {margin-top:34px}
