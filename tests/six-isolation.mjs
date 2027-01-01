@@ -1,3 +1,4 @@
+import {fixtureClock} from './fixture-clock.mjs';
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -117,6 +118,7 @@ import release from "../dist/server/index.js";
 const exercise=async (disabled,mode)=>{
  global.fetch=async()=>{throw Error("offline")};
  const {db,env,ctx,req,cache,load,pending}=await staged();
+ fixtureClock(db,()=>stamp(first));
  cache(1);await load(first);Date.now=()=>first*1000;
  if(mode==="disabled")env.HQ_CONTEXT_DISABLED='true';
  if(mode==="study-off")env.HQ_SPLIT_DISABLED='true';
