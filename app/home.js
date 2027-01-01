@@ -13,7 +13,7 @@ const homeView = (() => {
     NEAR = 15, // creditReview uses the same band
     spans = { "1W": 5, "1M": 21, "3M": 63, "1Y": 251 };
   const names = { c: "Credit", t: "Trend" };
-  const keys = { sets: "hq_home_sets", plan: "hq_home_plan" };
+  const keys = { sets: "hq_home_sets", plan: "hq_home_plan", seen: "hq_home_seen" };
   const outcomes = [
     ["none", "Neither test passes", "The model holds 0% equity"],
     ["one", "One passes clearly", "The model holds 50%"],
@@ -66,7 +66,7 @@ const homeView = (() => {
     ["equityVol", "rv", 0.59], ["volatilityCurve", "rv", 0.57], ["volatilityCurve", "equityVol", 0.57],
   ];
   const state = { test: "c", span: "1M", at: null, spy: 0, credit: 0, month: null, day: null };
-  let store = null, series = null, job = null, now = null, shell = null, geometry = null, hold = false;
+  let store = null, series = null, job = null, now = null, shell = null, geometry = null, hold = false, frame = null, drawn = null, gliding = null;
 
   const remember = (key, value) => {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
@@ -229,10 +229,12 @@ const homeView = (() => {
   function watch(b) {
     const all = sets(), set = chosen(all);
     const mine = set.keys.map((k) => rowFor(b, k)).filter(Boolean);
+    // Readings first. Gaps share one row, and Factors still lists each of them.
+    const blank = (r) => !r.study && !Number.isFinite(r.current) && !last(r), none = /^Checking/.test(coverage(b)) ? [] : mine.filter(blank), have = mine.filter((r) => !none.includes(r));
     return '<section><div class="hm-head"><h3>Your risk factors</h3><a class="hm-link" href="#signals">See all</a></div>' +
       '<div class="hm-sets" role="group" aria-label="Factor sets">' + all.list.map((x) =>
         '<button type="button" data-hm="set" data-key="' + esc(x.id) + '" aria-pressed="' + (x === set) + '">' + esc(x.name) + "</button>").join("") + "</div>" +
-      (mine.length ? mine.map(factorRow).join("") : '<p class="hm-soft">This set is empty. Edit it to add factors.</p>') +
+      (mine.length ? have.map(factorRow).join("") + (!none.length ? "" : none.length === 1 && have.length ? factorRow(none[0]) : hqParts.fold({ key: "set-gaps", name: none.length + " with no recent close", value: "", basis: none.map((r) => factors[r.key][1]).join(", ") }, none.map(factorRow))) : '<p class="hm-soft">This set is empty. Edit it to add factors.</p>') +
       '<div class="hm-setbar"><button type="button" class="hm-link" id="homeEditSet" data-hm="edit-set">Edit ' + esc(set.name) + '</button><button type="button" class="hm-link" id="homeNewSet" data-hm="new-set">New set</button></div></section>';
   }
 
@@ -240,14 +242,17 @@ const homeView = (() => {
   // On the decision day itself, say so. "before" or "after" today's close.
   const due = (s) => {
     const at = typeof bundle !== "undefined" && Date.parse(bundle?.serverTime), row = sessions[indexByDay.get(s.review)];
-    if (!at || !row || s.day === s.review || s.replay || sim || et(at / 1000).day !== s.review) return "";
+    if (!at || !row || s.replay || sim) return "";
+    // The deciding close is in, and its decision is not recorded yet.
+    if (s.day === s.review) return "after";
+    if (et(at / 1000).day !== s.review) return "";
     return at < row[2] * 1000 ? "before" : "after";
   };
   // One row per test. The open one carries the chart, so each number shows once.
   const testRow = (x, k) => {
     const r = x[k === "t" ? "trend" : "credit"], s = now?.s || lastBoard?.s;
     return '<button type="button" class="hm-row hm-test" data-hm="test" data-key="' + k + '" aria-expanded="' + (state.test === k) + '"><b>' + names[k] + "</b><span>" + show[k](r.now) +
-      '</span><small>Half the target</small><small data-pass="' + r.pass + '">' + (s && early(s) ? "Provisional · " : "") + (r.pass ? "Passing" : "Not passing") + "</small></button>";
+      '</span><small>Half the target</small><small data-pass="' + r.pass + '">' + (s && early(s) ? "Provisional · " : "") + (r.pass ? "Passing" : "Not passing") + '</small><i data-spark="' + k + '" aria-hidden="true"></i></button>';
   };
   function panel(b) {
     const { s } = b, t = facts(b), x = t.crossing, known = Number.isFinite(x.equity);
@@ -263,14 +268,14 @@ const homeView = (() => {
     const hero = '<a class="hm-hero"' + (known ? "" : " data-unknown") + ' id="home-target" href="#today/position"><span><h2 tabindex="-1">' +
       (t.blocked ? "Last verified equity target" : "Model equity target") + "</h2><strong>" + (known ? share + "%" : "Unknown") + "</strong><em>" +
       (x.pending ? esc(x.pending) + "." : known ? (share === 0 ? "All in T-bills." : share === 100 ? "Fully invested." : 100 - share + "% in T-bills.") : "No verified record.") +
-      " " + (t.blocked ? "Decided " + esc(t.decided) + "." : { before: "The next decision is today, after the close.", after: "Today’s close decides. Its prices are being checked." }[due(s)] || "Next decision " + esc(next) + ".") + "</em></span>" +
+      " " + (t.blocked ? "Decided " + esc(t.decided) + "." : { before: "The next decision is today, after the close.", after: "The " + esc(label(s.review, { month: "short", day: "numeric" })) + " close decides. Its prices are being checked." }[due(s)] || "Next decision " + esc(next) + ".") + "</em></span>" +
       '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41"/><circle class="on" cx="50" cy="50" r="41" stroke-dasharray="' +
       ((share || 0) / 100) * 257.6 + ' 258"/></svg></a>';
     const chart = t.blocked ? "" :
       '<div class="hm-chart"><div class="hm-read" id="homeRead"></div><svg id="homeChart" role="slider" tabindex="0" aria-label="Daily closes. Use the left and right arrow keys to move" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"></svg>' +
       '<div class="hm-tools">' + segment("span", [["1W", "1W", "One week"], ["1M", "1M", "One month"], ["3M", "3M", "Three months"], ["1Y", "1Y", "One year"]], state.span, "Range") +
       '<button type="button" class="hm-link" data-hm="how">How it works</button></div></div>';
-    const drivers = chart ? '<section class="hm-group hm-tests" aria-label="The two tests"><h3>The two tests' + (typeof ownerTape!=="undefined" && ownerTape.allowed && !sim ? " · "+esc(label(s.day))+" close" : "") + '</h3>' + testRow(x, "t") + (state.test === "t" ? chart : "") + testRow(x, "c") + (state.test === "c" ? chart : "") + "</section>" : "";
+    const drivers = chart ? '<section class="hm-group hm-tests" aria-label="The two tests"><div class="hm-head"><h3>The two tests' + (typeof ownerTape!=="undefined" && ownerTape.allowed && !sim && bundle?.locked ? " at the "+esc(label(s.day,{month:"short",day:"numeric"}))+" close" : "") + '</h3><span class="hm-soft">' + (+x.trend.pass + +x.credit.pass) + ' of 2 passing</span></div>' + testRow(x, "t") + (state.test === "t" ? chart : "") + testRow(x, "c") + (state.test === "c" ? chart : "") + "</section>" : "";
     const alt = bundle?.allocations?.extra_patient_me, other = alt?.activeEquityPct;
     const second = [0, 50, 100].includes(other)
       ? '<section><h3>Second opinion</h3><button type="button" class="hm-row" data-hm="second"><b>Low-Turnover model</b><span>' + other +
@@ -278,9 +283,35 @@ const homeView = (() => {
     const attention = x.attention ? '<section><h3>Market attention</h3><a class="hm-row" href="#signals/attention"><b>' + esc(x.attention) +
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
     const {target,links}=evidencePages.overview710(b), feed=attentionFeed.inspect(b);
-    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + attentionFeed.drawer(feed) + (typeof ownerTape==="undefined"?"":ownerTape.panel(t.blocked)) + (drivers || target) + second +
-      '</div><div>' + attentionFeed.pill(feed) + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div></div></div>' +
-      '<div class="hm-grid" data-secondary><div>' + plan(b) + '</div><div>' + links + '</div></div></div>';
+    return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + since(b) + attentionFeed.drawer(feed) + (typeof ownerTape==="undefined"?"":ownerTape.panel(t.blocked)) + (drivers || target) + second +
+      '</div><div>' + attentionFeed.pill(feed) + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div>' + plan(b) + '</div></div><div data-secondary>' + links + '</div></div>';
+  }
+
+  // What moved since the reader last saw a verified close. Three numbers and a
+  // date stay in this browser. Every value shown comes from the two closes.
+  function seen(b) {
+    const t = facts(b), x = t?.crossing, { day } = b.s;
+    if (!ready(t) || b.s.replay || sim || !Number.isFinite(x.equity)) return null;
+    const whole = (p) => p && indexByDay.has(p.day) && [0, 50, 100].includes(p.share) && Number.isFinite(p.t) && Number.isFinite(p.c);
+    const saved = recall(keys.seen, {}), last = whole(saved?.last) ? saved.last : null;
+    const next = { day, share: b.s.pending?.share ?? x.equity, t: x.trend.now, c: x.credit.now };
+    if (last && last.day > day) return null;
+    const from = last && last.day < day ? last : whole(saved?.from) && saved.from.day < day ? saved.from : null;
+    const out = { last: next, from, played: saved?.played === day ? day : null };
+    remember(keys.seen, out);
+    return from && { from, to: next, fresh: !out.played, done: () => remember(keys.seen, { ...out, played: day }) };
+  }
+  function since(b) {
+    const x = seen(b);
+    if (!x) return "";
+    const { from, to } = x, at = indexByDay.get(from.day), decided = dates.slice(at + 1, indexByDay.get(to.day) + 1).findLast(isME);
+    const word = (k) => passes[k](from[k]) !== passes[k](to[k]) ? (passes[k](to[k]) ? "now passes" : "no longer passes") : to[k] > from[k] ? "improved" : to[k] < from[k] ? "weakened" : "didn’t move";
+    const [a, c] = [word("t"), word("c")], moved = from.share !== to.share;
+    return hqParts.fold({ key: "since", name: decided ? label(decided, { month: "long" }) + " decision" : "Since " + short(from.day),
+      value: moved ? from.share + "% to " + to.share + "%" : (decided ? "Stays at " : "Still ") + to.share + "%",
+      basis: a === c ? "Both tests " + ({ "now passes": "now pass", "no longer passes": "no longer pass" }[a] || a) : "Trend " + a + ", credit " + c },
+      hqParts.facts([["Target", moved ? from.share + "% to " + to.share + "%" : to.share + "%, unchanged"], ["Trend", show.t(from.t) + " to " + show.t(to.t)], ["Credit", show.c(from.c) + " to " + show.c(to.c)]]),
+      hqParts.soft("From the " + short(from.day) + " close to the " + short(to.day) + " close."), hqParts.link("Compare the closes", "signals/compare"));
   }
 
   // The strongest dated fact earns the card. Quiet days show none.
@@ -304,7 +335,7 @@ const homeView = (() => {
   };
   function plan(b) {
     const { review } = b.s, mine = plans()[review] || {}, n = outcomes.filter(([id]) => mine[id]).length;
-    return '<section class="hm-plan"><h3>Before ' + (due(b.s) ? "today’s close" : label(review, { weekday: "long", month: "short", day: "numeric" })) + "</h3>" +
+    return '<section class="hm-plan"><h3>Before ' + (due(b.s) === "before" ? "today’s close" : label(review, { weekday: "long", month: "short", day: "numeric" })) + "</h3>" +
       '<p class="hm-soft">Decide now what you’ll do under each outcome.</p><div class="hm-bar" aria-hidden="true"><i style="width:' + n * 25 + '%"></i></div>' +
       '<button type="button" class="hm-main" data-hm="plan">' + (planClosed(review) ? "See your plan" : n === 4 ? "Review your plan" : n ? "Finish your plan, " + n + " of 4 done" : "Make a plan") + "</button></section>";
   }
@@ -327,7 +358,11 @@ const homeView = (() => {
     for (const el of document.querySelectorAll('[data-hm="choose"][data-key="' + id + '"]'))
       el.setAttribute("aria-pressed", String(+el.dataset.pick === mine[id]));
     const old = shell.querySelector(".hm-plan");
-    if (old) old.outerHTML = plan(now);
+    if (!old) return;
+    const from = old.querySelector("i").style.width;
+    old.outerHTML = plan(now);
+    const bar = shell.querySelector(".hm-plan i"), to = bar.style.width;
+    if (from !== to && !hqMotion.calm()) bar.animate([{ width: from }, { width: to }], { duration: 320, easing: "ease-out" });
   }
 
   const facet = (rows) => '<dl class="hm-facts">' + rows.map(([k, v, tone]) => "<div><dt>" + k + "</dt><dd" + (tone ? ' data-pass="' + (tone === "yes") + '"' : "") + ">" + v + "</dd></div>").join("") + "</dl>";
@@ -440,7 +475,10 @@ const homeView = (() => {
     $("homeSpyOut").textContent = state.spy ? number(state.spy) + "%" : "Flat";
     $("homeCreditOut").textContent = state.credit ? number(state.credit, 0) + " bps" : "None";
     $("homeArc").setAttribute("stroke-dashoffset", 100 - end.target);
-    $("homeShare").textContent = end.target + "%";
+    const share = $("homeShare"), was = parseInt(share.textContent, 10);
+    if (Number.isFinite(was) && was !== end.target && share.dataset.to !== String(end.target)) hqMotion.roll("what-if", () => $("homeShare"), was, end.target, (n) => Math.round(n) + "%", 320);
+    else if (share.dataset.to !== String(end.target)) share.textContent = end.target + "%";
+    share.dataset.to = end.target;
     const pass = { t: passes.t(end.trend), c: passes.c(end.spread) };
     $("homeResult").textContent = rows.length === 1 ? "The month-end close is in. Nothing is left to move." :
       (pass.t && pass.c ? "Both tests pass." : pass.t ? "Only trend passes." : pass.c ? "Only credit passes." : "Neither test passes.") + (Math.abs(end.spread) <= NEAR ? " Credit is a near tie." : "");
@@ -556,6 +594,10 @@ const homeView = (() => {
     low -= pad * 0.7; high += pad * 1.5;
     const X = (i) => 8 + (i / n) * (W - 20), Y = (v) => 12 + ((high - v) / (high - low)) * (H - 46), zero = Y(0);
     geometry = { X, last };
+    frame = { zero, k, points: Array.from({ length: 80 }, (_, i) => {
+      const u = (i / 79) * last, j = Math.min(last - 1, Math.floor(u));
+      return [X(u), Y(values[j]) + (Y(values[j + 1]) - Y(values[j])) * (u - j)];
+    }) };
     const line = values.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1)).join("");
     const area = line + "L" + X(last).toFixed(1) + " " + zero + "L" + X(0) + " " + zero + "Z";
     const at = state.at == null || state.at > last ? last : state.at, ok = passes[k](values[at]);
@@ -570,7 +612,7 @@ const homeView = (() => {
     el.innerHTML = '<defs><clipPath id="homeOver"><rect width="' + W + '" height="' + zero + '"/></clipPath><clipPath id="homeUnder"><rect y="' + zero + '" width="' + W + '" height="' + H + '"/></clipPath></defs>' +
       '<path class="hm-fill over" d="' + area + '" clip-path="url(#homeOver)"/><path class="hm-fill under" d="' + area + '" clip-path="url(#homeUnder)"/>' +
       '<line class="hm-limit" x2="' + W + '" y1="' + zero + '" y2="' + zero + '"/>' +
-      '<path class="hm-line over" d="' + line + '" clip-path="url(#homeOver)"/><path class="hm-line under" d="' + line + '" clip-path="url(#homeUnder)"/>' + dots +
+      '<path class="hm-line over" pathLength="1" d="' + line + '" clip-path="url(#homeOver)"/><path class="hm-line under" pathLength="1" d="' + line + '" clip-path="url(#homeUnder)"/>' + dots +
       (at === last ? "" : '<line class="hm-hair" x1="' + X(at) + '" x2="' + X(at) + '" y1="4" y2="' + (H - 28) + '"/>') +
       '<circle class="hm-dot ' + (ok ? "over" : "under") + '" cx="' + X(at) + '" cy="' + Y(values[at]) + '" r="7"/>' +
       '<rect class="hm-limit-back" x="1" y="' + (captionY - 14) + '" width="71" height="20" rx="5"/>' +
@@ -578,9 +620,59 @@ const homeView = (() => {
       '<text x="4" y="' + (H - 6) + '">' + label(points[0].day, { month: "short", day: "numeric", ...(state.span === "1Y" ? { year: "numeric" } : {}) }) + '</text><text x="' + (W - 4) + '" y="' + (H - 6) + '" text-anchor="end">' +
       (path.length ? label(now.s.review, { weekday: "short", month: "short", day: "numeric" }) + ", if prices hold flat" : label(now.s.day, { month: "short", day: "numeric" })) + "</text>";
   }
+  // Carry the line from one range or test to the next, so the eye keeps it.
+  function glide() {
+    gliding?.();
+    const from = frame;
+    draw();
+    const to = frame, el = shell?.querySelector("#homeChart");
+    if (!from || !to || !geometry || !el || hqMotion.calm()) return;
+    const part = (q) => el.querySelectorAll(q), [over, under] = part("clipPath rect"), limit = part(".hm-limit")[0], height = el.clientHeight;
+    el.dataset.moving = "yes";
+    gliding = hqMotion.tween(340, (p) => {
+      const mix = (a, b) => a + (b - a) * p, zero = mix(from.zero, to.zero);
+      const line = to.points.map(([x, y], i) => (i ? "L" : "M") + mix(from.points[i][0], x).toFixed(1) + " " + mix(from.points[i][1], y).toFixed(1)).join("");
+      for (const x of part(".hm-line")) x.setAttribute("d", line);
+      for (const x of part(".hm-fill")) x.setAttribute("d", line + "L" + mix(from.points[79][0], to.points[79][0]) + " " + zero + "L" + to.points[0][0] + " " + zero + "Z");
+      limit.setAttribute("y1", zero); limit.setAttribute("y2", zero);
+      over.setAttribute("height", zero); under.setAttribute("y", zero); under.setAttribute("height", height);
+    }, () => { gliding = null; delete el.dataset.moving; draw(); });
+  }
+  // A month of each test beside its name. The dashed line is the pass line.
+  function sparks() {
+    const all = (store?.id === now.s.id ? store.points : series?.points || []).slice(-22);
+    for (const el of shell.querySelectorAll("[data-spark]")) {
+      const k = el.dataset.spark, v = all.map((p) => p[k]);
+      if (v.length < 2) { el.innerHTML = ""; continue; }
+      const low = Math.min(0, ...v), high = Math.max(0, ...v), Y = (n) => (3 + ((high - n) / (high - low || 1)) * 24).toFixed(1), X = (i) => (2 + (i / (v.length - 1)) * 64).toFixed(1);
+      const line = v.map((n, i) => (i ? "L" : "M") + X(i) + " " + Y(n)).join("");
+      el.innerHTML = '<svg viewBox="0 0 68 30"><path class="hm-limit" d="M0 ' + Y(0) + 'H68"/><clipPath id="sparkOver' + k + '"><rect width="68" height="' + Y(0) + '"/></clipPath><clipPath id="sparkUnder' + k + '"><rect y="' + Y(0) + '" width="68" height="30"/></clipPath>' +
+        ["Over", "Under"].map((side) => '<path class="hm-line ' + side.toLowerCase() + '" clip-path="url(#spark' + side + k + ')" d="' + line + '"/>').join("") + "</svg>";
+    }
+  }
+  // Runs once for a new close: the old reading turns into the new one.
+  function arrive() {
+    const x = shell.querySelector(".hm-hero") && seen(now), share = facts(now)?.crossing?.equity;
+    if (share) hqMotion.sweep(shell.querySelector(".hm-hero circle.on"), 0, share);
+    if (!x?.fresh) return;
+    x.done();
+    const { from, to } = x;
+    for (const k of ["t", "c"]) hqMotion.roll("test-" + k, () => shell.querySelector('.hm-test[data-key="' + k + '"] > span'), from[k], to[k], show[k]);
+  }
   function paint() {
     if (!shell?.isConnected || !now) return;
-    draw(); simulate(); calendar();
+    if (!gliding) draw();
+    sparks(); simulate(); calendar(); arrive(); hqMotion.again();
+    const chart = shell.querySelector("#homeChart");
+    // The line draws itself once. A redraw on the way picks up where it was.
+    if (chart && geometry && !hqMotion.calm()) {
+      const at = performance.now(), gone = at - (drawn ??= at);
+      if (gone < 1100 && !chart.dataset.draw) {
+        chart.dataset.draw = "yes";
+        chart.style.setProperty("--gone", -gone + "ms");
+        setTimeout(() => delete chart.dataset.draw, 1200 - gone);
+      }
+    }
     const box = shell.querySelector("#homeTip");
     if (!box) return;
     const card = tip(now);
@@ -639,7 +731,7 @@ const homeView = (() => {
       state[hm] = key; state.at = null;
       for (const b of shell.querySelectorAll('[data-hm="' + hm + '"]')) b.setAttribute(hm === "test" ? "aria-expanded" : "aria-pressed", String(b.dataset.key === key));
       if (hm === "test") el.after(shell.querySelector(".hm-chart"));
-      draw();
+      glide();
     } else if (hm === "path") {
       shell.querySelector('[data-hm="test"][data-key="c"]').click();
       shell.querySelector('[data-hm="span"][data-key="1W"]').click();
@@ -654,10 +746,12 @@ const homeView = (() => {
       const on = !favorites().includes(key);
       change((all) => { const x = all.list.find((x) => x.id === "favorites"); x.keys = on ? [...x.keys, key] : x.keys.filter((k) => k !== key); });
       el.setAttribute("aria-pressed", String(on));
+      hqMotion.pop(el.firstElementChild);
     } else if (hm === "set") {
       change((all) => { all.active = key; });
       const chip = Array.from(shell.querySelectorAll('[data-hm="set"]')).find((x) => x.dataset.key === key);
       chip.focus({ preventScroll: true }); chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+      for (const row of shell.querySelectorAll(".hm-watch :is(.hm-row, .hm-fold)")) hqMotion.swap(row);
     } else if (hm === "edit-set") openSet();
     else if (hm === "new-set") {
       const id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -671,7 +765,7 @@ const homeView = (() => {
       if (el.dataset.sure) { change((all) => { all.list = all.list.filter((x) => x.id !== all.active); all.active = "favorites"; }); closeSheet(); }
       else { el.dataset.sure = "yes"; el.textContent = "Tap again to delete"; }
     } else if (hm === "preset") { [, state.spy, state.credit] = presets[key]; simulate(); }
-    else if (hm === "month") { state.month = key; calendar(); (shell.querySelector('[data-hm="month"][aria-label="' + el.getAttribute("aria-label") + '"]:not(:disabled)') || shell.querySelector('[data-hm="month"]:not(:disabled)'))?.focus(); }
+    else if (hm === "month") { const way = key > state.month ? 1 : -1; state.month = key; calendar(); hqMotion.slide(shell.querySelector(".hm-cal"), way); (shell.querySelector('[data-hm="month"][aria-label="' + el.getAttribute("aria-label") + '"]:not(:disabled)') || shell.querySelector('[data-hm="month"]:not(:disabled)'))?.focus(); }
     else if (hm === "day") { state.day = key; calendar(); shell.querySelector('[data-hm="day"][data-key="' + key + '"]')?.focus(); }
   });
   document.addEventListener("input", (e) => {

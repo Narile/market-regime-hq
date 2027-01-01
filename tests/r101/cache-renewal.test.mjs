@@ -33,7 +33,7 @@ test("A second tab catches up after renewal without another vendor call",async t
   const tabA=call();
   await started.promise;
   const renewal=ts;
-  const board={innerHTML:""},root={dataset:{hold:"true"},querySelector:()=>({})};
+  const board={innerHTML:"",contains:()=>false},root={dataset:{hold:"true"},querySelector:()=>({})};
   const doc={documentElement:{hasAttribute:()=>true,dataset:{layout:"home"}},hidden:false,
     addEventListener:()=>{},getElementById:id=>id==="quoteBoard"?board:id==="ownerQuotes"?root:{}};
   let timerId=0,reads=0;
@@ -54,7 +54,7 @@ test("A second tab catches up after renewal without another vendor call",async t
     }
     ts=end;await settle();
   };
-  const ui={soft:x=>x,fold:()=>"",row:({name,value})=>name+"="+value+" ",keepOpen:()=>{}};
+  const ui={soft:x=>x,fold:(o,...inside)=>inside.join(""),day:x=>x,row:({name,value})=>name+"="+value+" ",keepOpen:()=>{}};
   const bindings={hqParts:ui,document:doc,window:{addEventListener:()=>{}},sim:false,sessions,
     indexByDay:new Map(sessions.map(([day],i)=>[day,i])),hqDeadline:()=>undefined,
     Date:class extends Date{static now(){return Math.round(ts*1000)}},

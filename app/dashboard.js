@@ -2184,8 +2184,12 @@ function closeReason711(b,observed){
   const r=b.vintage.continuity.latest,core=b.vintage.core,day=hqParts.day(r.day);
   if(r.confirmed&&(r.policy!=="tiingo_primary_15_v1"||finalEvidence711(b,observed)))
     return [day+" prices passed their check. The research archive is still updating."];
-  const matched=core?.status==="matched"&&core.day===b.day&&b.day===r.day,short=[...new Set([...(r.yahoo_missing||[]),...(r.tiingo_missing||[])])].length;
-  const clock=/ (\d\d):(\d\d)/.exec(r.run_at||""),at=clock?" at "+(clock[1]%12||12)+":"+clock[2]+(clock[1]>11?" PM":" AM")+" ET":"";
+  const clock=(h,m)=>(h%12||12)+":"+m+(h>11?" PM":" AM")+" ET";
+  const timeMatches=firstTimeMatches711(r);
+  const ran=timeMatches && / (\d\d):(\d\d)/.exec(r.run_at||""),at=ran?" at "+clock(+ran[1],ran[2]):"";
+  const later=/(\d\d):(\d\d)/.exec(r.next||"");
+  const next=r.next==="Escalated"?" Its scheduled retries are used up, so it needs a person to look.":later?" The next one is at "+clock(+later[1],later[2])+".":"";
+  const funds=(n)=>n+" of 12 funds",last="No new decision can come from this close until the check passes.";
   // A first-pass Tiingo receipt is distinct from the final decision.
   // An older research edition cannot date the prices currently displayed.
   if(firstCheckPending711(b,observed)){
@@ -2196,12 +2200,23 @@ function closeReason711(b,observed){
       "The final decision is pending."+next,
       "The previous allocation remains in force."];
   }
-  const cause=!r.run_at?"The full check has not run yet.":short?"The full check"+at+" was missing prices for "+short+" of 12 funds from "+(r.yahoo_missing?.length&&r.tiingo_missing?.length?"its two sources":r.yahoo_missing?.length?"Yahoo":"Tiingo")+"."
+  // Since December 31 Tiingo sets the close. A late Yahoo price is worth
+  // saying, but it is not the reason a close is held.
+  if(r.policy==="tiingo_primary_15_v1"){
+    const late=r.yahoo_missing?.length,gone=r.tiingo_missing?.length;
+    const cause=!r.run_at?"The final check hasn’t run yet.":gone?"The check"+at+" was missing Tiingo prices for "+funds(gone)+"."
+      :r.conflict?.length?"At the check"+at+", the two price sources were more than 15 bps apart on "+funds(r.conflict.length)+"."
+      :r.pending?.length?"The check"+at+" is waiting for a distribution to show in the prices.":"The check"+at+" isn’t confirmed yet.";
+    return [b.day===r.day?day+" prices are in, but not final.":day+" prices aren’t final. HQ is showing "+hqParts.day(b.day)+" until they are.",
+      cause+next,...(late&&r.run_at&&!gone?["Yahoo is late for "+funds(late)+". That alone doesn’t hold the close."]:[]),last];
+  }
+  const matched=core?.status==="matched"&&core.day===b.day&&b.day===r.day,short=[...new Set([...(r.yahoo_missing||[]),...(r.tiingo_missing||[])])].length;
+  const cause=!r.run_at?"The full check has not run yet.":short?"The full check"+at+" was missing prices for "+funds(short)+" from "+(r.yahoo_missing?.length&&r.tiingo_missing?.length?"its two sources":r.yahoo_missing?.length?"Yahoo":"Tiingo")+"."
     :r.conflict?.length?"At the full check"+at+", the two price sources disagreed on "+r.conflict.length+(r.conflict.length===1?" fund.":" funds."):"The full check"+at+" did not finish.";
   return [matched?"The three funds that set the target match in both price sources for "+day+"."
+    :b.day===r.day?day+" prices are in, but have not passed their check."
     :day+" prices have not passed their check. HQ is showing "+hqParts.day(b.vintage.continuity.verified_through)+" until they do.",
-    cause+(r.next==="Escalated"?" Its scheduled retries are used up, so it needs a person to look.":r.next?" Next try "+r.next+".":""),
-    "No new decision can come from this close until the full check passes."];
+    cause+next,last.replace("the check","the full check")];
 }
 // The live comparison is independently validated during refresh. Its slot can
 // advance ahead of the receipt, but it must match this manifest's observation.
@@ -2218,6 +2233,16 @@ function finalEvidence711(b,q){
     r.confirmation_status==="confirmed_tiingo_primary"&&core?.status===r.confirmation_status&&
     core.day===b.day&&r.day===b.day&&r.checked_at===core.checked_at&&sameEvidence711(r,q);
 }
+// Slot two can be newer than the first receipt. Bind the displayed time
+// to slot one in New York, including on daylight-saving dates.
+function firstTimeMatches711(r){
+  if(r?.job!=="eod_verification"||r.first_verified===undefined)return true;
+  const ms=Date.parse(r.first_checked_at);
+  if(!Number.isFinite(ms))return false;
+  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",fractionalSecondDigits:3,hourCycle:"h23"}).formatToParts(ms);
+  const f=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return r.run_at===f.year+"-"+f.month+"-"+f.day+" "+f.hour+":"+f.minute+":"+f.second+"."+f.fractionalSecond+" ET";
+}
 function firstCheckPending711(b,observed){
   const r=b?.vintage?.continuity?.latest;
   if(r?.policy!=="tiingo_primary_15_v1"||r.job!=="eod_verification"||r.status!=="verified"||
@@ -2233,7 +2258,7 @@ function firstCheckPending711(b,observed){
      !b.issues.every(x=>x==="Final verification pending")||
      b.stale&&(!(b.decision_date_et<b.day)||b.decisions?.base_me?.pending))return false;
   const missing=r.yahoo_missing,first=Date.parse(r.first_checked_at),at=Date.parse(r.checked_at);
-  return r.first_verified===true&&r.receipt_count===12&&Number.isFinite(first)&&
+  return r.first_verified===true&&firstTimeMatches711(r)&&r.receipt_count===12&&Number.isFinite(first)&&
     (r.slot===1?first===at:r.slot===2&&first<at)&&at<=Date.parse(b.serverTime)&&
     Array.isArray(missing)&&new Set(missing).size===missing.length&&r.matched===12-missing.length&&
     (observed===undefined||sameEvidence711(r,observed));
@@ -2248,6 +2273,7 @@ function pendingPriceNote711(s){
 function bindCloseSummary(){
   const action=$("closeSummary"), details=$("closeDetails"), reasons=$("closeReasons");
   if(!action)return;
+  let opened=false;
   const fields=["coreDelay","overviewAlert","warnings","disputeNotice","marketNotice","decisionLine","clockNote"].map($).filter(Boolean);
   const draw=()=>{
     if(typeof document==="undefined"||!action.isConnected)return;
@@ -2270,6 +2296,8 @@ function bindCloseSummary(){
     const firstPending=incident&&firstCheckPending711(b,validatedClose);
     const label=hard?"Halted":quarantineReason?"Invalid data":settling||firstPending?"Pending":
       !b?.stale&&!b?.hold&&b?.vintage?.core?.status==="matched"&&!b.offline&&!b.suspended?"Provisional":
+      // Waiting for a scheduled check is not a fault.
+      incident&&usesPrimary717(b.vintage.continuity.latest)&&!b.vintage.continuity.latest.run_at&&!b.hold&&!b.stale&&!b.offline&&!b.suspended?"Pending":
       held?"On hold":verified?"Verified":"Pending";
     const stamp=settling?hqParts.day(session[0]):!held&&pending?hqParts.day(pending):date;
     const shown=label==="Provisional"&&clientView()?"Being checked":label;
@@ -2291,11 +2319,13 @@ function bindCloseSummary(){
     if(gapVisible&&!verified&&label==="Checking"&&!b)action.setAttribute("aria-label","Data unavailable. Show details");
     const description=text.length?text.join("\n"):day?prefix+" · "+date:"Checking the latest close.";
     if(reasons.textContent!==description)reasons.textContent=description;
-    if(hard)details.hidden=false;
+    // A halt opens the reasons. Once it clears, they fold away again.
+    if(hard&&details.hidden&&$("loading")?.hidden!==false){details.hidden=false;opened=true;}
+    else if(!hard&&opened&&b){details.hidden=true;opened=false;}
     action.setAttribute("aria-expanded",String(!details.hidden));
     $("closeEvidence").disabled=!b;
   };
-  action.onclick=()=>{details.hidden=!details.hidden;draw();};
+  action.onclick=()=>{opened=false;details.hidden=!details.hidden;draw();};
   $("closeEvidence").onclick=()=>{$("eodStatus").click();};
   const observer=new MutationObserver(draw);
   for(const element of [...fields,$("reader"),$("loading"),$("continuity")].filter(Boolean))

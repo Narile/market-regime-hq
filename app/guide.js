@@ -48,6 +48,8 @@ const guideView = (() => {
     }
     if (v.waiting) return ["Make no changes yet", "The new answer is being checked."];
     if (v.x.effective) return ["The new split starts today", "Once your money is moved, you’re done until " + next + "."];
+    // The deciding close is in, and its answer is not recorded yet.
+    if (b.s.day === b.s.review && !b.s.replay) return ["Make no changes yet", "The prices for " + next + " are being checked. Your new answer comes after that."];
     return ["Nothing to do today", "The next answer comes after the market closes on " + next + "."];
   }
   function status(b, v) {
@@ -103,7 +105,7 @@ const guideView = (() => {
       (list.length ? "<div><h3>Why</h3>" + list.map((c) => '<a class="gd-row" href="#today/why" data-gd="check" data-key="' + c.id + '"><b>' + c.name + "</b><small>" + c.short + "</small>" + tag(c.pass) + icon("M9 5l7 7-7 7") + "</a>").join("") +
         (!v.change && count !== v.held ? '<p class="gd-fine">These move every day. The answer only changes at the end of the month, so the two can differ.</p>' : "") + "</div>" : "") +
       (b.rows && !v.t.blocked ? '<a class="gd-link" href="#signals/crossings">Attention feed · ' + esc(attentionFeed.inspect(b).counter) + '</a>' : "") +
-      (typeof ownerTape!=="undefined"&&ownerTape.allowed?'<p class="gd-fine"><a href="/?mode=quant&amp;today=home">Intraday prices in Quant</a></p>':"") +
+      (typeof ownerTape!=="undefined"&&ownerTape.allowed?'<p class="gd-fine"><a href="/?mode=quant&amp;today=home">See live prices in Quant</a></p>':"") +
       '<p class="gd-fine">A fixed rule gives this answer. It doesn’t know you or your finances. <a href="#more">Settings and print view</a></p></section></div></div>';
   }
   function whyPage(b) {

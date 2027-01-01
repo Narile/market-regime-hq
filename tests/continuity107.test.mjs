@@ -89,3 +89,18 @@ test('Both public views distinguish a verified first receipt from final confirma
     assert(!show(x).includes('passed the first check'));
  assert(!show({},prior).includes('passed the first check'));
 });
+test('First-check display follows its own ET evidence through recovery and daylight time',()=>{
+ const js=read('app/dashboard.js','utf8');
+ const describe=Function("continuity91","hqParts",js.slice(js.indexOf('function closeReason711('),js.indexOf('function bindCloseSummary('))+';return closeReason711')(()=>true,{day:s=>s});
+ for(const [day,hour] of [['2026-12-31','22'],['2026-07-31','21']])for(const n of [0,11,12])for(const slot of [1,2]){
+   const first=day+'T'+hour+':52:08.000Z';
+   const shared={day,slot,checked_at:slot===1?first:new Date(Date.parse(first)+9000000).toISOString(),policy:'tiingo_primary_15_v1',yahoo_missing:'SPY HYG LQD XLB XLE XLF XLI XLK XLP XLU XLV XLY'.split(' ').slice(n),confirmation_status:'pending'};
+   const q={...shared,state:'verified',checks:Array.from({length:12},(_,i)=>({bps:i<n?0:null,pending:[]}))};
+   const show=clock=>{
+     const latest={...shared,run_at:day+' '+clock+' ET',status:'verified',job:'eod_verification',first_verified:true,first_checked_at:first,matched:n,receipt_count:12};
+     return describe({day,locked:true,lastLocked:day,missed_closes:0,issues:['Final verification pending'],serverTime:shared.checked_at,expires_at:Date.parse(shared.checked_at)/1000+600,vintage:{price_day:day,continuity:{latest}}},q).join(' ');
+   };
+   assert.match(show('17:52:08.000'),/passed the first check at 5:52 PM ET.*final decision is pending/);
+   for(const clock of ['19:47:08.000','17:52:08.001','17:50:08.000'])assert.doesNotMatch(show(clock),/passed the first check|7:47 PM|5:50 PM/);
+ }
+});

@@ -1130,7 +1130,7 @@
       ) +
       '<div class="nav-columns"><section>' +
       label("Interpret") +
-      (archive || sim ? "" : link("research/early-warning","Early warning","Drawdown study, volatility and Treasury cushion")) +
+      (archive || sim ? "" : link("research/early-warning","Early warning","When a small drop becomes a big one")) +
       (archive ? "" : link("research/independence","Independence","Shared signals, disagreements and evidence")) +
       act(
         "macroMatrix",
@@ -1781,6 +1781,7 @@
 
       entered = "";
     }
+    const came = entered ? currentPath : undefined;
     currentPath = path;
     tab = archive ? "history" : page;
     root.dataset.tab = tab;
@@ -1869,6 +1870,7 @@
       const restoreSix = sixPreserve(shell), restoreFolds = typeof hqParts === "undefined" ? () => {} : hqParts.keepOpen(shell);
       shell.innerHTML = html;
       shell._prior = html;
+      if (!archive && typeof hqMotion !== "undefined") hqMotion.enter(shell, came, path);
       restoreSix();
       restoreFolds();
       restoreBrief(b);

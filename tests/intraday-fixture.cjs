@@ -30,4 +30,18 @@ const page = (html) => {
   if (!html.includes(at)) throw Error("Snapshot check moved");
   return html.replace("s.day > spec.baseline_snapshot_date", "s.day >= spec.baseline_snapshot_date").replace("day<=spec.baseline_snapshot_date", "day<spec.baseline_snapshot_date").replace(at, at + ' Object.assign(b, { stale: v.health.stale, alerts_paused: v.health.stale, missed_closes: v.health.missed, expires_at: v.health.expires_at, warnings: v.warnings }); b.summary = summary(v);');
 };
-module.exports = { page, DAY, LAST, NOW, studies, preview, check: { state: "single", day: LAST } };
+// What the signed-in owner's private price panel receives. Invented prices.
+const funds = { SPY: 731.2, HYG: 76.1, LQD: 102.6, XLB: 91.2, XLE: 88.4, XLF: 55.1, XLI: 160.3, XLK: 240.2, XLP: 80.7, XLU: 84.9, XLV: 141.6, XLY: 215.8, IWM: 226.4, GLD: 371.5, IEF: 95.3, UUP: 28.6, DBC: 24.1, RSP: 188.9 };
+const tape = (search, at = NOW) => {
+  const base = { day: DAY, changes_the_share: false, ...zero }, when = new Date(Date.parse(at) - 40000).toISOString();
+  const quote = (source, kind) => ([symbol, price]) => ({ symbol, price, source, kind, intraday_as_of: when });
+  const quotes = Object.entries(funds).map(quote("Tiingo IEX", "indicative")), refresh_after_utc = new Date(Date.parse(at) + 120000).toISOString();
+  if (search === "?projection") return { ...base, feed_mode: "intraday_preview", official_close: false, alert_authority_pct: 0, through: LAST, quotes: quotes.slice(0, 3),
+    estimate: { trend_pct: -0.93, credit_bps: -21.4, trend: false, credit: false, if_held_pct: 0 } };
+  if (search === "?indices") return { ...base, feed_mode: "intraday_delayed", refresh_after_utc, quotes: Object.entries({ "^TNX": 5.06, "^VIX": 16.7, "^MOVE": 89.7 }).map(quote("Yahoo Finance", "quote")) };
+  if (search === "?close") return { ...base, feed_mode: "eod_comparison", price_status: "secondary_delayed", prices: Object.fromEntries(Object.entries(funds).map(([symbol, close]) => [symbol, { symbol, day: DAY, close, source: "Tiingo EOD" }])) };
+  if (search === "?index-close") return { ...base, feed_mode: "eod_context", readings: [] };
+  return { ...base, feed_mode: "intraday_live", refresh_after_utc, quotes };
+};
+const signed = (html) => html.replace('<html lang="en">', '<html lang="en" data-quote-viewer>');
+module.exports = { tape, signed, page, DAY, LAST, NOW, studies, preview, check: { state: "single", day: LAST } };

@@ -349,11 +349,11 @@ const evidencePages = (() => {
     const value=macro?.halted===false&&Number.isFinite(macro.d_tp126)?"Term premium "+ui.number(macro.d_tp126*100,0)+" bps in 126 sessions":"Growth, rates and money";
     const links=ui.section("Explore",
       link("signals/thresholds","Threshold Radar",nearby?lineName(nearby)[0]+" is nearest its line":rows.length+" readings"),
-      !sim&&!clientView()?link("research/early-warning","Early warning","Shadow study and Treasury cushion"):"",
+      !sim&&!clientView()?link("research/early-warning","Early warning","When a small drop becomes a big one"):"",
       link("research/independence","Independence",independenceView.summary(b.s)),
       link("signals/capital","Capital cycle",latest?"Updated "+ui.day(latest):"Quarterly releases"),
       link("signals/macro","Macro forecasts",value),
-      link("research/sandbox","Scenario Sandbox",$("caseTab")?.disabled?"Locked until the close is verified":"Test a change against the close"),past);
+      link("research/sandbox","Scenario Sandbox",$("caseTab")?.disabled?"Locked until the close is verified":"Test a change against the close"),past,typeof ownerTape==="undefined"?"":ownerTape.entry());
     return {target,links};
   }
   return {macro,capital,overview710,previewGauges, compare, hold, nameOf, unavailable, decline, radar, radarRow, radarSheet, thresholds, reading, board, group, inputs, attention, position, comparison };

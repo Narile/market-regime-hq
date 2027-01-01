@@ -5,18 +5,19 @@ const ownerTape = (() => {
   const prices=["SPY","HYG","LQD","XLB","XLE","XLF","XLI","XLK","XLP","XLU","XLV","XLY","IWM","GLD","IEF","UUP","DBC","RSP"];
   const indices=["^TNX","^VIX","^MOVE"];
   const etTime=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"});
+  const short=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit"});
   const at=t=>etTime.format(t)+" ET";
   const show=(p,k)=>(k==="^TNX"||k==="DGS10")?p.toFixed(3)+"%":(k.startsWith("^")||k==="VIXCLS"?"":"$")+p.toFixed(2);
   let state={},pending=false,refreshAt=0,timer,expires,generation=0,phase="",revoked=false;
-  let detached=false,recheck,remaining=0,sequence=0;
+  let detached=false,recheck,remaining=0,sequence=0,skipped=false;
   const root=()=>document.getElementById("ownerQuotes");
-  const signIn='<a class="hm-link" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fmode%3Dquant%26today%3Dhome">Owner sign-in for intraday prices</a>';
+  const door=(cells)=>'<a class="hm-row" target="_top" href="/signin-with-chatgpt?return_to=%2F%3Fmode%3Dquant%26today%3Dhome">'+cells+"</a>";
+  const signIn=()=>door("<b>Live prices</b><span>"+ovIcon("right",18)+"</span><small>Sign in as the owner to see them</small><small></small>");
+  // Signed out, this is one more place to go, so it waits with the others.
+  const entry=()=>allowed||sim||clientView()?"":signIn();
   function panel(blocked){
-    if(sim)return "";
-    if(!allowed)return signIn;
-    return '<section class="hm-group" aria-label="Market preview" id="ownerQuotes" data-hold="'+!!blocked+'">'+
-      '<div class="hm-head"><h3>Market preview</h3><button class="hm-link" type="button" id="refreshQuotes">Refresh</button></div>'+
-      '<div id="quoteBoard"></div></section>';
+    if(sim||!allowed)return "";
+    return '<section aria-label="Market preview" id="ownerQuotes" data-hold="'+!!blocked+'"><div id="quoteBoard"></div></section>';
   }
   const period=t=>{
     const s=sessions.findLast(r=>r[1]*1000<=t);
@@ -26,7 +27,7 @@ const ownerTape = (() => {
   };
   // A projection is usable only for exactly the three quotes still on screen.
   function estimate(valid,session){
-    if(root().dataset.hold==="true")return ui.soft("Estimate on hold while the close is checked.");
+    if(root().dataset.hold==="true")return {why:"Estimate on hold while the close is checked"};
     const v=state.projection,x=v?.estimate;
     const same=prices.slice(0,3).every(k=>{
       const q=valid.get(k),all=Array.isArray(v?.quotes)?v.quotes.filter(r=>r?.symbol===k):[];
@@ -36,14 +37,13 @@ const ownerTape = (() => {
        v.through!==sessions[indexByDay.get(session[0])-1]?.[0]||v.quotes.length!==3||
        !Number.isFinite(x?.trend_pct)||!Number.isFinite(x.credit_bps)||x.trend!==(x.trend_pct>=0)||
        x.credit!==(x.credit_bps>0)||x.if_held_pct!==50*(Number(x.trend)+Number(x.credit))){
-      return ui.soft(pending?"Checking the intraday estimate…":({
-        history:"Estimate unavailable. Prior closing history is incomplete.",
-        distributions:"Estimate unavailable. Distribution checks are incomplete."
-      })[v?.reason]||"Estimate unavailable. Three matching fresh quotes are required.");
+      return {why:pending?"Checking…":({
+        history:"No estimate. Earlier closing prices are incomplete",
+        distributions:"No estimate. Distribution checks are incomplete"
+      })[v?.reason]||"No estimate. It needs three fresh prices"};
     }
-    return ui.facts([["If prices held at review",x.if_held_pct+"% equity"],
-      ["Trend vs. 200-day avg",ui.number(x.trend_pct)+"%",x.trend?"good":"watch"],
-      ["Credit spread",ui.number(x.credit_bps,1)+" bps",x.credit?"good":"watch"]]);
+    return {share:x.if_held_pct+"% equity",at:Math.min(...prices.slice(0,3).map(k=>Date.parse(valid.get(k).intraday_as_of))),
+      facts:ui.facts([["Trend",ui.number(x.trend_pct)+"%",x.trend?"good":"bad"],["Credit",ui.number(x.credit_bps,1)+" bps",x.credit?"good":"bad"]])};
   }
   function deliveryLine(data,session,waiting){
     if(!session)return "";
@@ -73,10 +73,12 @@ const ownerTape = (() => {
     const box=document.getElementById("quoteBoard");
     if(!box||!allowed)return;
     const t=Date.now(),{s:session,trading,done}=period(t),current=new Map();
-    root().querySelector("h3").textContent=trading?"Intraday prices":"Closing prices";
-    if(revoked){box.innerHTML=signIn;document.getElementById("refreshQuotes").hidden=true;return;}
+    if(revoked){box.innerHTML=signIn();return;}
     const open=ui.keepOpen(box);
     let coreExpiry=Infinity;
+    // A redraw every few minutes must not drop the reader's place.
+    const held=box.contains(document.activeElement)?document.activeElement:null;
+    const place=held&&(held.id==="refreshQuotes"?"#refreshQuotes":'[data-fold="'+held.closest(".hm-fold")?.dataset.fold+'"] > summary');
     let next=trading?session[2]*1000:Infinity;
     function intraday(data,k){
       const matches=Array.isArray(data?.quotes)?data.quotes.filter(q=>q?.symbol===k):[];
@@ -130,20 +132,21 @@ const ownerTape = (() => {
           value:String(other.length)},other.join("")):"");
     }
     const caution=!trading&&!waiting&&closing?.day===done?({
-      conflict:"The two providers differ by more than 15 bps. Check the close evidence.",
-      incomplete:"Some Core prices are missing. Decision checks remain separate.",
-      secondary_delayed:"The independent comparison is incomplete."
+      conflict:"The two price sources are more than 15 bps apart",
+      incomplete:"Some prices are missing. The last verified decision stands",
+      secondary_delayed:"The second price source is late"
     })[closing.price_status]:null;
     const preview=prices.slice(0,3).map(drawPrice).join("")+
       ui.fold({key:"fundQuotes",name:"Other funds",value:"15"},group.join(""))+
       ui.fold({key:"indexQuotes",name:"Rates and volatility",value:"3"},ix.join(""));
-    box.innerHTML=(trading?estimate(current,session):"")+ui.soft(status+" No effect on the target.")+
-      (!trading?deliveryLine(comparison?closing:null,session,waiting):"")+
-      (caution?ui.soft(caution):"")+preview+history;
+    // One line on Home. Everything behind it opens in place.
+    const x=trading?estimate(current,session):{};
+    const line=trading?{name:x.share?"If prices hold":"Live prices",value:x.share||"See prices",basis:x.share?"An estimate, not the decision":x.why,note:x.share?short.format(x.at):""}
+      :{name:"Closing prices",value:done?ui.day(done):"No data",basis:caution||(waiting?ui.day(session[0])+" prices are on the way":"Separate from the verified decision")};
+    box.innerHTML=ui.fold({key:"tape",...line,noteTone:""},x.facts||"",ui.soft(status+" No effect on the target."),trading?"":deliveryLine(comparison?closing:null,session,waiting),preview,history,
+      '<div class="hm-more"><button class="hm-link" type="button" id="refreshQuotes"'+(pending?" disabled":"")+">"+(pending?"Checking…":"Refresh prices")+"</button></div>");
     open?.();
-    const button=document.getElementById("refreshQuotes");
-    button.disabled=pending;
-    button.textContent=pending?"Checking…":"Refresh";
+    if(place)box.querySelector(place)?.focus({preventScroll:true});
     clearTimeout(expires);
     if(Number.isFinite(next))expires=setTimeout(()=>{
       draw();
@@ -231,17 +234,23 @@ const ownerTape = (() => {
       }
       if(name==="funds"&&!state.funds)state.projection=null;
       draw();
-      if(name==="funds"&&state.funds?.feed_mode==="intraday_live"&&enabled()&&root()?.dataset.hold!=="true")
-        await load("projection","?projection");
+      if(name==="funds"&&state.funds?.feed_mode==="intraday_live"&&enabled()){
+        skipped=root()?.dataset.hold==="true";
+        if(!skipped)await load("projection","?projection");
+      }
     }
     await Promise.all(trading?[load("funds",""),load("indices","?indices")]:
       [load("close","?close"),load("indices","?index-close")]);
+    // The page can open on hold and clear a moment later. Ask then.
+    if(id===generation&&trading&&!state.projection&&state.funds?.feed_mode==="intraday_live"&&enabled()&&root()&&root().dataset.hold!=="true"&&skipped)
+      await load("projection","?projection");
     if(id===generation){pending=false;draw();}
   }
   function mount(){
     if(!allowed)return;
     if(root()){
-      document.getElementById("refreshQuotes").onclick=()=>update(true);
+      root().onclick=e=>{if(e.target.closest("#refreshQuotes"))void update(true);};
+      if(skipped&&!pending&&root().dataset.hold!=="true"){skipped=false;refreshAt=0;}
       draw();
     }
     // Keep the private tape fresh across Quant navigation independently of
@@ -261,5 +270,5 @@ const ownerTape = (() => {
     window.addEventListener("pagehide",()=>{detached=true;reset();draw();});
     window.addEventListener("pageshow",e=>{if(e.persisted){detached=false;resume();}});
   }
-  return {allowed,mount,panel};
+  return {allowed,mount,panel,entry};
 })();

@@ -63,7 +63,11 @@ A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` wit
 
 **Show each reading once per page.** A reading held out of today's check keeps its row, with its date and "For reference" or "Sources differ". Don't list it again in a second section.
 
-**Home, in order.** The target. The two tests, where the open test carries its chart. The second opinion and market attention. Your risk factors. The plan. Explore comes last. A new feature gets one row in Explore, saying what the reader will find there, not a number without a name.
+**Home, in order.** The target. What changed since the last visit. The two tests, each with a month of direction beside it, where the open test carries its chart. The second opinion and market attention. Your risk factors. The plan. Explore comes last. A new feature gets one row in Explore, saying what the reader will find there, not a number without a name.
+
+**Live prices take one line on Home.** The line gives the estimate and its time, and opens for the rest. Nothing sits between the target and the two tests except that line. Signed out, it is a row in Explore.
+
+**Leave out what is missing.** A page of "Unavailable" says nothing. Give the reason once at the top, then show only the readings that exist. `earlyWarningView` is the example.
 
 **Links stay inside the app.** Use `ui.row({ to })` with a route such as `signals/capital`. A full address reloads everything and loses the way back. History, Stress Test and Files are the only separate documents.
 
@@ -78,6 +82,28 @@ A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` wit
 **Say what is missing.** "No data" and the reason. Never a zero, a dash or an old value without its date.
 
 **Readable for everyone.** Text contrast of 4.5 to 1 or better, tap targets of 44 px, no sideways scrolling from 320 px up, and all four themes. Use tokens such as `var(--text-primary)`, never fixed colors.
+
+## Motion
+
+Motion has three jobs: show what changed, show where a screen came from, and answer a tap. If a movement does none of these, leave it out.
+
+| What happens | What moves |
+| --- | --- |
+| First look at a new close | Trend and credit count from the last reading this browser showed to the new one. Once per close |
+| The chart first appears | The line draws once, then its fill and the path ahead |
+| A new range or test | The line glides to its new shape |
+| A deeper page, and back | It arrives from the right, and leaves to the right |
+| A row opens | It grows in place |
+| A star, a set, a plan choice | A short answer under the finger |
+
+- Use `hqMotion` in `app/motion.js`. Don't write a second animation helper.
+- Nothing runs longer than one second, loops, or blocks a tap. Only the decline watch may pulse.
+- A number that is still counting never sits beside "Passing" or "Not passing". The text at rest is always the exact reading.
+- New data can redraw the page at any time. Look elements up on each frame and resume, as `roll` does.
+- No confetti, streaks, badges or sounds. A decision is not a prize.
+- Under "reduce motion" everything appears finished. The browser tests run that way.
+
+**What changed since last time.** Home keeps one line under the target: the last close this browser showed, and what moved. It needs two verified closes. It never appears on hold, in a replay or on a first visit.
 
 ## The checks
 

@@ -30,7 +30,7 @@ test("Two owner tabs renew only from the shared cache and revoke without extendi
   await p.route("**/*",async r=>{
     const u=new URL(r.request().url());
     if(u.origin!=="https://hq.test")return r.abort();
-    if(u.pathname==="/")return r.fulfill({contentType:"text/html",body:'<html data-layout="home" data-quote-viewer><body><div id="ownerQuotes" data-hold="true"><h3></h3><button id="refreshQuotes"></button><div id="quoteBoard"></div></div></body></html>'});
+    if(u.pathname==="/")return r.fulfill({contentType:"text/html",body:'<html data-layout="home" data-quote-viewer><body><div id="ownerQuotes" data-hold="true"><h3></h3><div id="quoteBoard"></div></div></body></html>'});
     if(u.search)return r.fulfill({json:{quotes:[],allocation_authority_pct:0,changes_the_share:false,refresh_after_utc:stamp(now+180)}});
     const cache=r.request().headers()["x-hq-cache-only"]==="1";
     if(name==="B"){reads++;if(cache)rechecks++;}
@@ -42,7 +42,7 @@ test("Two owner tabs renew only from the shared cache and revoke without extendi
   await p.goto("https://hq.test/");
   await p.evaluate(data=>{
     window.sessions=data;window.sim=false;window.hqDeadline=()=>undefined;
-    window.hqParts={soft:x=>x,row:({name,value})=>name+"="+value+" ",fold:()=>"",keepOpen:()=>{}};
+    window.hqParts={soft:x=>x,row:({name,value})=>name+"="+value+" ",fold:(o,...inside)=>inside.join(""),day:x=>x,keepOpen:()=>{}};window.ovIcon=()=>"";
   },sessions.slice(i-1,i+1));
   await p.addScriptTag({content:ui+"\nownerTape.mount();"});
   return p;
@@ -57,7 +57,7 @@ test("Two owner tabs renew only from the shared cache and revoke without extendi
  assert.equal(batches,2);assert.equal(reads,2);assert.equal(rechecks,1);
  t.diagnostic(JSON.stringify({recovered_seconds:now-noon-180,reads,batches,rechecks}));
  owner=false;
- await b.locator("#refreshQuotes").evaluate(el=>el.click());await wait(b,"Owner sign-in");
+ await b.locator("#refreshQuotes").evaluate(el=>el.click());await wait(b,"Sign in as the owner");
  assert.doesNotMatch(await b.locator("#quoteBoard").innerText(),/103/);
  await b.clock.runFor(240000);assert.equal(reads,3);
  assert.equal(batches,2);

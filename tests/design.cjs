@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const verified = require("./verified-close.cjs")();
-const midday = require("./intraday-fixture.cjs"), partial = require("./partial-fixture.cjs");
+const midday = require("./intraday-fixture.cjs"), partial = require("./partial-fixture.cjs"), warning = require("./warning-fixture.cjs");
 const themes = ["daylight", "original", "ft-paper", "obsidian-gold"];
 
 // Runs in the page. Returns the rules this screen breaks.
@@ -153,6 +153,60 @@ if (require.main === module) (async () => {
       }
       await p.close();
       console.log("Checked 4 pages on the evening a check failed");
+    }
+    // The signed-in owner's Home, and the evening of a close under the Tiingo rule.
+    {
+      const p = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", reducedMotion: "reduce" });
+      p.on("pageerror", (e) => faults.push(e.message));
+      let owner = true, latest = {}, study = warning.gap, swap = (html) => html;
+      await p.clock.setFixedTime(new Date(midday.NOW));
+      await p.route("**/*", async (route) => {
+        const u = new URL(route.request().url());
+        if (u.origin !== "https://hq.test") return route.abort();
+        if (u.pathname === "/api/market-tape") return route.fulfill({ json: midday.tape(u.search) });
+        if (u.pathname === "/api/research/early-warning") return route.fulfill({ json: study });
+        if (["/api/eod-cross-check", "/api/price-evidence"].includes(u.pathname)) return route.fulfill({ json: owner ? verified : partial.evidence });
+        const res = await get(u.pathname + u.search, "quant");
+        let body = Buffer.from(await res.arrayBuffer());
+        if (u.pathname === "/api/regime-snapshot") return route.fulfill({ json: owner ? midday.preview(JSON.parse(body)) : partial.primary(JSON.parse(body), latest) });
+        if (u.pathname === "/") body = swap(owner ? midday.signed(midday.page(body.toString())) : midday.page(body.toString()));
+        return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body });
+      });
+      const home = async () => { await p.goto("about:blank"); await p.goto("https://hq.test/?mode=quant&today=home"); await p.waitForLoadState("networkidle"); await p.waitForTimeout(400); };
+      const look = async (name) => { for (const x of await p.evaluate(audit)) wrong.push(name + " 390 " + x); };
+      await home();
+      assert.match(await p.innerText("#ownerQuotes summary"), /If prices hold[\s\S]*0% equity[\s\S]*not the decision/);
+      assert.equal(await p.locator("#ownerQuotes .hm-row:visible").count(), 1, "live prices take one line until opened");
+      const chart = await p.locator("#homeChart").boundingBox();
+      assert(chart.y < 600, "the chart starts on the first screen, not at " + chart.y);
+      await look("owner Home");
+      await p.click("#ownerQuotes summary"); await p.waitForTimeout(100);
+      assert.match(await p.innerText("#quoteBoard"), /Trend[\s\S]*Credit[\s\S]*SPY[\s\S]*Refresh prices/);
+      await p.focus("#refreshQuotes"); await p.click("#refreshQuotes"); await p.waitForTimeout(400);
+      assert.equal(await p.locator("#ownerQuotes details[open]").count(), 1, "a refresh leaves it open");
+      await look("owner prices");
+      for (const [name, item] of Object.entries(warning)) {
+        study = item; await home();
+        await p.evaluate(() => { location.hash = "research/early-warning"; }); await p.waitForTimeout(400);
+        assert.match(await p.innerText("#reader .hm-big strong"), name === "forecast" ? /24\.1%/ : /No estimate/);
+        assert.doesNotMatch(await p.innerText("#reader .hm"), /Unavailable|Not estimated|unknown/, "missing readings are left out");
+        await look("early warning " + name);
+      }
+      owner = false; await p.clock.setFixedTime(new Date(partial.WAITING));
+      const detail = async () => { await home(); await p.click("#closeSummary"); return (await p.innerText("#closeSummary")) + " " + (await p.innerText("#closeDetails")); };
+      let text = await detail();
+      assert.match(text, /^Pending[\s\S]*Dec 24 prices are in, but not final[\s\S]*hasn’t run yet[\s\S]*5:45 PM ET/);
+      assert.match(await p.innerText("#reader [data-secondary]"), /Live prices\s+Sign in/, "signed out, live prices wait in Explore");
+      latest = { run_at: "2026-12-24 20:20:11.000 ET", next: "Escalated" }; text = await detail();
+      assert.match(text, /^On hold[\s\S]*needs a person to look[\s\S]*Yahoo is late for 12 of 12 funds\. That alone doesn’t hold the close/);
+      assert.doesNotMatch(text, /HQ is showing|missing prices/, "Yahoo is not the reason");
+      latest = { run_at: "2026-12-24 20:20:11.000 ET", next: "Escalated", yahoo_missing: [], conflict: ["HYG"] };
+      assert.match(await detail(), /more than 15 bps apart on 1 of 12 funds/);
+      // The deciding close itself, before its decision is recorded.
+      swap = (html) => html.replace('if (s.day === s.review) return "after";', 'return "after";'); await home();
+      assert.match(await p.innerText("#home-target"), /The Dec 31 close decides\. Its prices are being checked/);
+      await p.close();
+      console.log("Checked the owner's prices, the early-warning study and a close waiting for its check");
     }
     assert.deepEqual(faults, []);
     assert.deepEqual(wrong, [], "These pages break docs/DESIGN.md");

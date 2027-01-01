@@ -152,6 +152,7 @@
   "gd-check",
   "gd-chips",
   "gd-cols",
+  "gd-factor",
   "gd-fine",
   "gd-go",
   "gd-ic",
@@ -161,6 +162,7 @@
   "gd-link",
   "gd-meter",
   "gd-month",
+  "gd-more",
   "gd-outs",
   "gd-pad",
   "gd-ring",
@@ -606,6 +608,7 @@
   "desk.js": {},
   "destinations.js": {},
   "disagreement.js": {},
+  "early-warning.js": {},
   "experience.css": {
    "color": 3
   },
@@ -642,6 +645,7 @@
   "month-end-check.html": {
    "color": 6
   },
+  "motion.js": {},
   "navigation.css": {
    "uppercase": 5,
    "shadow": 2,
@@ -674,6 +678,7 @@
   "protection.js": {},
   "quick-view.css": {},
   "quick-view.js": {},
+  "quote-preview.js": {},
   "radar-history.js": {},
   "records.css": {},
   "replay-core.js": {},

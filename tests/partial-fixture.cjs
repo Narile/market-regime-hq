@@ -40,4 +40,14 @@ function held(snapshot, check) {
   Object.assign(c.latest, { day: NEXT, run_at: NEXT + " 20:15:11.000 ET" });
   return b;
 }
-module.exports = { HELD, held, DAY, LAST, NOW, edition, evidence: { day: DAY, state: "single" } };
+// The same evening under the closing rule that began December 31: Tiingo sets
+// the close, so a missing Yahoo price is not what holds it.
+// The shared snapshot was captured on the 26th, before the next session.
+const WAITING = "2026-12-26T20:00:00.000Z";
+function primary(snapshot, latest = {}, now = WAITING) {
+  const b = edition(snapshot, now), c = b.vintage.continuity;
+  delete b.vintage.core;
+  Object.assign(c.latest, { policy: "tiingo_primary_15_v1", tolerance_bps: 15, secondary_status: "delayed", confirmation_status: "pending", job: null, run_at: null, status: "awaiting receipt", matched: 0, checked_at: null, next: "17:45 ET", ...latest });
+  return b;
+}
+module.exports = { primary, WAITING, HELD, held, DAY, LAST, NOW, edition, evidence: { day: DAY, state: "single" } };

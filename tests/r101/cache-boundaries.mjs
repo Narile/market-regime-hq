@@ -7,7 +7,7 @@ const i=sessions.findIndex(s=>s[0]==="2026-12-31"),now=sessions[i][1]+3600;
 const date=t=>new Date(t*1000).toISOString();
 for(const action of ["offline","hidden","closed","revoked","delayed","source","time","price","valid"])
  test("Quote expiration · "+action,async()=>{
-  const jobs=new Map(),handlers={},board={},btn={},root={dataset:{hold:"false"},querySelector:()=>({})};
+  const jobs=new Map(),handlers={},board={contains:()=>false},btn={},root={dataset:{hold:"false"},querySelector:()=>({})};
   const later=(fn,n)=>{const k=Symbol();jobs.set(k,{fn,n});return k;};
   const events={addEventListener:(k,fn)=>handlers[k]=fn};
   const doc={...events,documentElement:{hasAttribute:()=>true,dataset:{layout:"home"}},hidden:false,
@@ -36,7 +36,7 @@ for(const action of ["offline","hidden","closed","revoked","delayed","source","t
     }
     return Response.json({...data,quotes,feed_mode:"intraday_live"});
   };
-  const bindings={hqParts:{soft:x=>x,fold:()=>"",row:r=>r.name+"="+r.value+" ",keepOpen:()=>{},facts:()=>"FULL ESTIMATE",number:String},
+  const bindings={ovIcon:()=>"",hqParts:{soft:x=>x,fold:(o,...inside)=>inside.join(""),day:x=>x,row:r=>r.name+"="+r.value+" ",keepOpen:()=>{},facts:()=>"FULL ESTIMATE",number:String},
     document:doc,navigator:nav,window:events,sim:false,sessions,indexByDay:new Map(sessions.map(([d],k)=>[d,k])),
     hqDeadline:()=>undefined,Date:class extends Date{static now(){return (now+sec)*1000}},
     setTimeout:later,clearTimeout:id=>jobs.delete(id),setInterval:()=>1,fetch:load};
@@ -55,5 +55,5 @@ for(const action of ["offline","hidden","closed","revoked","delayed","source","t
   for(let j=0;j<5;j++)await step();
   assert.equal(reads,["offline","hidden","closed"].includes(action)?1:action==="delayed"?4:2);
   assert.equal(board.innerHTML.includes("FULL ESTIMATE"),action==="valid");
-  if(action==="revoked")assert.match(board.innerHTML,/Owner sign-in/);
+  if(action==="revoked")assert.match(board.innerHTML,/Sign in as the owner/);
  });
