@@ -39,7 +39,7 @@ const guideView = (() => {
   }
   function step(b, v) {
     const next = day(b.s.review);
-    if (v.t.blocked) return ["Make no changes", "A price check didn’t clear, so today’s reading is on hold."];
+    if (v.t.blocked) return ["Make no changes", pendingPriceNote711(b.s) || "A price check didn’t clear, so today’s reading is on hold."];
     if (v.change) {
       const [when, , close] = sessions[indexByDay.get(v.change.day) + 1];
       const size = Math.abs(v.change.share - v.held) / 100, all = size === 1;
@@ -110,7 +110,8 @@ const guideView = (() => {
     const v = state(b), list = v.t.blocked ? [] : checks(b, v), count = list.filter((c) => c.pass).length;
     return '<div class="gd" data-view="why">' + status(b, v) + '<h2 tabindex="-1">Two checks decide it</h2><p class="gd-lead">Each one that passes puts half of the money in stocks.</p><div class="gd-cols"><section>' +
       (list.length ? list.map((c) => '<div class="gd-check" id="guide-' + c.id + '" tabindex="-1"><div><h3>' + c.name + "</h3>" + tag(c.pass) + "</div>" + meter(c) + "<p>" + c.text + " " +
-        (c.pass ? "Right now it passes." : "Right now it falls short.") + "</p></div>").join("") : '<div class="gd-step" role="alert" data-hold="true"><b>The checks are on hold</b><span>A price check didn’t clear, so there is nothing reliable to show yet.</span><button type="button" data-tool="eodStatus">See what happened</button></div>') +
+        (c.pass ? "Right now it passes." : "Right now it falls short.") + "</p></div>").join("") : '<div class="gd-step" role="alert" data-hold="true"><b>The checks are on hold</b><span>' +
+        (pendingPriceNote711(b.s) || "A price check didn’t clear, so there is nothing reliable to show yet.") + '</span><button type="button" data-tool="eodStatus">See what happened</button></div>') +
       '</section><section class="gd-side"><div><h3>What each result means</h3><div class="gd-outs">' + ["Neither passes", "One passes", "Both pass"].map((name, i) =>
         "<div" + (list.length && i === count ? ' data-now="true"' : "") + "><small>" + name + '</small><i style="--in:' + i * 50 + '%" role="img" aria-label="' + i * 50 + '% stocks"></i></div>').join("") + "</div>" + key +
       '</div><div><h3>Good to know</h3><p>The rule decides once, on the last trading day of the month. It ignores the days in between, so it can be late, and it can be wrong.</p><a class="gd-link" href="#signals">See the full evidence</a></div></section></div></div>';

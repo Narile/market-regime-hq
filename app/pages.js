@@ -45,7 +45,7 @@ const evidencePages = (() => {
 
   // The comparison model stays selected until the reader returns. Say so.
   const lens = (s) => (s.shadow ? ui.tip("You’re looking at the Low-Turnover model.", "It is for comparison only and never sets the target.", "today", "Return to Month-End") : "") +
-    (s.blocked ? ui.tip("New decisions are on hold.", "The latest close did not pass its price check. These values are shown for reference.", "today", "See the hold") : "");
+    (s.blocked ? ui.tip("New decisions are on hold.", (pendingPriceNote711(s) || "The latest close did not pass its price check.") + " These values are shown for reference.", "today", "See the hold") : "");
 
   const filters = {
     all: ["All", () => true], changed: ["Reversed", (r) => r.flip], risk: ["Under stress", (r) => r.risk], missing: ["No data", (r) => r.current == null && !homeView.last(r)],

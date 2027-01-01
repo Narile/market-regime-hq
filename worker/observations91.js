@@ -48,20 +48,56 @@ const observations91=(()=>{
    output.matrix=(matrix?.families||Array(7).fill(null)).map((v,j)=>field('Family '+(j+1),day,typeof v==='boolean'?Number(v):null,'dated',typeof v==='boolean'?null:'Family input missing',{validated_at:at}));
    return output;
  }
+ // validateComparison checks all twelve distinct symbols, each primary row,
+ // the paired deltas and the exception lists. A missing Yahoo leg is allowed.
+ function validPrimary(q,day,now){
+   if(!primary717.active(q)||q.state!=='verified'||q.quarantine)return false;
+   try{
+     validateComparison(q,day,now);
+     const at=instant(q.checked_at);
+     return at<=now&&checkSlot(day,at)===q.slot&&!q.price_conflicts?.some(x=>!x.resolved_at);
+   }catch{return false;}
+ }
+ function validReceipt(r,day,now){
+   if(r?.status!=='verified'||r.symbols_verified!==twelve.length||r.duplicate||
+      (r.market_date!==undefined&&r.market_date!==day)||!Object.hasOwn(scheduledJobs,r.job_name))return false;
+   const time=/^(\d{4}-\d\d-\d\d) (\d\d):([0-5]\d):[0-5]\d\.\d{3} ET$/.exec(r.run_at_et);
+   if(!time||time[1]!==day||r.run_at_et>writtenET(stamp(now)))return false;
+   const minutes=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
+   const delay=minutes(r.run_at_et.slice(11,16))-minutes(scheduledJobs[r.job_name]);
+   return delay>=0&&delay<75;
+ }
  async function attempt(db,day,now,policy){
-   const r=await db.prepare("SELECT job_name,run_at_et,status,symbols_verified FROM receipts465 WHERE market_date=? AND job_name IN ('eod_verification','correction_verification') ORDER BY id DESC LIMIT 1").bind(day).first();
+   const r=await db.prepare(`SELECT market_date,job_name,run_at_et,status,symbols_verified,
+     EXISTS(SELECT 1 FROM receipts465 other WHERE other.market_date=r.market_date AND other.job_name=r.job_name
+       AND other.id<>r.id AND other.status NOT IN ('outside_window','skipped')) AS duplicate
+     FROM receipts465 r WHERE market_date=? AND job_name IN ('eod_verification','correction_verification') ORDER BY id DESC LIMIT 1`).bind(day).first();
    const q=await cachedCheck(db,day,2);
    const current=q?.day===day?q:null;
-   const proof=primary717.active(current)?(policy?.vintage?.core?.status==="confirmed_tiingo_primary"&&policy.day===day?policy.vintage.core:await primary717.confirmation(db,current,now)):null;
-   const confirmed=(!primary717.active(current)||!!proof)&&r?.status==='verified'&&r.symbols_verified===12&&current?.state==='verified'&&
+   const primary=primary717.active(current);
+   const valid=primary&&validReceipt(r,day,now)&&validPrimary(current,day,now);
+   // Slot two can arrive before its receipt. Keep the first receipt bound to
+   // its own observation, while reporting current secondary coverage below.
+   let firstChecked=null,proof=null;
+   if(valid&&r.job_name==='eod_verification'){
+     const first=current.slot===1?current:await cachedCheck(db,day,1);
+     if(first?.slot===1&&validPrimary(first,day,now)&&writtenET(first.checked_at)===r.run_at_et&&
+        !await db.prepare("SELECT day FROM discrepancies46 WHERE day=? AND reviewed IS NULL").bind(day).first())
+       firstChecked=first.checked_at;
+   }
+   // Re-read the correction, seal and dispute state for this exact comparison.
+   if(valid&&r.job_name==='correction_verification'&&current.slot===2)
+     proof=await primary717.confirmation(db,current,now);
+   const confirmed=(primary?!!proof:!primary717.tagged(policy))&&r?.status==='verified'&&r.symbols_verified===12&&current?.state==='verified'&&
      (r.job_name==='correction_verification'?2:1)===current.slot;
    const end=r?.job_name==='correction_verification'&&r.status!=='outside_window';
    const clock=et(now).day===day?eodClock.format(new Date(now*1000)):'23:59';
    const next=confirmed&&end?null:end||clock>='21:30'?'Escalated':
      clock<'17:45'?'17:45 ET':!r&&clock<'17:50'?'17:50 ET watchdog':clock<'20:15'?'20:15 ET':clock<'20:20'?'20:20 ET recovery':'Escalated';
    return {day,job:r?.job_name??null,run_at:r?.run_at_et??null,status:r?.status??'awaiting receipt',
-     ...(primary717.active(current)?{...primary717.evidence(current),confirmation_status:proof?.status??"pending"}:{}),
-     matched:primary717.active(current)?current.checks.filter(x=>x.bps!==null&&!x.divergent&&!x.pending.length).length:r&&r.status!=='outside_window'?r.symbols_verified:null,confirmed,checked_at:current?.checked_at??null,
+     ...(primary?{...primary717.evidence(current),slot:current.slot,receipt_count:r?.symbols_verified??null,
+       first_verified:!!firstChecked,first_checked_at:firstChecked,confirmation_status:proof?.status??"pending"}:{}),
+     matched:primary?current.checks.filter(x=>x.bps!==null&&!x.divergent&&!x.pending.length).length:r&&r.status!=='outside_window'?r.symbols_verified:null,confirmed,checked_at:current?.checked_at??null,
      yahoo_missing:current?.checks?.filter(x=>x.yahooDate!==day).map(x=>x.symbol)??[],
      tiingo_missing:current?.checks?.filter(x=>x.tiingoDate!==day).map(x=>x.symbol)??[],
      conflict:current?.divergent||[],pending:current?.pending||[],next};

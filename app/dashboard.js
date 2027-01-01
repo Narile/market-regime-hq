@@ -420,13 +420,15 @@ function render() {
   // A sealed price decision is distinct from single-source index coverage.
   // Keep side faults visible and never certify any missing observation.
   const priceOnly=confirmedPrimary717(eod)&&
+    finalEvidence711(bundle,eod)&&
     bundle.vintage?.core?.status==="confirmed_tiingo_primary"&&
     bundle.vintage.core.checked_at===eod.checked_at&&bundle.vintage.core.day===eod.day&&
     bundle.staleSeries.every(x=>["10Y","VIX","MOVE","^VIX","^MOVE","^TNX"].includes(x.ticker))&&
     (bundle.quality?.faults||[]).every(x=>["10Y","MOVE","VIX"].includes(x));
   if (
     eod?.state === "verified" &&
-    ((!priceOnly&&(bundle.staleSeries.length || bundle.quality?.faults.length)) ||
+    ((confirmedPrimary717(eod)&&!finalEvidence711(bundle,eod)) ||
+      (!priceOnly&&(bundle.staleSeries.length || bundle.quality?.faults.length)) ||
       bundle.hold || governingLine.waiting ||
       bundle.issues.length ||
       breadthFromCache ||
@@ -435,8 +437,12 @@ function render() {
       bundle.day !== eod.day ||
       eod.day !== officialDay704(bundle) ||
       (!sim && current.health.stale))
-  )
-    eod = { state: "single" };
+  ) {
+    // Withhold verification without reversing the providers in the evidence sheet.
+    eod = usesPrimary717(eod)&&eod.day===bundle.day
+      ? {state:"single",policy:eod.policy,day:eod.day,yahoo_missing:eod.yahoo_missing}
+      : {state:"single"};
+  }
   if (eod?.divergent?.length)
     current.warnings.push(
       "DATA DIVERGENCE — VERIFY BEFORE T+1 · " + eod.divergent.join(", "),
@@ -2173,19 +2179,21 @@ function boot() {
 // The reason a close is not final, in the order a reader asks: what is on
 // screen, what went wrong, what happens next. Wording only. continuity91 still
 // decides whether there is anything to say.
-function closeReason711(b){
+function closeReason711(b,observed){
   if(!continuity91(b))return null;
   const r=b.vintage.continuity.latest,core=b.vintage.core,day=hqParts.day(r.day);
-  if(r.confirmed)return [day+" prices passed their check. The research archive is still updating."];
+  if(r.confirmed&&(r.policy!=="tiingo_primary_15_v1"||finalEvidence711(b,observed)))
+    return [day+" prices passed their check. The research archive is still updating."];
   const matched=core?.status==="matched"&&core.day===b.day&&b.day===r.day,short=[...new Set([...(r.yahoo_missing||[]),...(r.tiingo_missing||[])])].length;
   const clock=/ (\d\d):(\d\d)/.exec(r.run_at||""),at=clock?" at "+(clock[1]%12||12)+":"+clock[2]+(clock[1]>11?" PM":" AM")+" ET":"";
   // A first-pass Tiingo receipt is distinct from the final decision.
   // An older research edition cannot date the prices currently displayed.
-  if(r.policy==="tiingo_primary_15_v1"&&r.job==="eod_verification"&&r.status==="verified"&&
-     r.matched===12&&r.day===b.day&&b.vintage.price_day===b.day&&r.run_at&&
-     !r.conflict?.length&&!r.pending?.length&&!r.tiingo_missing?.length&&r.confirmation_status==="pending"){
+  if(firstCheckPending711(b,observed)){
+    const next=r.next==="20:15 ET"?" Next check 8:15 PM ET.":r.next==="20:20 ET recovery"?
+      " Recovery check at 8:20 PM ET.":r.next==="Escalated"?" The final check needs a person to review it.":"";
     return [day+" prices passed the first check"+at+" · 12 of 12 funds verified.",
-      "The final decision is pending."+(r.next==="20:15 ET"?" Next check 8:15 PM ET.":""),
+      "Tiingo provides the closing prices. "+(r.yahoo_missing?.length?"The Yahoo cross-check is delayed.":"Yahoo checked all 12."),
+      "The final decision is pending."+next,
       "The previous allocation remains in force."];
   }
   const cause=!r.run_at?"The full check has not run yet.":short?"The full check"+at+" was missing prices for "+short+" of 12 funds from "+(r.yahoo_missing?.length&&r.tiingo_missing?.length?"its two sources":r.yahoo_missing?.length?"Yahoo":"Tiingo")+"."
@@ -2194,6 +2202,46 @@ function closeReason711(b){
     :day+" prices have not passed their check. HQ is showing "+hqParts.day(b.vintage.continuity.verified_through)+" until they do.",
     cause+(r.next==="Escalated"?" Its scheduled retries are used up, so it needs a person to look.":r.next?" Next try "+r.next+".":""),
     "No new decision can come from this close until the full check passes."];
+}
+// The live comparison is independently validated during refresh. Its slot can
+// advance ahead of the receipt, but it must match this manifest's observation.
+function sameEvidence711(r,q){
+  return q?.state==="verified"&&!q.quarantine&&q.policy==="tiingo_primary_15_v1"&&
+    r?.policy===q.policy&&r.day===q.day&&r.slot===q.slot&&r.checked_at===q.checked_at&&
+    r.confirmation_status===q.confirmation_status&&r.secondary_status===q.secondary_status&&
+    r.matched===q.checks.filter(x=>x.bps!==null&&!x.divergent&&!x.pending.length).length&&
+    JSON.stringify(r.yahoo_missing)===JSON.stringify(q.yahoo_missing);
+}
+function finalEvidence711(b,q){
+  const r=b?.vintage?.continuity?.latest,core=b?.vintage?.core;
+  return r?.confirmed===true&&r.slot===2&&r.job==="correction_verification"&&r.receipt_count===12&&
+    r.confirmation_status==="confirmed_tiingo_primary"&&core?.status===r.confirmation_status&&
+    core.day===b.day&&r.day===b.day&&r.checked_at===core.checked_at&&sameEvidence711(r,q);
+}
+function firstCheckPending711(b,observed){
+  const r=b?.vintage?.continuity?.latest;
+  if(r?.policy!=="tiingo_primary_15_v1"||r.job!=="eod_verification"||r.status!=="verified"||
+     r.day!==b.day||b.vintage.price_day!==b.day||!r.run_at?.startsWith(r.day+" ")||
+     b.hold||b.offline||b.suspended||r.confirmed||r.conflict?.length||r.pending?.length||
+     r.tiingo_missing?.length||r.confirmation_status!=="pending")return false;
+  // Older summaries carried only the full matched count. Live observations
+  // require the separate slot-one receipt and the validated comparison.
+  if(r.first_verified===undefined)return observed===undefined&&!b.stale&&r.matched===12;
+  // clockHealth also flags a missing month-end decision. Only the price
+  // statement can pass here. The unchanged decision hold remains in force.
+  if(!b.locked||b.lastLocked!==b.day||b.missed_closes!==0||!(Date.parse(b.serverTime)<b.expires_at*1000)||
+     !b.issues.every(x=>x==="Final verification pending")||
+     b.stale&&(!(b.decision_date_et<b.day)||b.decisions?.base_me?.pending))return false;
+  const missing=r.yahoo_missing,first=Date.parse(r.first_checked_at),at=Date.parse(r.checked_at);
+  return r.first_verified===true&&r.receipt_count===12&&Number.isFinite(first)&&
+    (r.slot===1?first===at:r.slot===2&&first<at)&&at<=Date.parse(b.serverTime)&&
+    Array.isArray(missing)&&new Set(missing).size===missing.length&&r.matched===12-missing.length&&
+    (observed===undefined||sameEvidence711(r,observed));
+}
+function pendingPriceNote711(s){
+  return !s.replay&&!sim&&!quarantineReason&&!coreRecovery7&&s.day===bundle?.day&&
+    continuity91(bundle)&&firstCheckPending711(bundle,validatedClose)
+    ? "The first price check passed. The final decision is pending." : "";
 }
 // Consolidate existing diagnostics without changing any safety check. Keep
 // the source elements intact for the print view and the verification sheet.
@@ -2210,21 +2258,23 @@ function bindCloseSummary(){
     if(!live){details.hidden=true;return;}
     const t=lastBoard?.today, b=bundle, incident=continuity91(b);
     const notices=fields.filter(x=>!x.hidden&&x.textContent.trim()&&x.dataset.said!=="true");
-    const hard=coreRecovery7, held=!!(hard||incident||quarantineReason||t?.blocked||b?.hold||b?.stale||b?.offline||b?.suspended);
-    const primaryClose=confirmedPrimary717(eod)&&eod.day===b?.day&&b?.vintage?.core?.checked_at===eod.checked_at;
+    const primaryClose=confirmedPrimary717(eod)&&finalEvidence711(b,eod);
+    const changed=b?.vintage?.core?.status==="confirmed_tiingo_primary"&&!finalEvidence711(b,validatedClose);
+    const hard=coreRecovery7, held=!!(hard||changed||incident||quarantineReason||t?.blocked||b?.hold||b?.stale||b?.offline||b?.suspended);
     const verified=!held&&t?.phase==="verified"&&(!t.exception||primaryClose);
     const day=b?.day, pending=b?.vintage?.official?.pending_session;
     const date=day?hqParts.day(day):"";
     const time=b&&instant(b.serverTime);
     const session=time&&sessions[indexByDay.get(et(time).day)];
     const settling=session&&time>=session[2]&&time<session[2]+4500&&day!==session[0];
-    const label=hard?"Halted":quarantineReason?"Invalid data":settling?"Pending":
+    const firstPending=incident&&firstCheckPending711(b,validatedClose);
+    const label=hard?"Halted":quarantineReason?"Invalid data":settling||firstPending?"Pending":
       !b?.stale&&!b?.hold&&b?.vintage?.core?.status==="matched"&&!b.offline&&!b.suspended?"Provisional":
       held?"On hold":verified?"Verified":"Pending";
     const stamp=settling?hqParts.day(session[0]):!held&&pending?hqParts.day(pending):date;
     const shown=label==="Provisional"&&clientView()?"Being checked":label;
     const title=day?shown+" · "+stamp:quarantineReason?"Check failed":"Checking";
-    const plain=!hard&&!quarantineReason&&closeReason711(b);
+    const plain=!hard&&!quarantineReason&&closeReason711(b,validatedClose);
     details.dataset.covered=String(!!plain&&/^Data availability · Full Yahoo \/ Tiingo agreement not established\.(Last verified|$)/.test(gap?.querySelector(".gap-notice")?.textContent.trim()||""));
     const text=plain?[...new Set([...plain,...notices.filter(x=>!["coreDelay","overviewAlert","decisionLine","clockNote"].includes(x.id)&&!/^Delayed · \d+h since capture/.test(x.textContent.trim())).map(x=>hqParts.words(x.textContent.trim()))])]:[...new Set([incident,quarantineReason,t?.detail, ...notices.map(x=>x.textContent.trim())].filter(v=>typeof v==="string"&&v.trim()))];
     if(primaryClose){
@@ -2232,7 +2282,7 @@ function bindCloseSummary(){
       if(eod.yahoo_missing.length)text.unshift(primaryMessage717(eod));
     }
     action.dataset.ok=String(verified&&!settling);
-    const prefix=hard?"New decisions halted":label==="Provisional"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
+    const prefix=hard?"New decisions halted":firstPending&&!quarantineReason?"Final decision pending":label==="Provisional"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
     action.setAttribute("aria-label",prefix+" "+stamp+". Show close details");
     if(action.textContent!==title){
       action.replaceChildren(Object.assign(document.createElement("b"),{textContent:day?shown:title}),Object.assign(document.createElement("span"),{textContent:day?" · "+stamp:""}));
