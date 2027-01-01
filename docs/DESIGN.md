@@ -2,6 +2,16 @@
 
 New Home (`?mode=quant&today=home`) is the reference. Every Quant page behind it uses the same parts. Guide has its own look in `app/guide.css` and `app/guide.js`: plain answers, no projections, no jargon, no question marks. Do not mix the two.
 
+### Guide
+
+Guide answers in this order: the weather, what followed it before, what it could mean, then this month's plan.
+
+- The weather is HQ's regime and nothing else: how many of the two month-end checks pass. Neither is Rainy, one is Cloudy, both is Sunny. HQ's attention level may add "with storms building". Never add a second model.
+- Past results come from `scripts/guide-history.mjs`, which reads the bundled archive when the app is built. A new period starts after 21 sessions without that regime. Always show how many periods there are, and the result from any starting day beside it.
+- The takeaway says what conditions favor. It never tells the reader to buy or sell, and it never replaces the plan.
+- Each layer is one tap: the answer, the reasons, the readings with a link into Quant.
+- `npm run test:guide` recomputes every past result from the seeds.
+
 ## How to add a feature
 
 1. Say in one sentence what the reader learns from it.

@@ -1,6 +1,7 @@
 import {closingPolicy} from "./scripts/closing-policy.mjs";
 import {bindDualEvidence} from "./scripts/dual-evidence.mjs";
 import {compileEW,bindEW} from "./scripts/ew-build.mjs";
+import { guideHistory } from "./scripts/guide-history.mjs";
 import {compileSplit,observeReceipts} from "./scripts/split-build.mjs";
 import {compileSD2} from './scripts/sd2-seed.mjs';
 import {compileSevere} from './scripts/severe-seed.mjs';
@@ -327,7 +328,8 @@ const pageScript =
   radarSource + read("app/parts.js") + "\n" + read("app/attention.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
   "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,paired:independenceSeed.paired.archive,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/motion.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
-    json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100]))) + "\n" +
+    json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100])))
+    .replace("/*GUIDE_WEATHER*/null/*END*/", () => JSON.stringify(guideHistory(json("seed/intelligence-65.json").rows, json("seed/stress_daily_v465.json")))) + "\n" +
   read("app/plain.js") + "\n" + read("app/review.js") + "\n" + read("app/workbench.js") +
   "\n" +
   read("app/desk.js") +
