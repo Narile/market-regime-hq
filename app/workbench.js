@@ -59,6 +59,24 @@ function diffTable(s) {
     ["Credit", p?.credit, current.credit_bps, (v) => delta(v, " bps")],
     ["Projection", p?.projection, s.projection, (v) => v + "%"],
   ];
+  // A chart-only prior has neither a sealed projection nor a rate field.
+  // Attribute a rollover only if both lights match and the calendar alone
+  // explains the prior score within today's tier. Never fill the missing target.
+  const calendarChange = () => {
+    if (current.calPts === p.cal) return false;
+    if (!p.archive)
+      return (
+        p.rate === current.ratePts &&
+        p.projection === current.projected_share_pct
+      );
+    const trend = s.shadow ? p.count >= 26 : p.trend >= 0;
+    if (trend !== current.trend || p.credit > 0 !== current.credit)
+      return false;
+    const priorPoints = p.cal === 0 ? 0 : p.cal + current.ratePts;
+    return (
+      p.score === current.floor + Math.round((priorPoints / 30) * current.span)
+    );
+  };
   const cause = (key, a, b) =>
     a == null || b == null
       ? "Unavailable"
@@ -78,7 +96,8 @@ function diffTable(s) {
     : "No earlier close on record";
   return (
     "<table><caption>" +
-    esc(stamp + " · Engine " + spec.engineVersion) +
+    esc(stamp + (p && !s.old && (p.archive || !s.calendarOnly) && calendarChange() ? " · Calendar rollover" : "") +
+      " · Engine " + spec.engineVersion) +
     "</caption><thead><tr><th>Field</th><th>Prior</th><th>" + esc(s.blocked ? "Reference · "+s.day : s.replay ? "Historical · "+s.day : s.agree ? "Current" : "Provisional · "+s.day) + "</th><th>Cause</th></tr></thead><tbody>" +
     rows
       .map(
