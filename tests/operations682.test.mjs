@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {setup,ts,api} from './helpers.mjs';
-import {deliver} from '../scripts/correction-dispatch.mjs';
+import {deliver,ready} from '../scripts/correction-dispatch.mjs';
 const name='correction_verification',key='test-key-alone',url='/api/scheduled/'+name;
 const times=['2026-12-29T01:11:34Z','2026-12-29T01:15:00Z','2026-12-29T02:30:00Z','2026-12-29T02:31:00Z','2026-12-26T01:15:00Z','2027-07-16T00:15:00Z','2027-07-16T01:29:59Z','2027-07-16T01:30:00Z'];
 const expected=['outside_window','attempt','outside_window','outside_window','skipped','attempt','attempt','outside_window'];
@@ -87,4 +87,12 @@ test("Yield, term premium, missing sibling and opposite crossing fixtures use in
   assert.equal(rows.find(r=>r.key==="real").change,yr);
   assert.equal(rows.find(r=>r.key==="premium").change,pr);
  }
+});
+
+test('An early correction dispatcher waits for the window instead of being refused',async()=>{
+  const wait=async iso=>{let t=Date.parse(iso),slept=0;await ready(()=>t,async ms=>{slept=ms;t+=ms;});return [slept>0,new Date(t).toISOString().slice(0,19)];};
+  assert.deepEqual(await wait('2026-12-29T01:11:34Z'),[true,'2026-12-29T01:15:00']);
+  assert.deepEqual(await wait('2026-07-09T00:05:10Z'),[true,'2026-07-09T00:15:00']);
+  assert.deepEqual(await wait('2026-12-29T01:15:11Z'),[false,'2026-12-29T01:15:11']);
+  assert.deepEqual(await wait('2026-12-28T23:00:00Z'),[false,'2026-12-28T23:00:00']);
 });

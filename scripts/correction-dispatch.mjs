@@ -17,7 +17,15 @@ export async function deliver(key,now,post){
   if(receipt?.market_date!==date||receipt.job_name!==job)throw Error("Incorrect receipt date or job");
   return {receipt,checked_at,duplicate:!!duplicate,resolution};
 }
+// A scheduler can fire a few minutes early. The app refuses an early job and
+// nothing sends it again, so wait here until the window opens.
+export async function ready(clock=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms))){
+  const [h,m]=new Intl.DateTimeFormat("en-GB",{timeZone:"America/New_York",hourCycle:"h23",hour:"2-digit",minute:"2-digit"}).format(clock()).split(":").map(Number);
+  const early=20*60+15-(h*60+m);
+  if(early>0&&early<=15)await sleep(early*60000-clock()%60000+250);
+}
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
+ await ready();
  const origin="https://market-regime-hq-beta.fearlessverbena256.chatgpt.site";
  transport();
  const log=recorder(import.meta.url),start=new Date(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(start);

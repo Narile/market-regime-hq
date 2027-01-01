@@ -55,8 +55,10 @@ const close710=(()=>{
     check(!thresholdDispute(dailyState(inputs).results.base_me,result),'Threshold dispute');
     return checks;
   }
-  async function current(db,snap,now){
-    if(!snap?.locked||snap.day!==sectorDay(now))return null;
+  // A finished proof does not expire when the next session closes. Only the
+  // display may ask for an earlier day. New approvals still need today's.
+  async function current(db,snap,now,shown=false){
+    if(!snap?.locked||!(shown?snap.day<=sectorDay(now):snap.day===sectorDay(now)))return null;
     const row=await db.prepare("SELECT result FROM hq_close_stages WHERE day=? AND slot LIKE 'core-%' AND json_extract(result,'$.status')='matched' ORDER BY started DESC LIMIT 1").bind(snap.day).first();
     // During recovery the independently captured tapes can predate this
     // software. Revalidate them on read, without fetching or mutating a close.

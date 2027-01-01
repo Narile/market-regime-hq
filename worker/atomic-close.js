@@ -7,7 +7,7 @@ const official704=(()=>{
   const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),
     n=>n.toString(16).padStart(2,'0')).join('');
   const revisionSQL="SELECT * FROM journal465 WHERE json_extract(payload,'$.reading_date_et')=? ORDER BY audit_id DESC LIMIT 1";
-  async function cert(db,edition,now){
+  async function cert(db,edition,now,unapproved=false){
     const {day,revision,seal}=edition;
     const tip=await db.prepare(revisionSQL).bind(day).first();
     if(!tip||tip.audit_id!==revision||tip.row_sha256!==seal)return null;
@@ -18,7 +18,8 @@ const official704=(()=>{
       q.checked_at!==record.checkedAt||q.slot!==record.checkSlot||
       (q.slot===2&&!q.yahoo_lineage&&!q.yahoo_reuse))return null;
     validateComparison(q,day,now);
-    if(await db.prepare("SELECT day FROM discrepancies46 WHERE day=? AND reviewed IS NULL").bind(day).first())return null;
+    const open=await db.prepare("SELECT details FROM discrepancies46 WHERE day=? AND reviewed IS NULL").bind(day).first();
+    if(open&&!(unapproved&&JSON.parse(open.details).reason==='final_confirmation_missing'))return null;
     return q;
   }
   function checkPanels(day,p,legacy=false){
@@ -123,6 +124,46 @@ const official704=(()=>{
     }
     return m;
   }
+  // The screen never moves to an older close because a newer one is waiting.
+  // Walk back from the newest saved close and keep the first day that still
+  // carries its own valid evidence. Judge the saved record, not the live
+  // bundle, whose issues belong to the session now being checked. A dispute
+  // on a day withdraws that day only.
+  // Display only. Decisions, deadlines, holds and missed closes stay as read.
+  async function lastShown(db,b,e,now){
+    const rows=(await db.prepare("SELECT reading_date_et AS day,snapshot,write_timestamp_utc AS written FROM book45 WHERE mode='base_me' AND reading_date_et>? AND reading_date_et<=? "+
+      "AND row_id IN (SELECT MAX(row_id) FROM book45 WHERE mode='base_me' GROUP BY reading_date_et) ORDER BY reading_date_et DESC LIMIT 10")
+      .bind(e.day,b.lastLocked).all()).results;
+    for(const {day,snapshot,written} of rows){
+      // A month-end close whose last check never arrived has matched prices but
+      // no approval. Keep it on screen under its hold. A price dispute does not.
+      const unapproved=b.hold?.day===day&&b.hold.details?.reason==='final_confirmation_missing';
+      if(b.hold?.day===day&&!unapproved)continue;
+      const snap=currentPayload(JSON.parse(snapshot));
+      if(!snap.locked||snap.day!==day)continue;
+      const official={id:e.id,day:e.day,pending_session:e.pending,checked_at:e.q.checked_at};
+      let vintage=null;
+      if(primary717.tagged(snap)){
+        // present() attaches the confirmed evidence to the response.
+        if(await primary717.confirmation(db,await cachedCheck(db,day,2),now).catch(()=>null))vintage={};
+      }else{
+        const core=await close710.current(db,snap,now,true).catch(()=>null);
+        if(core)vintage={price_day:day,core,official};
+      }
+      if(!vintage){
+        const tip=await db.prepare(revisionSQL).bind(day).first();
+        if(tip&&await cert(db,{day,revision:tip.audit_id,seal:tip.row_sha256},now,unapproved).catch(()=>null))
+          vintage={price_day:day,verified:unapproved?e.day:day,official};
+      }
+      if(!vintage)continue;
+      const result=await official701(db,b,now,snap);
+      result.lastLocked=day;
+      result.lockedAt=written;
+      result.vintage={...result.vintage,...vintage};
+      return result;
+    }
+    return null;
+  }
   async function project(db,b,e,now){
     const {day}=e;
     check(day<=b.lastLocked,'Official edition newer than the policy clock');
@@ -154,6 +195,8 @@ const official704=(()=>{
         return result;
       }
     }
+    const kept=await lastShown(db,b,e,now);
+    if(kept)return kept;
     const row=await db.prepare("SELECT snapshot,write_timestamp_utc AS written FROM book45 WHERE mode='base_me' AND reading_date_et=? ORDER BY row_id DESC LIMIT 1").bind(day).first();
     check(!!row,'Missing official record');
     const snap=currentPayload(JSON.parse(row.snapshot));
