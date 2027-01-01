@@ -1,0 +1,361 @@
+{
+  "schema_version": "7.3.0",
+  "module": "market_regime_hq_signal_radar",
+  "generated_date": "2027-01-01",
+  "governance": {
+    "core_engine_version": "v4.6.5",
+    "core_status": "FROZEN_THROUGH_2027",
+    "observational_allocation_weight": 0.0,
+    "pii_allowed": false,
+    "banner_disclaimer": "Observational context only (0% allocation weight). Month-End 2-Stage Core governs all portfolio posture."
+  },
+  "data_feeds": {
+    "etf_dual_verified_yahoo_tiingo": [
+      "SPY",
+      "HYG",
+      "LQD",
+      "IWM",
+      "RSP",
+      "XLY",
+      "XLP",
+      "XLI",
+      "XLU",
+      "XLB",
+      "XLE",
+      "XLF",
+      "XLK",
+      "XLV"
+    ],
+    "spot_indices_yahoo": [
+      "^GSPC",
+      "^VIX",
+      "^MOVE",
+      "^TNX",
+      "GC=F",
+      "DX-Y.NYB"
+    ],
+    "macro_series_fred": [
+      "BAA10Y",
+      "DGS2",
+      "T10Y2Y",
+      "DFII10"
+    ]
+  },
+  "signal_families": [
+    {
+      "id": "w1_core_green_air_pocket",
+      "name": "Core-Green Air Pocket",
+      "horizon_days": 21,
+      "tone": "sky",
+      "rule_ids": [
+        "W1-01",
+        "W1-02",
+        "W1-03"
+      ],
+      "trigger_expression": "core_2of2_green AND baa10y_gt_sma252 AND vix > 20 AND (xly_xlp_63d < 0 OR iwm_spy_63d < 0)",
+      "cooldown_days": 21,
+      "target_outcome": "21d Max Drawdown >= 5% (or RV21 > 1.5x)",
+      "stats": {
+        "window": "2007-2026",
+        "n_episodes": 11,
+        "hit_rate_pct": 63.6,
+        "base_rate_pct": 11.8,
+        "lift_multiplier": 5.4,
+        "p_holm": 0.02
+      },
+      "alert_message": "Core-Green Air Pocket fired while the 2-Stage Core is still 2/2 Green — historically this means a 5.4x higher likelihood of a >=5% pullback over the next 21 trading days (63.6% vs. 11.8% baseline) and a 4.9x higher chance of a short-term volatility spike."
+    },
+    {
+      "id": "w1_real_yield_dollar_shock",
+      "name": "Real-Yield & Dollar Shock",
+      "horizon_days": 21,
+      "tone": "red",
+      "rule_ids": [
+        "W1-04"
+      ],
+      "trigger_expression": "(dfii10_63d_chg_bp >= 50 AND rv20_pctile > 80) OR (dfii10_63d_chg_bp >= 40 AND dxy_63d_ret >= 0.04 AND vix >= 25)",
+      "cooldown_days": 21,
+      "target_outcome": "21d Max Drawdown >= 5%",
+      "stats": {
+        "window": "2007-2026",
+        "n_episodes": 17,
+        "hit_rate_pct": 70.6,
+        "base_rate_pct": 18.7,
+        "lift_multiplier": 3.77,
+        "p_holm": 4.5e-06
+      },
+      "alert_message": "Real-Yield & Dollar Shock fired — historically this means a 3.8x higher likelihood of a >=5% 21-day drop (70.6% vs. 18.7% baseline) and negative average 63-day equity returns (-5.0%)."
+    },
+    {
+      "id": "w4_flight_to_safety_shock",
+      "name": "Flight-to-Safety Shock",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "W4-06"
+      ],
+      "trigger_expression": "spx_21d_ret <= -0.07 AND dgs2_21d_chg_bp <= -25",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 14,
+        "hit_rate_pct": 78.6,
+        "base_rate_pct": 19.8,
+        "lift_multiplier": 3.98,
+        "p_holm": 0.005
+      },
+      "alert_message": "Flight-to-Safety Shock fired — historically this means a 4.0x higher likelihood of a >=10% drawdown over the next 63 trading days (78.6% vs. 19.8% baseline; 11 of 14 episodes since 1990)."
+    },
+    {
+      "id": "w4_four_pillar_stress_zscore",
+      "name": "4-Pillar Stress Z-Score",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "W4-08"
+      ],
+      "trigger_expression": "z756_composite(spx_dd, baa10y, tnx_chg, iwm_spy_rel) > 1.0",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "2003-2026",
+        "n_episodes": 16,
+        "hit_rate_pct": 68.8,
+        "base_rate_pct": 17.3,
+        "lift_multiplier": 3.97,
+        "p_holm": 0.005
+      },
+      "alert_message": "4-Pillar Stress Z-Score breached +1.0 sigma — historically this means a 4.0x higher likelihood of a >=10% 63-day drawdown (68.8% vs. 17.3% baseline; 11 of 16 episodes since 2003)."
+    },
+    {
+      "id": "w4_gold_bear_surge",
+      "name": "Gold-Bear Surge",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "W4-07"
+      ],
+      "trigger_expression": "gold_spx_63d_rel_ret > 0.10 AND spx < spx_sma200",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "2000-2026",
+        "n_episodes": 30,
+        "hit_rate_pct": 60.0,
+        "base_rate_pct": 22.5,
+        "lift_multiplier": 2.66,
+        "p_holm": 0.005
+      },
+      "alert_message": "Gold-Bear Surge fired — historically this means a 2.7x higher likelihood of a >=10% 63-day drawdown (60.0% vs. 22.5% baseline; 18 of 30 episodes since 2000)."
+    },
+    {
+      "id": "w2_persistent_bear_credit_move",
+      "name": "Persistent Bear Credit / MOVE",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "C05",
+        "C06",
+        "W4-10"
+      ],
+      "trigger_expression": "streak_days(spy < spy_sma200 AND baa10y > baa10y_sma252) >= 10 OR streak_days(spy < spy_sma200 AND baa10y > baa10y_sma252 AND move_pctile > 80) >= 5",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1994-2026",
+        "n_episodes": 27,
+        "hit_rate_pct": 59.3,
+        "base_rate_pct": 20.8,
+        "lift_multiplier": 2.85,
+        "p_holm": 0.005
+      },
+      "alert_message": "Persistent Bear Credit (with MOVE confirmation) fired — historically this means a 2.9x to 3.2x higher likelihood of a >=10% 63-day drawdown (59.3% to 66.7% vs. 21% baseline)."
+    },
+    {
+      "id": "w2_yc_uninversion_bear",
+      "name": "Yield-Curve Un-Inversion Bear",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "C08"
+      ],
+      "trigger_expression": "spx < spx_sma200 AND yc_uninvert_active AND baa10y > baa10y_sma252",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1963-2026",
+        "n_episodes": 30,
+        "hit_rate_pct": 53.3,
+        "base_rate_pct": 17.7,
+        "lift_multiplier": 3.01,
+        "p_holm": 0.006
+      },
+      "alert_message": "Yield-Curve Un-Inversion Bear fired — historically this means a 3.0x higher likelihood of a >=10% 63-day drawdown across 65 years of data (53.3% vs. 17.7% baseline)."
+    },
+    {
+      "id": "w2_65y_bear_trend_vol",
+      "name": "65Y Bear Trend + Vol",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "C07",
+        "W4-09"
+      ],
+      "trigger_expression": "spx < spx_sma50 AND spx < spx_sma200 * 0.95 AND rv20_pctile > 80",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1963-2026",
+        "n_episodes": 51,
+        "hit_rate_pct": 51.0,
+        "base_rate_pct": 17.7,
+        "lift_multiplier": 2.87,
+        "p_holm": 0.005
+      },
+      "alert_message": "65-Year Bear Trend + Vol fired — historically this means a 2.9x higher likelihood of a >=10% 63-day drawdown (51.0% vs. 17.7% baseline across 51 episodes since 1963)."
+    },
+    {
+      "id": "w2_four_pillar_quorum_endpoint",
+      "name": "4-Pillar Quorum Endpoint Loss",
+      "horizon_days": 63,
+      "tone": "red",
+      "rule_ids": [
+        "C09"
+      ],
+      "trigger_expression": "count_true(spx < spx_sma200, baa10y > baa10y_sma252, vix > 22, t10y2y < 0) >= 3",
+      "cooldown_days": 63,
+      "target_outcome": "63d Endpoint Return <= -5%",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 45,
+        "hit_rate_pct": 31.1,
+        "base_rate_pct": 13.0,
+        "lift_multiplier": 2.4,
+        "p_holm": 0.006
+      },
+      "alert_message": "4-Pillar Quorum fired — the lone strict Holm survivor for 63-day endpoint losses: historically 2.4x the likelihood of finishing >=5% lower 63 trading days out (31.1% vs. 13.0% baseline)."
+    },
+    {
+      "id": "w2_bear_credit_vol_storm",
+      "name": "Bear Credit + Vol Storm",
+      "horizon_days": 63,
+      "tone": "amber",
+      "rule_ids": [
+        "C01",
+        "C02",
+        "C03"
+      ],
+      "trigger_expression": "(spx < spx_sma200 AND baa10y > baa10y_sma252 AND vix > 25) OR (spx < spx_sma200 AND rv20_pctile > 80 AND baa10y > baa10y_sma252)",
+      "cooldown_days": 63,
+      "target_outcome": "63d Realized Vol > 1.5x Median",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 36,
+        "hit_rate_pct": 66.7,
+        "base_rate_pct": 21.3,
+        "lift_multiplier": 3.13,
+        "p_holm": 0.006
+      },
+      "alert_message": "Bear Credit + Vol Storm fired — historically this means a 3.1x higher likelihood of elevated realized volatility over the next 63 trading days (66.7% vs. 21.3% baseline)."
+    },
+    {
+      "id": "w2_credit_velocity_shock",
+      "name": "Credit Velocity Shock",
+      "horizon_days": 63,
+      "tone": "amber",
+      "rule_ids": [
+        "C04"
+      ],
+      "trigger_expression": "baa10y_21d_chg_bp >= 25",
+      "cooldown_days": 63,
+      "target_outcome": "63d Realized Vol > 1.5x Median",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 38,
+        "hit_rate_pct": 52.6,
+        "base_rate_pct": 21.3,
+        "lift_multiplier": 2.47,
+        "p_holm": 0.006
+      },
+      "alert_message": "Credit Velocity Shock fired (BAA10Y jumped >= +25 bps in 21 days) — historically this means a 2.5x higher likelihood of a 63-day volatility storm (52.6% vs. 21.3% baseline)."
+    },
+    {
+      "id": "w3_126d_vol_clustering",
+      "name": "126d Semi-Annual Vol Cluster",
+      "horizon_days": 126,
+      "tone": "amber",
+      "rule_ids": [
+        "A4-1",
+        "A2-1",
+        "A7-1"
+      ],
+      "trigger_expression": "count_true(rv20_pctile > 80, baa10y_21d_chg_bp >= 20, vix > 25) >= 2 OR (baa10y_21d_chg_bp >= 15 AND spx_21d_ret <= -0.04)",
+      "cooldown_days": 126,
+      "target_outcome": "126d Realized Vol > 1.5x Median",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 29,
+        "hit_rate_pct": 55.2,
+        "base_rate_pct": 21.8,
+        "lift_multiplier": 2.53,
+        "p_holm": 0.005
+      },
+      "alert_message": "126-Day Vol Clustering fired — historically this means a 2.5x higher likelihood that turbulent volatility persists for the next 6 months (55.2% vs. 21.8% baseline)."
+    },
+    {
+      "id": "w4_63d_deep_washout",
+      "name": "63d Deep Panic Washout",
+      "horizon_days": 63,
+      "tone": "green",
+      "rule_ids": [
+        "C10",
+        "C11",
+        "W4-01",
+        "W4-02",
+        "W4-03",
+        "W4-04",
+        "W4-05"
+      ],
+      "trigger_expression": "(vix > 30 AND spy < spy_sma200 * 0.90 AND (spy_63d_ret <= -0.10 OR spdrs_gt_sma50 <= 2)) OR (vix > 32.26 AND baa10y > baa10y_sma252 + 0.029)",
+      "cooldown_days": 63,
+      "target_outcome": "63d Return >= +15% (Blind OOS >= +10%)",
+      "stats": {
+        "window": "1999-2026",
+        "n_episodes": 15,
+        "hit_rate_pct": 40.0,
+        "base_rate_pct": 2.5,
+        "lift_multiplier": 15.85,
+        "p_holm": 0.005
+      },
+      "alert_message": "63-Day Deep Panic Washout fired — historically this means a 15.8x higher likelihood of a >=+15% snapback within 63 trading days (40.0% vs. 2.5% baseline; Blind OOS >=+10% hits 54.5% vs. 10.0%)."
+    },
+    {
+      "id": "w3_126d_deep_washout",
+      "name": "126d Deep Panic Washout",
+      "horizon_days": 126,
+      "tone": "green",
+      "rule_ids": [
+        "A5-1",
+        "A5-2",
+        "A5-3",
+        "A5-4",
+        "A5-5",
+        "A5-6",
+        "A10-1"
+      ],
+      "trigger_expression": "(spy < spy_sma200 * 0.90 AND (xly_xlp_63d < -0.05 OR spdrs_gt_sma50 <= 2)) OR (vix > 28 AND baa10y > baa10y_sma252 AND xly_xlp_63d < -0.05)",
+      "cooldown_days": 126,
+      "target_outcome": "126d Return >= +20% (Blind OOS >= +12%)",
+      "stats": {
+        "window": "1999-2026",
+        "n_episodes": 13,
+        "hit_rate_pct": 46.2,
+        "base_rate_pct": 4.8,
+        "lift_multiplier": 9.56,
+        "p_holm": 0.005
+      },
+      "alert_message": "126-Day Deep Panic Washout fired — historically this means a 9.6x higher likelihood of a >=+20% rally over the next 6 months (46.2% vs. 4.8% baseline; Blind OOS >=+12% hits 66.7% vs. 22.3%)."
+    }
+  ]
+}

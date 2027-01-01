@@ -52,7 +52,7 @@ const api = Function(
     "observation-pack",
   "replay",
     "stress",
-    "primary-policy","quote-preview","regime-radar","regime-inputs",
+    "primary-policy","quote-preview","regime-radar","regime-inputs","signal-rules","signal-inputs","signal-store",
     "service",
   ]
     .map((k) => k==="launch"?closingPolicy(read("worker/launch.js")):k==="reconcile" ? etfModule(read("worker/reconcile.js")) : read("worker/" + k + ".js").replace(/^import .*macro\.js.*$/gm,"").replace(/^export (?=function |const )/gm,""))

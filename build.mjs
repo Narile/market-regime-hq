@@ -213,7 +213,7 @@ const worker = [
   "replay",
   "stress",
   "disagreement",
-  "feed-report","primary-policy","quote-preview","regime-radar","regime-inputs","service",
+  "feed-report","primary-policy","quote-preview","regime-radar","regime-inputs","signal-rules","signal-inputs","signal-store","service",
 ]
   .map((s) => s==="context610"?compileSplit(sessions)+read("worker/context610.js"):s==="launch"?closingPolicy(observeReceipts(read("worker/launch.js"))):s==="reconcile"?etfModule(read("worker/reconcile.js")):s==="intelligence"?intelRules:read("worker/" + s + ".js"))
   .join("\n");
@@ -325,7 +325,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  radarSource + read("app/parts.js") + "\n" + read("app/attention.js") + "\n" + read("app/regime-radar.js") + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
+  radarSource + read("app/parts.js") + "\n" + read("app/attention.js") + "\n" + read("app/regime-radar.js") + "\n" + read("app/signal-radar.js").replace("/*signal-catalogue*/[]", () => JSON.stringify(json("seed/hq_signal_radar_14families_config.json").signal_families.map(f=>[f.name,f.horizon_days,/z756_composite|yc_uninvert_active/.test(f.trigger_expression)]))) + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
   "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,paired:independenceSeed.paired.archive,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/motion.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100])))
@@ -729,6 +729,7 @@ const code =
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   flatHelpers[0] + "\n" + read("worker/flat-radar.js") + "\n" +
   "const archive704="+read("seed/close704.json").trim()+";\n"+
+  "const signalSeed730="+JSON.stringify(json("seed/hq_signal_radar_14families_config.json"))+";\n"+
   "const reviewSeed711="+read("seed/review711.json").trim()+";\n"+
   "const repairSeed701="+read("seed/repair701.json").trim()+";\n"+
   "const capitalSeed="+JSON.stringify(json("seed/capital.json"))+";\n"+

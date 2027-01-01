@@ -151,6 +151,7 @@ async function route(request, env, ctx, now, clock = () => now) {
     url = new URL(request.url),
     p = ["/today","/signals/thresholds","/signals/independence","/signals/capital","/signals/macro","/sandbox"].includes(url.pathname) ? "/" : url.pathname;
   const get = request.method === "GET" || request.method === "HEAD";
+  if(p===signalStore730.path)return signalStore730.handle(request,env,now);
   if(p===regimeInputs720.path)return regimeInputs720.handle(request,env,now);
   if(p==="/api/market-tape")return preview716.handle(request,env,clock);
   if(p==="/api/admin/refresh")return close710.handle(request,env,now,clock);
@@ -350,6 +351,9 @@ async function route(request, env, ctx, now, clock = () => now) {
     if(ctx?.waitUntil&&['pending','review','verified'].includes(result.receipt?.status))
       ctx.waitUntil(Promise.allSettled(pending).then(()=>observations91.capture(env,result.receipt.market_date,Math.floor(clock())))
         .catch(()=>console.warn('Observation capture incomplete')));
+    if(ctx?.waitUntil&&name==="correction_verification"&&result.receipt.status==="verified")
+      ctx.waitUntil(Promise.allSettled(pending).then(()=>signalStore730.capture(env,result.receipt.market_date,clock()))
+        .catch(()=>console.warn("Signal Radar unavailable")));
     return send(result);
   }
   if (get && p === "/files/verification.json" && publicFiles[p]) {

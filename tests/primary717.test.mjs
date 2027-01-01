@@ -135,3 +135,45 @@ for(const [name,opts,ok] of [
     if(opts.yahoo==="HYG")assert.deepEqual(x.q.yahoo_missing,["HYG"]);
   }else assert.notEqual(x.results[2].receipt?.status,"verified");
 });
+
+test("Signal Radar remains independent of the verified close even with 14 forced breaches",async t=>{
+  const x=await exercise(t,{yahoo:"all"});
+  assert.equal(x.q.secondary_status,"matched");
+  assert.equal(x.q.checks.length,12);
+  assert.equal(x.results[2].receipt.status,"verified");
+  const {signalStore730,dailyFeeds}=Function(source+";return {signalStore730,dailyFeeds}")();
+  x.db.exec(read("drizzle/0043_signal_radar.sql"));
+  const config=JSON.parse(read("seed/hq_signal_radar_14families_config.json"));
+  for(const f of config.signal_families)f.trigger_expression="spy > 0";
+  x.db.prepare("INSERT INTO hq_signal_configs(effective_day,body) VALUES(?,?)").run(day,JSON.stringify(config));
+  for(const k of config.data_feeds.etf_dual_verified_yahoo_tiingo){
+    const rows=dailyFeeds.windowRows(k,day,bars(k).slice(-dailyFeeds.calendar(k,day).length),true);
+    x.db.prepare("INSERT INTO hq_feed_windows(symbol,through_day,received,source,bars) VALUES(?,?,?,?,?)")
+      .run(k,day,stamp(at[2]),"Tiingo EOD",JSON.stringify(rows));
+  }
+  const before=await app.verifyLedger(x.env.DB);
+  const calls=x.calls.length;
+  assert.equal(await signalStore730.capture(x.env,day,at[2]+5),true);
+  assert.equal(await signalStore730.capture(x.env,day,at[2]+6),false);
+  const out=await (await x.view("research/signal-radar")).json();
+  assert.equal(out.status,"available");
+  assert.equal(out.families.filter(f=>f.fired).length,14);
+  assert.equal(out.changes_the_share,false);
+  assert.equal(out.weight,0);
+  assert.doesNotMatch(JSON.stringify(out),/fixture|tiingo|https?:|@|received|api_key/i);
+  assert.equal(x.calls.length,calls);
+  assert.deepEqual(await app.verifyLedger(x.env.DB),before);
+  assert.deepEqual(await app.decisionsAt(x.env.DB,effective),x.after);
+  console.log("Matched close · 14 forced · verified",before.rows_verified,"· target",x.after.base_me.share_in_force_pct,"· unchanged SHA-256",before.head_sha256);
+});
+test("Tiingo-only close remains authoritative while Signal Radar waits for paired evidence",async t=>{
+  const x=await exercise(t);
+  const store=Function(source+";return signalStore730")();
+  x.db.exec(read("drizzle/0043_signal_radar.sql"));
+  assert.equal(x.results[2].receipt.status,"verified");
+  assert.equal(x.q.secondary_status,"delayed");
+  assert.equal(await store.capture(x.env,day,at[2]+5),false);
+  assert.equal((await (await x.view("research/signal-radar")).json()).status,"unavailable");
+  assert.equal(x.after.base_me.share_in_force_pct,100);
+  assert.deepEqual(await app.verifyLedger(x.env.DB),x.report);
+});
