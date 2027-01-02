@@ -709,7 +709,9 @@ test("C06 never treats a missing sector, incomplete history or data error as was
   assert.equal(r.count, null);
   assert.equal(r.points, 0);
 });
-test("C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger", async () => {
+test("C06 endpoint caches nine reads separately and cannot affect either allocation, scores, alerts or ledger", async (t) => {
+  // Keep both cache reads and all snapshot comparisons outside a session transition.
+  t.mock.timers.enable({apis:["Date"], now:Date.parse("2026-12-26T17:00:00Z")});
   const { send, db } = setup();
   const snapshots = async () =>
     Promise.all(

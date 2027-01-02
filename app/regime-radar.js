@@ -86,7 +86,7 @@ const regimeView720 = (() => {
           "Real yields and the dollar use 126 sessions. Bond volatility compares with the preceding 756 sessions.",
           "A fresh 5% relative drop in industrials versus utilities must precede a new 200-day break by 5 to 30 sessions. The break stays in view for 21 sessions.",
           "Treasury risk needs a strong dollar and firm gold, or rising real yields and positive bond–gold correlation above the threshold."]))):"",
-      ui.more(ui.link("Attention feed","signals/crossings"),ui.link("Home","today")));
+      ui.more(ui.link("Signal board","signals/matrix"),ui.link("Attention feed","signals/crossings"),ui.link("Home","today")));
   }
   function eligible(b){
     const s=b?.s;
@@ -97,9 +97,9 @@ const regimeView720 = (() => {
     if(!eligible(b))return render({status:"On hold"});
     return ui.page({view:"regime",title:"Market stress radar",intro:"Checking the verified close…"});
   }
-  async function mount(shell,b){
-    const node=shell.querySelector('[data-view="regime"],[data-view="crossings"]');
-    if(!node||!eligible(b))return;
+  // Shared by this page and the signal board. Anything that does not match the
+  // close on screen is on hold.
+  async function load(b){
     const day=b.s.day;
     let data;
     try{
@@ -111,11 +111,17 @@ const regimeView720 = (() => {
         if(data?.day===day)cache={day,data,until:Date.now()+300000};
       }
     }catch{}
-    if(!node.isConnected||!eligible(b)||lastBoard?.s.day!==day)return;
     const x=b.today?.crossing;
-    if(!data||data.day!==day||data.weight!==0||data.changes_the_share!==false||
-       !data.core||x&&(data.core.trend!==x.trend?.pass||data.core.credit!==x.credit?.pass))
-      data={status:"On hold"};
+    return !data||data.day!==day||data.weight!==0||data.changes_the_share!==false||
+      !data.core||x&&(data.core.trend!==x.trend?.pass||data.core.credit!==x.credit?.pass)?{status:"On hold"}:data;
+  }
+  const about=state=>({copy:copy[state],detail:detail[state]});
+  const condition=id=>Object.values(checks).flat().find(([k])=>k===id)[1];
+  async function mount(shell,b){
+    const node=shell.querySelector('[data-view="regime"],[data-view="crossings"]');
+    if(!node||!eligible(b))return;
+    const day=b.s.day, data=await load(b);
+    if(!node.isConnected||!eligible(b)||lastBoard?.s.day!==day)return;
     const records=data.status==="Ready"?observe(data):{};
     if(node.dataset.view==="crossings"){
       const fresh=Object.values(records).filter(r=>r.event);
@@ -132,5 +138,5 @@ const regimeView720 = (() => {
       }
     }
   }
-  return {page,mount,render,advance};
+  return {page,mount,render,advance,load,observe,eligible,about,condition};
 })();

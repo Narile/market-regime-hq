@@ -22,7 +22,7 @@ function fixture(){
 }
 test("Assembled page executes as valid JavaScript and bears the active stamp",async()=>{
  const html=await(await worker.fetch(new Request("https://hq.test/?mode=quant&today=home"),{},{})).text();
- assert.match(html,/v7\.3\.1/);
+ assert.match(html,/v7\.4\.1-board/);
  const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].filter(m=>m[1].includes("regimeView720"));
  assert.equal(scripts.length,1);new vm.Script(scripts[0][1]);
 });

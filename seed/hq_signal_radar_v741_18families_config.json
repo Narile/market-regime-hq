@@ -1,0 +1,774 @@
+{
+  "schema_version": "7.4.1",
+  "module": "market_regime_hq_signal_radar",
+  "generated_date": "2027-01-01",
+  "governance": {
+    "core_engine_version": "v4.6.5",
+    "core_status": "FROZEN_THROUGH_2027",
+    "observational_allocation_weight": 0.0,
+    "pii_allowed": false,
+    "banner_disclaimer": "Observational context only (0% allocation weight). Month-End 2-Stage Core governs all portfolio posture.",
+    "stale_data_policy": {
+      "core_hard_halt_trading_days": 2,
+      "radar_stale_badge_trading_days": 2,
+      "fred_lag_tolerance_business_days": 3,
+      "fail_closed_behavior": "Never fire an alert or flip a state pill on stale inputs; render amber STALE_FEED badge with last_verified_date."
+    },
+    "volatility_math_standard": {
+      "return_type": "daily_log_return",
+      "formula_rv20": "std(ln(P_t / P_{t-1}), window=20, ddof=1) * sqrt(252) * 100",
+      "formula_vrp": "VIX - RV20",
+      "note": "Mandatory ddof=1 sample std on log returns to match audited Wave 7 Track 1 ledger (24/26 = 92.3%). Never use ddof=0."
+    }
+  },
+  "ui_theme": {
+    "bg": "#090f1c",
+    "panel": "#111b2c",
+    "tile": "#182439",
+    "border": "#293952",
+    "ink": "#edf4ff",
+    "muted": "#a3b3ca",
+    "tones": {
+      "sky": "#74d2ff",
+      "green": "#55e2b4",
+      "amber": "#ffc066",
+      "red": "#ff8d95"
+    },
+    "quiet_state_behavior": "collapse_to_single_all_clear_strip",
+    "active_fire_behavior": "elevate_callout_banners_directly_below_two_stage_core"
+  },
+  "data_feeds": {
+    "etf_dual_verified_yahoo_tiingo": [
+      "SPY",
+      "HYG",
+      "LQD",
+      "IWM",
+      "RSP",
+      "XLY",
+      "XLP",
+      "XLI",
+      "XLU",
+      "XLB",
+      "XLE",
+      "XLF",
+      "XLK",
+      "XLV",
+      "TLT"
+    ],
+    "spot_indices_yahoo": [
+      "^GSPC",
+      "^VIX",
+      "^MOVE",
+      "^TNX",
+      "GC=F",
+      "DX-Y.NYB",
+      "^VIX3M"
+    ],
+    "macro_series_fred": [
+      "BAA10Y",
+      "DGS2",
+      "T10Y2Y",
+      "DFII10",
+      "DGS10",
+      "T10YIE",
+      "DTB3"
+    ],
+    "etf_routing_policy": {
+      "primary": "tiingo",
+      "secondary_crosscheck": "yahoo",
+      "fallback_on_yahoo_delay": "persist_from_tiingo_and_flag_secondary_pending",
+      "spot_indices_primary": "yahoo"
+    },
+    "eod_retry_backfill_policy": {
+      "key_field": "as_of_date",
+      "idempotent": true,
+      "retry_windows_et": [
+        "20:00",
+        "22:00",
+        "06:30+1d"
+      ],
+      "overwrite_completed_tiles": false,
+      "only_backfill_pending_or_striped_tiles": true,
+      "fred_forward_fill_to_latest_trading_day": true
+    },
+    "verified_badge_scope_policy": {
+      "require_all_tiles_for_global_verified": true,
+      "split_badges": true,
+      "core_badge_label": "Core: Verified",
+      "radar_badge_partial_template": "Radar: {ready}/{total} Ready ({pending} Pending EOD)",
+      "top_level_badge_when_partial": "Partial \u2014 Awaiting EOD"
+    }
+  },
+  "signal_families": [
+    {
+      "id": "w1_core_green_air_pocket",
+      "name": "Core-Green Air Pocket",
+      "wave": "Wave 1",
+      "horizon_days": 21,
+      "category": "early_warning",
+      "tone": "sky",
+      "rule_ids": [
+        "W1-01",
+        "W1-02",
+        "W1-03"
+      ],
+      "trigger_expression": "core_2of2_green AND baa10y_gt_sma252 AND vix > 20 AND (xly_xlp_63d < 0 OR iwm_spy_63d < 0)",
+      "cooldown_days": 21,
+      "target_outcome": "21d Max Drawdown >= 5% (or RV21 > 1.5x)",
+      "stats": {
+        "window": "2007-2026",
+        "n_episodes": 11,
+        "hit_rate_pct": 63.6,
+        "base_rate_pct": 11.8,
+        "lift_multiplier": 5.4,
+        "p_holm": 0.02,
+        "forward_avg_return_pct": null
+      },
+      "alert_headline": "Core-Green Air Pocket Fired (5.4x Pullback Odds)",
+      "alert_message": "Core-Green Air Pocket fired while the 2-Stage Core is still 2/2 Green \u2014 historically this means a 5.4x higher likelihood of a >=5% pullback over the next 21 trading days (63.6% vs. 11.8% baseline) and a 4.9x higher chance of a short-term volatility spike.",
+      "desk_posture": "Expect a 3-week air pocket; avoid chasing breakouts while keeping Core posture intact."
+    },
+    {
+      "id": "w1_real_yield_dollar_shock",
+      "name": "Real-Yield & Dollar Shock",
+      "wave": "Wave 1",
+      "horizon_days": 21,
+      "category": "early_warning",
+      "tone": "red",
+      "rule_ids": [
+        "W1-04"
+      ],
+      "trigger_expression": "(dfii10_63d_chg_bp >= 50 AND rv20_pctile > 80) OR (dfii10_63d_chg_bp >= 40 AND dxy_63d_ret >= 0.04 AND vix >= 25)",
+      "cooldown_days": 21,
+      "target_outcome": "21d Max Drawdown >= 5%",
+      "stats": {
+        "window": "2007-2026",
+        "n_episodes": 17,
+        "hit_rate_pct": 70.6,
+        "base_rate_pct": 18.7,
+        "lift_multiplier": 3.77,
+        "p_holm": 4.5e-06,
+        "forward_avg_return_pct": -5.0
+      },
+      "alert_headline": "Real-Yield & Dollar Shock Fired (3.8x Drop Odds)",
+      "alert_message": "Real-Yield & Dollar Shock fired \u2014 historically this means a 3.8x higher likelihood of a >=5% 21-day drop (70.6% vs. 18.7% baseline) and negative average 63-day equity returns (-5.0%).",
+      "desk_posture": "Treat as a genuine macro tightening squeeze rather than a routine dip-buying setup."
+    },
+    {
+      "id": "w4_flight_to_safety_shock",
+      "name": "Flight-to-Safety Shock",
+      "wave": "Wave 4 (NEW)",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "W4-06"
+      ],
+      "trigger_expression": "spx_21d_ret <= -0.07 AND dgs2_21d_chg_bp <= -25",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 14,
+        "hit_rate_pct": 78.6,
+        "base_rate_pct": 19.8,
+        "lift_multiplier": 3.98,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": -0.4
+      },
+      "alert_headline": "Flight-to-Safety Shock Fired (4.0x Drawdown Odds)",
+      "alert_message": "Flight-to-Safety Shock fired \u2014 historically this means a 4.0x higher likelihood of a >=10% drawdown over the next 63 trading days (78.6% vs. 19.8% baseline; 11 of 14 episodes since 1990).",
+      "desk_posture": "Highest-conviction non-VIX path-risk alarm; stay defensive and avoid early dip-buying."
+    },
+    {
+      "id": "w4_four_pillar_stress_zscore",
+      "name": "4-Pillar Stress Z-Score",
+      "wave": "Wave 4 (NEW)",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "W4-08"
+      ],
+      "trigger_expression": "z756_composite(spx_dd, baa10y, tnx_chg, iwm_spy_rel) > 1.0",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "2003-2026",
+        "n_episodes": 16,
+        "hit_rate_pct": 68.8,
+        "base_rate_pct": 17.3,
+        "lift_multiplier": 3.97,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 3.0
+      },
+      "alert_headline": "4-Pillar Stress Z-Score Breached +1.0s (4.0x Drawdown Odds)",
+      "alert_message": "4-Pillar Stress Z-Score breached +1.0 sigma \u2014 historically this means a 4.0x higher likelihood of a >=10% 63-day drawdown (68.8% vs. 17.3% baseline; 11 of 16 episodes since 2003).",
+      "desk_posture": "Cross-asset stress is broad; respect defensive cash parking until the 2-Stage Core reclaims.",
+      "implementation_spec": {
+        "required_feeds": {
+          "spx": "^GSPC (Yahoo spot close)",
+          "baa10y": "FRED BAA10Y (forward-filled to latest trading day)",
+          "dgs10": "FRED DGS10 (or ^TNX in percent, forward-filled)",
+          "iwm": "IWM (Tiingo primary / Yahoo secondary)",
+          "spy": "SPY (Tiingo primary / Yahoo secondary)"
+        },
+        "std_ddof": 1,
+        "helper_rz": "(s - s.rolling(756, min_periods=252).mean()) / s.rolling(756, min_periods=252).std(ddof=1)",
+        "pillars": {
+          "spx_dd": "-(spx / spx.rolling(252, min_periods=126).max() - 1.0)",
+          "credit_stress": "baa10y",
+          "dgs10_chg63": "dgs10 - dgs10.shift(63)",
+          "neg_iwm_spy": "-((iwm / spy).pct_change(63))"
+        },
+        "composite_formula": "z756_4p = (rz(spx_dd) + rz(credit_stress) + rz(dgs10_chg63) + rz(neg_iwm_spy)) / 4.0",
+        "trigger_formula": "z756_4p > 1.0",
+        "cooldown_trading_days": 63
+      }
+    },
+    {
+      "id": "w4_gold_bear_surge",
+      "name": "Gold-Bear Surge",
+      "wave": "Wave 4 (NEW)",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "W4-07"
+      ],
+      "trigger_expression": "gold_spx_63d_rel_ret > 0.10 AND spx < spx_sma200",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "2000-2026",
+        "n_episodes": 30,
+        "hit_rate_pct": 60.0,
+        "base_rate_pct": 22.5,
+        "lift_multiplier": 2.66,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 0.8
+      },
+      "alert_headline": "Gold-Bear Surge Fired (2.7x Drawdown Odds)",
+      "alert_message": "Gold-Bear Surge fired \u2014 historically this means a 2.7x higher likelihood of a >=10% 63-day drawdown (60.0% vs. 22.5% baseline; 18 of 30 episodes since 2000).",
+      "desk_posture": "Safe-haven rotation confirms macro stress without relying on VIX spikes."
+    },
+    {
+      "id": "w2_persistent_bear_credit_move",
+      "name": "Persistent Bear Credit / MOVE",
+      "wave": "Wave 2 & Wave 4",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "C05",
+        "C06",
+        "W4-10"
+      ],
+      "trigger_expression": "streak_days(spy < spy_sma200 AND baa10y > baa10y_sma252) >= 10 OR streak_days(spy < spy_sma200 AND baa10y > baa10y_sma252 AND move_pctile > 80) >= 5",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1994-2026",
+        "n_episodes": 27,
+        "hit_rate_pct": 59.3,
+        "base_rate_pct": 20.8,
+        "lift_multiplier": 2.85,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 1.6
+      },
+      "alert_headline": "Persistent Bear Credit Fired (2.9x-3.2x Drawdown Odds)",
+      "alert_message": "Persistent Bear Credit (with MOVE confirmation) fired \u2014 historically this means a 2.9x to 3.2x higher likelihood of a >=10% 63-day drawdown (59.3% to 66.7% vs. 21% baseline).",
+      "desk_posture": "Confirmed entrenched bear structure; hold month-end defensive posture."
+    },
+    {
+      "id": "w2_yc_uninversion_bear",
+      "name": "Yield-Curve Un-Inversion Bear",
+      "wave": "Wave 2",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "C08"
+      ],
+      "trigger_expression": "spx < spx_sma200 AND yc_uninvert_active AND baa10y > baa10y_sma252",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1963-2026",
+        "n_episodes": 30,
+        "hit_rate_pct": 53.3,
+        "base_rate_pct": 17.7,
+        "lift_multiplier": 3.01,
+        "p_holm": 0.006,
+        "forward_avg_return_pct": 1.2
+      },
+      "alert_headline": "Yield-Curve Un-Inversion Bear Fired (3.0x Drawdown Odds)",
+      "alert_message": "Yield-Curve Un-Inversion Bear fired \u2014 historically this means a 3.0x higher likelihood of a >=10% 63-day drawdown across 65 years of data (53.3% vs. 17.7% baseline).",
+      "desk_posture": "Classic late-cycle bear confirmation; avoid premature re-risking.",
+      "implementation_spec": {
+        "required_feeds": {
+          "spx": "^GSPC (Yahoo spot close)",
+          "baa10y": "FRED BAA10Y (forward-filled to latest trading day)",
+          "dgs10": "FRED DGS10 (forward-filled to latest trading day)",
+          "dtb3": "FRED DTB3 (3-Month Treasury Bill, NEW in v7.4.1, forward-filled)"
+        },
+        "spread_formula": "yc10_3m = dgs10 - dtb3",
+        "yc_uninvert_active_formula": "(yc10_3m >= 0) & ((yc10_3m < 0).shift(1).rolling(126, min_periods=20).max() == 1)",
+        "spx_sma200_formula": "spx.rolling(200).mean()",
+        "baa10y_sma252_formula": "baa10y.rolling(252, min_periods=126).mean()",
+        "trigger_formula": "(spx < spx_sma200) & yc_uninvert_active & (baa10y > baa10y_sma252)",
+        "cooldown_trading_days": 63
+      }
+    },
+    {
+      "id": "w2_65y_bear_trend_vol",
+      "name": "65Y Bear Trend + Vol",
+      "wave": "Wave 2 & Wave 4",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "C07",
+        "W4-09"
+      ],
+      "trigger_expression": "spx < spx_sma50 AND spx < spx_sma200 * 0.95 AND rv20_pctile > 80",
+      "cooldown_days": 63,
+      "target_outcome": "63d Max Drawdown >= 10%",
+      "stats": {
+        "window": "1963-2026",
+        "n_episodes": 51,
+        "hit_rate_pct": 51.0,
+        "base_rate_pct": 17.7,
+        "lift_multiplier": 2.87,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 1.4
+      },
+      "alert_headline": "65Y Bear Trend + Vol Fired (2.9x Drawdown Odds)",
+      "alert_message": "65-Year Bear Trend + Vol fired \u2014 historically this means a 2.9x higher likelihood of a >=10% 63-day drawdown (51.0% vs. 17.7% baseline across 51 episodes since 1963).",
+      "desk_posture": "Multi-decade bear trend confirmation; stay patient in defensive posture."
+    },
+    {
+      "id": "w2_four_pillar_quorum_endpoint",
+      "name": "4-Pillar Quorum Endpoint Loss",
+      "wave": "Wave 2",
+      "horizon_days": 63,
+      "category": "drawdown_danger",
+      "tone": "red",
+      "rule_ids": [
+        "C09"
+      ],
+      "trigger_expression": "count_true(spx < spx_sma200, baa10y > baa10y_sma252, vix > 22, t10y2y < 0) >= 3",
+      "cooldown_days": 63,
+      "target_outcome": "63d Endpoint Return <= -5%",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 45,
+        "hit_rate_pct": 31.1,
+        "base_rate_pct": 13.0,
+        "lift_multiplier": 2.4,
+        "p_holm": 0.006,
+        "forward_avg_return_pct": 2.1
+      },
+      "alert_headline": "4-Pillar Quorum Fired (2.4x Endpoint-Loss Odds)",
+      "alert_message": "4-Pillar Quorum fired \u2014 the lone strict Holm survivor for 63-day endpoint losses: historically 2.4x the likelihood of finishing >=5% lower 63 trading days out (31.1% vs. 13.0% baseline).",
+      "desk_posture": "Respect sustained downside risk; do not anticipate a quick V-bottom."
+    },
+    {
+      "id": "w2_bear_credit_vol_storm",
+      "name": "Bear Credit + Vol Storm",
+      "wave": "Wave 2",
+      "horizon_days": 63,
+      "category": "vol_storms",
+      "tone": "amber",
+      "rule_ids": [
+        "C01",
+        "C02",
+        "C03"
+      ],
+      "trigger_expression": "(spx < spx_sma200 AND baa10y > baa10y_sma252 AND vix > 25) OR (spx < spx_sma200 AND rv20_pctile > 80 AND baa10y > baa10y_sma252)",
+      "cooldown_days": 63,
+      "target_outcome": "63d Realized Vol > 1.5x Median",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 36,
+        "hit_rate_pct": 66.7,
+        "base_rate_pct": 21.3,
+        "lift_multiplier": 3.13,
+        "p_holm": 0.006,
+        "forward_avg_return_pct": 2.3
+      },
+      "alert_headline": "Bear Credit + Vol Storm Fired (3.1x High-Vol Odds)",
+      "alert_message": "Bear Credit + Vol Storm fired \u2014 historically this means a 3.1x higher likelihood of elevated realized volatility over the next 63 trading days (66.7% vs. 21.3% baseline).",
+      "desk_posture": "Prepare for wide two-way swings and ignore intraday whipsaws between month-ends."
+    },
+    {
+      "id": "w2_credit_velocity_shock",
+      "name": "Credit Velocity Shock",
+      "wave": "Wave 2",
+      "horizon_days": 63,
+      "category": "vol_storms",
+      "tone": "amber",
+      "rule_ids": [
+        "C04"
+      ],
+      "trigger_expression": "baa10y_21d_chg_bp >= 25",
+      "cooldown_days": 63,
+      "target_outcome": "63d Realized Vol > 1.5x Median",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 38,
+        "hit_rate_pct": 52.6,
+        "base_rate_pct": 21.3,
+        "lift_multiplier": 2.47,
+        "p_holm": 0.006,
+        "forward_avg_return_pct": 2.8
+      },
+      "alert_headline": "Credit Velocity Shock Fired (2.5x High-Vol Odds)",
+      "alert_message": "Credit Velocity Shock fired (BAA10Y jumped >= +25 bps in 21 days) \u2014 historically this means a 2.5x higher likelihood of a 63-day volatility storm (52.6% vs. 21.3% baseline).",
+      "desk_posture": "Early credit-stress heads-up; watch month-end HYG/LQD spread closely."
+    },
+    {
+      "id": "w3_126d_vol_clustering",
+      "name": "126d Semi-Annual Vol Cluster",
+      "wave": "Wave 3",
+      "horizon_days": 126,
+      "category": "vol_storms",
+      "tone": "amber",
+      "rule_ids": [
+        "A4-1",
+        "A2-1",
+        "A7-1"
+      ],
+      "trigger_expression": "count_true(rv20_pctile > 80, baa10y_21d_chg_bp >= 20, vix > 25) >= 2 OR (baa10y_21d_chg_bp >= 15 AND spx_21d_ret <= -0.04)",
+      "cooldown_days": 126,
+      "target_outcome": "126d Realized Vol > 1.5x Median",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 29,
+        "hit_rate_pct": 55.2,
+        "base_rate_pct": 21.8,
+        "lift_multiplier": 2.53,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 4.9
+      },
+      "alert_headline": "126-Day Vol Clustering Fired (2.5x Semi-Annual Vol Odds)",
+      "alert_message": "126-Day Vol Clustering fired \u2014 historically this means a 2.5x higher likelihood that turbulent volatility persists for the next 6 months (55.2% vs. 21.8% baseline).",
+      "desk_posture": "Set expectations for a multi-quarter bumpy regime rather than a brief 1-week blip."
+    },
+    {
+      "id": "w4_63d_deep_washout",
+      "name": "63d Deep Panic Washout",
+      "wave": "Wave 2 & Wave 4",
+      "horizon_days": 63,
+      "category": "washout_rebounds",
+      "tone": "green",
+      "rule_ids": [
+        "C10",
+        "C11",
+        "W4-01",
+        "W4-02",
+        "W4-03",
+        "W4-04",
+        "W4-05"
+      ],
+      "trigger_expression": "(vix > 30 AND spy < spy_sma200 * 0.90 AND (spy_63d_ret <= -0.10 OR spdrs_gt_sma50 <= 2)) OR (vix > 32.26 AND baa10y > baa10y_sma252 + 0.029)",
+      "cooldown_days": 63,
+      "target_outcome": "63d Return >= +15% (Blind OOS >= +10%)",
+      "stats": {
+        "window": "1999-2026",
+        "n_episodes": 15,
+        "hit_rate_pct": 40.0,
+        "base_rate_pct": 2.5,
+        "lift_multiplier": 15.85,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 6.4
+      },
+      "alert_headline": "63-Day Panic Washout Fired (15.8x Snapback Odds)",
+      "alert_message": "63-Day Deep Panic Washout fired \u2014 historically this means a 15.8x higher likelihood of a >=+15% snapback within 63 trading days (40.0% vs. 2.5% baseline; Blind OOS >=+10% hits 54.5% vs. 10.0%).",
+      "desk_posture": "Do not panic-sell in the hole; asymmetric rebound window is open (tail risk remains up to -25%)."
+    },
+    {
+      "id": "w3_126d_deep_washout",
+      "name": "126d Deep Panic Washout",
+      "wave": "Wave 3",
+      "horizon_days": 126,
+      "category": "washout_rebounds",
+      "tone": "green",
+      "rule_ids": [
+        "A5-1",
+        "A5-2",
+        "A5-3",
+        "A5-4",
+        "A5-5",
+        "A5-6",
+        "A10-1"
+      ],
+      "trigger_expression": "(spy < spy_sma200 * 0.90 AND (xly_xlp_63d < -0.05 OR spdrs_gt_sma50 <= 2)) OR (vix > 28 AND baa10y > baa10y_sma252 AND xly_xlp_63d < -0.05)",
+      "cooldown_days": 126,
+      "target_outcome": "126d Return >= +20% (Blind OOS >= +12%)",
+      "stats": {
+        "window": "1999-2026",
+        "n_episodes": 13,
+        "hit_rate_pct": 46.2,
+        "base_rate_pct": 4.8,
+        "lift_multiplier": 9.56,
+        "p_holm": 0.005,
+        "forward_avg_return_pct": 9.7
+      },
+      "alert_headline": "126-Day Panic Washout Fired (9.6x 6-Month Rally Odds)",
+      "alert_message": "126-Day Deep Panic Washout fired \u2014 historically this means a 9.6x higher likelihood of a >=+20% rally over the next 6 months (46.2% vs. 4.8% baseline; Blind OOS >=+12% hits 66.7% vs. 22.3%).",
+      "desk_posture": "Rare institutional capitulation zone; stay patient for the 2-Stage Core to reclaim."
+    },
+    {
+      "id": "w5_high_altitude_vol_churn",
+      "name": "High-Altitude Volatility Churn",
+      "wave": "Wave 5 (v7.4 NEW)",
+      "horizon_days": 84,
+      "category": "early_warning",
+      "tone": "amber",
+      "rule_ids": [
+        "W5-01"
+      ],
+      "trigger_expression": "(spx / max252(spx) - 1.0 >= -0.05) AND (vix_pctl252 > 0.80) AND (rv20_pctl252 > 0.70)",
+      "cooldown_days": 84,
+      "target_outcome": "4-Month (84d) Durable High + >=5% Pullback",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 32,
+        "hit_rate_pct": 31.3,
+        "base_rate_pct": 4.0,
+        "lift_multiplier": 7.84,
+        "p_holm": 0.0118,
+        "forward_avg_return_pct": 3.61
+      },
+      "nested_confluence_tags": [
+        {
+          "id": "W5-02",
+          "severity": "amber",
+          "label": "Rally-to-VIX-Shock Sequence",
+          "expression": "any_prior_15d(spx_10d_ret >= 0.04) AND vix_1d_pct >= 0.15",
+          "stats": {
+            "hits": "6/20",
+            "hit_rate_pct": 30.0,
+            "lift": 11.64,
+            "avg_ret_84d": 2.38
+          }
+        },
+        {
+          "id": "W5-03",
+          "severity": "amber",
+          "label": "Rate-Spike + Vol Churn (65Y)",
+          "expression": "dgs10_pctl252 >= 0.90 AND rv20_pctl252 > 0.70",
+          "stats": {
+            "hits": "8/34",
+            "hit_rate_pct": 23.5,
+            "lift": 4.68,
+            "avg_ret_84d": 1.0
+          }
+        },
+        {
+          "id": "W5-04",
+          "severity": "red",
+          "label": "VIX-Jump -> -2% Break (Low-N Context)",
+          "expression": "any_prior_15d(vix_1d_pct >= 0.20) AND spx_1d_ret <= -0.02",
+          "stats": {
+            "hits": "5/8",
+            "hit_rate_pct": 62.5,
+            "lift": 15.22,
+            "avg_ret_84d": -1.59
+          }
+        }
+      ],
+      "alert_headline": "High-Altitude Volatility Churn Fired (7.8x Top-Risk Odds)",
+      "alert_message": "Volatility is churning while the S&P 500 sits within 5% of its 52-week high \u2014 historically a 7.8x higher likelihood of a 4-month durable high with a >=5% pullback (31.3% vs. 4.0% baseline). Mean 84d drift remains positive (+3.6%), so treat as hedging context, not a sell signal.",
+      "desk_posture": "Review hedges and tighten chase discipline while keeping Core 2/2 allocation unchanged."
+    },
+    {
+      "id": "w7_flagship_vol_storm",
+      "name": "Flagship Volatility Storm",
+      "wave": "Wave 7 (v7.4 NEW)",
+      "horizon_days": 21,
+      "category": "vol_storms",
+      "tone": "red",
+      "rule_ids": [
+        "W7-01",
+        "T1-B15"
+      ],
+      "trigger_expression": "(vix / vix3m > 1.00) AND (vrp_log_ddof1 < 2.0)",
+      "cooldown_days": 21,
+      "target_outcome": "21d Vol Storm (fwd_RV21 >= 1.4x med252 OR >= 20%)",
+      "stats": {
+        "window": "2006-2026",
+        "n_episodes": 26,
+        "hit_rate_pct": 92.3,
+        "base_rate_pct": 30.9,
+        "lift_multiplier": 2.99,
+        "p_holm": 5.28e-08,
+        "forward_avg_return_pct": -1.19,
+        "forward_avg_rv21_pct": 32.2
+      },
+      "silent_precursor_substatus": {
+        "id": "T1-B04",
+        "fires_alert": false,
+        "expression": "vrp_log_ddof1 < 0.0",
+        "display_when_only_precursor_active": "1 of 2 legs armed (VRP < 0); waiting on VIX/VIX3M > 1.00"
+      },
+      "alert_headline": "Flagship Volatility Storm Fired (92.3% Storm Rate, Avg RV 32%)",
+      "alert_message": "The VIX curve inverted while VRP compressed below +2 \u2014 historically a 21-day volatility storm follows 92.3% of the time (24/26 episodes since 2006; avg realized vol 32.2%, avg 21d return -1.19%).",
+      "desk_posture": "Avoid selling short-dated puts, expect wide daily swings, and treat early rebounds as fragile until VIX contango restores."
+    },
+    {
+      "id": "w7_vix_crush_upside_thrust",
+      "name": "VIX-Crush Upside Thrust",
+      "wave": "Wave 7 (v7.4 NEW)",
+      "horizon_days": 63,
+      "category": "washout_rebounds",
+      "tone": "green",
+      "rule_ids": [
+        "W7-06",
+        "T8-R19"
+      ],
+      "trigger_expression": "(max15(vix) > 30.0) AND (vix / max15(vix) - 1.0 <= -0.25)",
+      "cooldown_days": 63,
+      "target_outcome": "63d S&P 500 Rally >= +7%",
+      "stats": {
+        "window": "1990-2026",
+        "n_episodes": 32,
+        "hit_rate_pct": 56.3,
+        "base_rate_pct": 23.5,
+        "lift_multiplier": 2.39,
+        "p_holm": 0.0389,
+        "forward_avg_return_pct": 4.5,
+        "forward_median_return_pct": 7.51
+      },
+      "alert_headline": "VIX-Crush Upside Thrust Fired (2.4x Rally Odds)",
+      "alert_message": "Spot VIX dropped >=25% off a >30 panic peak within 15 sessions \u2014 historically a 2.4x higher likelihood of a >=+7% 63-day equity thrust (56.3% vs. 23.5% baseline; median 63d return +7.5%).",
+      "desk_posture": "Post-panic inflection confirmed; do not chase fresh hedges into collapsing implied volatility."
+    },
+    {
+      "id": "w7_gold_real_yield_bull",
+      "name": "Gold Real-Yield Bull Trend",
+      "wave": "Wave 7 (v7.4 NEW)",
+      "horizon_days": 63,
+      "category": "macro_cross_asset",
+      "tone": "sky",
+      "rule_ids": [
+        "W7-08",
+        "T5-B02"
+      ],
+      "trigger_expression": "dfii10_63d_chg_bp <= -40",
+      "cooldown_days": 63,
+      "target_outcome": "63d Gold Futures (GC=F) Return > +2%",
+      "stats": {
+        "window": "2003-2026",
+        "n_episodes": 29,
+        "hit_rate_pct": 79.3,
+        "base_rate_pct": 48.4,
+        "lift_multiplier": 1.64,
+        "p_holm_track": 0.014,
+        "forward_avg_return_pct": 6.36
+      },
+      "alert_headline": "Gold Real-Yield Bull Trend Fired (79.3% Gold Trend Rate)",
+      "alert_message": "10Y TIPS real yields fell >=40 bps over 63 sessions \u2014 historically Gold (GC=F) advances >+2% over the next quarter 79.3% of the time (23/29 episodes; avg 63d Gold return +6.4%, avg MDD -3.4%).",
+      "desk_posture": "Orthogonal macro tailwind for real-asset/gold exposure (observational only; verify FRED DFII10 timestamp)."
+    }
+  ],
+  "protocol_version": "Protocol v2.16 + Protocol OT-1.0",
+  "passive_regime_pills": [
+    {
+      "id": "pill_bond_hedge_state",
+      "label": "Bond Hedge",
+      "placement": "header_diversification_strip_or_tile7",
+      "fires_alert": false,
+      "transition_notice_only": {
+        "enabled": true,
+        "trigger_on_transition": "WORKING -> FAILING",
+        "message": "Stock-bond correlation flipped positive (corr63 > 0): Treasury hedge reliability degraded (2.8x hedge-failure lift)."
+      },
+      "states": [
+        {
+          "state": "WORKING",
+          "tone": "green",
+          "rule_ids": [
+            "W7-03",
+            "T2-B03"
+          ],
+          "expression": "corr126(spy_ret1, tlt_ret1) < -0.25",
+          "macro_boost_tag": {
+            "rule_id": "W7-05 / T2-B27",
+            "expression": "dgs10 < 3.25 AND t10yie < 2.20",
+            "label": "Low-Inflation Macro Tailwind (78.6% hedge rate)"
+          },
+          "summary": "Treasuries actively hedge equity drawdowns (81.1% persistence over 63d)."
+        },
+        {
+          "state": "FAILING",
+          "tone": "amber",
+          "rule_ids": [
+            "W7-04",
+            "T2-A01"
+          ],
+          "expression": "corr63(spy_ret1, tlt_ret1) > 0.00",
+          "summary": "Stocks and bonds moving together (39.4% vs 14.1% = 2.8x hedge-failure rate); rely on cash/T-bills for ballast."
+        },
+        {
+          "state": "NEUTRAL",
+          "tone": "muted",
+          "expression": "default_otherwise",
+          "summary": "Transitional stock-bond correlation regime."
+        }
+      ]
+    },
+    {
+      "id": "pill_vol_tape_state",
+      "label": "Vol Tape",
+      "placement": "header_volatility_strip_or_cluster_b",
+      "fires_alert": false,
+      "states": [
+        {
+          "state": "CALM_CHOP",
+          "tone": "green",
+          "rule_ids": [
+            "W7-09",
+            "T9-B02",
+            "T6-R09"
+          ],
+          "expression": "vix <= 16.0",
+          "summary": "Low-vol range/smooth grind regime (47.1% 63d chop rate, 42.7% smooth grind, avg MDD -2.8%)."
+        },
+        {
+          "state": "NORMAL",
+          "tone": "muted",
+          "expression": "vix > 16.0 AND vix < 25.0",
+          "summary": "Standard volatility backdrop."
+        },
+        {
+          "state": "ELEVATED",
+          "tone": "amber",
+          "expression": "vix >= 25.0",
+          "summary": "Elevated implied volatility backdrop; watch Signal Radar for storm/washout triggers."
+        }
+      ]
+    }
+  ],
+  "excluded_from_alert_panel": [
+    {
+      "id": "T1-B04",
+      "reason": "Track-Holm only (43.0%, 1.55x), fires ~3-4x/yr; nested silently as 1-of-2-legs precursor inside W7-01."
+    },
+    {
+      "id": "T8-R16",
+      "reason": "Track-Holm only (47.6%, 2.17x), 126d horizon; overlaps functionally with F03 and W7-06. Kept in 2027 shadow log."
+    },
+    {
+      "id": "T1-B13 / T1-B01 / T1-B12 / T1-B02",
+      "reason": "Redundant threshold neighbors of W7-01 (T1-B15) collapsing onto the same equity-stress factor (v6.4.1 audit)."
+    }
+  ],
+  "patch_notes_v741": [
+    "Flipped all 15 Radar ETFs to Tiingo-primary with Yahoo secondary cross-check so late Yahoo EOD bars never stall ETF tiles.",
+    "Replaced the single evening cutoff with an idempotent as_of_date retry backfill schedule (20:00 ET, 22:00 ET, 06:30+1d ET) plus FRED forward-fill.",
+    "Scoped the Verified badge so global Verified requires all Radar tiles persisted; partial nights render Core: Verified + Radar: X/19 Ready (Y Pending EOD).",
+    "Added FRED series DTB3 to data_feeds.macro_series_fred and embedded exact pandas implementation_spec blocks for w4_four_pillar_stress_zscore (W4-08) and w2_yc_uninversion_bear (C08)."
+  ]
+}

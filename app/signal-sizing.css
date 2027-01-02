@@ -1,0 +1,18 @@
+/* Progressive sizing for containers that support it. */
+@media screen {
+  @container (min-height: 3.1rem) { #reader [data-sb-board] button small:not(:empty) { display: block; } }
+  /* On a short square the number sits at the right, and the date gives way. */
+  @container (min-width: 7.4rem) and (min-height: 2.7rem) and (max-height: 4.99rem) { [data-sb-board] button strong { display: block; position: absolute; right: 8px; bottom: 6px; font-size: 1.5rem; } }
+  @container (min-width: 10.5rem) and (min-height: 5rem) and (max-height: 6.49rem) { [data-sb-board] button strong { position: absolute; right: 8px; bottom: 6px; font-size: 1.5rem; } }
+  @container (min-width: 7.4rem) and (max-width: 9.6rem) and (max-height: 4.99rem) { #reader [data-sb-board] button[data-sb-state="on"] strong + em + small { display: none; } }
+  @container (min-width: 4.5rem) and (min-height: 5rem) { [data-sb-board] button strong { display: block; } }
+  @container (min-width: 6.4rem) and (min-height: 6.5rem) { [data-sb-board] button em { display: block; } }
+}
+@container (max-width: 20rem) { #reader [data-sb-board] button { padding: 6px 5px; font-size: .75rem; letter-spacing: -.01em; } }
+@container (min-width: 40rem) {
+  [data-sb-board]:not([data-mini]) > div { column-gap: 18px; grid-template-columns: minmax(0, var(--wa)) minmax(0, var(--wb)) minmax(0, var(--wc)); }
+  [data-sb-board]:not([data-mini]) [data-sb-group="fall"] { grid-area: 1 / 1 / 3 / 2; }
+  [data-sb-board]:not([data-mini]) [data-sb-group="swing"] { grid-area: 1 / 2 / 2 / 4; }
+  #reader [data-sb-board]:not([data-mini]) section > div { height: var(--wide); }
+  #reader [data-sb-board]:not([data-mini]) section > div > * { left: var(--wx); top: var(--wy); width: var(--ww); height: var(--wh); }
+}

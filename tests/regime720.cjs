@@ -25,6 +25,8 @@ const verified=require("./verified-close.cjs")();
    return r.fulfill({status:x.status,headers:Object.fromEntries(x.headers),body:Buffer.from(await x.arrayBuffer())});
   });
   await p.goto("https://hq.test/?mode="+mode+(mode==="quant"?"&today=home":""));
+  // Guide links to it. In Quant the signal board does.
+  if(mode==="quant")await p.locator('#reader [data-sb="home"] a').first().click();
   await p.locator('#reader a[href="#signals/regime"]').first().click();
   const panel=p.locator('[data-view="regime"]');
   await panel.waitFor();

@@ -14,7 +14,7 @@ test("Exact allocation domains and input dates are required on both sides", asyn
   const { send } = setup(),
     good = await snapshot(send);
   assert.equal(good.engineVersion, "v4.6.5");
-  assert.equal(good.releaseVersion, "v7.3.1");
+  assert.equal(good.releaseVersion, "v7.4.1-board");
   assert.deepEqual(good.inputConventions.SPY, {
     field: "close",
     adjusted: false,

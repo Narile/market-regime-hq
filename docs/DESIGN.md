@@ -69,11 +69,21 @@ A detail panel is `dialog(title, '<div class="hm-sheet">' + ... + "</div>")` wit
 
 **Check four moments.** After a verified close, at 1 PM on a trading day, the morning after a price check that did not finish, and when the prices fail to load. `npm run test:design` opens every page in the first three. `tests/intraday-fixture.cjs` and `tests/partial-fixture.cjs` supply the second and third.
 
-**Say the state of a close once.** The header owns it. Its label is one of Verified, Provisional, Pending, On hold or Halted, and it opens to say what is on screen, what went wrong and what happens next, in that order (`closeReason711`). A page may repeat "Provisional" only beside trend and credit. Never add a banner.
+**Say the state of a close once.** The header owns it. Its label is one of Verified, Core verified, Provisional, Pending, On hold or Halted, and it opens to say what is on screen, what went wrong and what happens next, in that order (`closeReason711`). A page may repeat "Provisional" only beside trend and credit. Never add a banner.
 
 **Show each reading once per page.** A reading held out of today's check keeps its row, with its date and "For reference" or "Sources differ". Don't list it again in a second section.
 
 **Home, in order.** The target. What changed since the last visit. The two tests, each with a month of direction beside it, where the open test carries its chart. The second opinion and market attention. Your risk factors. The plan. Explore comes last. A new feature gets one row in Explore, saying what the reader will find there, not a number without a name.
+
+**The signal board is the one panel of boxes.** The owner asked for it, so that 23 signals cost one glance instead of 23 rows. `app/signal-board.js` draws it and `#signals/matrix` holds it. Home shows the same panel, small, in place of the Signal Radar list.
+
+- Size is evidence: the low end of the 95% range for the hit rate, less the usual rate. A pattern whose study gave no number of cases takes the smallest size. Never size by today's reading, so a signal keeps its place.
+- Light is today. Lit means on. It never flashes: the owner asked for that. An outline means it turned off while its study window is still running, or it ranks below the pattern showing. Dark means off. Stripes mean no reading. Never show a missing reading as off, and never say "All off" while one is missing.
+- Hue is the group: red for falls, green for rebounds, yellow for swings, blue for bonds. The name and the state are always written too.
+- The header says "Core verified" until every live signal has a reading, and opens to say how many are waiting. A signal HQ does not calculate yet does not hold it back.
+- Background readings such as the bond hedge are rows under the board. They never get a square.
+- It reads the two radars and adds no rule. A new signal needs a seed entry and a line in `words`. A new stress pattern needs a line in `patterns`. The layout makes room by itself.
+- Plain words describe one exact rule. If the formula changes, they disappear until someone rewrites them, and the exact rule stays.
 
 **Live prices take one line on Home.** The line gives the estimate and its time, and opens for the rest. Nothing sits between the target and the two tests except that line. Signed out, it is a row in Explore.
 

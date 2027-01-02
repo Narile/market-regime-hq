@@ -85,7 +85,7 @@ const SEEN = { last: { day: "2026-12-21", share: 0, t: -0.62, c: -96.4 } };
     }
     // A browser that once saw a halt opens the reasons only while it lasts.
     p = await open({ motion: "reduce", before: () => localStorage.setItem("hq_core_recheck", "required") });
-    assert.match(await p.locator("#closeSummary").innerText(), /Verified/);
+    assert.match(await p.locator("#closeSummary").innerText(), /^(Core v|V)erified/);
     assert.equal(await p.locator("#closeDetails").isVisible(), false, "Reasons fold away once the halt clears");
     await p.click("#closeSummary");
     assert.equal(await p.locator("#closeDetails").isVisible(), true);

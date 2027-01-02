@@ -284,7 +284,7 @@ const homeView = (() => {
       "</b><span>" + ovIcon("right", 18) + "</span><small>" + (t.partial ? "Some inputs are missing, so it may understate risk" : "Doesn’t change the target") + "</small><small>" + esc(x.observed) + "</small></a></section>" : "";
     const {target,links}=evidencePages.overview710(b), feed=attentionFeed.inspect(b);
     return '<div class="hm" data-view="home">' + status + stop + '<div class="hm-grid"><div>' + hero + since(b) + attentionFeed.drawer(feed) + (typeof ownerTape==="undefined"?"":ownerTape.panel(t.blocked)) + (drivers || target) +
-      (typeof signalView730!=="undefined" && !sim && !b.s.replay && !b.s.shadow && homeChosen() ? signalView730.slot(ready(t)) : "") + second +
+      (typeof signalBoard!=="undefined" ? signalBoard.slot(b) : "") + second +
       '</div><div>' + attentionFeed.pill(feed) + warning(b) + '<div id="homeTip" class="hm-tip" hidden></div>' + attention + '<div class="hm-watch">' + watch(b) + '</div>' + plan(b) + '</div></div><div data-secondary>' + links + '</div></div>';
   }
 
@@ -719,7 +719,7 @@ const homeView = (() => {
     }
     now = b;
     bind(root.querySelector("#homeChart"));
-    if(typeof signalView730!=="undefined")signalView730.mount(root,b);
+    if(typeof signalBoard!=="undefined")signalBoard.mount(root,b);
     if(typeof ownerTape!=="undefined")ownerTape.mount();
     paint();
     if (facts(b)) load(b).then(() => { if (now === b || now?.s.id === b.s.id) paint(); });

@@ -111,7 +111,7 @@ const file = (name) => {
     .replace(/{{dock:(\w+)}}/g, dockIcon)
     .replaceAll("{{releaseLine}}", releaseLine)
     .replaceAll("{{uiVersion}}", uiVersion)
-    .replaceAll("{{uiRelease}}", uiVersion.split("-")[0])
+    .replaceAll("{{uiRelease}}", uiVersion)
     .replaceAll("{{engineVersion}}", engineVersion);
   // The methodology archive is intentionally script-free.
   if (name === "methodology")
@@ -141,7 +141,7 @@ const file = (name) => {
   return page
     .replace("</body>", () => "<script>" + read("app/destinations.js") + "</script></body>")
     .replace("<style>", versionMeta + "<style>")
-    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/guide.css") :
+    .replace("/*APP_CSS*/", () => styled + "\n" + read("app/navigation.css") + (name === "index" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/signal-board.css") + "\n" + read("app/guide.css") :
       name === "replay" ? "\n" + read("app/home.css") + "\n" + read("app/pages.css") + "\n" + read("app/records.css") :
       ["stress", "report"].includes(name) ? "\n" + read("app/records.css") : ""))
     .replace("</style>", () =>
@@ -325,7 +325,7 @@ const pageScript =
   "\n" +
   "const forwardSeed=" + JSON.stringify(forwardSeed) + ";\n" +
   read("app/forward.js") + "\n" +
-  radarSource + read("app/parts.js") + "\n" + read("app/attention.js") + "\n" + read("app/regime-radar.js") + "\n" + read("app/signal-radar.js").replace("/*signal-catalogue*/[]", () => JSON.stringify(json("seed/hq_signal_radar_14families_config.json").signal_families.map(f=>[f.name,f.horizon_days,/z756_composite|yc_uninvert_active/.test(f.trigger_expression),f.id]))) + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
+  radarSource + read("app/parts.js") + "\n" + read("app/attention.js") + "\n" + read("app/regime-radar.js") + "\n" + read("app/signal-radar.js").replace("/*signal-catalogue*/[]", () => JSON.stringify(json("seed/hq_signal_radar_v741_18families_config.json").signal_families.map(f=>({id:f.id,name:f.name,horizon:f.horizon_days,formula:f.trigger_expression,stats:f.stats,posture:f.desk_posture,tags:f.nested_confluence_tags?.map(({id,label,stats})=>({id,label,stats}))})))) + "\n" + read("app/signal-board.js").replace('/*signal-sizing*/""', () => JSON.stringify(read("app/signal-sizing.css"))) + "\n" + read("app/core-delay.mjs").replace(/^export /gm,"")+"\n"+read("app/lineage.js") + "\n" +
   "const benchmark7="+JSON.stringify((({table,recovery,noise})=>({table,recovery,noise,paired:independenceSeed.paired.archive,reference:reference86(intelRows,intelPrices.spy)}))(json("evidence/benchmark7.json")))+";\n" + read("app/independence.js") + "\n" + read("app/early-warning.js") + "\n" + read("app/quote-preview.js") + "\n" + read("app/motion.js") + "\n" + read("app/home.js") + "\n" + read("app/pages.js") + "\n" +
   read("app/guide.js").replace("/*GUIDE_HISTORY*/[]/*END*/", () => JSON.stringify(
     json("seed/stress_daily_v465.json").decisions.slice(-24).map((d) => [d.exec_date.slice(0, 7), d.base * 100])))

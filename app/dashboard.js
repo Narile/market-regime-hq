@@ -2299,8 +2299,10 @@ function bindCloseSummary(){
       // Waiting for a scheduled check is not a fault.
       incident&&usesPrimary717(b.vintage.continuity.latest)&&!b.vintage.continuity.latest.run_at&&!b.hold&&!b.stale&&!b.offline&&!b.suspended?"Pending":
       held?"On hold":verified?"Verified":"Pending";
+    // The radars settle after the core. Say which part is verified.
+    const radar=label==="Verified"&&typeof signalBoard!=="undefined"?signalBoard.coverage(day):null, partial=!!radar&&radar.ready<radar.total;
     const stamp=settling?hqParts.day(session[0]):!held&&pending?hqParts.day(pending):date;
-    const shown=label==="Provisional"&&clientView()?"Being checked":label;
+    const shown=label==="Provisional"&&clientView()?"Being checked":partial?"Core verified":label;
     const title=day?shown+" · "+stamp:quarantineReason?"Check failed":"Checking";
     const plain=!hard&&!quarantineReason&&closeReason711(b,validatedClose);
     details.dataset.covered=String(!!plain&&/^Data availability · Full Yahoo \/ Tiingo agreement not established\.(Last verified|$)/.test(gap?.querySelector(".gap-notice")?.textContent.trim()||""));
@@ -2309,8 +2311,9 @@ function bindCloseSummary(){
       if(b.quality?.faults.length)text.unshift("Unavailable market context · "+b.quality.faults.join(", "));
       if(eod.yahoo_missing.length)text.unshift(primaryMessage717(eod));
     }
+    if(partial)text.unshift("The core prices passed their check. "+radar.text);
     action.dataset.ok=String(verified&&!settling);
-    const prefix=hard?"New decisions halted":firstPending&&!quarantineReason?"Final decision pending":label==="Provisional"?"Core prices matched. Full verification pending":held?"New decisions paused":verified?"Verified close":"Close check pending";
+    const prefix=hard?"New decisions halted":firstPending&&!quarantineReason?"Final decision pending":label==="Provisional"?"Core prices matched. Full verification pending":held?"New decisions paused":partial?"Core close verified, radar incomplete.":verified?"Verified close":"Close check pending";
     action.setAttribute("aria-label",prefix+" "+stamp+". Show close details");
     if(action.textContent!==title){
       action.replaceChildren(Object.assign(document.createElement("b"),{textContent:day?shown:title}),Object.assign(document.createElement("span"),{textContent:day?" · "+stamp:""}));
@@ -2330,7 +2333,7 @@ function bindCloseSummary(){
   const observer=new MutationObserver(draw);
   for(const element of [...fields,$("reader"),$("loading"),$("continuity")].filter(Boolean))
     observer.observe(element,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","data-said"]});
-  observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-layout","data-tab"]});
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:["data-layout","data-tab","data-radar"]});
   draw();
 }
 boot();

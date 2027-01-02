@@ -230,38 +230,3 @@
   /* The words need the room more than the picture does. */
   .hm-test > [data-spark] { display: none; } #reader button.hm-test { grid-template-columns: minmax(0, 1fr) 0 minmax(0, auto) 18px; column-gap: 7px; }
 }
-
-/* Signal Radar on Quant Home and in the existing inspection sheet. */
-@media screen {
-  [data-sr] { min-width: 0; }
-  [data-sr-tone] { --sr-color: var(--sky); --sr-ink: color-mix(in srgb, var(--sr-color) 72%, var(--text-primary)); }
-  [data-sr-tone="green"] { --sr-color: var(--accent-green); }
-  [data-sr-tone="amber"] { --sr-color: var(--accent-amber); }
-  [data-sr-tone="red"] { --sr-color: var(--accent-red); }
-  [data-sr-list] summary, #reader [data-sr] button[data-sr-id] {
-    display: grid; gap: 6px 10px; align-items: center; min-height: 44px;
-    background: color-mix(in srgb, var(--sr-color) 8%, var(--bg-page));
-    border-inline-start: 3px solid var(--sr-color); padding: 12px;
-    overflow-wrap: anywhere; border-radius: 8px; cursor: pointer;
-  }
-  [data-sr-list] summary { display: flex; flex-wrap: wrap; font-size: .9375rem; }
-  [data-sr-list] summary::-webkit-details-marker { display: none; }
-  [data-sr-list] summary::after { content: "+"; font-size: 1.125rem; margin-inline-start: auto; }
-  [data-sr-list][open] summary::after { content: "−"; }
-  [data-sr-list] summary span, [data-sr-id] strong { color: var(--sr-ink); }
-  [data-sr-tone] svg { color: var(--sr-color); }
-  [data-sr-tone] svg, #reader [data-sr-id] svg { height: auto; display: block; width: 100%; }
-  #reader [data-sr] .hm-soft { font-size: .875rem; padding: 8px 0; }
-  #reader [data-sr] button[data-sr-type="alert"] { width: 100%; grid-template-columns: 1fr auto; margin-bottom: 8px; }
-  [data-sr-type="alert"] strong { border: 1px solid currentColor; padding: 1px 8px; border-radius: 20px; }
-  [data-sr-type="alert"] span, [data-sr-type="alert"] small { grid-column: 1 / -1; }
-  [data-sr-type="alert"] small { color: var(--sr-ink); font-weight: 600; }
-  [data-sr-grid] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 10px; }
-  #reader [data-sr] button[data-sr-type="tile"] { grid-template-columns: minmax(0, 1fr); font-size: .9375rem; min-width: 0; grid-template-rows: 1fr auto auto auto; }
-  [data-sr-type="tile"] strong { font-size: .875rem; }
-  [data-sr-type="tile"] small { color: var(--text-muted); font-size: .875rem; }
-  [data-sr-bar] { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin-block: 12px; }
-  [data-sr-bar] i { grid-column: 1 / -1; background: var(--sr-color); height: 8px; border-radius: 4px; }
-  [data-sr-bar] + [data-sr-bar] i { background: var(--text-muted); }
-  [data-sr-formula] { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 10px; font-size: .9375rem; }
-}

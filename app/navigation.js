@@ -1475,6 +1475,7 @@
       "</div>";
     if (!archive && !sim && page==="signals" && piece==="regime")
       return (guide?'<div class="nav-line">'+back("today","Today")+"</div>":top)+regimeView720.page(b);
+    if (!archive && !sim && home && page==="signals" && piece==="matrix") return top+signalBoard.page(b);
     if (!archive && !sim && page==="signals" && piece==="crossings")
       return (guide?'<div class="nav-line">'+back("today","Today")+"</div>":top)+attentionFeed.page(b,key);
     if (!archive && !sim && page==="research" && piece==="early-warning")return top+earlyWarningView.page(s);
@@ -1889,6 +1890,7 @@
     }
     if (!archive && typeof guideView !== "undefined") guideView.mount(shell, b);
     if (!archive && typeof regimeView720 !== "undefined") regimeView720.mount(shell,b);
+    if (b && !archive && page!=="today" && typeof signalBoard !== "undefined") signalBoard.mount(shell,b);
     if (b) {
       entered = currentPath;
       if (archive) {

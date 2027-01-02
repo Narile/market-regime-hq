@@ -1,0 +1,72 @@
+/* The signal board. A panel of lights, each in a fixed place. Group sets the
+   hue, state sets the light. Names and states are always written as well. */
+@media screen {
+  [data-sb-group] { --sb: var(--accent-red); }
+  [data-sb-group="swing"] { --sb: var(--accent-amber); }
+  [data-sb-group="bounce"] { --sb: var(--accent-green); }
+  [data-sb-group="bond"] { --sb: var(--sky); }
+  [data-sb-board], [data-sb-key] { --dark: color-mix(in srgb, var(--sb, var(--text-muted)) 7%, var(--bg-card)); }
+  [data-sb-board] { container-type: inline-size; width: 100%; margin-block: 18px 14px; }
+  [data-sb-board] > div { display: grid; grid-template-columns: minmax(0, var(--a)) minmax(0, var(--b)); gap: 12px 10px; }
+  [data-sb-board] section { min-width: 0; min-height: 0; --lit: var(--sb); --dark: color-mix(in srgb, var(--sb) 7%, var(--bg-card)); }
+  [data-sb-group="fall"], [data-sb-group="swing"] { grid-column: 1 / -1; }
+  #reader [data-sb-board] h3 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; font-size: .9375rem; line-height: 1.3; }
+  [data-sb-board] h3 span { color: var(--sb); white-space: nowrap; }
+  [data-sb-group="bond"] h3 span { display: none; }
+  [data-sb-board] section > div { position: relative; height: var(--tall); margin: -2px; }
+
+  #reader [data-sb-board] section > div > * {
+    position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h);
+    border: 2px solid var(--bg-page); border-radius: 6px; background: var(--dark); background-clip: padding-box; overflow: hidden;
+  }
+  #reader [data-sb-board] button {
+    display: flex; flex-flow: column nowrap; align-items: flex-start; justify-content: flex-start; gap: 1px; min-height: 0; margin: 0; padding: 7px 7px;
+    color: var(--text-muted); text-align: start; font-size: .8125rem; line-height: 1.17; cursor: pointer; container-type: size;
+  }
+  #reader [data-sb-board] button * { overflow-wrap: normal; word-break: normal; }
+  [data-sb-board] button b { font-weight: 600; max-width: 100%; }
+  [data-sb-board] button strong { display: none; font-size: 1.75rem; line-height: 1.05; letter-spacing: -.02em; margin-top: 3px; }
+  [data-sb-board] button em { display: none; font-style: normal; }
+  #reader [data-sb-board] button small { font-size: inherit; color: inherit; margin-top: auto; text-align: start; }
+  [data-sb-board] button i { position: absolute; left: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--sb) 65%, var(--dark)); }
+  #reader [data-sb-board] button:focus-visible { outline: 3px solid var(--text-primary); outline-offset: -3px; }
+
+  #reader [data-sb-board] [data-sb-state="on"], [data-sb-key] [data-sb-state="on"]::before { background: var(--lit, var(--text-primary)); background-clip: padding-box; }
+  #reader [data-sb-board] button[data-sb-state="on"] { color: var(--bg-page); }
+  #reader [data-sb-board] button[data-sb-state="recent"] { color: var(--text-primary); }
+  #reader [data-sb-board] [data-sb-state="recent"], [data-sb-key] [data-sb-state="recent"]::before { box-shadow: inset 0 0 0 2px var(--sb, var(--text-muted)); }
+  #reader [data-sb-board] [data-sb-state="none"], [data-sb-key] [data-sb-state="none"]::before {
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text-muted) 26%, transparent) 0 1px, transparent 1px 7px) padding-box, var(--bg-page); background-clip: padding-box;
+  }
+
+  [data-sb-key] { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--text-muted); font-size: .875rem; margin-bottom: 12px; }
+  [data-sb="page"] .hm-group + .hm-soft { margin-top: 16px; }
+  [data-sb-key] span { display: inline-flex; align-items: center; gap: 7px; }
+  [data-sb-key] span::before { content: ""; width: 14px; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--text-muted) 16%, var(--bg-card)); }
+
+  /* Home: the same panel, small, without names. */
+  [data-sb="home"] .hm-row { border-bottom: 0; }
+  #reader [data-sb-open] { display: block; }
+  [data-sb-board][data-mini] { margin: 0 0 8px; }
+  [data-sb-board][data-mini] > div { grid-template-columns: minmax(0, var(--wa)) minmax(0, var(--wb)) minmax(0, var(--wc)); gap: 4px; height: 7.5rem; grid-template-rows: 56fr 44fr; }
+  [data-mini] [data-sb-group="fall"] { grid-area: 1 / 1 / 3 / 2; }
+  [data-mini] [data-sb-group="swing"] { grid-area: 1 / 2 / 2 / 4; }
+  #reader [data-mini] section > div { height: calc(100% + 2px); margin: -1px; }
+  #reader [data-mini] section > div > * { left: var(--wx); top: var(--wy); width: var(--ww); height: var(--wh); border-width: 1px; border-radius: 3px; }
+
+  #dialogBody [data-sb-group] svg { display: block; width: 100%; height: auto; color: var(--sb); }
+  [data-sb-dots] { display: flex; flex-wrap: wrap; gap: 5px; margin-block: 10px 14px; }
+  [data-sb-dots] i { width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-muted); }
+  [data-sb-dots] i[data-hit] { background: var(--sb); box-shadow: none; }
+  [data-sr-formula] { display: block; white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 10px; font-size: .9375rem; }
+
+  /* A name needs its room before a state or a number does. */
+  #reader [data-sb-board] button small, [data-sb-board] button small:empty { display: none; }
+}
+/* A lamp is stronger than the same color used for text. */
+@supports (color: oklch(from red l c h)) {
+  @media screen { [data-sb-board] section { --lit: oklch(from var(--sb) calc(l - .05) calc(c * 1.35) h); }
+    /* Away from red, so the two never look alike on the light themes. */
+    [data-sb-board] [data-sb-group="swing"] { --lit: oklch(from var(--sb) calc(l - .01) calc(c * 1.2) calc(h + 14)); } }
+}
+@media print { [data-sb-board] { display: none; } }
