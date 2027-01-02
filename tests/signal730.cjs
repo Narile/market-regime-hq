@@ -32,7 +32,21 @@ function fixture(name){
    const u=new URL(r.request().url());
    assert.equal(u.origin,"https://hq.test");assert.equal(r.request().method(),"GET");
    if(["/api/eod-cross-check","/api/price-evidence"].includes(u.pathname))return r.fulfill({json:verified});
-   if(u.pathname==="/api/research/signal-radar"){requests++;return r.fulfill({json:fixture(name)});}
+   if(u.pathname==="/api/research/signal-radar"){
+     requests++;
+     return r.fulfill({json:name.startsWith("close")?{status:"unavailable",weight:0,changes_the_share:false}:fixture(name)});
+   }
+   if(u.pathname==="/api/research/signal-close"){
+     requests++;
+     const families=config.signal_families.map((f,i)=>{
+       const status=[3,6].includes(i)?"definition":i===5?"stale":i===13?"missing":"ready";
+       return {id:f.id,name:f.name,horizon:f.horizon_days,status,active:status==="ready"?i===1:null,
+         missing:i===5?["MOVE history"]:i===13?["XLY / XLP history"]:[]};
+     });
+     return r.fulfill({json:{status:"close",day:name==="closeWrongDate"?"2026-12-23":day,
+       secondary:"delayed",alerts:false,weight:0,changes_the_share:false,families,
+       sources:[{symbol:"SPY",source:"Tiingo",day},{symbol:"DFII10",source:"FRED DFII10",day:"2026-12-23"}]}});
+   }
    const x=await get(u.pathname+u.search,mode);
    return r.fulfill({status:x.status,headers:Object.fromEntries(x.headers),body:Buffer.from(await x.arrayBuffer())});
   });
@@ -105,6 +119,28 @@ function fixture(name){
     }
     console.log("PASS",name);
   }
+  name="close";await p.reload();
+  const latest=radar.locator("summary").first();
+  await latest.getByText("1 active · 9 off · 4 paused").waitFor();
+  await latest.focus();await p.keyboard.press("Enter");
+  assert.equal(await banners.count(),0);
+  assert.equal(await radar.getByText("Off",{exact:true}).count(),9);
+  assert.equal(await radar.getByText("Active",{exact:true}).count(),1);
+  assert.equal(await radar.getByText("Pending",{exact:true}).count(),2);
+  assert.match(await radar.innerText(),/Yahoo cross-check delayed/);
+  assert.match(await radar.innerText(),/MOVE history/);
+  await radar.getByText("Sources and dates").click();
+  assert.match(await radar.innerText(),/FRED DFII10 · Dec 23/);
+  for(const width of [320,390,1280]){
+    await p.setViewportSize({width,height:844});
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert.deepEqual(await p.evaluate(audit),[]);
+    if(shots&&width===390)await radar.screenshot({path:shots+"/close.png"});
+  }
+  name="closeWrongDate";await p.reload();
+  await latest.getByText("Awaiting a verified close").waitFor();
+  assert.equal(await radar.getByText("Off",{exact:true}).count(),0);
+  console.log("PASS verified primary, dates, no alert and no false off");
   await p.close();
  }
  assert.deepEqual(faults,[]);

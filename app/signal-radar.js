@@ -11,7 +11,7 @@ const signalView730=(()=>{
     (verified?ui.soft("Checking Signal Radar…"):waiting())+'</section>';
   const tone=f=>f.status==="ready"?f.tone:"amber";
   const state=f=>f.status==="stale"?"Data stale — paused":f.status==="definition"?"Definition pending":
-    f.status!=="ready"?"Data missing — paused":f.fired?"Firing":f.active?"Still active":"Quiet";
+    f.status!=="ready"?"Data missing — paused":f.fired?"Active · New alert":f.active?"Active · Cooldown":"Off";
   const clock=f=>f.remaining>0?f.remaining+" sessions left":"Ready for a new episode";
   const alertText=f=>esc(f.message.replaceAll(">=","≥").replaceAll("<=","≤").replace(/(^|[\s(])-(?=\d)/g,"$1−"));
   const badge=f=>f.stats.lift_multiplier.toFixed(1)+"×";
@@ -59,7 +59,7 @@ const signalView730=(()=>{
     const tiles=fs.map(f=>button(f,"tile",'<b>'+esc(f.name)+'</b>'+plot(f)+'<strong>'+state(f)+'</strong><small>'+
       (f.remaining?clock(f):f.horizon+" sessions")+'</small>')).join("");
     return banners+(fresh.length?ui.soft(evidence):"")+'<details data-sr-list data-sr-tone="'+(quiet?"green":gaps.length?"amber":"sky")+'">'+
-      '<summary><b>Signal Radar</b><span>'+title+'</span></summary>'+ui.soft(note)+
+      '<summary><b>Signal Radar</b><span>'+title+'</span></summary>'+ui.soft(ui.day(report.day)+" close · "+active.length+" active · "+(fs.length-active.length-gaps.length)+" off. "+note)+
       '<div data-sr-grid>'+tiles+'</div></details>';
   }
   function valid(report,day){
@@ -77,6 +77,50 @@ const signalView730=(()=>{
         [f.stats?.hit_rate_pct,f.stats?.base_rate_pct].every(n=>Number.isFinite(n)&&n>=0&&n<=100)&&Number.isFinite(f.stats?.lift_multiplier);
     });
   }
+  function closeValid(r,day){
+    if(!day||r?.status!=="close"||r.day!==day||r.alerts!==false||r.changes_the_share!==false||r.weight!==0||
+       !["matched","delayed"].includes(r.secondary)||!Array.isArray(r.families)||r.families.length!==14||
+       !Array.isArray(r.sources)||!r.sources.every(s=>s&&typeof s.symbol==="string"&&typeof s.source==="string"&&
+       (s.day===null||/^\d{4}-\d\d-\d\d$/.test(s.day)&&s.day<=day)))return false;
+    const ids=new Set();
+    return r.families.every(f=>{
+      const expected=catalogue.find(x=>x[3]===f?.id);
+      if(!expected||ids.has(f.id)||f.name!==expected[0]||f.horizon!==expected[1]||!Array.isArray(f.missing)||
+         !f.missing.every(x=>typeof x==="string")||expected[2]!== (f.status==="definition"))return false;
+      ids.add(f.id);
+      return f.status==="ready"?typeof f.active==="boolean"&&!f.missing.length:
+        ["stale","missing","definition"].includes(f.status)&&f.active===null;
+    });
+  }
+  function closeView(r){
+    const families=r.families, on=families.filter(f=>f.active===true), off=families.filter(f=>f.active===false);
+    const count=on.length+" active · "+off.length+" off · "+(families.length-on.length-off.length)+" paused";
+    const row=f=>{
+      const pending=f.status==="definition";
+      return ui.row({name:f.name,value:pending?"Pending":f.status==="stale"?"Stale":
+        f.status==="missing"?"Unavailable":f.active?"Active":"Off",
+        basis:pending?"Definition needed":f.missing.length?f.missing.join(", "):f.horizon+" sessions",
+        tone:f.active===null?"amber":f.active?"sky":""});
+    };
+    const feed=r.secondary==="delayed"?"Yahoo cross-check delayed.":"Price checks matched.";
+    const sources=r.sources.filter(s=>s.day).map(s=>[s.symbol,s.source+" · "+ui.day(s.day)]);
+    return '<details data-sr-list data-sr-tone="sky"><summary><b>Signal Radar · '+ui.day(r.day)+'</b><span>'+count+'</span></summary>'+
+      ui.soft("Tiingo confirmed the close. "+feed+" These readings do not issue alerts or change cooldowns.")+
+      ui.soft("Active means the rule was met at the close. Off means it was evaluated and was not met. "+note)+
+      [...on,...off,...families.filter(f=>f.active===null)].map(row).join("")+
+      '<details><summary class="hm-row"><b>Sources and dates</b><span>View</span></summary>'+
+      ui.soft("Economic data use the prior trading day and can lag by up to two sessions.")+
+      ui.facts(sources)+'</details></details>';
+  }
+  async function loadReport(){
+    const get=async path=>{
+      const r=await fetch(path,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+      return r.ok?r.json():null;
+    };
+    const report=await get("/api/research/signal-radar");
+    if(report?.status!=="unavailable"||report.weight!==0||report.changes_the_share!==false)return report;
+    return get("/api/research/signal-close");
+  }
   const pending=new Map();
   let last=null,openDay=null;
   async function mount(root,b){
@@ -85,18 +129,17 @@ const signalView730=(()=>{
     const day=b.s.day;
     const show=report=>{
       if(!el.isConnected||!homeChosen()||el.dataset.eligible!=="true")return;
-      if(!valid(report,day)){last=null;if(el.srContent!=="waiting"){el.innerHTML=waiting();el.srContent="waiting";}el.onclick=null;return;}
+      if(!valid(report,day)&&!closeValid(report,day)){last=null;if(el.srContent!=="waiting"){el.innerHTML=waiting();el.srContent="waiting";}el.onclick=null;return;}
       last={day,id:b.s.id,report,at:performance.now()};
       display(el,report);
     };
     if(last?.day===day&&last.id===b.s.id&&performance.now()-last.at<15000)return display(el,last.report);
-    if(!pending.has(day))pending.set(day,fetch("/api/research/signal-radar",{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"})
-      .then(res=>res.ok?res.json():null).catch(()=>null).finally(()=>pending.delete(day)));
+    if(!pending.has(day))pending.set(day,loadReport().catch(()=>null).finally(()=>pending.delete(day)));
     show(await pending.get(day));
   }
   function display(el,report){
     const day=report.day;
-    const html=render(report);
+    const html=report.status==="close"?closeView(report):render(report);
     if(el.dataset.srDay===day&&el.querySelector("[data-sr-list]")&&el.srContent===html)return;
     el.dataset.srDay=day;
     el.srContent=html;
@@ -107,7 +150,7 @@ const signalView730=(()=>{
     el.onclick=e=>{
       const id=e.target.closest("[data-sr-id]")?.dataset.srId;
       const f=report.families.find(x=>x.id===id);
-      if(f&&homeChosen())inspect(f,day);
+      if(f&&report.status==="available"&&homeChosen())inspect(f,day);
     };
   }
   return {slot,mount};

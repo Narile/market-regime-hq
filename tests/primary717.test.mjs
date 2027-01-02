@@ -177,3 +177,69 @@ test("Tiingo-only close remains authoritative while Signal Radar waits for paire
   assert.equal(x.after.base_me.share_in_force_pct,100);
   assert.deepEqual(await app.verifyLedger(x.env.DB),x.report);
 });
+test("Latest close is display only, even when all 12 Yahoo prices are absent",async t=>{
+  const x=await exercise(t);
+  const {signalClose731:reader,dailyFeeds}=Function(source+";return {signalClose731,dailyFeeds}")();
+  x.db.exec(read("drizzle/0043_signal_radar.sql"));
+  for(const k of [...x.q.checks.map(c=>c.symbol),"IWM"]){
+    const rows=dailyFeeds.windowRows(k,day,bars(k).slice(-dailyFeeds.calendar(k,day).length),true);
+    x.db.prepare("INSERT INTO hq_feed_windows(symbol,through_day,received,source,bars) VALUES(?,?,?,?,?)")
+      .run(k,day,stamp(at[2]),"Tiingo EOD",JSON.stringify(rows));
+  }
+  const now=at[2]+5,before=x.db.prepare("SELECT total_changes() n").get().n,seen=[];
+  x.env.FRED_API_KEY="local-only";
+  let stale=false;
+  const get=async url=>{
+    const u=new URL(url),key=u.searchParams.get("series_id")||decodeURIComponent(u.pathname.split("/").at(-1));
+    seen.push(key);
+    if(u.hostname==="api.stlouisfed.org"){
+      const close=["SP500","VIXCLS"].includes(key);
+      const records=sessions.slice(ix-280,ix+(close?1:stale&&key==="BAA10Y"?-3:0));
+      const observations=records.map(([date])=>({date,value:key==="SP500"?"5000":key==="VIXCLS"?"19":key==="BAA10Y"&&date===sessions[ix-1][0]?"2.50":"2"}));
+      return Response.json({observations,count:observations.length,offset:0});
+    }
+    const timestamp=sessions.slice(ix-810,ix+1).map(x=>x[2]),vals=timestamp.map(()=>100);
+    return Response.json({chart:{result:[{meta:{symbol:key,currency:"USD"},timestamp,indicators:{quote:[{close:vals}],adjclose:[{adjclose:vals}]}}]}});
+  };
+  assert.equal(x.q.yahoo_missing.length,12);
+  const a=await reader.read(x.env,now,get);
+  assert.equal(a.status,"close");
+  assert.equal(a.day,day);assert.equal(a.secondary,"delayed");
+  assert.equal(a.alerts,false);assert.equal(a.changes_the_share,false);assert.equal(a.weight,0);
+  assert.equal(a.families.filter(f=>f.status==="ready").length,12);
+  assert.equal(a.families.filter(f=>f.status==="definition"&&f.active===null).length,2);
+  assert.equal(a.families[10].active,true);
+  assert.equal(a.families[2].active,false);
+  assert.equal(a.sources.find(r=>r.symbol==="BAA10Y").day,sessions[ix-1][0]);
+  assert.equal(a.sources.find(r=>r.symbol==="^VIX").day,day);
+  assert.doesNotMatch(JSON.stringify(a),/local-only|raw|received|api_key|fired|row_sha256|adjClose|https:|@/i);
+  const count=seen.length;
+  assert.deepEqual(await reader.read(x.env,now+1,get),a);
+  assert.equal(seen.length,count);
+  assert.equal(x.db.prepare("SELECT total_changes() n").get().n,before);
+  assert.equal(x.db.prepare("SELECT count(*) n FROM hq_signal_radar").get().n,0);
+  assert.deepEqual(await app.verifyLedger(x.env.DB),x.report);
+  assert.deepEqual(await app.decisionsAt(x.env.DB,effective),x.after);
+  stale=true;
+  const partial=await reader.read(x.env,now+21601,get);
+  assert.equal(partial.families[10].active,null);
+  assert.equal(partial.families[10].status,"stale");
+  assert.equal(partial.families[2].active,false);
+  assert.equal(partial.families[6].status,"definition");
+  const w=x.db.prepare("SELECT * FROM hq_feed_windows WHERE symbol='SPY'").get();
+  const proof={q:x.q,close:x.q.checks.find(c=>c.symbol==='SPY').primary[0]};
+  assert(reader.windowFor(w,day,proof,now));
+  const bad=JSON.parse(w.bars);bad.at(-1)[1]+=1;
+  assert.equal(reader.windowFor({...w,bars:JSON.stringify(bad)},day,proof,now),null);
+  assert.equal(reader.windowFor({...w,received:stamp(now+100)},day,proof,now),null);
+  assert.equal(reader.windowFor({...w,through_day:"2026-12-30"},day,proof,now),null);
+  x.db.prepare("UPDATE hq_feed_windows SET bars=? WHERE symbol='SPY'").run(JSON.stringify(bad));
+  stale=false;
+  const damaged=await reader.read(x.env,now+22502,get);
+  assert.equal(damaged.status,"close");
+  assert(!damaged.sources.some(s=>s.symbol==="SPY"));
+  assert(damaged.families.some(f=>f.status==="missing"&&f.active===null));
+  assert(damaged.families.some(f=>f.status==="ready"&&typeof f.active==="boolean"));
+  x.db.prepare("INSERT INTO discrepancies46(day,detected,details) VALUES(?,?,?)").run(day,now,"{}");
+  assert.equal((await reader.read(x.env,now+22503,get)).status,"unavailable");
+});

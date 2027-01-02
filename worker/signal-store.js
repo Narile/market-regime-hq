@@ -2,10 +2,10 @@
 const signalStore730=(()=>{
   const path="/api/research/signal-radar";
   const empty=()=>({status:"unavailable",weight:0,changes_the_share:false});
-  async function verified(db,day,now){
+  async function primaryClose(db,day,now){
     if(!day||day!==sectorDay(now))return null;
     const q=await cachedCheck(db,day,2);
-    if(q?.day!==day||q.secondary_status!=="matched"||q.checks?.length!==12)return null;
+    if(q?.day!==day||!["delayed","matched"].includes(q.secondary_status)||q.checks?.length!==12)return null;
     const proof=await primary717.confirmation(db,q,now);
     if(!proof?.ledger_head)return null;
     const row=await db.prepare("SELECT * FROM journal465 WHERE json_extract(payload,'$.mode')='base_me' ORDER BY audit_id DESC LIMIT 1").first();
@@ -14,7 +14,11 @@ const signalStore730=(()=>{
     if(r.reading_date_et!==day||r.crossCheckStatus!=="verified"||r.checkedAt!==q.checked_at||
        !positive(r.spy_close)||!positive(r.sma200)||!Number.isFinite(r.credit_spread)||await auditHash(r)!==row.row_sha256||
        await db.prepare("SELECT 1 FROM discrepancies46 WHERE day>=? AND reviewed IS NULL LIMIT 1").bind(day).first())return null;
-    return {seal:proof.ledger_head,q,green:r.spy_close>=r.sma200&&r.credit_spread>0};
+    return {seal:proof.ledger_head,q,close:r.spy_close,green:r.spy_close>=r.sma200&&r.credit_spread>0};
+  }
+  async function verified(db,day,now){
+    const proof=await primaryClose(db,day,now);
+    return proof?.q.secondary_status==="matched"?proof:null;
   }
   async function configFor(db,day){
     const version=await db.prepare("SELECT effective_day,body FROM hq_signal_configs WHERE effective_day<=? ORDER BY effective_day DESC LIMIT 1").bind(day).first();
@@ -58,5 +62,5 @@ const signalStore730=(()=>{
     if(request.method!=="GET"||new URL(request.url).search)return send({error:"Read only."},400);
     try{return send(await read(env,now));}catch{return send(empty());}
   }
-  return {path,handle,read,capture,configFor};
+  return {path,handle,read,capture,configFor,primaryClose};
 })();
